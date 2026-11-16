@@ -13,6 +13,15 @@ import datetime
 from sqlalchemy import Table, func, select
 
 from app.db import get_session
+from app.floor.models import (
+    FloorDay,
+    FloorFormat,
+    FloorOfficial,
+    FloorOfficialDay,
+    FloorPiste,
+    FloorPisteDay,
+    FloorSettings,
+)
 from app.main import app
 from app.models import (
     ApiToken,
@@ -293,6 +302,29 @@ def populate(session, tournament: Tournament, registration: Registration, actor:
             token_id=token.id, tournament_id=tid, method="PATCH", path="/x", status=200, at=now
         )
     )
+
+    # the floor's tables, deleted by their prefix rather than by name
+    day = FloorDay(
+        tournament_id=tid, date=today, start=datetime.time(9), end=datetime.time(19), breaks=[]
+    )
+    piste = FloorPiste(tournament_id=tid, name="1", ordinal=1)
+    official = FloorOfficial(tournament_id=tid, name="Ref", roles=["referee"], ordinal=1)
+    session.add_all([day, piste, official])
+    session.flush()
+    session.add(FloorPisteDay(piste_id=piste.id, day_id=day.id))
+    session.add(FloorOfficialDay(official_id=official.id, day_id=day.id))
+    session.add(
+        FloorFormat(
+            tournament_id=tid,
+            discipline_id=discipline.id,
+            pool_min=5,
+            pool_max=7,
+            slot_pool_bout=4,
+            slot_elim_bout=6,
+            slot_pool_overhead=5,
+        )
+    )
+    session.add(FloorSettings(tournament_id=tid, params={}))
     session.commit()
 
 
@@ -316,6 +348,11 @@ def rows_of(session, table: Table, tid: int, registration_ids: list[int]) -> int
     if table.name == "discipline_exclusions":
         disciplines = select(Discipline.id).where(Discipline.tournament_id == tid)
         return session.scalar(select(func.count()).where(table.c.discipline_a_id.in_(disciplines)))
+    if table.name.startswith("floor_") and "tournament_id" not in table.c:
+        # a floor child: through its floor parent that carries the tournament
+        fk = next(fk for fk in table.foreign_keys if "tournament_id" in fk.column.table.c)
+        owned = select(fk.column).where(fk.column.table.c.tournament_id == tid)
+        return session.scalar(select(func.count()).where(fk.parent.in_(owned)))
     if table.name == "hr_snapshot_ratings":
         snapshots = select(HRRatingSnapshot.id).where(HRRatingSnapshot.tournament_id == tid)
         return session.scalar(select(func.count()).where(table.c.snapshot_id.in_(snapshots)))

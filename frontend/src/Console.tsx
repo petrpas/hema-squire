@@ -1150,16 +1150,20 @@ export default function Console({
           <Link className="logo-button" to={routes.home()} title={t("app.title")}>
             <span className="logo">{t("app.title")}</span>
           </Link>
-          {/* Před turnajem is here; Po turnaji leads to Board where there is one,
-              a tournament with disciplines; Turnaj waits for the day's console
-              (spec board-console, The stage control leads between the modules) */}
+          {/* Před turnajem is here; Turnaj leads to the tournament day's console
+              and Po turnaji to Board, each where there is one: a tournament with
+              disciplines (specs floor-console, board-console) */}
           <nav className="stage-control stage-control-band">
             <button type="button" className="active" aria-current="page">
               {t(tournament.is_event ? "stage.pre_event" : "stage.pre")}
             </button>
-            <button type="button" disabled>
-              {t(tournament.is_event ? "stage.in_event" : "stage.in")}
-            </button>
+            {tournament.is_event ? (
+              <button type="button" disabled>
+                {t("stage.in_event")}
+              </button>
+            ) : (
+              <Link to={routes.floorPath(tournament.slug)}>{t("stage.in")}</Link>
+            )}
             {tournament.is_event ? (
               <button type="button" disabled>
                 {t("stage.post_event")}
