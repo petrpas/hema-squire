@@ -63,6 +63,7 @@ export default function App() {
         <Route path="organizer/:slug/board/:tab/:discipline" element={<BoardRoute />} />
         <Route path="organizer/:slug/floor" element={<FloorRoute />} />
         <Route path="organizer/:slug/floor/:tab" element={<FloorRoute />} />
+        <Route path="organizer/:slug/floor/:tab/:discipline" element={<FloorRoute />} />
         <Route path="admin" element={<AdminPanel />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
