@@ -20,6 +20,7 @@ from app.errors import (
 )
 from app.floor import api as floor_api
 from app.floor import pools_api as floor_pools_api
+from app.floor import public as floor_public
 from app.ratelimit import limiter
 from app.routers import (
     accounts,
@@ -246,6 +247,7 @@ def create_app() -> FastAPI:
     app.include_router(floor_api.router)
     app.include_router(floor_pools_api.router)
     app.include_router(floor_pools_api.ring_router)
+    app.include_router(floor_public.router)
     _describe_real_validation_errors(app)
     # the public API: its own application, its own document, adapters over the
     # routes above (design add-public-api-v1 D1)
