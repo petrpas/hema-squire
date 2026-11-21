@@ -52,7 +52,7 @@ export default function AddTeam({
       </button>
       {open && (
         <Modal onClose={close}>
-          <div className="modal floor-add">
+          <div className="modal modal-wide floor-add">
             <h2>{label}</h2>
             <label>
               {t("floor.data.teamName")}

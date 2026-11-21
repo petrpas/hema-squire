@@ -4332,6 +4332,10 @@ label.checklist-row > input[type="checkbox"] {
 .team-row .checklist-name,
 .team-row .cell-input {
   flex: 1;
+  /* an input's intrinsic width (~20ch) is its flex minimum otherwise, and
+     the row overflows a dialog narrower than that plus the HRID, club and
+     row actions */
+  min-width: 0;
 }
 
 /* a roster row's name field is editable throughout, so the sheet-table's
