@@ -93,8 +93,13 @@ export function ScheduleGrid({
             </span>,
             ...here.map((activity) => {
               const kind = gone.includes(activity) ? "removed" : mark.get(activity.id);
-              const start = (minutes(activity.start) - from) / STEP + 2;
-              const span = Math.max((minutes(activity.end) - minutes(activity.start)) / STEP, 1);
+              // times need not fall on the five-minute columns (a pool of 89
+              // minutes ends at 10:29), and a fractional line is invalid CSS
+              // that drops the whole placement: snap outward to whole columns
+              const first = Math.floor((minutes(activity.start) - from) / STEP);
+              const last = Math.ceil((minutes(activity.end) - from) / STEP);
+              const start = first + 2;
+              const span = Math.max(last - first, 1);
               return (
                 <span
                   key={`${kind ?? "a"}-${activity.id}`}
