@@ -96,6 +96,7 @@ export default function ScheduleTab({ slug }: { slug: string }) {
                   : []
               }
               changes={showWorking && both ? (plan?.diff ?? []) : []}
+              segments={shown.metrics.segments ?? []}
               setup={setup}
               officials={officialNames(assigned, showWorking && both)}
             />

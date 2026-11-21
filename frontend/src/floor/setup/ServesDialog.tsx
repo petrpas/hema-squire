@@ -5,10 +5,9 @@ import type { FloorDiscipline, Serves } from "../floorApi";
 
 type Tier = "no" | "regular" | "reserve";
 
-/** Which disciplines a piste or an official serves, each "ne", "běžně" or
- *  "rezerva" (spec floor-setup, Pistes and their availability, Officials and
- *  their availability). The choice is its tab's draft: closing saves
- *  nothing. */
+/** Which disciplines an official serves, each "ne", "běžně" or "rezerva"
+ *  (spec floor-setup, Officials and their availability). The choice is its
+ *  tab's draft: closing saves nothing. */
 export function ServesDialog({
   title,
   note,

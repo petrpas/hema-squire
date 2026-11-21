@@ -1,10 +1,12 @@
 import { useTranslation } from "react-i18next";
 
 import type { Sensitivity } from "../floorApi";
+import { minutesBetween } from "./SegmentLines";
 
 /** Sensitivity of the chosen variant: where a discipline's pools would
- *  change, and what one piste more or fewer would do to each day (spec
- *  floor-planner, Sensitivity is reported with the chosen variant). */
+ *  change, what one piste more or fewer would do to each day, and the
+ *  segments whose slack falls short (spec floor-planner, Sensitivity is
+ *  reported with the chosen variant). */
 export function SensitivitySection({
   sensitivity,
   names,
@@ -46,6 +48,19 @@ export function SensitivitySection({
           </li>
         ))}
       </ul>
+      {(sensitivity.critical ?? []).length > 0 && (
+        <ul>
+          {(sensitivity.critical ?? []).map((segment) => (
+            <li key={`${segment.day}-${segment.start}`}>
+              {t("floor.plan.sensitivity.critical", {
+                name: segment.name,
+                have: minutesBetween(segment.content_end, segment.end),
+                bound: segment.bound ? t(`floor.plan.variants.bound.${segment.bound}`) : "",
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

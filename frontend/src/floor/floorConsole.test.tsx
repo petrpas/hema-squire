@@ -51,12 +51,12 @@ const setup: FloorSetup = {
   scope: { plan_schedule: true, multi_day: false, plan_officials: false },
   days: {
     stored: false,
-    days: [{ date: "2099-12-05", start: "09:00", end: "19:00", breaks: [], discipline_ids: [1] }],
+    days: [{ date: "2099-12-05", start: "09:00", end: "19:00", segments: [] }],
   },
   pistes: [],
   formats: [],
   officials: [],
-  params: { finals: "elimination", min_rest_minutes: 10 },
+  params: { slack_percent: 10, min_rest_minutes: 10 },
   preferences: { pool_size: "larger", club_weight: 10, nationality_weight: 3 },
 };
 

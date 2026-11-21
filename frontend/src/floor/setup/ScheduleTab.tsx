@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { FloorDay, FloorDiscipline } from "../floorApi";
-import { DayDialog } from "./DayDialog";
+import type { FloorDay, FloorDiscipline, FloorFormatOut, FloorPiste } from "../floorApi";
 import { DayRow } from "./DayRow";
+import { SkeletonDialog } from "./schedule/SkeletonDialog";
 import {
   FieldNote,
   SectionCard,
@@ -14,21 +14,25 @@ import {
   useSectionSave,
 } from "./shared";
 
-/** The tournament's days as a table: datum, od, do, disciplíny, přestávka.
- *  Disciplines and breaks are edited in a dialog per day; each discipline
- *  belongs to exactly one day (spec floor-setup, Days are the tournament's
- *  working windows). Where none is stored the offered day stands as a draft;
- *  a one-day tournament has one row that holds every discipline. */
+/** The tournament's days as a table: datum, od, do, kostra. Each day's
+ *  skeleton (its segments, lengths, windows, pistes and items) is edited in a
+ *  dialog (spec floor-setup, Days are the tournament's working windows; spec
+ *  floor-day-skeleton). Where none is stored the offered day stands as a
+ *  draft, with one segment holding everything. */
 export function ScheduleTab({
   slug,
   onSaved,
   onDirty,
   days,
   disciplines,
+  pistes,
+  formats,
   multiDay,
 }: SectionProps & {
   days: { stored: boolean; days: FloorDay[] };
   disciplines: FloorDiscipline[];
+  pistes: FloorPiste[];
+  formats: FloorFormatOut[];
   multiDay: boolean;
 }) {
   const { t } = useTranslation();
@@ -37,6 +41,7 @@ export function ScheduleTab({
   const errorAt = useErrorText(errors);
   const dayKeys = useKeyList(days.days.length);
   const [editing, setEditing] = useState<number | null>(null);
+  const takesFrom = new Map(formats.map((f) => [f.discipline_id, f.takes_pools_from]));
   // an offered default is saved as it stands, unchanged or not
   const dirty = changed || !days.stored;
   const open = editing === null ? undefined : draft[editing];
@@ -45,26 +50,8 @@ export function ScheduleTab({
     const last = draft[draft.length - 1];
     const next = last ? nextDate(last.date) : new Date().toISOString().slice(0, 10);
     dayKeys.add();
-    setDraft([
-      ...draft,
-      { date: next, start: "09:00", end: "19:00", breaks: [], discipline_ids: [] },
-    ]);
+    setDraft([...draft, { date: next, start: "09:00", end: "19:00", segments: [] }]);
   }
-
-  function replace(index: number, day: FloorDay) {
-    // a discipline ticked here leaves the day it was on
-    const moved = new Set(day.discipline_ids);
-    setDraft(
-      draft.map((other, i) =>
-        i === index
-          ? day
-          : { ...other, discipline_ids: other.discipline_ids.filter((id) => !moved.has(id)) },
-      ),
-    );
-  }
-
-  const placed = new Set(draft.flatMap((day) => day.discipline_ids));
-  const dayless = multiDay ? disciplines.filter((d) => !placed.has(d.id)) : [];
 
   return (
     <SectionCard
@@ -77,13 +64,11 @@ export function ScheduleTab({
       {!days.stored && <p className="muted">{t("floor.setup.days.offered")}</p>}
       <div className="floor-days-scroll">
         <table className="sheet-table floor-days">
-          {/* fixed columns; what is left goes to the disciplines */}
           <colgroup>
             <col className="floor-days-date" />
             <col className="floor-days-time" />
             <col className="floor-days-time" />
             <col />
-            <col className="floor-days-break" />
             <col className="floor-days-actions" />
           </colgroup>
           <thead>
@@ -91,8 +76,7 @@ export function ScheduleTab({
               <th scope="col">{t("floor.setup.days.date")}</th>
               <th scope="col">{t("floor.setup.days.start")}</th>
               <th scope="col">{t("floor.setup.days.end")}</th>
-              <th scope="col">{t("floor.setup.days.disciplines")}</th>
-              <th scope="col">{t("floor.setup.days.break")}</th>
+              <th scope="col">{t("floor.setup.days.skeleton")}</th>
               <th scope="col">
                 <span className="visually-hidden">{t("floor.setup.actions")}</span>
               </th>
@@ -103,9 +87,8 @@ export function ScheduleTab({
               <DayRow
                 key={dayKeys.keys[index]}
                 day={day}
-                disciplines={disciplines}
-                multiDay={multiDay}
                 errorAt={(field) => errorAt(`${index}.${field}`)}
+                skeletonError={Object.keys(errors).some((f) => f.startsWith(`${index}.segments.`))}
                 onChange={(next) => setDraft(draft.map((d, i) => (i === index ? next : d)))}
                 onEdit={() => setEditing(index)}
                 onRemove={
@@ -122,23 +105,19 @@ export function ScheduleTab({
         </table>
       </div>
       <FieldNote text={errorAt("days")} />
-      {dayless.length > 0 && (
-        <p className="floor-missing">
-          {t("floor.setup.days.dayless", { names: dayless.map((d) => d.name).join(", ") })}
-        </p>
-      )}
       {multiDay && (
         <button type="button" className="secondary" onClick={addDay}>
           {t("floor.setup.days.addDay")}
         </button>
       )}
       {open !== undefined && editing !== null && (
-        <DayDialog
+        <SkeletonDialog
           day={open}
-          days={draft}
           disciplines={disciplines}
-          multiDay={multiDay}
-          onChange={(next) => replace(editing, next)}
+          pistes={pistes}
+          takesFrom={takesFrom}
+          errorAt={(field) => errorAt(`${editing}.${field}`)}
+          onChange={(next) => setDraft(draft.map((d, i) => (i === editing ? next : d)))}
           onClose={() => setEditing(null)}
         />
       )}

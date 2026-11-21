@@ -1,10 +1,10 @@
-import { IconArrowDown, IconArrowUp, IconPencil, IconTrash } from "@tabler/icons-react";
-import { type ReactNode, useState } from "react";
+import { IconArrowDown, IconArrowUp, IconTrash } from "@tabler/icons-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { FloorDiscipline, FloorPiste } from "../floorApi";
-import { ServesDialog, servesText } from "./ServesDialog";
+import type { FloorPiste, PisteUse } from "../floorApi";
 import {
+  dayLabel,
   FieldNote,
   SectionCard,
   type SectionProps,
@@ -13,22 +13,33 @@ import {
   useSectionSave,
 } from "./shared";
 
-/** The pistes in their display order: name and the
- *  disciplines each serves, regular or reserve (spec floor-setup, Pistes and
- *  their availability). A piste serving nothing stays free for the floor. */
+/** The pistes in their display order, each with the segments that use it,
+ *  regular or reserve (spec floor-setup, Pistes and their availability).
+ *  Which piste serves what is the skeleton's to say; a piste no segment
+ *  lists stays free for the floor. */
 export function PistesTab({
   slug,
   onSaved,
   onDirty,
   pistes,
-  disciplines,
-}: SectionProps & { pistes: FloorPiste[]; disciplines: FloorDiscipline[] }) {
-  const { t } = useTranslation();
+}: SectionProps & { pistes: FloorPiste[] }) {
+  const { t, i18n } = useTranslation();
   const [draft, setDraft, dirty] = useDraft(pistes, "pistes", onDirty);
   const { errors, failed, saving, save } = useSectionSave(slug, "pistes", onSaved);
   const errorAt = useErrorText(errors);
-  const [editing, setEditing] = useState<number | null>(null);
-  const open = editing === null ? undefined : draft[editing];
+
+  function usesText(uses: PisteUse[]): string {
+    const days = new Set(uses.map((u) => u.date));
+    return uses
+      .map((u) => {
+        const where = u.lane ? `${u.segment} (${u.lane})` : u.segment;
+        const when = days.size > 1 ? `${dayLabel(u.date, i18n.language)} ` : "";
+        return u.reserve
+          ? `${when}${where} – ${t("floor.setup.serves.reserve")}`
+          : `${when}${where}`;
+      })
+      .join(", ");
+  }
 
   function patch(index: number, fields: Partial<FloorPiste>) {
     setDraft(draft.map((piste, i) => (i === index ? { ...piste, ...fields } : piste)));
@@ -45,10 +56,9 @@ export function PistesTab({
     setDraft(next);
   }
 
-  const free = draft.filter((piste) => piste.serves.length === 0).map((piste) => piste.name);
-  const unserved = disciplines.filter(
-    (d) => !draft.some((p) => p.serves.some((s) => s.discipline_id === d.id && !s.reserve)),
-  );
+  const free = draft
+    .filter((piste) => piste.id !== null && (piste.uses ?? []).length === 0)
+    .map((piste) => piste.name);
 
   return (
     <SectionCard
@@ -57,7 +67,7 @@ export function PistesTab({
       dirty={dirty}
       saving={saving}
       failed={failed}
-      onSave={() => void save(draft)}
+      onSave={() => void save(draft.map(({ id, name }) => ({ id, name })))}
     >
       <div className="floor-days-scroll">
         <table className="sheet-table floor-pistes">
@@ -70,7 +80,7 @@ export function PistesTab({
           <thead>
             <tr>
               <th scope="col">{t("floor.setup.pistes.name")}</th>
-              <th scope="col">{t("floor.setup.pistes.disciplines")}</th>
+              <th scope="col">{t("floor.setup.pistes.uses")}</th>
               <th scope="col">
                 <span className="visually-hidden">{t("floor.setup.actions")}</span>
               </th>
@@ -89,19 +99,10 @@ export function PistesTab({
                   <FieldNote text={errorAt(`${index}.name`)} />
                 </td>
                 <td className="floor-days-text">
-                  {servesText(
-                    piste.serves,
-                    disciplines,
-                    t("floor.setup.serves.reserve"),
-                    t("floor.setup.pistes.free"),
-                  )}
-                  <FieldNote text={errorAt(`${index}.serves.0`)} />
+                  {usesText(piste.uses ?? []) || t("floor.setup.pistes.free")}
                 </td>
                 <td>
                   <div className="row-actions">
-                    <RowIcon label={t("floor.setup.edit")} onClick={() => setEditing(index)}>
-                      <IconPencil size={16} stroke={1.5} aria-hidden="true" />
-                    </RowIcon>
                     <RowIcon
                       label={t("floor.setup.pistes.moveUp")}
                       disabled={index === 0}
@@ -132,37 +133,14 @@ export function PistesTab({
       {free.length > 0 && (
         <p className="muted">{t("floor.setup.pistes.freeNote", { names: free.join(", ") })}</p>
       )}
-      {unserved.length > 0 && (
-        <p className="floor-missing">
-          {t("floor.setup.pistes.unserved", { names: unserved.map((d) => d.name).join(", ") })}
-        </p>
-      )}
+      <FieldNote text={errorAt("pistes")} />
       <button
         type="button"
         className="secondary"
-        onClick={() =>
-          setDraft([
-            ...draft,
-            {
-              id: null,
-              name: String(draft.length + 1),
-              serves: disciplines.map((d) => ({ discipline_id: d.id, reserve: false })),
-            },
-          ])
-        }
+        onClick={() => setDraft([...draft, { id: null, name: String(draft.length + 1) }])}
       >
         {t("floor.setup.pistes.add")}
       </button>
-      {open !== undefined && editing !== null && (
-        <ServesDialog
-          title={t("floor.setup.pistes.servesTitle", { name: open.name })}
-          note={t("floor.setup.pistes.reserveNote")}
-          serves={open.serves}
-          disciplines={disciplines}
-          onChange={(serves) => patch(editing, { serves })}
-          onClose={() => setEditing(null)}
-        />
-      )}
     </SectionCard>
   );
 }

@@ -20,7 +20,7 @@ const setup = {
   persons: [],
   scope: { plan_schedule: true, multi_day: false, plan_officials: true },
   days: { stored: true, days: [] },
-  pistes: [{ id: 5, name: "1", serves: [{ discipline_id: 1, reserve: false }] }],
+  pistes: [{ id: 5, name: "1" }],
   formats: [],
   officials: [
     {
@@ -42,7 +42,7 @@ const setup = {
       link_lost: false,
     },
   ],
-  params: { finals: "elimination", min_rest_minutes: 10 },
+  params: { slack_percent: 10, min_rest_minutes: 10 },
   preferences: { pool_size: "larger", club_weight: 10, nationality_weight: 3 },
 } satisfies FloorSetup;
 

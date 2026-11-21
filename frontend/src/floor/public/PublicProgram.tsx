@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type ProgramItem, publicFloorApi } from "../floorApi";
+import { type ProgramItem, type PublicProgramData, publicFloorApi } from "../floorApi";
 
 /** An item's label as a translation key and its values. */
 function itemLabel(item: ProgramItem): [string, Record<string, number>] {
@@ -10,18 +10,38 @@ function itemLabel(item: ProgramItem): [string, Record<string, number>] {
   return ["floor.public.round", { round: item.round }];
 }
 
-/** Program: the published plan by discipline, its times in the tournament's
- *  zone and its slip once the day runs (spec floor-public). */
+const NOTHING: PublicProgramData = { segments: [], disciplines: [] };
+
+/** Program: the published plan, first each day's segments with their
+ *  planned starts, then by discipline its times in the tournament's zone and
+ *  its slip once the day runs (spec floor-public). */
 export function PublicProgram({ slug }: { slug: string }) {
   const { t } = useTranslation();
-  const [data, setData] = useState<Awaited<ReturnType<typeof publicFloorApi.program>> | null>(null);
+  const [data, setData] = useState<PublicProgramData | null>(null);
   useEffect(() => {
-    publicFloorApi.program(slug).then(setData, () => setData([]));
+    publicFloorApi.program(slug).then(setData, () => setData(NOTHING));
   }, [slug]);
   if (data === null) return <p>{t("common.loading")}</p>;
+  const days = [...new Set(data.segments.map((s) => s.day))];
   return (
     <div className="floor-public">
-      {data.map((discipline) => (
+      {days.length > 0 && (
+        <section>
+          <h2>{t("floor.public.day")}</h2>
+          <table className="sheet-table">
+            <tbody>
+              {data.segments.map((segment) => (
+                <tr key={`${segment.day}-${segment.start}-${segment.name}`}>
+                  {days.length > 1 && <td>{segment.day}</td>}
+                  <td>{segment.start}</td>
+                  <th scope="row">{segment.name}</th>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+      {data.disciplines.map((discipline) => (
         <section key={discipline.slug}>
           <h2>
             {discipline.discipline}

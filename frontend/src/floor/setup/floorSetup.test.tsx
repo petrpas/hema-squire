@@ -8,8 +8,8 @@ import { type FloorFormatOut, type FloorSetup, floorApi } from "../floorApi";
 import FloorSetupTab from "./FloorSetupTab";
 
 // Floor Setup's tabs (spec floor-setup): which tabs scope shows, where Setup
-// opens, drafts kept across tabs, the day dialog moving a discipline, the
-// team points sentence and the take-over offered by weapon.
+// opens, drafts kept across tabs, the skeleton dialog as a draft, the team
+// points sentence and the take-over offered by weapon.
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -50,14 +50,40 @@ function setup(fields: Partial<FloorSetup> = {}): FloorSetup {
     days: {
       stored: true,
       days: [
-        { date: "2099-12-05", start: "09:00", end: "19:00", breaks: [], discipline_ids: [1, 3] },
-        { date: "2099-12-06", start: "09:00", end: "19:00", breaks: [], discipline_ids: [2] },
+        {
+          date: "2099-12-05",
+          start: "09:00",
+          end: "19:00",
+          segments: [
+            {
+              id: 1,
+              name: "Sobota",
+              fixed: null,
+              min: null,
+              max: null,
+              window_start: null,
+              window_end: null,
+              lanes: [
+                {
+                  name: null,
+                  pistes: [{ piste_id: 7, reserve: false }],
+                  items: [
+                    { discipline_id: 1, item: "pools" },
+                    { discipline_id: 1, item: "elim" },
+                    { discipline_id: 1, item: "finals" },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        { date: "2099-12-06", start: "09:00", end: "19:00", segments: [] },
       ],
     },
-    pistes: [],
+    pistes: [{ id: 7, name: "A", uses: [] }],
     formats: [format(1), format(2), format(3, { slot_team_match: 25, points_team_bout: 5 })],
     officials: [],
-    params: { finals: "elimination", min_rest_minutes: 10 },
+    params: { slack_percent: 10, min_rest_minutes: 10 },
     preferences: { pool_size: "larger", club_weight: 10, nationality_weight: 3 },
     ...fields,
   };
@@ -176,23 +202,49 @@ describe("floor Setup's tabs", () => {
 });
 
 describe("the schedule tab", () => {
-  it("moves a discipline ticked in another day's dialog", async () => {
+  it("adds a segment in the dialog as a draft that saves nothing", async () => {
+    const save = vi.spyOn(floorApi, "save").mockResolvedValue(undefined);
     await mount(setup());
     click(tab(t("floor.setup.tabs.schedule")));
-    const sunday = visible()?.querySelectorAll("tbody tr")[1];
-    click(buttonIn(sunday, t("floor.setup.edit")));
-    const longsword = [...(host?.querySelectorAll("dialog label") ?? [])].find((label) =>
-      label.textContent?.startsWith("Longsword"),
+    const saturday = visible()?.querySelectorAll("tbody tr")[0];
+    click(buttonIn(saturday, t("floor.setup.edit")));
+    const dialog = host?.querySelector("dialog");
+    click(
+      [...(dialog?.querySelectorAll("button") ?? [])].find((b) =>
+        b.textContent?.includes(t("floor.setup.skeleton.add")),
+      ),
     );
-    expect(longsword?.textContent).toContain("(teď");
 
-    click(longsword?.querySelector("input"));
     click(buttonIn(host?.querySelector("dialog"), t("floor.setup.done")));
 
     const rows = [...(visible()?.querySelectorAll("tbody tr") ?? [])];
-    expect(rows[0]?.textContent).not.toContain("Longsword,");
-    expect(rows[1]?.textContent).toContain("Longsword");
+    expect(rows[0]?.textContent).toContain(`Sobota · ${t("floor.setup.skeleton.newSegment")}`);
+    expect(tab(t("floor.setup.tabs.schedule"))?.querySelector(".tab-dirty-mark")).not.toBeNull();
     expect(dirty).toBe(true);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("offers no pools to tick for a discipline that takes them over", async () => {
+    await mount(
+      setup({
+        formats: [
+          format(1),
+          format(2),
+          format(3, { slot_team_match: 25, points_team_bout: 5, takes_pools_from: 1 }),
+        ],
+      }),
+    );
+    click(tab(t("floor.setup.tabs.schedule")));
+    click(buttonIn(visible()?.querySelectorAll("tbody tr")[0], t("floor.setup.edit")));
+
+    const ticks = [...(host?.querySelectorAll("dialog input[type=checkbox]") ?? [])].map((box) =>
+      box.getAttribute("aria-label"),
+    );
+    const teams = ticks.filter((label) => label?.includes("Longsword Teams"));
+    expect(teams).toHaveLength(2);
+    expect(teams.some((label) => label?.endsWith(t("floor.setup.skeleton.item.pools")))).toBe(
+      false,
+    );
   });
 });
 

@@ -10,6 +10,7 @@ import {
   type PlanActivity,
   type PlanState,
   planApi,
+  type SegmentPlan,
   type Variant,
 } from "../floorApi";
 import { ScheduleGrid } from "../schedule/ScheduleGrid";
@@ -32,16 +33,41 @@ const setup: FloorSetup = {
   days: {
     stored: true,
     days: [
-      { date: "2099-12-05", start: "09:00", end: "19:00", breaks: [], discipline_ids: [1, 2] },
+      {
+        date: "2099-12-05",
+        start: "09:00",
+        end: "19:00",
+        segments: [
+          {
+            id: 1,
+            name: "Turnaj",
+            fixed: null,
+            min: null,
+            max: null,
+            window_start: null,
+            window_end: null,
+            lanes: [
+              {
+                name: null,
+                pistes: [
+                  { piste_id: 11, reserve: false },
+                  { piste_id: 12, reserve: false },
+                ],
+                items: [{ discipline_id: 1, item: "pools" }],
+              },
+            ],
+          },
+        ],
+      },
     ],
   },
   pistes: [
-    { id: 11, name: "1", serves: [{ discipline_id: 1, reserve: false }] },
-    { id: 12, name: "2", serves: [{ discipline_id: 1, reserve: false }] },
+    { id: 11, name: "1" },
+    { id: 12, name: "2" },
   ],
   formats: [],
   officials: [],
-  params: { finals: "elimination", min_rest_minutes: 10 },
+  params: { slack_percent: 10, min_rest_minutes: 10 },
   preferences: { pool_size: "larger", club_weight: 10, nationality_weight: 3 },
 };
 
@@ -72,7 +98,7 @@ const metrics = {
 function variant(key: string, k: number): Variant {
   return {
     key,
-    choices: [{ discipline_id: 1, k, day: "2099-12-05", sizes: [5, 5] }],
+    choices: [{ discipline_id: 1, k, sizes: [5, 5] }],
     metrics,
     activities: [activity("LS:pool:1", 11, "09:00", "09:45")],
   };
@@ -273,5 +299,57 @@ describe("the schedule grid", () => {
       (cell) => cell.style.gridColumn,
     );
     expect(placed).toEqual(["2 / span 18", "19 / span 19"]);
+  });
+
+  it("draws a ceremony across the piste rows and names the slack", () => {
+    const segment = (fields: Partial<SegmentPlan>): SegmentPlan => ({
+      segment_id: 1,
+      name: "",
+      lanes: [],
+      has_items: true,
+      day: "2099-12-05",
+      start: "09:00",
+      end: "09:00",
+      content_end: "09:00",
+      shortfall: 0,
+      surplus: 0,
+      idle_before: 0,
+      bound: null,
+      ...fields,
+    });
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() =>
+      root?.render(
+        <ScheduleGrid
+          day="2099-12-05"
+          activities={[activity("LS:pool:1", 11, "09:30", "10:15")]}
+          removed={[]}
+          changes={[]}
+          segments={[
+            segment({ name: "Zahájení", has_items: false, start: "09:00", end: "09:30" }),
+            segment({
+              segment_id: 2,
+              name: "Skupiny",
+              start: "09:30",
+              end: "10:20",
+              content_end: "10:15",
+            }),
+          ]}
+          setup={setup}
+        />,
+      ),
+    );
+
+    const band = [...(host?.querySelectorAll(".floor-grid-segment") ?? [])].map(
+      (cell) => cell.textContent,
+    );
+    expect(band).toEqual(["Zahájení", "Skupiny"]);
+    const ceremony = host?.querySelector<HTMLElement>(".floor-grid-ceremony");
+    // both pistes the day's segment lists, under the band
+    expect(ceremony?.textContent).toBe("Zahájení");
+    expect(ceremony?.style.gridRow).toBe("3 / span 2");
+    expect(host?.querySelector(".floor-grid-slack")?.textContent).toBe(t("floor.schedule.slack"));
   });
 });

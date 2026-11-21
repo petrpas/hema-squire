@@ -213,11 +213,25 @@ export function useKeyList(length: number): {
   keys: string[];
   add: () => void;
   remove: (index: number) => void;
+  /** swap a row with its neighbour, as the rows themselves are swapped */
+  move: (index: number, by: -1 | 1) => void;
 } {
   const [keys, setKeys] = useState(() => Array.from({ length }, freshKey));
   return {
     keys,
     add: () => setKeys((current) => [...current, freshKey()]),
     remove: (index) => setKeys((current) => current.filter((_, i) => i !== index)),
+    move: (index, by) => setKeys((current) => swapped(current, index, by)),
   };
+}
+
+/** A list with one item swapped with its neighbour; unchanged at an edge. */
+export function swapped<T>(list: T[], index: number, by: -1 | 1): T[] {
+  const a = list[index];
+  const b = list[index + by];
+  if (a === undefined || b === undefined) return list;
+  const next = [...list];
+  next[index] = b;
+  next[index + by] = a;
+  return next;
 }

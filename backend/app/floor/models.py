@@ -40,9 +40,67 @@ class FloorDay(Base):
     tournament_id: Mapped[int] = mapped_column(ForeignKey("tournaments.id"), index=True)
     date: Mapped[date] = mapped_column(Date)
     start: Mapped[time] = mapped_column(Time)
+    # the day's hard ceiling (owner decision 2026-11-21: venue rental)
     end: Mapped[time] = mapped_column(Time)
-    # [["12:00", "12:45"], …], in order, inside the day, not overlapping
-    breaks: Mapped[list[list[str]]] = mapped_column(JSON, default=list)
+
+
+class FloorSegment(Base):
+    """One segment of a day's skeleton, in order (spec floor-day-skeleton).
+    Durations are minutes; a window is wall-clock times the whole segment
+    lies inside. A segment with no items is a ceremony or a break."""
+
+    __tablename__ = "floor_segments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    day_id: Mapped[int] = mapped_column(ForeignKey("floor_days.id", ondelete="CASCADE"), index=True)
+    ordinal: Mapped[int] = mapped_column(Integer)
+    name: Mapped[str] = mapped_column(String(80))
+    fixed_min: Mapped[int | None] = mapped_column(Integer)
+    min_min: Mapped[int | None] = mapped_column(Integer)
+    max_min: Mapped[int | None] = mapped_column(Integer)
+    window_start: Mapped[time | None] = mapped_column(Time)
+    window_end: Mapped[time | None] = mapped_column(Time)
+
+
+class FloorSegmentLane(Base):
+    """A lane of a segment (design add-day-skeleton D1): an undivided segment
+    has exactly one, unnamed; a split one two or more, named."""
+
+    __tablename__ = "floor_segment_lanes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    segment_id: Mapped[int] = mapped_column(
+        ForeignKey("floor_segments.id", ondelete="CASCADE"), index=True
+    )
+    ordinal: Mapped[int] = mapped_column(Integer)
+    name: Mapped[str | None] = mapped_column(String(80))
+
+
+class FloorLanePiste(Base):
+    """A piste a lane uses, as regular or as reserve."""
+
+    __tablename__ = "floor_lane_pistes"
+
+    lane_id: Mapped[int] = mapped_column(
+        ForeignKey("floor_segment_lanes.id", ondelete="CASCADE"), primary_key=True
+    )
+    piste_id: Mapped[int] = mapped_column(ForeignKey("floor_pistes.id"), primary_key=True)
+    reserve: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class FloorLaneItem(Base):
+    """An item a lane may hold: a discipline's pools, elimination or finals."""
+
+    __tablename__ = "floor_lane_items"
+
+    lane_id: Mapped[int] = mapped_column(
+        ForeignKey("floor_segment_lanes.id", ondelete="CASCADE"), primary_key=True
+    )
+    discipline_id: Mapped[int] = mapped_column(
+        ForeignKey("disciplines.id", ondelete="CASCADE"), primary_key=True
+    )
+    # pools | elim | finals
+    item: Mapped[str] = mapped_column(String(8), primary_key=True)
 
 
 class FloorPiste(Base):
@@ -54,32 +112,6 @@ class FloorPiste(Base):
     name: Mapped[str] = mapped_column(String(80))
     # the display order
     ordinal: Mapped[int] = mapped_column(Integer)
-
-
-class FloorPisteDiscipline(Base):
-    """A piste serves this discipline, as regular or as reserve (spec
-    floor-setup, Pistes and their availability). A piste with no row serves
-    nothing and stays free for the floor."""
-
-    __tablename__ = "floor_piste_disciplines"
-
-    piste_id: Mapped[int] = mapped_column(ForeignKey("floor_pistes.id"), primary_key=True)
-    discipline_id: Mapped[int] = mapped_column(
-        ForeignKey("disciplines.id", ondelete="CASCADE"), primary_key=True
-    )
-    reserve: Mapped[bool] = mapped_column(Boolean, default=False)
-
-
-class FloorDisciplineDay(Base):
-    """The one day a discipline is held on (spec floor-setup, Days are the
-    tournament's working windows). The key makes "exactly one" structural."""
-
-    __tablename__ = "floor_discipline_days"
-
-    discipline_id: Mapped[int] = mapped_column(
-        ForeignKey("disciplines.id", ondelete="CASCADE"), primary_key=True
-    )
-    day_id: Mapped[int] = mapped_column(ForeignKey("floor_days.id", ondelete="CASCADE"))
 
 
 class FloorFormat(Base):
@@ -198,7 +230,7 @@ class FloorPlan(Base):
     version: Mapped[int] = mapped_column(Integer)
     # working | published | history
     status: Mapped[str] = mapped_column(String(16))
-    # [{"discipline_id", "k", "day": "YYYY-MM-DD"}]
+    # [{"discipline_id", "k", "sizes"}]
     variant: Mapped[list[dict[str, object]]] = mapped_column(JSON, default=list)
     metrics: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
     exclusions: Mapped[list[dict[str, object]]] = mapped_column(JSON, default=list)
@@ -230,6 +262,32 @@ class FloorPlanActivity(Base):
     size: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class FloorPlanSegment(Base):
+    """A segment as a version planned it (design add-day-skeleton D6). The
+    name and lanes are copied, so a published program holds when the
+    skeleton is edited afterwards."""
+
+    __tablename__ = "floor_plan_segments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("floor_plans.id"), index=True)
+    segment_id: Mapped[int | None] = mapped_column(
+        ForeignKey("floor_segments.id", ondelete="SET NULL")
+    )
+    name: Mapped[str] = mapped_column(String(80))
+    # lane names, in order; empty for an undivided segment
+    lanes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    has_items: Mapped[bool] = mapped_column(Boolean, default=True)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    content_ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    shortfall: Mapped[int] = mapped_column(Integer, default=0)
+    surplus: Mapped[int] = mapped_column(Integer, default=0)
+    idle_before: Mapped[int] = mapped_column(Integer, default=0)
+    # what bounds its end: max | window | day_end | min, or none
+    bound: Mapped[str | None] = mapped_column(String(8))
+
+
 class FloorPin(Base):
     """A decision the planner does not move (spec floor-plan, Decisions are
     pinned and unpinned). `gate` names the gate that added it; such a pin goes
@@ -239,7 +297,7 @@ class FloorPin(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     tournament_id: Mapped[int] = mapped_column(ForeignKey("tournaments.id"), index=True)
-    # k | n | place | sequence
+    # k | n | place
     kind: Mapped[str] = mapped_column(String(16))
     # what it fixes: a discipline id, or an activity id
     target: Mapped[str] = mapped_column(String(80))

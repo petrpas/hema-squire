@@ -23,7 +23,14 @@ from app.floor.adapters.office import (
     setup_facts,
 )
 from app.floor.datasheet import roster
-from app.floor.models import FloorBout, FloorDraw, FloorPlanActivity, FloorPool, FloorPoolMember
+from app.floor.models import (
+    FloorBout,
+    FloorDraw,
+    FloorPlanActivity,
+    FloorPlanSegment,
+    FloorPool,
+    FloorPoolMember,
+)
 from app.floor.setup import read_pistes
 
 router = APIRouter(prefix="/api/tournaments", tags=["floor"])
@@ -54,18 +61,28 @@ def floor_public_summary(tournament: TournamentDep, session: SessionDep) -> dict
 
 
 @router.get("/{slug}/floor/public/program")
-def floor_public_program(tournament: TournamentDep, session: SessionDep) -> list[dict[str, object]]:
-    """The published plan by discipline: its pools' and rounds' planned
-    times in the tournament's zone, and the slip. Never the working plan,
-    officials, check-in or payments."""
+def floor_public_program(tournament: TournamentDep, session: SessionDep) -> dict[str, object]:
+    """The published plan: each day's segments with their planned starts,
+    and by discipline its pools' and rounds' planned times in the
+    tournament's zone, and the slip. Never the working plan, officials,
+    check-in or payments; never a segment's lanes, slack or bounds."""
     require_public(tournament)
+    empty: dict[str, object] = {"segments": [], "disciplines": []}
     if not has_floor(tournament):
-        return []
+        return empty
     plan = planning.published(session, tournament.id)
     if plan is None:
-        return []
+        return empty
     facts = setup_facts(tournament)
     zone = ZoneInfo(facts.timezone)
+    segments = []
+    for row in session.scalars(
+        select(FloorPlanSegment)
+        .where(FloorPlanSegment.plan_id == plan.id)
+        .order_by(FloorPlanSegment.starts_at)
+    ):
+        day, start = _local(row.starts_at, zone)
+        segments.append({"day": day, "start": start, "name": row.name})
     pistes = {p.id: p.name for p in read_pistes(session, tournament.id) if p.id is not None}
     out: list[dict[str, object]] = []
     for discipline in facts.disciplines:
@@ -106,7 +123,7 @@ def floor_public_program(tournament: TournamentDep, session: SessionDep) -> list
                 "items": items,
             }
         )
-    return out
+    return {"segments": segments, "disciplines": out}
 
 
 @router.get("/{slug}/floor/public/results")

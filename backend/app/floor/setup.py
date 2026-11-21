@@ -19,21 +19,20 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.errors import FieldValidationError
+from app.floor import skeleton
 from app.floor.models import (
     FloorAssignment,
     FloorDay,
-    FloorDisciplineDay,
     FloorFormat,
+    FloorLanePiste,
     FloorOfficial,
     FloorOfficialDay,
     FloorOfficialDiscipline,
     FloorPiste,
-    FloorPisteDiscipline,
     FloorSettings,
 )
 from app.floor.roster import FloorDiscipline
 from app.floor.schemas import (
-    BreakIO,
     DayIO,
     DaysOut,
     FormatIn,
@@ -43,6 +42,7 @@ from app.floor.schemas import (
     ParamsIO,
     PisteIn,
     PisteOut,
+    PisteUseOut,
     PreferencesIO,
     ScopeIO,
     ServesIO,
@@ -122,113 +122,6 @@ def _stored_days(session: Session, tid: int) -> list[FloorDay]:
     )
 
 
-def _default_day(tournament: Tournament) -> DayIO:
-    return DayIO(
-        date=tournament.date,
-        start=DEFAULT_START,
-        end=DEFAULT_END,
-        breaks=[],
-        discipline_ids=[d.id for d in tournament.disciplines],
-    )
-
-
-def _stored_discipline_days(session: Session, tournament: Tournament) -> dict[int, int]:
-    """Discipline id → day id, as stored."""
-    ids = [d.id for d in tournament.disciplines]
-    return dict(
-        session.execute(
-            select(FloorDisciplineDay.discipline_id, FloorDisciplineDay.day_id).where(
-                FloorDisciplineDay.discipline_id.in_(ids)
-            )
-        )
-        .tuples()
-        .all()
-    )
-
-
-def discipline_days(session: Session, tournament: Tournament) -> dict[int, int]:
-    """Discipline id → day id, as the floor reads it: on a one-day tournament
-    every discipline is on its day; otherwise as ticked, a dayless discipline
-    absent."""
-    days = _stored_days(session, tournament.id)
-    if not days:
-        return {}
-    if not read_scope(session, tournament.id).multi_day:
-        return {d.id: days[0].id for d in tournament.disciplines}
-    known = {day.id for day in days}
-    return {
-        d: day for d, day in _stored_discipline_days(session, tournament).items() if day in known
-    }
-
-
-def read_days(session: Session, tournament: Tournament) -> DaysOut:
-    stored = _stored_days(session, tournament.id)
-    if not stored:
-        return DaysOut(stored=False, days=[_default_day(tournament)])
-    on = discipline_days(session, tournament)
-    order = [d.id for d in tournament.disciplines]
-    return DaysOut(
-        stored=True,
-        days=[
-            DayIO(
-                date=day.date,
-                start=_clock(day.start),
-                end=_clock(day.end),
-                breaks=[BreakIO(start=a, end=b) for a, b in day.breaks],
-                discipline_ids=[d for d in order if on.get(d) == day.id],
-            )
-            for day in stored
-        ],
-    )
-
-
-def _day_errors(days: Sequence[DayIO], known: set[int], multi_day: bool) -> list[dict]:
-    errors: list[dict] = []
-    if not days:
-        errors.append({"field": "days", "code": "required"})
-    if len(days) > 1 and not multi_day:
-        errors.append({"field": "days", "code": "single_day"})
-    seen: set[date] = set()
-    placed: set[int] = set()
-    for i, day in enumerate(days):
-        if day.date in seen:
-            errors.append({"field": f"{i}.date", "code": "duplicate"})
-        seen.add(day.date)
-        for j, discipline_id in enumerate(day.discipline_ids):
-            if discipline_id not in known:
-                errors.append({"field": f"{i}.discipline_ids.{j}", "code": "unknown_discipline"})
-            elif discipline_id in placed:
-                errors.append({"field": f"{i}.discipline_ids.{j}", "code": "two_days"})
-            placed.add(discipline_id)
-        if day.start >= day.end:
-            errors.append({"field": f"{i}.end", "code": "end_not_after_start"})
-            continue
-        spans = sorted((b.start, b.end, j) for j, b in enumerate(day.breaks))
-        previous_end: str | None = None
-        for start, end, j in spans:
-            if start >= end:
-                errors.append({"field": f"{i}.breaks.{j}.end", "code": "end_not_after_start"})
-            elif start < day.start or end > day.end:
-                errors.append({"field": f"{i}.breaks.{j}", "code": "break_outside_day"})
-            elif previous_end is not None and start < previous_end:
-                errors.append({"field": f"{i}.breaks.{j}", "code": "breaks_overlap"})
-            previous_end = end if previous_end is None else max(previous_end, end)
-    return errors
-
-
-def _take_over_order_errors(
-    sources: Mapping[int, int | None], on: Mapping[int, date], field_of: Mapping[int, str]
-) -> list[dict]:
-    """A target held before its source cannot seed from it."""
-    errors: list[dict] = []
-    for target, source in sources.items():
-        if source is None or target not in on or source not in on:
-            continue
-        if on[target] < on[source] and target in field_of:
-            errors.append({"field": field_of[target], "code": "before_source"})
-    return errors
-
-
 def _sources(session: Session, tid: int) -> dict[int, int | None]:
     return dict(
         session.execute(
@@ -241,33 +134,100 @@ def _sources(session: Session, tid: int) -> dict[int, int | None]:
     )
 
 
+def _piste_ids(session: Session, tid: int) -> list[int]:
+    return list(
+        session.scalars(
+            select(FloorPiste.id)
+            .where(FloorPiste.tournament_id == tid)
+            .order_by(FloorPiste.ordinal)
+        )
+    )
+
+
+def _default_day(session: Session, tournament: Tournament) -> DayIO:
+    """The day offered before any is stored, with the default skeleton."""
+    sources = _sources(session, tournament.id)
+    return DayIO(
+        date=tournament.date,
+        start=DEFAULT_START,
+        end=DEFAULT_END,
+        segments=[
+            skeleton.default_segment(
+                _piste_ids(session, tournament.id),
+                [(d.id, sources.get(d.id)) for d in tournament.disciplines],
+            )
+        ],
+    )
+
+
+def days_of(session: Session, tournament: Tournament) -> dict[int, frozenset[int]]:
+    """Discipline id → the day ids it is held on: those whose skeleton lists
+    one of its items (spec floor-day-skeleton)."""
+    days = _stored_days(session, tournament.id)
+    return skeleton.held(skeleton.read(session, [day.id for day in days]))
+
+
+def read_days(session: Session, tournament: Tournament) -> DaysOut:
+    stored = _stored_days(session, tournament.id)
+    if not stored:
+        return DaysOut(stored=False, days=[_default_day(session, tournament)])
+    segments = skeleton.read(session, [day.id for day in stored])
+    return DaysOut(
+        stored=True,
+        days=[
+            DayIO(
+                date=day.date,
+                start=_clock(day.start),
+                end=_clock(day.end),
+                segments=[skeleton.to_io(s) for s in segments.get(day.id, ())],
+            )
+            for day in stored
+        ],
+    )
+
+
+def _day_errors(
+    session: Session, tournament: Tournament, days: Sequence[DayIO], multi_day: bool
+) -> list[dict]:
+    errors: list[dict] = []
+    if not days:
+        errors.append({"field": "days", "code": "required"})
+    if len(days) > 1 and not multi_day:
+        errors.append({"field": "days", "code": "single_day"})
+    pistes = set(_piste_ids(session, tournament.id))
+    sources = _sources(session, tournament.id)
+    takes = {d.id: sources.get(d.id) for d in tournament.disciplines}
+    own = set(skeleton.stored_segments(session, tournament.id))
+    seen: set[date] = set()
+    for i, day in enumerate(days):
+        if day.date in seen:
+            errors.append({"field": f"{i}.date", "code": "duplicate"})
+        seen.add(day.date)
+        if day.start >= day.end:
+            errors.append({"field": f"{i}.end", "code": "end_not_after_start"})
+            continue
+        errors += skeleton.errors(str(i), day.start, day.end, day.segments, pistes, takes, own)
+    return errors
+
+
 def save_days(session: Session, tournament: Tournament, days: Sequence[DayIO]) -> None:
-    """Replace the days and which discipline each holds. A day kept by its
-    date keeps its id, so the officials available on it stay so; a day
-    dropped takes their availability on it, and its disciplines' day, along."""
+    """Replace the days and their skeletons. A day kept by its date keeps its
+    id, so the officials available on it stay so; a day dropped takes its
+    officials' availability and its segments along."""
     multi_day = read_scope(session, tournament.id).multi_day
-    known = {d.id for d in tournament.disciplines}
-    errors = _day_errors(days, known, multi_day)
-    if not errors and multi_day:
-        on = {d: day.date for day in days for d in day.discipline_ids}
-        field_of = {
-            d: f"{i}.discipline_ids.{j}"
-            for i, day in enumerate(days)
-            for j, d in enumerate(day.discipline_ids)
-        }
-        errors = _take_over_order_errors(_sources(session, tournament.id), on, field_of)
+    errors = _day_errors(session, tournament, days, multi_day)
     if errors:
         raise FieldValidationError(errors)
-    _write_days(session, tournament, days, multi_day)
+    _write_days(session, tournament, days)
 
 
-def _write_days(
-    session: Session, tournament: Tournament, days: Sequence[DayIO], multi_day: bool
-) -> None:
+def _write_days(session: Session, tournament: Tournament, days: Sequence[DayIO]) -> None:
     stored = {day.date: day for day in _stored_days(session, tournament.id)}
     wanted = {day.date: day for day in days}
-    ids = [d.id for d in tournament.disciplines]
-    session.execute(delete(FloorDisciplineDay).where(FloorDisciplineDay.discipline_id.in_(ids)))
+    segments = skeleton.stored_segments(session, tournament.id)
+    kept = {s.id for day in days for s in day.segments if s.id is not None}
+    for sid in [sid for sid in segments if sid not in kept]:
+        session.delete(segments.pop(sid))
     for gone in stored.keys() - wanted.keys():
         row = stored[gone]
         session.execute(delete(FloorOfficialDay).where(FloorOfficialDay.day_id == row.id))
@@ -277,13 +237,9 @@ def _write_days(
         row = stored.get(when) or FloorDay(tournament_id=tournament.id, date=when)
         row.start = _time(day.start)
         row.end = _time(day.end)
-        row.breaks = [[b.start, b.end] for b in sorted(day.breaks, key=lambda b: b.start)]
         session.add(row)
         session.flush()
-        # one day holds them all; the ticks are kept for when several days return
-        held = ids if not multi_day else day.discipline_ids
-        for discipline_id in dict.fromkeys(held):
-            session.add(FloorDisciplineDay(discipline_id=discipline_id, day_id=row.id))
+        skeleton.write(session, row, day.segments, segments)
     session.flush()
 
 
@@ -292,7 +248,7 @@ def _day_ids(session: Session, tournament: Tournament) -> dict[date, int]:
     names the offered default, so it is stored first."""
     stored = _stored_days(session, tournament.id)
     if not stored:
-        _write_days(session, tournament, [_default_day(tournament)], multi_day=False)
+        _write_days(session, tournament, [_default_day(session, tournament)])
         stored = _stored_days(session, tournament.id)
     return {day.date: day.id for day in stored}
 
@@ -320,16 +276,10 @@ def _serves_errors(field: str, serves: Sequence[ServesIO], known: set[int]) -> l
     return errors
 
 
-def _serves_of(
-    session: Session,
-    model: type[FloorPisteDiscipline] | type[FloorOfficialDiscipline],
-    ids: list[int],
-) -> dict[int, list[ServesIO]]:
-    owner = (
-        FloorPisteDiscipline.piste_id
-        if model is FloorPisteDiscipline
-        else FloorOfficialDiscipline.official_id
-    )
+def _serves_of(session: Session, ids: list[int]) -> dict[int, list[ServesIO]]:
+    """The disciplines each official serves."""
+    owner = FloorOfficialDiscipline.official_id
+    model = FloorOfficialDiscipline
     out: dict[int, list[ServesIO]] = {}
     for owner_id, discipline_id, reserve in session.execute(
         select(owner, model.discipline_id, model.reserve)
@@ -344,11 +294,23 @@ def _serves_of(
 
 
 def read_pistes(session: Session, tid: int) -> list[PisteOut]:
+    """The pistes in order, each with the segments that use it (spec
+    floor-setup, Pistes and their availability)."""
     pistes = session.scalars(
         select(FloorPiste).where(FloorPiste.tournament_id == tid).order_by(FloorPiste.ordinal)
     ).all()
-    serves = _serves_of(session, FloorPisteDiscipline, [p.id for p in pistes])
-    return [PisteOut(id=p.id, name=p.name, serves=serves.get(p.id, [])) for p in pistes]
+    uses = skeleton.piste_uses(session, tid)
+    return [
+        PisteOut(
+            id=p.id,
+            name=p.name,
+            uses=[
+                PisteUseOut(date=when, segment=segment, lane=lane, reserve=reserve)
+                for when, segment, lane, reserve in uses.get(p.id, [])
+            ],
+        )
+        for p in pistes
+    ]
 
 
 def _owned(session: Session, model: type[FloorPiste] | type[FloorOfficial], tid: int) -> dict:
@@ -356,9 +318,9 @@ def _owned(session: Session, model: type[FloorPiste] | type[FloorOfficial], tid:
 
 
 def save_pistes(session: Session, tournament: Tournament, pistes: Sequence[PisteIn]) -> None:
-    """Replace the pistes, in the order given, with the disciplines each serves."""
+    """Replace the pistes, in the order given. A piste a segment lists is not
+    removed (spec floor-setup, Pistes and their availability)."""
     stored: dict[int, FloorPiste] = _owned(session, FloorPiste, tournament.id)
-    known = {d.id for d in tournament.disciplines}
     errors: list[dict] = []
     names: set[str] = set()
     for i, piste in enumerate(pistes):
@@ -368,14 +330,24 @@ def save_pistes(session: Session, tournament: Tournament, pistes: Sequence[Piste
         names.add(folded)
         if piste.id is not None and piste.id not in stored:
             errors.append({"field": f"{i}.id", "code": "not_found"})
-        errors += _serves_errors(f"{i}.serves", piste.serves, known)
+    kept = {p.id for p in pistes if p.id is not None}
+    gone = [row.id for pid, row in stored.items() if pid not in kept]
+    uses = skeleton.piste_uses(session, tournament.id)
+    for piste_id in gone:
+        if piste_id in uses:
+            errors.append(
+                {
+                    "field": "pistes",
+                    "code": "in_use",
+                    "piste": stored[piste_id].name,
+                    "segments": sorted({segment for _, segment, _, _ in uses[piste_id]}),
+                }
+            )
     if errors:
         raise FieldValidationError(errors)
 
-    kept = {p.id for p in pistes if p.id is not None}
-    gone = [row.id for pid, row in stored.items() if pid not in kept]
     if gone:
-        session.execute(delete(FloorPisteDiscipline).where(FloorPisteDiscipline.piste_id.in_(gone)))
+        session.execute(delete(FloorLanePiste).where(FloorLanePiste.piste_id.in_(gone)))
         session.execute(delete(FloorPiste).where(FloorPiste.id.in_(gone)))
     # names are unique per tournament: park the kept ones first, so a swap of
     # two names does not trip the constraint half way
@@ -388,14 +360,6 @@ def save_pistes(session: Session, tournament: Tournament, pistes: Sequence[Piste
         row.name = piste.name
         row.ordinal = ordinal
         session.add(row)
-        session.flush()
-        session.execute(delete(FloorPisteDiscipline).where(FloorPisteDiscipline.piste_id == row.id))
-        for served in piste.serves:
-            session.add(
-                FloorPisteDiscipline(
-                    piste_id=row.id, discipline_id=served.discipline_id, reserve=served.reserve
-                )
-            )
     session.flush()
 
 
@@ -527,15 +491,8 @@ def save_formats(session: Session, tournament: Tournament, formats: Sequence[For
                 code = "source_takes_over"
         if code is not None:
             errors.append({"field": f"{i}.takes_pools_from", "code": code})
-    if not errors and read_scope(session, tournament.id).multi_day:
-        days = {day.id: day.date for day in _stored_days(session, tournament.id)}
-        on = {
-            d: days[day]
-            for d, day in _stored_discipline_days(session, tournament).items()
-            if day in days
-        }
-        field_of = {f.discipline_id: f"{i}.takes_pools_from" for i, f in enumerate(formats)}
-        errors = _take_over_order_errors(sources, on, field_of)
+    # a target listed before its source is the skeleton's to name incomplete
+    # (spec floor-setup, A discipline may take over, Order in the skeleton)
     if errors:
         raise FieldValidationError(errors)
 
@@ -601,7 +558,7 @@ def read_officials(session: Session, tid: int, persons: Mapping[str, str]) -> li
         )
     ).tuples():
         available.setdefault(official_id, []).append(days[day_id])
-    serves = _serves_of(session, FloorOfficialDiscipline, ids)
+    serves = _serves_of(session, ids)
     out: list[OfficialOut] = []
     for o in officials:
         linked = persons.get(o.person_key) if o.person_key is not None else None
@@ -745,12 +702,11 @@ class Effective:
 
     scope: ScopeIO
     days: tuple[FloorDay, ...]
-    # discipline id → day id
-    day_of: Mapping[int, int]
     formats: Mapping[int, FloorFormat]
-    # piste id → (regular disciplines, reserve disciplines); only pistes that
-    # serve something
-    pistes: tuple[tuple[FloorPiste, frozenset[int], frozenset[int]], ...] = ()
+    # day id → its segments in order
+    segments: Mapping[int, tuple[skeleton.SegmentView, ...]] = field(default_factory=dict)
+    # discipline id → the day ids it is held on
+    held: Mapping[int, frozenset[int]] = field(default_factory=dict)
     # official id → (row, regular disciplines, reserve disciplines, day ids)
     officials: tuple[tuple[FloorOfficial, frozenset[int], frozenset[int], frozenset[int]], ...] = (
         field(default_factory=tuple)
@@ -773,19 +729,8 @@ def effective(session: Session, tournament: Tournament) -> Effective:
         for row in session.scalars(select(FloorFormat).where(FloorFormat.tournament_id == tid))
     }
     if not scope.plan_schedule:
-        return Effective(scope=scope, days=(), day_of={}, formats=formats)
-    day_of = discipline_days(session, tournament)
-    piste_rows = list(
-        session.scalars(
-            select(FloorPiste).where(FloorPiste.tournament_id == tid).order_by(FloorPiste.ordinal)
-        )
-    )
-    piste_serves = _serves_of(session, FloorPisteDiscipline, [p.id for p in piste_rows])
-    pistes = []
-    for piste in piste_rows:
-        regular, reserve = _split(piste_serves.get(piste.id, []))
-        if regular or reserve:
-            pistes.append((piste, regular, reserve))
+        return Effective(scope=scope, days=(), formats=formats)
+    segments = skeleton.read(session, [day.id for day in days])
     officials = []
     if scope.plan_officials:
         rows = list(
@@ -795,7 +740,7 @@ def effective(session: Session, tournament: Tournament) -> Effective:
                 .order_by(FloorOfficial.ordinal)
             )
         )
-        serves = _serves_of(session, FloorOfficialDiscipline, [o.id for o in rows])
+        serves = _serves_of(session, [o.id for o in rows])
         days_of: dict[int, set[int]] = {}
         for official_id, day_id in session.execute(
             select(FloorOfficialDay.official_id, FloorOfficialDay.day_id).where(
@@ -811,9 +756,9 @@ def effective(session: Session, tournament: Tournament) -> Effective:
     return Effective(
         scope=scope,
         days=days,
-        day_of=day_of,
         formats=formats,
-        pistes=tuple(pistes),
+        segments=segments,
+        held=skeleton.held(segments),
         officials=tuple(officials),
     )
 
@@ -825,19 +770,19 @@ def setup_missing(session: Session, tournament: Tournament) -> list[str]:
     """What floor Setup names incomplete (spec floor-console, A badge means
     something here is waiting for you), by what scope shows: each discipline
     without a format or with a broken take-over; with the schedule, no day
-    stated, a dayless discipline and a discipline no piste serves as
-    regular."""
+    stated, and what the skeleton leaves open (spec floor-day-skeleton)."""
     missing: list[str] = []
     seen = effective(session, tournament)
     if seen.scope.plan_schedule:
         if not seen.days:
             missing.append("days")
-        served = {d for _, regular, _ in seen.pistes for d in regular}
-        for discipline in tournament.disciplines:
-            if seen.days and discipline.id not in seen.day_of:
-                missing.append(f"day:{discipline.id}")
-            if discipline.id not in served:
-                missing.append(f"piste:{discipline.id}")
+        else:
+            takes = {d: row.takes_pools_from for d, row in seen.formats.items()}
+            missing += skeleton.missing(
+                [(i, seen.segments.get(day.id, ())) for i, day in enumerate(seen.days)],
+                [d.id for d in tournament.disciplines],
+                takes,
+            )
     for fmt in read_formats(session, tournament):
         missing += [f"{what}:{fmt.discipline_id}" for what in fmt.missing]
     return missing

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { planApi, type Variant, type Variants } from "../floorApi";
 import { InfeasibleText } from "./InfeasibleText";
+import { SegmentLines } from "./SegmentLines";
 
 export interface VariantsState {
   found: Variants | null;
@@ -69,9 +70,10 @@ export function VariantsAsk({ state }: { state: VariantsState }) {
   );
 }
 
-/** The planner's variants side by side in the work: per discipline k, pool
- *  sizes and day; per day the last end; the exclusion load and the
- *  collisions. The first is the default. Each carries its own choice, which
+/** The planner's variants side by side in the work: per discipline k and
+ *  pool sizes; each segment as planned with its slack; per day the last end;
+ *  the slack deviation, the exclusion load and the collisions. The first is
+ *  the default. Each carries its own choice, which
  *  makes it the working version. Nothing is drawn until variants are asked
  *  for. */
 export function VariantsSection({
@@ -129,10 +131,12 @@ export function VariantsSection({
                           count: choice.k,
                           sizes: [...new Set(choice.sizes)].join("/"),
                         })}
-                    {choice.day !== null && `, ${dayLabel(choice.day)}`}
                   </li>
                 ))}
               </ul>
+              {(variant.metrics.segments ?? []).length > 0 && (
+                <SegmentLines segments={variant.metrics.segments ?? []} />
+              )}
               <ul className="muted">
                 {Object.entries(variant.metrics.last_end).map(([day, end]) => (
                   <li key={day}>{t("floor.plan.variants.ends", { day: dayLabel(day), end })}</li>
@@ -140,6 +144,11 @@ export function VariantsSection({
                 {/* a plan without a schedule has no times, waves or collisions */}
                 {variant.activities.length > 0 && (
                   <>
+                    <li>
+                      {t("floor.plan.variants.deviation", {
+                        minutes: variant.metrics.deviation ?? 0,
+                      })}
+                    </li>
                     <li>
                       {t("floor.plan.variants.load", { count: variant.metrics.exclusion_load })}
                     </li>

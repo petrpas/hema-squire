@@ -241,17 +241,29 @@ The publish gate and the Setup markers read the same list.
 
 One Alembic revision, data step in Python, per tournament:
 - **Breaks to segments.** `floor_days.breaks` splits each day into stretches. Each
-  stretch becomes a "Turnaj" segment with one lane. Its window is the stretch, and its
-  pistes are those of `floor_piste_disciplines` for the day's disciplines, as regular
-  or reserve. Each break becomes a fixed "Přestávka" segment.
+  stretch becomes a "Turnaj" segment with the stretch as its window.
+  - A stretch followed by a break is fixed at its length. Its items all have a later
+    deadline, and under 2a optional work gets only the time a segment already has.
+    With no minimum it would get none.
+  - The last stretch has no minimum, so the day's end still varies by variant.
+  - Each break becomes a fixed "Přestávka" segment.
+- **Lanes.** Disciplines are grouped by their set of serving pistes from
+  `floor_piste_disciplines`. If the groups' pistes are pairwise disjoint, each group
+  becomes a lane with its pistes, as regular or reserve. Otherwise the segment gets one
+  lane with the union. That is a stated difference: a discipline may then use a piste
+  it did not serve.
 - **Items.** Each stretch lists every item of the day's disciplines, from
   `floor_discipline_days`.
   - `finals = "day"` moves the finals items into an appended "Finále" segment.
   - `finals = "tournament"` puts that segment on the last day only, with every
     discipline's finals.
-- **Sequence pins.** A sequence pin splits its day's stretches into one segment per
-  pinned discipline, in pin order, followed by the unpinned disciplines' segment if
-  any. Then the pin is deleted.
+- **Sequence pins.** On a day without breaks, a sequence pin splits the day into one
+  segment per pinned discipline, in pin order, followed by the unpinned disciplines'
+  segment if any. On a day with breaks the pin is dropped: per-discipline segments
+  would stop work from carrying over a break. Either way the pin is deleted.
+- **Stretches of no length.** A break that runs to the day's end leaves no stretch
+  after it, so it makes no segment. The last stretch that does have length is the
+  one without a minimum.
 - **Clean-up.** The revision drops `floor_days.breaks`, `floor_piste_disciplines` and
   `floor_discipline_days`, and removes `finals` from `floor_settings.params`.
 
@@ -326,13 +338,13 @@ either, so the expected difference is none.
    days come back without breaks or discipline days. That is acceptable before the
    floor goes live.
 
-## Open Questions
+## Owner Decisions (2026-11-21)
 
-- **Idle time between segments.** It is not counted in the slack deviation (D5). If
-  the owner wants windows that leave gaps to count against a variant, it can be added
-  as surplus of the preceding segment.
-- **Public Program.** It lists ceremony segments. This was offered in the explore
-  session without objection, not explicitly decided.
-- **Default segment name.** The default is "Turnaj", and migrated breaks are named
-  "Přestávka".
-- **`floor-checkin`'s "its day's last end time"** for a discipline held on two days.
+The questions this design left open were put to the owner, who confirmed each default:
+- **Idle time between segments** is not counted in the slack deviation (D5).
+- **The public Program** lists every segment, ceremonies included, with its planned
+  start.
+- **Default names** are "Turnaj" for the default segment and "Přestávka" for a
+  migrated break.
+- **`floor-checkin`'s "its day's last end time"**, for a discipline held on two days,
+  is the day of its pools.

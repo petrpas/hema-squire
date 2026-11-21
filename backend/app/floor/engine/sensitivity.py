@@ -4,7 +4,7 @@ reported with the chosen variant)."""
 from dataclasses import dataclass, replace
 from typing import Literal
 
-from app.floor.engine.model import Plan, Problem
+from app.floor.engine.model import Plan, Problem, SegmentPlan
 from app.floor.engine.schedule import schedule
 from app.floor.engine.structure import pool_counts
 
@@ -36,16 +36,23 @@ class DayEffect:
 class Sensitivity:
     thresholds: tuple[Threshold, ...]
     days: tuple[DayEffect, ...]
+    # segments whose planned slack falls short of the target, with what
+    # bounds them (spec floor-planner, Critical lanes)
+    critical: tuple[SegmentPlan, ...] = ()
 
 
 def _last_ends(
     problem: Problem, plan: Plan, *, extra: int = 0, fewer: int = 0
 ) -> dict[int, int] | None:
     outcome = schedule(problem, plan.choices, extra_pistes=extra, fewer_pistes=fewer)
-    if outcome.broken_pin is not None or outcome.understaffed is not None:
+    if (
+        outcome.broken_pin is not None
+        or outcome.understaffed is not None
+        or outcome.overrun is not None
+    ):
         return None
     return {
-        day.index: max((a.end for a in outcome.activities if a.day == day.index), default=day.start)
+        day.index: max((s.end for s in outcome.segments if s.day == day.index), default=day.start)
         for day in problem.days
     }
 
@@ -108,4 +115,5 @@ def sensitivity(problem: Problem, plan: Plan) -> Sensitivity:
                 limit=limit,
             )
         )
-    return Sensitivity(thresholds=tuple(thresholds), days=tuple(effects))
+    critical = tuple(s for s in plan.metrics.segments if s.has_items and s.shortfall > 0)
+    return Sensitivity(thresholds=tuple(thresholds), days=tuple(effects), critical=critical)

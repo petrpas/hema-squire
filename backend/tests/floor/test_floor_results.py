@@ -83,8 +83,19 @@ def test_the_working_plan_stays_private(client, auth_headers):
     again = client.get(f"{PUBLIC}/program").json()
 
     assert published == again
-    assert published and published[0]["slug"] == "LS"
+    assert published["disciplines"] and published["disciplines"][0]["slug"] == "LS"
     assert client.get(PUBLIC).json()["program"] is True
+
+
+def test_segments_are_on_the_program(client, auth_headers):
+    organizer, _ = drawn(client, auth_headers)
+
+    program = client.get(f"{PUBLIC}/program").json()
+
+    # the default skeleton: one segment over the day, with its planned start
+    assert [(s["day"], s["name"]) for s in program["segments"]] == [("2099-12-05", "Turnaj")]
+    assert program["segments"][0]["start"] == "09:00"
+    assert set(program["segments"][0]) == {"day", "start", "name"}
 
 
 def test_a_fencer_sees_their_own_itinerary_only(client, auth_headers):

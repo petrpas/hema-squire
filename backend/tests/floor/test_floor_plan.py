@@ -8,7 +8,19 @@ from sqlalchemy import select
 from app.floor import progress
 from app.floor.models import FloorPin, FloorPlan
 from tests.floor.test_floor_roster import db_session, tournament
-from tests.floor.test_floor_setup import BASE, discipline_ids, fmt, ok, put, scope, serving
+from tests.floor.test_floor_setup import (
+    BASE,
+    discipline_ids,
+    every,
+    fmt,
+    lane,
+    ok,
+    piste_ids,
+    pistes_and_default_day,
+    put,
+    scope,
+    segment,
+)
 from tests.test_entrants import register, setup_tournament
 
 
@@ -21,15 +33,7 @@ def ready(client, auth_headers, *, fencers: int = 10, both: bool = False) -> tup
         disciplines = ("LS", "SB") if both else ("LS",)
         register(client, auth_headers(email=f"f{n}@example.com", name=f"Fencer {n}"), disciplines)
     ids = discipline_ids(client, organizer)
-    ok(put(client, organizer, "days", [{"date": "2099-12-05", "start": "09:00", "end": "19:00"}]))
-    ok(
-        put(
-            client,
-            organizer,
-            "pistes",
-            [{"name": str(n), "serves": serving(ids["LS"], ids["SB"])} for n in range(1, 5)],
-        )
-    )
+    pistes_and_default_day(client, organizer)
     ok(
         put(
             client,
@@ -93,9 +97,10 @@ def test_publishing_replaces_the_published_version(client, auth_headers):
     assert summary["plan_published"] is True
 
 
-def test_the_day_set_in_setup_holds(client, auth_headers):
+def test_the_skeleton_set_in_setup_holds(client, auth_headers):
     organizer, ids = ready(client, auth_headers)
     scope(client, organizer, multi_day=True)
+    pistes = piste_ids(client, organizer)
     ok(
         put(
             client,
@@ -106,30 +111,33 @@ def test_the_day_set_in_setup_holds(client, auth_headers):
                     "date": "2099-12-05",
                     "start": "09:00",
                     "end": "19:00",
-                    "discipline_ids": [ids["SB"]],
+                    "segments": [segment("Šavle", lane(pistes, every(ids["SB"])))],
                 },
                 {
                     "date": "2099-12-06",
                     "start": "09:00",
                     "end": "19:00",
-                    "discipline_ids": [ids["LS"]],
+                    "segments": [segment("Dlouhý meč", lane(pistes, every(ids["LS"])))],
                 },
             ],
         )
     )
-    refused = client.post(
-        f"{BASE}/plan/pins",
-        json={"kind": "day", "target": str(ids["LS"]), "value": {"day": "2099-12-06"}},
-        headers=organizer,
-    )
-    assert refused.status_code == 422
+    for kind in ("day", "sequence"):
+        refused = client.post(
+            f"{BASE}/plan/pins",
+            json={"kind": kind, "target": str(ids["LS"]), "value": {"day": "2099-12-06"}},
+            headers=organizer,
+        )
+        assert refused.status_code == 422
 
     found = variants(client, organizer)["variants"]
 
     assert found
     for variant in found:
-        (choice,) = [c for c in variant["choices"] if c["discipline_id"] == ids["LS"]]
-        assert choice["day"] == "2099-12-06"
+        days = {a["day"] for a in variant["activities"] if a["discipline_id"] == ids["LS"]}
+        assert days == {"2099-12-06"}
+        names = [s["name"] for s in variant["metrics"]["segments"]]
+        assert names == ["Šavle", "Dlouhý meč"]
 
 
 def test_a_plan_without_a_schedule_has_pool_counts_only(client, auth_headers):
@@ -140,7 +148,7 @@ def test_a_plan_without_a_schedule_has_pool_counts_only(client, auth_headers):
 
     assert found
     (choice,) = [c for c in found[0]["choices"] if c["discipline_id"] == ids["LS"]]
-    assert (choice["k"], choice["sizes"], choice["day"]) == (2, [5, 5], None)
+    assert (choice["k"], choice["sizes"]) == (2, [5, 5])
     assert found[0]["activities"] == []
     choose(client, organizer, found[0]["key"])
     working = state(client, organizer)["working"]
@@ -253,3 +261,44 @@ def test_the_planner_refuses_an_incomplete_setup(client, auth_headers):
 
     assert response.status_code == 409
     assert response.json()["detail"]["reason"] == "setup_incomplete"
+
+
+def test_an_unlisted_item_blocks_publication(client, auth_headers):
+    organizer, ids = ready(client, auth_headers)
+    choose(client, organizer, variants(client, organizer)["variants"][0]["key"])
+    (stored,) = client.get(f"{BASE}/setup", headers=organizer).json()["days"]["days"]
+    (only,) = stored["segments"]
+    (whole,) = only["lanes"]
+    whole["items"] = [
+        i for i in whole["items"] if (i["discipline_id"], i["item"]) != (ids["SB"], "finals")
+    ]
+    ok(put(client, organizer, "days", [stored]))
+
+    refused = publish(client, organizer)
+
+    assert refused.status_code == 409
+    assert f"item:{ids['SB']}:finals" in refused.json()["detail"]["obstacles"]
+
+
+def test_replanning_freezes_a_started_segment(client, auth_headers):
+    organizer, _ = ready(client, auth_headers)
+    choose(client, organizer, variants(client, organizer)["variants"][0]["key"])
+    ok(publish(client, organizer))
+    (published,) = state(client, organizer)["published"]["metrics"]["segments"]
+    # the segment would now start at ten, had it not started
+    (stored,) = client.get(f"{BASE}/setup", headers=organizer).json()["days"]["days"]
+    stored["segments"][0] |= {"window_start": "10:00", "window_end": "19:00"}
+    ok(put(client, organizer, "days", [stored]))
+
+    def source(session, tid, now):
+        return {"LS:pool:1"}
+
+    progress.register(source)
+    try:
+        response = client.post(f"{BASE}/plan/replan", headers=organizer)
+    finally:
+        progress._sources.remove(source)  # pyright: ignore[reportPrivateUsage]  # the test's own registration, taken back
+
+    assert response.status_code == 200, response.text
+    (working,) = state(client, organizer)["working"]["metrics"]["segments"]
+    assert working["start"] == published["start"] == "09:00"

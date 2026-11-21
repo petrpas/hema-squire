@@ -191,10 +191,10 @@ def impact(
         return out
     current = planning.published(session, tid)
     chosen = {
-        int(str(c["discipline_id"])): (int(str(c["k"])), str(c["day"]))
+        int(str(c["discipline_id"])): int(str(c["k"]))
         for c in (current.variant if current is not None else [])
     }
-    published_k = chosen.get(discipline.id, (None, None))[0]
+    published_k = chosen.get(discipline.id)
     k = (
         published_k
         if published_k in ks
@@ -218,24 +218,26 @@ def impact(
         ),
     )
     choices: list[Choice] = []
-    for discipline_id, (published, day) in chosen.items():
-        index = context.index_of(datetime.fromisoformat(day).date())
-        if index is None or not any(d.id == discipline_id for d in changed.disciplines):
+    for discipline_id, published in chosen.items():
+        if not any(d.id == discipline_id for d in changed.disciplines):
             return out
         choices.append(
-            Choice(
-                discipline=discipline_id,
-                k=k if discipline_id == discipline.id else published,
-                day=index,
-            )
+            Choice(discipline=discipline_id, k=k if discipline_id == discipline.id else published)
         )
     after = evaluate(changed, choices)
-    day = chosen[discipline.id][1] if discipline.id in chosen else None
-    if after is None or day is None:
-        out.update({"day": day, "end_change": None})
+    if after is None:
+        out.update({"day": None, "end_change": None})
         return out
-    index = context.index_of(datetime.fromisoformat(day).date())
-    new_end = dict(after.metrics.last_end).get(index if index is not None else -1)
+    # a discipline held on two days is read on the day of its pools, or of
+    # its first bout where it takes its pools over (owner decision 2026-11-21)
+    mine = [a for a in after.activities if a.discipline == discipline.id]
+    pools = [a for a in mine if a.kind == "pool"] or mine
+    if not pools:
+        out.update({"day": None, "end_change": None})
+        return out
+    index = min(a.day for a in pools)
+    day = context.dates[index].isoformat()
+    new_end = dict(after.metrics.last_end).get(index)
     stored = current.metrics.get("last_end")
     old = stored.get(day) if isinstance(stored, dict) else None
     if new_end is None or not isinstance(old, str):

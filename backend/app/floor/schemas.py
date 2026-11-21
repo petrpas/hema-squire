@@ -86,11 +86,52 @@ class ScopeIO(BaseModel):
     plan_officials: bool = False
 
 
-class BreakIO(BaseModel):
+SkeletonItem = Literal["pools", "elim", "finals"]
+# a segment's length in minutes: a day at most
+SegmentMinutes = Annotated[int, Field(ge=1, le=1440)]
+SegmentName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
+class LanePisteIO(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    start: Clock
-    end: Clock
+    piste_id: int
+    reserve: bool = False
+
+
+class LaneItemIO(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    discipline_id: int
+    item: SkeletonItem
+
+
+class LaneIO(BaseModel):
+    """A lane of a segment; an undivided segment has one, unnamed (spec
+    floor-day-skeleton, A segment may split into parallel lanes)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = None
+    pistes: list[LanePisteIO] = []
+    items: list[LaneItemIO] = []
+
+
+class SegmentIO(BaseModel):
+    """One segment of a day's skeleton (spec floor-day-skeleton). A length is
+    either fixed or a range; a window is both ends or neither."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # absent for a segment added in this save
+    id: int | None = None
+    name: SegmentName
+    fixed: SegmentMinutes | None = None
+    min: SegmentMinutes | None = None
+    max: SegmentMinutes | None = None
+    window_start: Clock | None = None
+    window_end: Clock | None = None
+    lanes: list[LaneIO] = []
 
 
 class DayIO(BaseModel):
@@ -98,10 +139,9 @@ class DayIO(BaseModel):
 
     date: date
     start: Clock
+    # the day's hard ceiling
     end: Clock
-    breaks: list[BreakIO] = []
-    # the disciplines held that day; each belongs to exactly one day
-    discipline_ids: list[int] = []
+    segments: list[SegmentIO] = []
 
 
 class DaysOut(BaseModel):
@@ -125,11 +165,19 @@ class PisteIn(BaseModel):
     # absent for a piste added in this save
     id: int | None = None
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-    serves: list[ServesIO] = []
+
+
+class PisteUseOut(BaseModel):
+    """Where a piste is used: a segment of a day, a lane of it if split."""
+
+    date: date
+    segment: str
+    lane: str | None
+    reserve: bool
 
 
 class PisteOut(PisteIn):
-    pass
+    uses: list[PisteUseOut] = []
 
 
 class FormatIn(BaseModel):
@@ -179,16 +227,14 @@ class OfficialOut(OfficialIn):
     link_lost: bool
 
 
-Finals = Literal["elimination", "day", "tournament"]
-
-
 class ParamsIO(BaseModel):
     """Setup's parameters (spec floor-setup, Parameters have a default and one
     editor). Unknown keys are refused; an absent key reads as its default."""
 
     model_config = ConfigDict(extra="forbid")
 
-    finals: Finals = "elimination"
+    # "Rezerva úseku": the slack planned into each segment with items, percent
+    slack_percent: Annotated[int, Field(ge=0, le=100)] = 10
     min_rest_minutes: Annotated[int, Field(ge=0, le=240)] = 10
 
 
@@ -237,8 +283,9 @@ class FloorSummaryOut(BaseModel):
 
     plan_published: bool
     badges: dict[str, bool]
-    # Setup's waiting conditions, named: "days", "day:<discipline id>",
-    # "piste:<discipline id>", "format:<discipline id>", "take_over:<discipline id>"
+    # Setup's waiting conditions, named: "days", "item:<discipline id>:<item>",
+    # "order:<discipline id>:<item>", "pistes:<segment id>", "format:<discipline id>",
+    # "take_over:<discipline id>"
     setup_missing: list[str]
     plan_schedule: bool = True
 
@@ -251,8 +298,6 @@ class PlanChoiceOut(BaseModel):
     discipline_id: int
     # 0 for a discipline that takes over: it has no pools
     k: int
-    # None in a plan made without a schedule
-    day: date | None
     sizes: list[int]
 
 
@@ -277,6 +322,30 @@ class MainWarningOut(BaseModel):
     short: int
 
 
+class SegmentPlanOut(BaseModel):
+    """A segment as a variant plans it (spec floor-plan, The organizer chooses
+    a variant on the Plan tab)."""
+
+    segment_id: int | None
+    name: str
+    lanes: list[str]
+    has_items: bool
+    day: date
+    start: str
+    end: str
+    content_end: str
+    shortfall: int
+    surplus: int
+    idle_before: int
+    # what bounds its end: max | window | day_end | min
+    bound: str | None
+
+
+class ReserveUseOut(BaseModel):
+    piste_id: int
+    segment_id: int
+
+
 class PlanMetricsOut(BaseModel):
     last_end: dict[str, str]
     exclusion_load: int
@@ -285,6 +354,10 @@ class PlanMetricsOut(BaseModel):
     average_pool: float
     reserve_used: list[int] = []
     main_warnings: list[MainWarningOut] = []
+    segments: list[SegmentPlanOut] = []
+    # twice the shortfalls plus the surpluses, minutes
+    deviation: int = 0
+    reserve_segments: list[ReserveUseOut] = []
 
 
 class ExclusionOut(BaseModel):
@@ -313,7 +386,8 @@ class VariantOut(BaseModel):
 
 class InfeasibleOut(BaseModel):
     reason: Literal["structure", "pin", "rule", "overrun"]
-    # a discipline id, a rule's name, a day; a pin is stated by what it fixes
+    # a discipline id, a rule's name; a pin is stated by what it fixes, an
+    # overrun by its segment ({"date", "segment"})
     subject: str | dict[str, object]
     minutes: int
     detail: str
@@ -347,12 +421,12 @@ class StoredPlanOut(BaseModel):
 
 class PinIn(BaseModel):
     """A decision to fix. `value` by kind: k {"k"}, place {"piste", "day",
-    "start"}, sequence {"day", "disciplines"}. A discipline's day is Setup's,
-    not a pin (spec floor-plan, Decisions are pinned and unpinned)."""
+    "start"}. The order of a day's work is the skeleton's, not a pin (spec
+    floor-plan, Decisions are pinned and unpinned)."""
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["k", "place", "sequence"]
+    kind: Literal["k", "place"]
     target: Annotated[str, StringConstraints(min_length=1, max_length=80)]
     value: dict[str, object]
 
@@ -360,7 +434,7 @@ class PinIn(BaseModel):
 class PinOut(BaseModel):
     id: int
     # "n" is check-in's own pin: a closed discipline's N, added by its gate
-    kind: Literal["day", "k", "place", "sequence", "n"]
+    kind: Literal["day", "k", "place", "n"]
     target: str
     value: dict[str, object]
     # the gate that added it; removed only by reopening that gate
@@ -392,6 +466,8 @@ class DayEffectOut(BaseModel):
 class SensitivityOut(BaseModel):
     thresholds: list[ThresholdOut]
     days: list[DayEffectOut]
+    # segments whose slack falls short of "Rezerva úseku"
+    critical: list[SegmentPlanOut] = []
 
 
 class FloorPlanStateOut(BaseModel):

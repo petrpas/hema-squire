@@ -1,11 +1,9 @@
 """Variants: enumerate the free decisions, schedule each, keep the
-non-dominated, order them by preference, and say why when none is left (spec
-floor-planner; design add-floor-planner D4, D5, design rework-floor-setup
-D8).
+non-dominated, order them, and say why when none is left (spec floor-planner;
+design add-floor-planner D4, D5, design add-day-skeleton D5).
 
-A discipline's day is a fact of Setup; the free decisions are the k's. Each
-combination is scheduled on the regular pistes and referees first, and again
-with the reserve of the days that overrun.
+The skeleton is a fact of Setup; the free decisions are the k's. Reserve
+pistes open per segment inside the scheduler.
 """
 
 import itertools
@@ -24,7 +22,14 @@ from app.floor.engine.model import (
     Problem,
     Result,
 )
-from app.floor.engine.schedule import RULES, Outcome, main_warnings, schedule
+from app.floor.engine.schedule import (
+    RULES,
+    Outcome,
+    Overrun,
+    main_warnings,
+    schedule,
+    skeleton_overrun,
+)
 from app.floor.engine.structure import pool_counts, pool_sizes
 
 CAP = 2000
@@ -67,9 +72,7 @@ def _space(problem: Problem, ignored_pin: int | None) -> tuple[list[list[Choice]
         if len(ks[discipline.id]) > 1:
             ks[discipline.id] = (_preferred(ks[discipline.id], problem.params.prefer_larger_pools),)
             capped.append(discipline.id)
-    options = [
-        [Choice(discipline=d.id, k=k, day=d.day) for k in ks[d.id]] for d in problem.disciplines
-    ]
+    options = [[Choice(discipline=d.id, k=k) for k in ks[d.id]] for d in problem.disciplines]
     return options, tuple(capped)
 
 
@@ -157,8 +160,12 @@ def _plan(problem: Problem, choices: Sequence[Choice], outcome: Outcome) -> Plan
         return _structure_plan(problem, choices)
     found = exclusions(problem, activities)
     clash = collisions(problem, activities)
+    # a day ends when its last segment does, slack included
     last_end = tuple(
-        (day.index, max((a.end for a in activities if a.day == day.index), default=day.start))
+        (
+            day.index,
+            max((s.end for s in outcome.segments if s.day == day.index), default=day.start),
+        )
         for day in problem.days
     )
     load_pairs = {(min(e.a, e.b), max(e.a, e.b)): e.shared for e in found}
@@ -169,8 +176,11 @@ def _plan(problem: Problem, choices: Sequence[Choice], outcome: Outcome) -> Plan
         collisions=len(clash),
         shortage=_shortage(found),
         average_pool=round(sum(pools) / len(pools), 3) if pools else 0.0,
-        reserve_used=outcome.reserve_used,
+        reserve_used=tuple(sorted({piste for piste, _ in outcome.reserve_used})),
         main_warnings=main_warnings(problem, activities),
+        segments=outcome.segments,
+        deviation=sum(2 * s.shortfall + s.surplus for s in outcome.segments),
+        reserve_segments=outcome.reserve_used,
     )
     return Plan(
         choices=tuple(choices),
@@ -184,6 +194,7 @@ def _plan(problem: Problem, choices: Sequence[Choice], outcome: Outcome) -> Plan
 def _criteria(plan: Plan) -> tuple[int, ...]:
     return (
         *(end for _, end in plan.metrics.last_end),
+        plan.metrics.deviation,
         plan.metrics.exclusion_load,
         plan.metrics.collisions,
         len(plan.metrics.reserve_used),
@@ -200,10 +211,17 @@ def pareto(plans: Sequence[Plan]) -> list[Plan]:
 
 
 def _order(plan: Plan, prefer_larger: bool) -> tuple[float, ...]:
+    """Each day's end first, then the slack deviation, then the pool-size
+    preference (spec floor-planner, Variants are the non-dominated plans)."""
     m = plan.metrics
-    total_end = float(sum(end for _, end in m.last_end))
     size = -m.average_pool if prefer_larger else m.average_pool
-    return (size, total_end, float(m.exclusion_load), float(m.collisions))
+    return (
+        *(float(end) for _, end in m.last_end),
+        float(m.deviation),
+        size,
+        float(m.exclusion_load),
+        float(m.collisions),
+    )
 
 
 # ------------------------------------------------------------ the entry point
@@ -215,25 +233,25 @@ def _feasible(
     lifted: frozenset[str] = frozenset(),
     ignored_pin: int | None = None,
     stop_at_first: bool = False,
-) -> tuple[list[Plan], tuple[int, ...], int]:
+) -> tuple[list[Plan], tuple[int, ...], Overrun | None]:
     """The feasible plans, the capped disciplines, and the least overrun met."""
     options, capped = _space(problem, ignored_pin)
     plans: list[Plan] = []
-    least_overrun = 0
+    least: Overrun | None = None
     if any(not choices for choices in options):
-        return [], capped, least_overrun
+        return [], capped, least
     for combination in itertools.product(*options):
         outcome = scheduled(problem, combination, lifted=lifted, ignored_pin=ignored_pin)
         if outcome.broken_pin is not None or outcome.understaffed is not None:
             continue
-        if outcome.overrun:
-            worst = max(minutes for _, minutes in outcome.overrun)
-            least_overrun = worst if least_overrun == 0 else min(least_overrun, worst)
+        if outcome.overrun is not None:
+            if least is None or outcome.overrun.minutes < least.minutes:
+                least = outcome.overrun
             continue
         plans.append(_plan(problem, combination, outcome))
         if stop_at_first:
             break
-    return plans, capped, least_overrun
+    return plans, capped, least
 
 
 def scheduled(
@@ -243,31 +261,31 @@ def scheduled(
     lifted: frozenset[str] = frozenset(),
     ignored_pin: int | None = None,
 ) -> Outcome:
-    """The variant on regular pistes and referees; where a day overruns, again
-    with that day's reserve open (spec floor-planner, reserve only where the
-    day cannot be planned without it)."""
+    """The variant placed into the skeleton; the scheduler opens a segment's
+    reserve where the segment cannot be planned without it."""
     if not problem.schedule:
-        return Outcome((), ())
-    first = schedule(problem, choices, lifted=lifted, ignored_pin=ignored_pin)
-    if first.broken_pin is not None or not (first.overrun or first.understaffed is not None):
-        return first
-    days = frozenset(day for day, _ in first.overrun) or frozenset(
-        c.day for c in choices if c.discipline == first.understaffed
-    )
-    second = schedule(problem, choices, lifted=lifted, ignored_pin=ignored_pin, reserve_days=days)
-    return second
+        return Outcome(())
+    return schedule(problem, choices, lifted=lifted, ignored_pin=ignored_pin)
 
 
 def evaluate(problem: Problem, choices: Sequence[Choice]) -> Plan | None:
     """One stated variant, scheduled; None where it cannot be held."""
     outcome = scheduled(problem, choices)
-    if outcome.broken_pin is not None or outcome.understaffed is not None or outcome.overrun:
+    if (
+        outcome.broken_pin is not None
+        or outcome.understaffed is not None
+        or outcome.overrun is not None
+    ):
         return None
     return _plan(problem, choices, outcome)
 
 
 def plan(problem: Problem) -> Result:
     """Every non-dominated variant, ordered by preference; or why there is none."""
+    if problem.schedule:
+        tight = skeleton_overrun(problem)
+        if tight is not None:
+            return Result(variants=(), infeasible=_overrun(tight))
     plans, capped, least_overrun = _feasible(problem)
     if plans:
         kept = sorted(
@@ -293,7 +311,16 @@ def _structure_plan(problem: Problem, choices: Sequence[Choice]) -> Plan:
     )
 
 
-def _explain(problem: Problem, least_overrun: int) -> Infeasible:
+def _overrun(found: Overrun) -> Infeasible:
+    return Infeasible(
+        reason="overrun",
+        subject=f"{found.day}:{found.segment}",
+        minutes=found.minutes,
+        detail=found.bound,
+    )
+
+
+def _explain(problem: Problem, least_overrun: Overrun | None) -> Infeasible:
     # a discipline whose structure alone cannot fit is named before any pin
     for discipline in problem.disciplines:
         if discipline.takes_from is not None:
@@ -315,4 +342,6 @@ def _explain(problem: Problem, least_overrun: int) -> Infeasible:
         found, _, _ = _feasible(problem, lifted=frozenset({rule}), stop_at_first=True)
         if found:
             return Infeasible(reason="rule", subject=rule)
-    return Infeasible(reason="overrun", subject="", minutes=least_overrun)
+    if least_overrun is None:
+        return Infeasible(reason="overrun", subject="", minutes=0)
+    return _overrun(least_overrun)
