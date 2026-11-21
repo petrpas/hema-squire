@@ -1,0 +1,149 @@
+## ADDED Requirements
+
+### Requirement: A day is an ordered sequence of segments
+With "Plánovat rozvrh" on, each day SHALL hold its skeleton: an ordered sequence of
+segments (úseky).
+
+**What a segment carries:**
+- **A name,** typed by the organizer, such as "Zahájení", "Skupiny", "Oběd" or
+  "Vyhlášení šavle".
+- **A duration,** either:
+  - fixed ("pevně 1 h"); or
+  - a range with a minimum, a maximum, or both. A missing minimum is zero. A missing
+    maximum is bounded only by the day's end.
+- **A window, optional:** an earliest start and a latest end. The whole segment SHALL
+  lie inside it. "Oběd 1 h kdekoli mezi 11:00 a 16:00" is a fixed hour with the window
+  11:00–16:00.
+- **Pistes,** regular and reserve, unless the segment is split into lanes (A segment
+  may split into parallel lanes).
+- **Items,** zero or more (Items are listed in segments, and the last listing is the
+  deadline).
+
+**Segments without items.** A segment without items is a ceremony or a break. No
+fencing runs in it. It takes no pistes.
+
+**Order.** The segments of a day SHALL run one after another, in the order the
+organizer gives. The planner SHALL NOT reorder them. A window constrains a segment
+within the order. It never moves the segment.
+
+**Time between segments.** A segment starts when the one before it ends, or at its
+window's earliest start if that is later. The time between is idle, and the plan
+states it as such.
+
+**The day's frame.** The first segment starts no earlier than the day's start. The last
+segment SHALL end no later than the day's end, which is a hard ceiling (owner decision
+2026-11-21: venue rental).
+
+#### Scenario: A window holds lunch
+- **WHEN** Oběd is fixed at 1 h with the window 11:00–16:00, and the segment before it ends at 12:40
+- **THEN** Oběd runs 12:40–13:40
+
+#### Scenario: A window leaves idle time
+- **WHEN** Oběd has the window 11:00–16:00, and the segment before it ends at 10:30
+- **THEN** Oběd starts at 11:00, and the plan states 30 minutes idle before it
+
+#### Scenario: Order is not changed
+- **WHEN** Vyhlášení šavle is listed after Eliminace LS
+- **THEN** every variant places Vyhlášení šavle after Eliminace LS, even where the other order would end the day sooner
+
+### Requirement: A segment may split into parallel lanes
+A segment SHALL be either undivided or split into two or more lanes (dráhy). Lanes run
+side by side and start together.
+
+**What a lane carries:**
+- a name;
+- its pistes, regular and reserve;
+- its items.
+
+The segment keeps its duration and its window. A lane has neither.
+
+**One level.** A lane SHALL NOT split further, and SHALL NOT hold a sequence of its own.
+
+**Disjoint pistes.** No piste SHALL belong to two lanes of one segment, as regular or
+as reserve.
+
+**Ending.** A split segment's content ends when its longest lane's content ends. A
+shorter lane's pistes stand idle until the segment ends.
+
+#### Scenario: A lane per weapon
+- **WHEN** Eliminace is split into "Šavle" on pistes A–D with Sabre elimination and finals, and "Dlouhý meč" on E–F with Longsword pools
+- **THEN** Sabre's bouts are placed only on A–D, Longsword's pools only on E–F, and the segment ends when the later of the two ends plus its slack
+
+#### Scenario: Overlapping lanes are refused
+- **WHEN** the organizer saves a segment whose two lanes both list piste E
+- **THEN** the save is refused, naming piste E and both lanes
+
+### Requirement: Items are listed in segments, and the last listing is the deadline
+Each discipline with a format SHALL have these items:
+- **Skupiny:** its pools. A discipline that takes over another's pools has none.
+- **Eliminace:** every elimination round before the final.
+- **Finále:** the final, and the third-place bout where the format has one.
+
+**Listing.** An item MAY be listed in any number of segments or lanes, on any day.
+
+**The deadline rule.** An item MAY run in every segment or lane that lists it. It
+SHALL end within the last segment, in day and skeleton order, that lists it. No
+marker states this. The position of the last listing is the deadline.
+
+**Optional placement.** Before its last listing, an item takes only time the segment
+already has: its minimum, or the end of what must finish there. It never lengthens the
+segment. What does not fit carries over to the next segment that lists the item.
+
+**No straddling.** Every activity SHALL start and end within one segment.
+
+**Days.** A discipline is held on every day whose skeleton lists one of its items.
+
+#### Scenario: Pools spread over two segments
+- **WHEN** Longsword pools are listed in Skupiny and in Eliminace SA, and Skupiny has room for three of its five pools
+- **THEN** three pools run in Skupiny, the other two in Eliminace SA, and none crosses into Oběd
+
+#### Scenario: Optional pools do not lengthen a segment
+- **WHEN** Skupiny is 2–3 h, Sabre's pools end after 1 h 40, and Longsword pools are also listed in a later segment
+- **THEN** Skupiny ends at its 2 h minimum plus its slack, with as many Longsword pools as fit in that time
+
+#### Scenario: Finals on another day
+- **WHEN** Sabre's pools and elimination are listed on Saturday and its finals in Sunday's last segment
+- **THEN** Sabre's final and third-place bout are placed on Sunday, and Sabre is held on both days
+
+### Requirement: The skeleton is validated in floor Setup
+Saving a day's skeleton SHALL be refused, with the reason stated at the field, for:
+- a segment whose fixed duration or minimum is not a positive whole number of minutes,
+  or whose minimum exceeds its maximum;
+- a window whose earliest start is not before its latest end, or that lies outside
+  the day;
+- a window shorter than the segment's fixed duration or minimum;
+- a segment without items whose duration has neither a fixed value nor a minimum;
+- a segment with items but without a regular piste in it or in each of its lanes;
+- lanes that share a piste;
+- a lane in a segment with a single lane.
+
+**What is incomplete.** Each of the following SHALL be incomplete. It counts for the
+`setup` badge, and the plan refuses publication over it:
+- a discipline item listed in no segment;
+- an item whose last listing comes before the first listing of the item it follows.
+  Eliminace follows Skupiny, or the source's Skupiny for a discipline that takes over,
+  and Finále follows Eliminace.
+
+#### Scenario: An item never listed
+- **WHEN** Rapier's finals are listed in no segment
+- **THEN** floor Setup's Rozvrh tab carries the incomplete marker and names "Rapier — finále"
+
+#### Scenario: An elimination before its pools
+- **WHEN** Sabre's elimination is listed only in a segment that precedes every segment listing Sabre's pools
+- **THEN** Rozvrh is incomplete and names Sabre's elimination as unable to follow its pools
+
+### Requirement: A day's default skeleton follows its frame
+A day that has no stored skeleton SHALL be offered a default:
+- one segment named "Turnaj", spanning the day's start to its end with no minimum;
+- every item of every discipline;
+- every piste, regular.
+
+The offer is a default to save, not a stored skeleton.
+
+**Existing days.** A day stored before this change SHALL receive, once, a skeleton that
+plans as the day did. It is described in `floor-setup`, Days are the tournament's
+working windows.
+
+#### Scenario: The default skeleton
+- **WHEN** a one-day tournament with pistes A–D opens floor Setup's Rozvrh for the first time
+- **THEN** one segment is offered, "Turnaj", holding every discipline's pools, elimination and finals on A–D
