@@ -247,4 +247,31 @@ describe("the schedule grid", () => {
       ].sort(),
     );
   });
+
+  it("places an activity off the five-minute columns on whole grid lines", () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() =>
+      root?.render(
+        <ScheduleGrid
+          day="2099-12-05"
+          activities={[
+            activity("LS:pool:1", 11, "09:00", "10:29"),
+            activity("LS:pool:2", 11, "10:29", "11:58"),
+          ]}
+          removed={[]}
+          changes={[]}
+          setup={setup}
+        />,
+      ),
+    );
+
+    // a fractional line is invalid CSS: the browser drops the placement and
+    // auto-flows every activity into the first columns
+    const placed = [...(host?.querySelectorAll<HTMLElement>(".floor-grid-activity") ?? [])].map(
+      (cell) => cell.style.gridColumn,
+    );
+    expect(placed).toEqual(["2 / span 18", "19 / span 19"]);
+  });
 });
