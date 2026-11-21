@@ -2111,14 +2111,14 @@
         "moved": "posunuto",
         "added": "nové",
         "removed": "zrušeno"
-      }
+      },
+      "slack": "rezerva",
+      "idle": "volno"
     },
     "errors": {
       "invalid": "Tato hodnota neprošla.",
       "duplicate": "Už je uvedeno výše.",
       "end_not_after_start": "Konec musí být po začátku.",
-      "break_outside_day": "Přestávka musí ležet uvnitř dne.",
-      "breaks_overlap": "Přestávky se překrývají.",
       "unknown_day": "Tento den není uložen mezi dny turnaje.",
       "not_found": "Tento řádek už neexistuje; načti stránku znovu.",
       "unknown_discipline": "Tato disciplína v turnaji není.",
@@ -2130,15 +2130,25 @@
       "needs_schedule": "Bez plánování rozvrhu to nejde.",
       "several_days": "Nejdřív odeber ostatní dny; jeden den zůstane.",
       "single_day": "Turnaj je jednodenní; další den přidá až zatržítko vícedenní turnaj.",
-      "two_days": "Disciplína už patří k jinému dni.",
-      "before_source": "Disciplína by byla dřív než ta, ze které přebírá skupiny.",
       "other_weapon": "Převzít jde jen ze stejné zbraně.",
       "source_takes_over": "Z disciplíny, která sama přebírá, převzít nejde.",
       "self": "Disciplína nemůže převzít sama sebe.",
       "team_discipline": "Týmová disciplína zadává body na střet.",
       "individual_discipline": "Body na střet jsou jen pro tým.",
       "taken_over": "Disciplína přebírá skupiny a vlastní los nemá.",
-      "source_pools_open": "Skupiny zdroje ještě nejsou uzavřené."
+      "source_pools_open": "Skupiny zdroje ještě nejsou uzavřené.",
+      "fixed_and_range": "Délka je buď pevná, nebo rozsah, ne obojí.",
+      "min_above_max": "Nejméně je víc než nejvýš.",
+      "window_incomplete": "Okno potřebuje začátek i konec.",
+      "window_outside_day": "Okno musí ležet uvnitř dne.",
+      "window_too_short": "Okno je kratší než úsek.",
+      "length_required": "Úsek bez šermu potřebuje délku.",
+      "single_lane": "Jedna dráha se nejmenuje; úsek bez rozdělení název dráhy nemá.",
+      "no_piste": "Dráha se šermem potřebuje aspoň jednu běžnou planš.",
+      "unknown_piste": "Tato planš už neexistuje.",
+      "shared_piste": "Tuto planš už používá jiná dráha úseku.",
+      "takes_over": "Disciplína přebírá skupiny a vlastní skupiny nemá.",
+      "in_use": "Planš používá některý úsek; nejdřív ji odeber z kostry."
     },
     "setup": {
       "save": "Uložit",
@@ -2149,36 +2159,23 @@
       "moveDown": "Posunout níž",
       "days": {
         "title": "Turnajové dny",
-        "offered": "Zatím není uložen žádný den. Nabízíme den turnaje od 9 do 19 hodin; ulož ho, nebo uprav.",
+        "offered": "Zatím není uložen žádný den. Nabízíme den turnaje od 9 do 19 hodin s jedním úsekem pro všechno; ulož ho, nebo uprav.",
         "date": "Datum",
         "start": "Od",
         "end": "Do",
-        "break": "Přestávka",
-        "breakStart": "Začátek přestávky",
-        "breakEnd": "Konec přestávky",
-        "addBreak": "Přidat přestávku",
         "addDay": "Přidat den",
         "removeDay": "Odebrat den",
-        "removeBreak": "Odebrat přestávku",
-        "breaks": "Přestávky",
-        "disciplines": "Disciplíny",
-        "all": "všechny",
-        "noBreak": "bez přestávky",
-        "dayless": "Bez dne: {{names}}.",
-        "onDay": " (teď {{day}})"
+        "skeleton": "Kostra dne"
       },
       "pistes": {
         "title": "Planše",
         "name": "Název",
         "add": "Přidat planš",
-        "disciplines": "Disciplíny",
         "free": "volná",
-        "freeNote": "Bez disciplíny, zůstávají volné pro použití na místě: {{names}}.",
-        "unserved": "Žádná planš běžně neslouží: {{names}}.",
-        "servesTitle": "Planš {{name}}: disciplíny",
-        "reserveNote": "Rezervní planše se použijí až po vyčerpání řádných.",
+        "freeNote": "Žádný úsek je nepoužívá, zůstávají volné pro použití na místě: {{names}}.",
         "moveUp": "Posunout výš",
-        "remove": "Odebrat planš"
+        "remove": "Odebrat planš",
+        "uses": "Použití"
       },
       "formats": {
         "title": "Disciplíny",
@@ -2239,12 +2236,7 @@
           "preference": "preference",
           "estimate": "odhad"
         },
-        "finals": "Finále",
-        "finalsAt": {
-          "elimination": "v rámci eliminace",
-          "day": "na konci dne",
-          "tournament": "na konci turnaje"
-        }
+        "slack_percent": "Rezerva úseku (procenta)"
       },
       "tabs": {
         "label": "Části nastavení",
@@ -2271,6 +2263,39 @@
         "no": "ne",
         "regular": "běžně",
         "reserve": "rezerva"
+      },
+      "skeleton": {
+        "note": "Úseky jdou za sebou v tomto pořadí. Položka smí běžet v každém úseku, kde je zaškrtnutá, a musí skončit v posledním z nich. Úsek bez zaškrtnuté položky je zahájení, přestávka nebo vyhlášení a potřebuje délku.",
+        "empty": "bez úseků",
+        "hasErrors": "Kostra obsahuje chybu; otevři ji.",
+        "add": "Přidat úsek",
+        "newSegment": "Nový úsek",
+        "name": "Název úseku",
+        "segmentNumber": "Úsek {{number}}",
+        "remove": "Odebrat úsek",
+        "length": "Délka",
+        "fixed": "pevná",
+        "range": "od–do",
+        "minutes": "Minut",
+        "min": "Nejméně minut",
+        "max": "Nejvýš minut",
+        "windowStart": "Nejdřív od",
+        "windowEnd": "Nejpozději do",
+        "split": "Rozdělit na dráhy",
+        "addLane": "Přidat dráhu",
+        "removeLane": "Odebrat dráhu",
+        "lane": "Úsek",
+        "laneName": "Název dráhy",
+        "laneNumber": "Dráha {{number}}",
+        "pistes": "Planše",
+        "piste": "planš {{name}}",
+        "noPistes": "Zatím nejsou žádné planše; přidej je na záložce Planše.",
+        "items": "Co se tu smí šermovat",
+        "item": {
+          "pools": "Skupiny",
+          "elim": "Eliminace",
+          "finals": "Finále"
+        }
       }
     },
     "data": {
@@ -2339,7 +2364,25 @@
         "mainShort_one": "{{day}} v {{at}}: {{count}} planši chybí hlavní rozhodčí",
         "mainShort_few": "{{day}} v {{at}}: {{count}} planším chybí hlavní rozhodčí",
         "mainShort_many": "{{day}} v {{at}}: {{count}} planším chybí hlavní rozhodčí",
-        "mainShort_other": "{{day}} v {{at}}: {{count}} planším chybí hlavní rozhodčí"
+        "mainShort_other": "{{day}} v {{at}}: {{count}} planším chybí hlavní rozhodčí",
+        "segment": "{{name}}: {{start}}–{{end}}",
+        "slackShort_one": "rezerva {{have}} min, o {{count}} minutu méně",
+        "slackShort_few": "rezerva {{have}} min, o {{count}} minuty méně",
+        "slackShort_many": "rezerva {{have}} min, o {{count}} minuty méně",
+        "slackShort_other": "rezerva {{have}} min, o {{count}} minut méně",
+        "slackOver_one": "rezerva {{have}} min, o {{count}} minutu víc",
+        "slackOver_few": "rezerva {{have}} min, o {{count}} minuty víc",
+        "slackOver_many": "rezerva {{have}} min, o {{count}} minuty víc",
+        "slackOver_other": "rezerva {{have}} min, o {{count}} minut víc",
+        "slackFit": "rezerva {{have}} min",
+        "idle": "předtím volno {{minutes}} min",
+        "deviation": "odchylka rezerv {{minutes}} min",
+        "bound": {
+          "max": "drží ho nejvýš",
+          "window": "drží ho okno",
+          "day_end": "drží ho konec dne",
+          "min": "drží ho nejméně"
+        }
       },
       "infeasible": {
         "structure": "{{name}} se nevejde do formátu ({{detail}}). Uprav rozsah skupin.",
@@ -2348,9 +2391,9 @@
         "pin": {
           "k": "Varianta neexistuje kvůli pinu {{name}} na {{k}} skupin.",
           "place": "Varianta neexistuje kvůli pinu umístění {{name}}.",
-          "sequence": "Varianta neexistuje kvůli pinu pořadí disciplín.",
           "other": "Varianta neexistuje kvůli pinu {{name}}."
-        }
+        },
+        "overrunSegment": "{{segment}} se nevejde; přetahuje o {{minutes}} min ({{bound}})."
       },
       "rules": {
         "finals": "umístění finále",
@@ -2377,7 +2420,6 @@
         "none": "Nic není připnuto.",
         "k": "{{name}}: {{k}} skupin",
         "place": "{{activity}} začíná v {{start}}",
-        "sequence": "Pořadí disciplín",
         "gate": "přidal krok {{gate}}; odebere ho až jeho znovuotevření",
         "discipline": "Disciplína",
         "pools": "Počet skupin",
@@ -2403,7 +2445,8 @@
         "limit": {
           "pistes": "Den omezují planše.",
           "officials": "Den omezují rozhodčí."
-        }
+        },
+        "critical": "Kritické: {{name}}, rezerva {{have}} min ({{bound}})."
       },
       "preferences": {
         "title": "Preference plánu",
@@ -2667,7 +2710,8 @@
       "slip_few": "skluz {{count}} minuty",
       "slip_many": "skluz {{count}} minuty",
       "slip_other": "skluz {{count}} minut",
-      "itinerary": "Tvůj den"
+      "itinerary": "Tvůj den",
+      "day": "Program dne"
     },
     "ops": {
       "open": "Operace",

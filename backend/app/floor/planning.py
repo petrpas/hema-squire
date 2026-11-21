@@ -6,23 +6,23 @@ minutes and day indexes; this module is where they become dates and instants
 in the tournament's zone.
 """
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.floor import people, progress, setup
+from app.floor import people, progress, setup, skeleton
 from app.floor.engine.model import (
     Activity,
-    Break,
     Choice,
     Day,
     DisciplineFacts,
     Format,
     KPin,
+    Lane,
     Params,
     Pin,
     Piste,
@@ -31,7 +31,8 @@ from app.floor.engine.model import (
     Problem,
     Referees,
     Result,
-    SequencePin,
+    Segment,
+    SegmentPlan,
 )
 from app.floor.engine.sensitivity import Sensitivity, sensitivity
 from app.floor.engine.structure import pool_sizes
@@ -45,6 +46,7 @@ from app.floor.models import (
     FloorPiste,
     FloorPlan,
     FloorPlanActivity,
+    FloorPlanSegment,
     FloorPool,
     FloorPoolMember,
 )
@@ -69,6 +71,8 @@ class Context:
     zone: ZoneInfo
     # disciplines left out because nobody is entered yet
     empty: tuple[int, ...]
+    # segment id → (name, lane names of a split segment)
+    segments: Mapping[int, tuple[str, tuple[str, ...]]] = field(default_factory=dict)
 
     def index_of(self, when: date) -> int | None:
         return self.dates.index(when) if when in self.dates else None
@@ -146,19 +150,6 @@ def _pins(session: Session, tid: int, ctx_dates: Sequence[date]) -> tuple[Pin, .
                         start=clock_minutes(str(value["start"])),
                     )
                 )
-        elif row.kind == "n":
-            # check-in's pin: N is read from the snapshot itself
-            continue
-        elif row.kind == "sequence":
-            when = date.fromisoformat(str(value["day"]))
-            listed = value.get("disciplines")
-            if when in ctx_dates and isinstance(listed, list):
-                out.append(
-                    SequencePin(
-                        day=list(ctx_dates).index(when),
-                        disciplines=tuple(int(str(d)) for d in listed),
-                    )
-                )
     return tuple(out)
 
 
@@ -194,13 +185,20 @@ def build(
             index=i,
             start=_minutes(day.start),
             end=_minutes(day.end),
-            breaks=tuple(Break(clock_minutes(a), clock_minutes(b)) for a, b in day.breaks),
+            segments=tuple(_segment(s) for s in seen.segments.get(day.id, ())),
         )
         for i, day in enumerate(day_rows)
     )
+    names = {
+        s.id: (s.name, tuple(lane.name or "" for lane in s.lanes) if len(s.lanes) > 1 else ())
+        for found in seen.segments.values()
+        for s in found
+    }
     pistes = tuple(
-        Piste(id=p.id, ordinal=p.ordinal, regular=regular, reserve=reserve)
-        for p, regular, reserve in seen.pistes
+        Piste(id=p.id, ordinal=p.ordinal)
+        for p in session.scalars(
+            select(FloorPiste).where(FloorPiste.tournament_id == tid).order_by(FloorPiste.ordinal)
+        )
     )
 
     n_pool, n_bracket, who = _counts(session, tid, tournament, roster)
@@ -211,7 +209,6 @@ def build(
         if n_bracket.get(discipline.slug, 0) == 0:
             empty.append(discipline.id)
             continue
-        day_id = seen.day_of.get(discipline.id)
         facts.append(
             DisciplineFacts(
                 id=discipline.id,
@@ -220,7 +217,6 @@ def build(
                 n_pool=n_pool[discipline.slug],
                 n_bracket=n_bracket[discipline.slug],
                 format=_format(row, seen.scope.plan_officials),
-                day=index[day_id] if day_id is not None and day_id in index else 0,
                 takes_from=row.takes_pools_from,
             )
         )
@@ -235,7 +231,7 @@ def build(
     referees: list[Referees] = []
     if seen.scope.plan_officials:
         for day in day_rows:
-            on_day = {d for d, on in seen.day_of.items() if on == day.id}
+            on_day = {d for d, on in seen.held.items() if day.id in on}
             regular = reserve = main = 0
             for official, serves, backs, available in seen.officials:
                 if day.id not in available:
@@ -254,12 +250,13 @@ def build(
     stored = read_params(session, tid)
     preferences = read_preferences(session, tid)
     params = Params(
-        finals=stored.finals,
         prefer_larger_pools=preferences.pool_size == "larger",
         min_rest=stored.min_rest_minutes,
+        slack=stored.slack_percent,
     )
 
     frozen: tuple[Activity, ...] = ()
+    frozen_starts: tuple[tuple[int, int], ...] = ()
     held: list[Pin] = []
     context = Context(
         problem=Problem(days=(), pistes=(), disciplines=()), dates=dates, zone=zone, empty=()
@@ -268,6 +265,14 @@ def build(
         started = progress.started(session, tid, replan_at)
         current = published(session, tid)
         frozen = tuple(a for a in _activities(session, current, context) if a.id in started)
+        # a segment holding an activity that has started keeps its start
+        # (spec floor-plan, Re-planning is asked for and never automatic;
+        # design add-day-skeleton D6)
+        frozen_starts = tuple(
+            (segment.id, segment.start)
+            for segment in _segment_spans(session, current, context)
+            if any(a.day == segment.day and segment.start <= a.start < segment.end for a in frozen)
+        )
         # a discipline that has started keeps the pool count it started with
         moving = {a.discipline for a in frozen}
         for entry in current.variant if current is not None else []:
@@ -284,9 +289,49 @@ def build(
         pins=_pins(session, tid, dates) + tuple(held),
         params=params,
         frozen=frozen,
+        frozen_starts=frozen_starts,
         schedule=plans_schedule,
     )
-    return Context(problem=problem, dates=dates, zone=zone, empty=tuple(empty))
+    return Context(problem=problem, dates=dates, zone=zone, empty=tuple(empty), segments=names)
+
+
+def _segment(view: skeleton.SegmentView) -> Segment:
+    return Segment(
+        id=view.id,
+        lanes=tuple(
+            Lane(pistes=lane.regular, reserve=lane.reserve, items=lane.items)
+            for lane in view.lanes
+            if lane.items
+        ),
+        fixed=view.fixed,
+        min=view.min or 0,
+        max=view.max,
+        window=(_minutes(view.window[0]), _minutes(view.window[1])) if view.window else None,
+    )
+
+
+@dataclass(frozen=True)
+class _Span:
+    id: int
+    day: int
+    start: int
+    end: int
+
+
+def _segment_spans(session: Session, plan: FloorPlan | None, context: Context) -> list[_Span]:
+    """A stored version's segments, back in engine minutes and day indexes."""
+    if plan is None:
+        return []
+    out: list[_Span] = []
+    for row in session.scalars(select(FloorPlanSegment).where(FloorPlanSegment.plan_id == plan.id)):
+        if row.segment_id is None:
+            continue
+        when, start = context.local(row.starts_at)
+        _, end = context.local(row.ends_at)
+        day = context.index_of(when)
+        if day is not None:
+            out.append(_Span(row.segment_id, day, start, end))
+    return out
 
 
 # ------------------------------------------------------------ versions
@@ -362,6 +407,7 @@ def store(
     previous = working(session, tid)
     if previous is not None:
         session.execute(delete(FloorPlanActivity).where(FloorPlanActivity.plan_id == previous.id))
+        session.execute(delete(FloorPlanSegment).where(FloorPlanSegment.plan_id == previous.id))
         session.delete(previous)
         session.flush()
     version = (
@@ -409,6 +455,24 @@ def store(
                 ends_at=context.instant(activity.day, activity.end),
                 final=activity.final,
                 size=activity.size,
+            )
+        )
+    for planned in chosen.metrics.segments:
+        name, lanes = context.segments.get(planned.segment, ("", ()))
+        session.add(
+            FloorPlanSegment(
+                plan_id=row.id,
+                segment_id=planned.segment,
+                name=name,
+                lanes=list(lanes),
+                has_items=planned.has_items,
+                starts_at=context.instant(planned.day, planned.start),
+                ends_at=context.instant(planned.day, planned.end),
+                content_ends_at=context.instant(planned.day, planned.content_end),
+                shortfall=planned.shortfall,
+                surplus=planned.surplus,
+                idle_before=planned.idle_before,
+                bound=planned.bound,
             )
         )
     session.flush()
@@ -462,6 +526,29 @@ def metrics_json(context: Context, chosen: Plan) -> dict[str, object]:
             {"day": context.dates[day].isoformat(), "at": clock(at), "short": short}
             for day, at, short in m.main_warnings
         ],
+        "segments": [segment_json(context, s) for s in m.segments],
+        "deviation": m.deviation,
+        "reserve_segments": [
+            {"piste_id": piste, "segment_id": segment} for piste, segment in m.reserve_segments
+        ],
+    }
+
+
+def segment_json(context: Context, s: SegmentPlan) -> dict[str, object]:
+    name, lanes = context.segments.get(s.segment, ("", ()))
+    return {
+        "segment_id": s.segment,
+        "name": name,
+        "lanes": list(lanes),
+        "has_items": s.has_items,
+        "day": context.dates[s.day].isoformat(),
+        "start": clock(s.start),
+        "end": clock(s.end),
+        "content_end": clock(s.content_end),
+        "shortfall": s.shortfall,
+        "surplus": s.surplus,
+        "idle_before": s.idle_before,
+        "bound": s.bound,
     }
 
 
@@ -478,14 +565,12 @@ def obstacles(session: Session, tournament: Tournament, plan: FloorPlan) -> list
     for discipline in tournament.disciplines:
         if discipline.id not in formats:
             found.append(f"format:{discipline.id}")
-    seen = setup.effective(session, tournament)
-    if seen.scope.plan_schedule:
-        served = {d for _, regular, _ in seen.pistes for d in regular}
-        for discipline in tournament.disciplines:
-            if discipline.id not in seen.day_of:
-                found.append(f"no_day:{discipline.id}")
-            if discipline.id not in served:
-                found.append(f"no_piste:{discipline.id}")
+    # what the skeleton leaves open: an item listed nowhere or out of order
+    found += [
+        code
+        for code in setup.setup_missing(session, tournament)
+        if code.split(":")[0] in ("item", "order", "pistes")
+    ]
     for entry in plan.exclusions:
         if int(str(entry["shared"])) > int(str(entry["free_places"])):
             # one side short is enough only if the other is short too
@@ -573,11 +658,10 @@ def sensitivity_of(session: Session, context: Context, tid: int) -> Sensitivity 
         return None
     choices: list[Choice] = []
     for entry in plan.variant:
-        day = context.index_of(date.fromisoformat(str(entry["day"])))
         discipline = int(str(entry["discipline_id"]))
-        if day is None or not any(d.id == discipline for d in context.problem.disciplines):
+        if not any(d.id == discipline for d in context.problem.disciplines):
             return None
-        choices.append(Choice(discipline=discipline, k=int(str(entry["k"])), day=day))
+        choices.append(Choice(discipline=discipline, k=int(str(entry["k"]))))
     chosen = evaluate(context.problem, choices)
     return None if chosen is None else sensitivity(context.problem, chosen)
 
@@ -591,7 +675,6 @@ def choices_json(context: Context, chosen: Plan) -> list[dict[str, object]]:
         {
             "discipline_id": c.discipline,
             "k": c.k,
-            "day": _day_label(context, c.day),
             "sizes": list(pool_sizes(sizes[c.discipline], c.k)) if c.k > 0 else [],
         }
         for c in chosen.choices
@@ -666,6 +749,12 @@ def infeasible_json(context: Context, result: Result) -> dict[str, object] | Non
         index = int(found.subject)
         pin = context.problem.pins[index] if index < len(context.problem.pins) else None
         subject = _pin_label(context, pin)
+    elif found.reason == "overrun" and ":" in found.subject:
+        day, segment = (int(part) for part in found.subject.split(":"))
+        subject = {
+            "date": context.dates[day].isoformat() if day < len(context.dates) else None,
+            "segment": context.segments.get(segment, ("", ()))[0],
+        }
     return {
         "reason": found.reason,
         "subject": subject,
@@ -679,8 +768,6 @@ def _pin_label(context: Context, pin: Pin | None) -> dict[str, object]:
         return {"kind": "k", "target": str(pin.discipline), "k": pin.k}
     if isinstance(pin, PlacePin):
         return {"kind": "place", "target": pin.activity}
-    if isinstance(pin, SequencePin):
-        return {"kind": "sequence", "target": ",".join(str(d) for d in pin.disciplines)}
     return {"kind": "unknown", "target": ""}
 
 
@@ -702,6 +789,7 @@ def sensitivity_json(context: Context, found: Sensitivity | None) -> dict[str, o
             }
             for e in found.days
         ],
+        "critical": [segment_json(context, s) for s in found.critical],
     }
 
 
@@ -719,7 +807,7 @@ def pin_errors(
     }
     if kind == "k" and target not in disciplines:
         errors.append({"field": "target", "code": "unknown_discipline"})
-    if kind in ("place", "sequence") and str(value.get("day")) not in dates:
+    if kind == "place" and str(value.get("day")) not in dates:
         errors.append({"field": "value.day", "code": "unknown_day"})
     if kind == "k" and not (isinstance(value.get("k"), int) and int(str(value["k"])) >= 1):
         errors.append({"field": "value.k", "code": "invalid"})
@@ -735,14 +823,6 @@ def pin_errors(
         start = value.get("start")
         if not (isinstance(start, str) and len(start) == 5 and start[2] == ":"):
             errors.append({"field": "value.start", "code": "invalid"})
-    if kind == "sequence":
-        listed = value.get("disciplines")
-        if not (
-            isinstance(listed, list)
-            and len(listed) >= 2
-            and all(str(d) in disciplines for d in listed)
-        ):
-            errors.append({"field": "value.disciplines", "code": "unknown_discipline"})
     existing = [
         p
         for p in pins(session, tournament.id)

@@ -5,7 +5,7 @@ import { type FloorSetup, type Pin, planApi } from "../floorApi";
 
 /** Pinned decisions in the work: what each fixes, each removable in its own
  *  row unless a gate added it (spec floor-plan, Decisions are pinned and
- *  unpinned). A discipline's day is Setup's, not a pin. A gate's pin goes by
+ *  unpinned). The order of a day's work is the skeleton's, not a pin. A gate's pin goes by
  *  reopening its gate. */
 export function PinList({
   slug,
@@ -26,13 +26,7 @@ export function PinList({
     const name = names.get(pin.target) ?? pin.target;
     if (pin.kind === "k") return t("floor.plan.pins.k", { name, k: String(pin.value.k) });
     if (pin.kind === "n") return t("floor.plan.pins.n", { name, n: String(pin.value.n) });
-    if (pin.kind === "place") {
-      return t("floor.plan.pins.place", {
-        activity: pin.target,
-        start: String(pin.value.start),
-      });
-    }
-    return t("floor.plan.pins.sequence");
+    return t("floor.plan.pins.place", { activity: pin.target, start: String(pin.value.start) });
   }
 
   async function run(action: () => Promise<unknown>) {

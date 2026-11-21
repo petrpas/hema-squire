@@ -1414,7 +1414,11 @@ fieldset.form-field > legend {
 /* floor Setup's dates and times wear the office timeline's field */
 .floor-days input[type="date"],
 .floor-days input[type="time"],
-.floor-break input[type="time"],
+.floor-segment input[type="time"],
+.floor-segment input:not([type]),
+.floor-segment input[type="number"],
+.floor-lane input:not([type]),
+.floor-piste-choice select,
 .floor-format-fields input[type="number"],
 .floor-pistes input {
   font: var(--field-size) var(--font-ui);
@@ -1499,7 +1503,9 @@ select option {
 .param-field select:focus,
 .floor-days input[type="date"]:focus,
 .floor-days input[type="time"]:focus,
-.floor-break input[type="time"]:focus,
+.floor-segment input:focus,
+.floor-lane input:focus,
+.floor-piste-choice select:focus,
 .floor-format-fields input[type="number"]:focus,
 .floor-pistes input:focus {
   outline: none;
@@ -1514,7 +1520,8 @@ select option {
 .param-field input[aria-invalid="true"],
 .param-field select[aria-invalid="true"],
 .floor-days input[aria-invalid="true"],
-.floor-break input[aria-invalid="true"] {
+.floor-segment input[aria-invalid="true"],
+.floor-lane input[aria-invalid="true"] {
   border-bottom: var(--border-w) solid var(--stamp);
 }
 
@@ -1649,7 +1656,9 @@ select option {
 
 .checkbox-line input[type="checkbox"],
 .qualification-option input[type="radio"],
-.qualification-option input[type="checkbox"] {
+.qualification-option input[type="checkbox"],
+.floor-segment input[type="radio"],
+.floor-items input[type="checkbox"] {
   accent-color: var(--stamp);
 }
 
@@ -5924,8 +5933,6 @@ tr.export-line td {
   width: 5rem;
 }
 
-.floor-breaks,
-.floor-break,
 .floor-row-actions {
   display: flex;
   flex-wrap: wrap;
@@ -6057,6 +6064,130 @@ tr.export-line td {
   gap: 0.4rem;
 }
 
+/* ----- the day skeleton (add-day-skeleton) ----- */
+
+/* the dialog lists the segments in order, each under a ruled head, as the
+   Setup tables rule their heads */
+.floor-skeleton-dialog > p {
+  margin: 0;
+}
+
+.floor-segment {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  border: none;
+  border-top: var(--border-w) solid var(--rule-strong);
+  margin: 0;
+  padding: 0.6rem 0 0;
+}
+
+.floor-segment-head,
+.floor-segment-times,
+.floor-lane-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 1rem;
+}
+
+.floor-segment-head .row-actions {
+  margin-left: auto;
+}
+
+.floor-segment-number {
+  font: var(--field-size) var(--font-ui);
+  color: var(--ink-faded);
+}
+
+.floor-segment-name {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.floor-segment label,
+.floor-lane label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: var(--label-size);
+  color: var(--ink-faded);
+}
+
+.floor-segment .floor-ticks label {
+  flex-direction: row;
+  align-items: center;
+}
+
+.floor-segment input[type="number"] {
+  width: 5rem;
+}
+
+.floor-segment input[type="time"] {
+  width: 6.5rem;
+}
+
+.floor-lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+/* split lanes stand side by side where there is room for them */
+.floor-lanes-split {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.floor-lanes-split .floor-lane {
+  flex: 1 1 18rem;
+  border-left: var(--border-w) solid var(--hairline);
+  padding-left: 0.8rem;
+}
+
+.floor-lane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.floor-lane-part {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.floor-lane-label {
+  font-size: var(--label-size);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--ink-faded);
+}
+
+.floor-piste-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.floor-piste-choice label {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ink);
+}
+
+.floor-items td,
+.floor-items th {
+  text-align: left;
+}
+
+.floor-segment-lines {
+  margin: 0;
+  padding-left: 1rem;
+}
+
 /* ----- floor Setup's tabs (rework-floor-setup) ----- */
 
 .floor-setup-header {
@@ -6148,10 +6279,6 @@ tr.export-line td {
   width: 6.5rem;
 }
 
-.floor-days-break {
-  width: 9rem;
-}
-
 .floor-days-actions {
   width: 5rem;
 }
@@ -6161,10 +6288,6 @@ tr.export-line td {
 .floor-weekday {
   font: var(--field-size) var(--font-ui);
   color: var(--ink);
-}
-
-.floor-days-break-line {
-  display: block;
 }
 
 .floor-day-date {
@@ -6181,51 +6304,6 @@ tr.export-line td {
 .floor-days input[type="time"] {
   width: 100%;
   min-width: 0;
-}
-
-/* the day's dialog: two sections under ruled labels, as a table's head */
-.floor-day-dialog {
-  width: 24rem;
-}
-
-.floor-day-section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  border: none;
-  border-top: var(--border-w) solid var(--rule-strong);
-  margin: 0;
-  padding: 0.6rem 0 0;
-}
-
-.floor-day-section legend {
-  float: left;
-  width: 100%;
-  padding: 0;
-  margin-bottom: 0.2rem;
-  font-size: var(--label-size);
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--ink-faded);
-}
-
-.floor-day-section p {
-  margin: 0;
-}
-
-.floor-day-tick {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font: var(--field-size) var(--font-ui);
-}
-
-.floor-day-section .floor-break {
-  flex-wrap: nowrap;
-}
-
-.floor-day-section .floor-break input[type="time"] {
-  width: 6.5rem;
 }
 
 .floor-day-add {
@@ -6604,6 +6682,47 @@ tr.export-line td {
 
 .floor-grid-officials {
   color: var(--ink-soft);
+}
+
+/* the band of segments under the hours, and what spans the piste rows: a
+   ceremony or break by name, planned slack and idle time outlined, never
+   filled with a colour of their own (design add-day-skeleton D10) */
+.floor-grid-segment {
+  grid-row: 2;
+  padding: 0 0.25rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border-left: var(--border-w) solid var(--hairline-strong);
+  border-bottom: var(--border-w) solid var(--hairline);
+  display: flex;
+  align-items: center;
+}
+
+.floor-grid-ceremony,
+.floor-grid-slack,
+.floor-grid-idle {
+  margin: 0.2rem 0.05rem;
+  padding: 0.2rem 0.25rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border-radius: var(--radius);
+  color: var(--ink-faded);
+}
+
+.floor-grid-ceremony {
+  border: var(--border-w) solid var(--hairline-strong);
+  background: var(--paper-shade);
+  color: var(--ink);
+}
+
+.floor-grid-slack {
+  border: var(--border-w) dashed var(--hairline);
+}
+
+.floor-grid-idle {
+  border: var(--border-w) dotted var(--hairline);
 }
 
 /* ----- the public floor (add-floor-results) ----- */

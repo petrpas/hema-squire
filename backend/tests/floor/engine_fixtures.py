@@ -1,16 +1,22 @@
 """Builders for the planner engine's tests: a Problem in a few lines."""
 
+from dataclasses import replace
+
 from app.floor.engine.model import (
-    Break,
     Day,
     DisciplineFacts,
     Format,
+    Item,
+    Lane,
     Params,
     Pin,
     Piste,
     Problem,
     Referees,
+    Segment,
 )
+
+ITEMS: tuple[Item, ...] = ("pools", "elim", "finals")
 
 
 def fmt(
@@ -44,7 +50,6 @@ def discipline(
     *,
     key: str | None = None,
     format: Format | None = None,
-    day: int = 0,
     takes_from: int | None = None,
 ) -> DisciplineFacts:
     return DisciplineFacts(
@@ -54,17 +59,7 @@ def discipline(
         n_pool=n,
         n_bracket=n,
         format=format or fmt(),
-        day=day,
         takes_from=takes_from,
-    )
-
-
-def day(index: int = 0, start: str = "09:00", end: str = "19:00", *breaks: tuple[str, str]) -> Day:
-    return Day(
-        index=index,
-        start=minutes(start),
-        end=minutes(end),
-        breaks=tuple(Break(minutes(a), minutes(b)) for a, b in breaks),
     )
 
 
@@ -73,24 +68,46 @@ def minutes(clock: str) -> int:
     return int(hours) * 60 + int(mins)
 
 
-def pistes(count: int, serves: tuple[int, ...], *, reserve: int = 0) -> tuple[Piste, ...]:
-    """`count` pistes serving every discipline in `serves`; the last
-    `reserve` of them serve as reserve only."""
-    every = frozenset(serves)
-    return tuple(
-        Piste(
-            id=n,
-            ordinal=n,
-            regular=frozenset() if n > count - reserve else every,
-            reserve=every if n > count - reserve else frozenset(),
-        )
-        for n in range(1, count + 1)
+def items(*disciplines: int, only: tuple[Item, ...] = ITEMS) -> frozenset[tuple[int, Item]]:
+    return frozenset((d, item) for d in disciplines for item in only)
+
+
+def lane(
+    pistes: tuple[int, ...],
+    listed: frozenset[tuple[int, Item]],
+    *,
+    reserve: tuple[int, ...] = (),
+) -> Lane:
+    return Lane(pistes=pistes, reserve=reserve, items=listed)
+
+
+def segment(
+    id: int,
+    *lanes: Lane,
+    fixed: str | None = None,
+    min: str | None = None,
+    max: str | None = None,
+    window: tuple[str, str] | None = None,
+) -> Segment:
+    """Durations as "H:MM", windows as clock times."""
+    return Segment(
+        id=id,
+        lanes=lanes,
+        fixed=minutes(fixed) if fixed else None,
+        min=minutes(min) if min else 0,
+        max=minutes(max) if max else None,
+        window=(minutes(window[0]), minutes(window[1])) if window else None,
     )
+
+
+def day(index: int = 0, start: str = "09:00", end: str = "19:00", *segments: Segment) -> Day:
+    return Day(index=index, start=minutes(start), end=minutes(end), segments=segments)
 
 
 def problem(
     *disciplines: DisciplineFacts,
     days: tuple[Day, ...] | None = None,
+    on: dict[int, int] | None = None,
     piste_count: int = 4,
     reserve: int = 0,
     shared: tuple[tuple[int, int, int], ...] = (),
@@ -99,10 +116,27 @@ def problem(
     params: Params | None = None,
     schedule: bool = True,
 ) -> Problem:
-    chosen_days = days or (day(),)
+    """A day stated without segments gets the default skeleton: one segment
+    with no bounds, holding every item of the disciplines `on` it (all on
+    day 0 unless said) on the first `piste_count - reserve` pistes, the rest
+    as reserve."""
+    on = on or {}
+    regular = tuple(range(1, piste_count - reserve + 1))
+    spare = tuple(range(piste_count - reserve + 1, piste_count + 1))
+    filled: list[Day] = []
+    for d in days or (day(),):
+        if d.segments:
+            filled.append(d)
+            continue
+        here = tuple(x.id for x in disciplines if on.get(x.id, 0) == d.index)
+        default = Segment(
+            id=100 + d.index,
+            lanes=(Lane(pistes=regular, reserve=spare, items=items(*here)),),
+        )
+        filled.append(replace(d, segments=(default,)))
     return Problem(
-        days=chosen_days,
-        pistes=pistes(piste_count, tuple(d.id for d in disciplines), reserve=reserve),
+        days=tuple(filled),
+        pistes=tuple(Piste(id=n, ordinal=n) for n in range(1, piste_count + 1)),
         disciplines=disciplines,
         shared=shared,
         officials=officials,

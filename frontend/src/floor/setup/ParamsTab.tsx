@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import type { Finals, FloorParams } from "../floorApi";
+import type { FloorParams } from "../floorApi";
 import {
   FieldNote,
   SectionCard,
@@ -11,11 +11,10 @@ import {
   wholeNumber,
 } from "./shared";
 
-const FINALS: Finals[] = ["elimination", "day", "tournament"];
-
-/** Setup's parameters, each with its kind in words: where the finals go and
- *  the minimum rest (spec floor-setup, Parameters have a default and one
- *  editor). The pool-size preference and the draw weights are the plan's. */
+/** Setup's parameters, each with its kind in words: the slack planned into
+ *  each segment and the minimum rest (spec floor-setup, Parameters have a
+ *  default and one editor). Where finals go is the skeleton's; the pool-size
+ *  preference and the draw weights are the plan's. */
 export function ParamsTab({
   slug,
   onSaved,
@@ -38,24 +37,24 @@ export function ParamsTab({
       <table className="sheet-table floor-params">
         <tbody>
           <tr>
-            <th scope="row">{t("floor.setup.params.finals")}</th>
+            <th scope="row">
+              <label htmlFor="floor-param-slack">{t("floor.setup.params.slack_percent")}</label>
+            </th>
             <td>
-              <fieldset className="floor-ticks">
-                <legend className="visually-hidden">{t("floor.setup.params.finals")}</legend>
-                {FINALS.map((finals) => (
-                  <label key={finals}>
-                    <input
-                      type="radio"
-                      name="floor-finals"
-                      checked={draft.finals === finals}
-                      onChange={() => setDraft({ ...draft, finals })}
-                    />
-                    {t(`floor.setup.params.finalsAt.${finals}`)}
-                  </label>
-                ))}
-              </fieldset>
+              <input
+                id="floor-param-slack"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={100}
+                value={draft.slack_percent}
+                onChange={(event) =>
+                  setDraft({ ...draft, slack_percent: wholeNumber(event.target.value) ?? 0 })
+                }
+              />
+              <FieldNote text={errorAt("slack_percent")} />
             </td>
-            <td className="muted">{t("floor.setup.params.kind.rule")}</td>
+            <td className="muted">{t("floor.setup.params.kind.preference")}</td>
           </tr>
           <tr>
             <th scope="row">

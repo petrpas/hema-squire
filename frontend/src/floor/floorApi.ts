@@ -4,18 +4,46 @@ import { request } from "../api";
  *  the floor rather than in `api.ts`, so the tournament-day console is one
  *  directory. */
 
-export interface FloorBreak {
-  start: string;
-  end: string;
+/** A discipline's three items, which segments list (spec floor-day-skeleton). */
+export type SkeletonItem = "pools" | "elim" | "finals";
+
+export interface LanePiste {
+  piste_id: number;
+  reserve: boolean;
+}
+
+export interface LaneItem {
+  discipline_id: number;
+  item: SkeletonItem;
+}
+
+/** A lane of a segment; an undivided segment has one, unnamed. */
+export interface FloorLane {
+  name: string | null;
+  pistes: LanePiste[];
+  items: LaneItem[];
+}
+
+/** One segment of a day's skeleton. A length is fixed or a min–max range,
+ *  in minutes; a window is both ends or neither. Without items it is a
+ *  ceremony or a break. */
+export interface FloorSegment {
+  id?: number | null;
+  name: string;
+  fixed: number | null;
+  min: number | null;
+  max: number | null;
+  window_start: string | null;
+  window_end: string | null;
+  lanes: FloorLane[];
 }
 
 export interface FloorDay {
   date: string;
   start: string;
+  /** the day's hard ceiling */
   end: string;
-  breaks: FloorBreak[];
-  /** the disciplines held that day; each belongs to exactly one day */
-  discipline_ids: number[];
+  segments: FloorSegment[];
 }
 
 /** What the floor plans (spec floor-setup, Scope decides what is planned). */
@@ -31,10 +59,19 @@ export interface Serves {
   reserve: boolean;
 }
 
+/** Where a piste is used: a segment of a day, a lane of it if split. */
+export interface PisteUse {
+  date: string;
+  segment: string;
+  lane: string | null;
+  reserve: boolean;
+}
+
 export interface FloorPiste {
   id: number | null;
   name: string;
-  serves: Serves[];
+  /** read only: the save sends id and name */
+  uses?: PisteUse[];
 }
 
 export interface FloorFormat {
@@ -71,10 +108,9 @@ export interface FloorOfficial {
 
 export type FloorOfficialOut = FloorOfficial & { link_lost: boolean };
 
-export type Finals = "elimination" | "day" | "tournament";
-
 export interface FloorParams {
-  finals: Finals;
+  /** "Rezerva úseku": slack planned into each segment with items, percent */
+  slack_percent: number;
   min_rest_minutes: number;
 }
 
@@ -176,8 +212,6 @@ export interface PlanChoice {
   discipline_id: number;
   /** 0 for a discipline that takes over: it has no pools */
   k: number;
-  /** null in a plan made without a schedule */
-  day: string | null;
   sizes: number[];
 }
 
@@ -204,6 +238,29 @@ export interface PlanMetrics {
   reserve_used?: number[];
   /** moments where more pistes run than the day has main referees: a warning */
   main_warnings?: { day: string; at: string; short: number }[];
+  /** each segment as planned, in order; none in a plan made before them */
+  segments?: SegmentPlan[];
+  /** twice the shortfalls plus the surpluses, minutes */
+  deviation?: number;
+  reserve_segments?: { piste_id: number; segment_id: number }[];
+}
+
+/** A segment as a variant plans it: its span, where its content ends, and its
+ *  slack against "Rezerva úseku" (spec floor-planner). */
+export interface SegmentPlan {
+  segment_id: number | null;
+  name: string;
+  /** lane names of a split segment, in order */
+  lanes: string[];
+  has_items: boolean;
+  day: string;
+  start: string;
+  end: string;
+  content_end: string;
+  shortfall: number;
+  surplus: number;
+  idle_before: number;
+  bound: "max" | "window" | "day_end" | "min" | null;
 }
 
 export interface Variant {
@@ -215,7 +272,10 @@ export interface Variant {
 
 export interface Infeasible {
   reason: "structure" | "pin" | "rule" | "overrun";
-  subject: string | { kind: string; target: string; day?: string; k?: number };
+  subject:
+    | string
+    | { kind: string; target: string; day?: string; k?: number }
+    | { date: string | null; segment: string };
   minutes: number;
   detail: string;
 }
@@ -239,7 +299,7 @@ export interface StoredPlan {
 export interface Pin {
   id: number;
   /** "n" is check-in's own: a closed discipline's N, added by its gate */
-  kind: "k" | "place" | "sequence" | "n";
+  kind: "k" | "place" | "n";
   target: string;
   value: Record<string, unknown>;
   gate: string | null;
@@ -261,6 +321,8 @@ export interface Sensitivity {
     two_more: number | null;
     limit: "pistes" | "officials" | "none";
   }[];
+  /** segments whose slack falls short of "Rezerva úseku" */
+  critical?: SegmentPlan[];
 }
 
 export interface PlanState {
@@ -727,13 +789,17 @@ export interface ProgramItem {
   piste: string;
 }
 
+/** The published program: each day's segments with their planned starts,
+ *  and by discipline its pools' and rounds' times (spec floor-public). */
+export interface PublicProgramData {
+  segments: { day: string; start: string; name: string }[];
+  disciplines: { discipline: string; slug: string; slip: number | null; items: ProgramItem[] }[];
+}
+
 export const publicFloorApi = {
   summary: (slug: string) =>
     request<{ program: boolean; results: boolean }>(`${base(slug)}/public`),
-  program: (slug: string) =>
-    request<{ discipline: string; slug: string; slip: number | null; items: ProgramItem[] }[]>(
-      `${base(slug)}/public/program`,
-    ),
+  program: (slug: string) => request<PublicProgramData>(`${base(slug)}/public/program`),
   results: (slug: string) =>
     request<{ discipline: string; slug: string; standing: StandingRow[] }[]>(
       `${base(slug)}/public/results`,

@@ -38,8 +38,14 @@ tournament's date, from 09:00 to 19:00, with the default skeleton
 built so that it plans as the day did:
 - **Segments from the day's stretches.** Each stretch of the day between its breaks
   becomes a segment. It is named "Turnaj", or "Turnaj 1", "Turnaj 2" where there are
-  several. It has no minimum, a window of the stretch's own start and end, and its
-  pistes are the pistes that served one of the day's disciplines, as they served it.
+  several. Its window is the stretch's own start and end. A stretch followed by a
+  break is fixed at the stretch's length, because a segment never lengthens for work
+  that may still carry over. The day's last stretch has no minimum, so the day can
+  still end early.
+- **Pistes.** Disciplines served by the same pistes form one lane. Where those groups'
+  pistes are disjoint, the segment is split into one lane per group. Otherwise it is
+  one lane on every piste that served one of the day's disciplines, and a discipline
+  may then use a piste it did not serve before.
 - **Items.** Every item of the day's disciplines is listed in every such segment.
   - Where the "finals" parameter read "na konci dne", the finals are listed instead in
     a last segment of the day named "Finále".
@@ -63,7 +69,7 @@ built so that it plans as the day did:
 
 #### Scenario: A stored day becomes a skeleton
 - **WHEN** a day 09:00–18:00 with a break 12:00–13:00, served by pistes A–D, existed before this change
-- **THEN** its skeleton reads Turnaj 1 (09:00–12:00), Přestávka (fixed 1 h, 12:00–13:00), Turnaj 2 (13:00–18:00), both Turnaj segments holding every item on A–D
+- **THEN** its skeleton reads Turnaj 1 (fixed 3 h, 09:00–12:00), Přestávka (fixed 1 h, 12:00–13:00), Turnaj 2 (13:00–18:00, no minimum), both Turnaj segments holding every item on A–D
 
 ### Requirement: Pistes and their availability
 With "Plánovat rozvrh" on, floor Setup's `pistes` tab SHALL hold the pistes. Each piste
@@ -143,3 +149,43 @@ draft and saves nothing.
 #### Scenario: A dialog does not save
 - **WHEN** the organizer adds a segment in Saturday's skeleton dialog and closes it
 - **THEN** Saturday's row names the new segment, Rozvrh carries the unsaved marker, and nothing is stored until Rozvrh is saved
+
+### Requirement: A discipline may take over another discipline's pool results
+A discipline's format SHALL offer "Převzít skupinové výsledky z". It names another
+discipline of the same weapon, or none. The default is none.
+
+**What it means.** A discipline that takes over (the target) fences no pools of its
+own. Its elimination is seeded from the source's closed overall pool ranking
+(`floor-bracket`).
+- A team target ranks its teams by their members' places in the source's ranking.
+- An individual target ranks its fencers by their places in a team source's member
+  pools.
+
+**What is offered.** The choice SHALL list only disciplines other than this one:
+- of the same weapon, compared without regard to case;
+- that do not take over themselves.
+
+**What is refused.** The following SHALL be refused:
+- naming a source that itself takes over;
+- a source that another discipline's take-over makes impossible, such as two
+  disciplines naming each other.
+
+**Order in the skeleton.** With the schedule planned, a target whose elimination is
+last listed before the first listing of its source's pools SHALL be incomplete
+(`floor-day-skeleton`, The skeleton is validated in floor Setup). A discipline has no
+single day to compare.
+
+**What the format then asks.** A target's format asks for no pool range, no
+pool-bout points and no pause between pools. It states the source in their place.
+
+#### Scenario: Team takes over the individual pools
+- **WHEN** Longsword Teams takes over the pool results of Longsword Open
+- **THEN** Longsword Teams has no pools, and its format states "Skupiny převzaty z Longsword Open"
+
+#### Scenario: Only the same weapon is offered
+- **WHEN** a tournament has Longsword Open, Longsword Women and Sabre Open
+- **THEN** Longsword Women is offered Longsword Open as a source, and Sabre Open is not offered
+
+#### Scenario: A target listed before its source is incomplete
+- **WHEN** Longsword Teams takes over Longsword Open, and its elimination is listed only on Saturday while Longsword Open's pools are listed only on Sunday
+- **THEN** Rozvrh is incomplete and names Longsword Teams' elimination as unable to follow its pools

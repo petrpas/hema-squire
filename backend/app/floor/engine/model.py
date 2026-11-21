@@ -1,5 +1,5 @@
-"""The planner's model (spec floor-planner; design add-floor-planner D1,
-design rework-floor-setup D8).
+"""The planner's model (spec floor-planner, floor-day-skeleton; design
+add-floor-planner D1, design add-day-skeleton D1).
 
 Frozen dataclasses only. Times are whole minutes since midnight of a day, and
 days are referred to by index: the service converts to and from wall-clock
@@ -13,13 +13,42 @@ Kind = Literal["individual", "team"]
 ActivityKind = Literal["pool", "bout"]
 # an activity's stage, which sets its referees per bout
 Stage = Literal["pool", "elim"]
-Finals = Literal["elimination", "day", "tournament"]
+# a discipline's three items, which segments list (spec floor-day-skeleton)
+Item = Literal["pools", "elim", "finals"]
+# what bounds a segment's end, or what it overran
+Bound = Literal["max", "window", "day_end", "min", "order"]
 
 
 @dataclass(frozen=True)
-class Break:
-    start: int
-    end: int
+class Lane:
+    """A lane of a segment: its pistes and the items it may hold. An
+    undivided segment has exactly one lane."""
+
+    pistes: tuple[int, ...]
+    reserve: tuple[int, ...] = ()
+    items: frozenset[tuple[int, Item]] = frozenset()
+
+
+@dataclass(frozen=True)
+class Segment:
+    """One segment of a day's skeleton. A segment without lanes is a ceremony
+    or a break. `window` is (earliest start, latest end), minutes from the
+    day's midnight; the whole segment lies inside it."""
+
+    id: int
+    lanes: tuple[Lane, ...] = ()
+    fixed: int | None = None
+    min: int = 0
+    max: int | None = None
+    window: tuple[int, int] | None = None
+
+    @property
+    def lower(self) -> int:
+        return self.fixed if self.fixed is not None else self.min
+
+    @property
+    def cap(self) -> int | None:
+        return self.fixed if self.fixed is not None else self.max
 
 
 @dataclass(frozen=True)
@@ -27,19 +56,15 @@ class Day:
     index: int
     start: int
     end: int
-    breaks: tuple[Break, ...] = ()
+    segments: tuple[Segment, ...] = ()
 
 
 @dataclass(frozen=True)
 class Piste:
-    """A piste and the disciplines it serves. It is usable on any day one of
-    them is held; a reserve discipline uses it only where its day cannot be
-    planned on the regular pistes."""
+    """A piste. Which disciplines use it, and when, is its segments' to say."""
 
     id: int
     ordinal: int
-    regular: frozenset[int] = frozenset()
-    reserve: frozenset[int] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -72,17 +97,16 @@ class DisciplineFacts:
     # who enters the bracket's count: entrants, or a team discipline's teams
     n_bracket: int
     format: Format
-    # the day it is held on, a fact of Setup (owner decision 2026-11-17)
-    day: int = 0
     # the discipline whose pools it takes over; it then has no pools
     takes_from: int | None = None
 
 
 @dataclass(frozen=True)
 class Params:
-    finals: Finals = "elimination"
     prefer_larger_pools: bool = True
     min_rest: int = 10
+    # "Rezerva úseku": slack planned into each segment with items, percent
+    slack: int = 10
 
 
 @dataclass(frozen=True)
@@ -110,15 +134,7 @@ class PlacePin:
     start: int
 
 
-@dataclass(frozen=True)
-class SequencePin:
-    """Disciplines of one day run one after another, in this order."""
-
-    day: int
-    disciplines: tuple[int, ...]
-
-
-Pin = KPin | PlacePin | SequencePin
+Pin = KPin | PlacePin
 
 
 @dataclass(frozen=True)
@@ -153,6 +169,8 @@ class Problem:
     params: Params = field(default_factory=Params)
     # activities that have started, kept where they stand
     frozen: tuple[Activity, ...] = ()
+    # (segment id, start) of segments that have started, kept at their start
+    frozen_starts: tuple[tuple[int, int], ...] = ()
     # False plans the pool structure only (spec floor-planner, Without a
     # schedule the planner plans pool structure only)
     schedule: bool = True
@@ -160,12 +178,11 @@ class Problem:
 
 @dataclass(frozen=True)
 class Choice:
-    """One discipline's free decision in a variant, its k, with its day as
-    Setup states it. A discipline that takes over has k = 0."""
+    """One discipline's free decision in a variant, its k. A discipline that
+    takes over has k = 0."""
 
     discipline: int
     k: int
-    day: int
 
 
 @dataclass(frozen=True)
@@ -192,6 +209,24 @@ class Collision:
 
 
 @dataclass(frozen=True)
+class SegmentPlan:
+    """How one segment came out: its planned span, where its content ends,
+    its slack against the target, and what bounds it (spec floor-planner,
+    Each segment is planned with its slack)."""
+
+    day: int
+    segment: int
+    start: int
+    end: int
+    content_end: int
+    shortfall: int = 0
+    surplus: int = 0
+    idle_before: int = 0
+    bound: Bound | None = None
+    has_items: bool = True
+
+
+@dataclass(frozen=True)
 class Metrics:
     # (day, last end) for every day of the problem; an empty day ends at its start
     last_end: tuple[tuple[int, int], ...]
@@ -203,6 +238,11 @@ class Metrics:
     reserve_used: tuple[int, ...] = ()
     # (day, minute, pistes beyond the day's main referees): a warning only
     main_warnings: tuple[tuple[int, int, int], ...] = ()
+    segments: tuple[SegmentPlan, ...] = ()
+    # twice the shortfalls plus the surpluses, minutes
+    deviation: int = 0
+    # (piste, segment) for each reserve piste used
+    reserve_segments: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -215,17 +255,19 @@ class Plan:
 
     @property
     def key(self) -> str:
-        return ";".join(f"{c.discipline}:{c.k}@{c.day}" for c in self.choices)
+        return ";".join(f"{c.discipline}:{c.k}" for c in self.choices)
 
 
 @dataclass(frozen=True)
 class Infeasible:
     """Why no variant exists, in one of four kinds that are never merged:
     a discipline whose structure cannot fit its format, a pin or a hard rule
-    without which a variant would exist, or a day too short by `minutes`."""
+    without which a variant would exist, or a segment too short by `minutes`
+    (`detail` names the bound it overran)."""
 
     reason: Literal["structure", "pin", "rule", "overrun"]
-    # a discipline id, a pin's index in `Problem.pins`, a rule name, a day index
+    # a discipline id, a pin's index in `Problem.pins`, a rule name, or
+    # "{day}:{segment id}" for an overrun
     subject: str
     minutes: int = 0
     detail: str = ""

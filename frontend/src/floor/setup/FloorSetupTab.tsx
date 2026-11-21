@@ -137,6 +137,8 @@ export default function FloorSetupTab({
             {...common}
             days={setup.days}
             disciplines={setup.disciplines}
+            pistes={setup.pistes}
+            formats={setup.formats}
             multiDay={scope.multi_day}
           />,
         )}
@@ -161,15 +163,7 @@ export default function FloorSetupTab({
             days={scope.multi_day ? days : []}
           />,
         )}
-        {panel(
-          "pistes",
-          <PistesTab
-            key={`pistes-${version}`}
-            {...common}
-            pistes={setup.pistes}
-            disciplines={setup.disciplines}
-          />,
-        )}
+        {panel("pistes", <PistesTab key={`pistes-${version}`} {...common} pistes={setup.pistes} />)}
         {panel("params", <ParamsTab key={`params-${version}`} {...common} params={setup.params} />)}
       </div>
     </div>

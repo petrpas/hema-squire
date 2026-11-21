@@ -1,34 +1,41 @@
-"""List scheduling with a resource cap (spec floor-planner, Activities are
-scheduled within days, pistes and precedence; design add-floor-planner D3,
-design rework-floor-setup D8).
+"""Filling a day's skeleton (spec floor-planner, Activities are scheduled
+within days, pistes and precedence; Each segment is planned with its slack;
+design add-day-skeleton D2–D4).
 
-Activities are taken in priority order and each is put at the earliest start
-any eligible piste allows, lowest piste ordinal first. A placement may run past
-its day's end: that is how an overrun is measured, and a variant with one is
-infeasible. Breaks, pistes, precedence, rest and the referees cap are never
-broken.
-
-A piste is eligible for a discipline that it serves as regular; one serving it
-as reserve only on a day named in `reserve_days`, which the variants open for
-a day that overruns without them.
+Each day's segments are filled in order. Into a segment go, first, the
+activities whose item has its deadline there, then those listed there and
+later, but only in the time the segment already has. Within a pass,
+activities are taken in priority order and each is put at the earliest start
+any eligible piste allows, lowest piste ordinal first. The segment is then
+planned at its content plus slack, held within its bounds. A segment whose
+content does not fit is tried again with its reserve pistes and referees
+open; failing that, the variant overruns, naming the segment and the bound.
 """
 
+import math
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from app.floor.engine.model import (
     Activity,
+    Bound,
     Choice,
+    Day,
     DisciplineFacts,
+    Item,
     PlacePin,
     Problem,
-    SequencePin,
+    Segment,
+    SegmentPlan,
     Stage,
 )
 from app.floor.engine.structure import advancing, bracket, pool_bouts, pool_sizes
 
 # the rules a caller may lift to explain an empty result
-RULES = ("finals", "rest", "officials")
+RULES = ("rest", "officials")
+
+# a minute past any day, for "no window"
+_OPEN = 48 * 60
 
 
 @dataclass(frozen=True)
@@ -45,6 +52,12 @@ class Template:
     size: int
     # longest chain of durations from this activity to its discipline's end
     tail: int
+
+    @property
+    def item(self) -> Item:
+        if self.kind == "pool":
+            return "pools"
+        return "finals" if self.final else "elim"
 
 
 def templates(discipline: DisciplineFacts, k: int) -> list[Template]:
@@ -108,16 +121,27 @@ def templates(discipline: DisciplineFacts, k: int) -> list[Template]:
 
 
 @dataclass(frozen=True)
+class Overrun:
+    """Why a variant cannot be planned: the segment named, by how much, and
+    the bound it overran."""
+
+    day: int
+    segment: int
+    minutes: int
+    bound: Bound
+
+
+@dataclass(frozen=True)
 class Outcome:
     activities: tuple[Activity, ...]
-    # (day, minutes past its end), only days that overrun
-    overrun: tuple[tuple[int, int], ...]
+    overrun: Overrun | None = None
     # the index in `Problem.pins` of a placement pin that cannot hold
     broken_pin: int | None = None
     # a discipline whose one piste needs more referees than its day has
     understaffed: int | None = None
-    # reserve pistes used, by id
-    reserve_used: tuple[int, ...] = ()
+    segments: tuple[SegmentPlan, ...] = ()
+    # (piste, segment) for every reserve piste used
+    reserve_used: tuple[tuple[int, int], ...] = ()
 
 
 def _overlaps(a_start: int, a_end: int, b_start: int, b_end: int) -> bool:
@@ -128,59 +152,102 @@ def stage_of(activity_kind: str) -> Stage:
     return "pool" if activity_kind == "pool" else "elim"
 
 
+def needs(problem: Problem) -> dict[tuple[int, Stage], int]:
+    """Referees one running piste needs, by discipline and stage."""
+    out: dict[tuple[int, Stage], int] = {}
+    for d in problem.disciplines:
+        out[(d.id, "pool")] = d.format.referees_for("pool")
+        out[(d.id, "elim")] = d.format.referees_for("elim")
+    return out
+
+
+# ------------------------------------------------------------ bounds
+
+
+@dataclass(frozen=True)
+class Limit:
+    """The latest a segment may end, and what sets it: its own window, a
+    later segment's window, or the day's end."""
+
+    end: int
+    bound: Bound
+    # the segment whose window or position sets it
+    by: int
+
+
+def latest_ends(day: Day) -> list[Limit]:
+    """A backward pass over the day's segments (design add-day-skeleton D2):
+    each segment's latest end that lets every later segment keep its window,
+    at their lower bounds, and the day end by its end."""
+    out: list[Limit] = []
+    following: Limit | None = None
+    after: Segment | None = None
+    for segment in reversed(day.segments):
+        if following is None or after is None:
+            limit = Limit(day.end, "day_end", segment.id)
+        else:
+            limit = Limit(following.end - after.lower, following.bound, following.by)
+        if segment.window is not None and segment.window[1] < limit.end:
+            limit = Limit(segment.window[1], "window", segment.id)
+        out.append(limit)
+        following, after = limit, segment
+    out.reverse()
+    return out
+
+
+def skeleton_overrun(problem: Problem) -> Overrun | None:
+    """A skeleton that no content could fit: its lower bounds alone miss a
+    window or the day's end. Named before any variant is tried."""
+    for day in problem.days:
+        limits = latest_ends(day)
+        clock = day.start
+        for segment, limit in zip(day.segments, limits, strict=True):
+            if segment.window is not None:
+                clock = max(clock, segment.window[0])
+            end = clock + segment.lower
+            if end > limit.end:
+                return Overrun(day.index, limit.by, end - limit.end, limit.bound)
+            clock = end
+    return None
+
+
+# ------------------------------------------------------------ placement state
+
+
+@dataclass
 class _Floor:
     """The state of a placement in progress."""
 
-    def __init__(
-        self,
-        problem: Problem,
-        need: Mapping[tuple[int, Stage], int],
-        lifted: frozenset[str],
-        reserve_days: frozenset[int],
-        extra_pistes: int,
-        fewer_pistes: int,
-    ) -> None:
-        self.problem = problem
-        self.need = need
-        self.placed: list[Activity] = []
-        # a piste's busy spans, per day: times count from each day's midnight
-        self.busy: dict[tuple[int, int], list[tuple[int, int]]] = {}
-        self.capped = bool(problem.officials) and "officials" not in lifted
-        self.available: dict[int, int] = {}
-        for referees in problem.officials:
-            open_reserve = referees.day in reserve_days
-            self.available[referees.day] = referees.regular + (
-                referees.reserve if open_reserve else 0
-            )
-        self.reserve_days = reserve_days
-        ordered = sorted(problem.pistes, key=lambda p: p.ordinal)
-        self.regular: dict[int, list[int]] = {}
-        self.reserve: dict[int, list[int]] = {}
-        for discipline in problem.disciplines:
-            ids = [p.id for p in ordered if discipline.id in p.regular]
-            if fewer_pistes:
-                ids = ids[: max(len(ids) - fewer_pistes, 0)]
-            # a hypothetical piste for sensitivity: ids no stored piste has
-            ids += [-(n + 1) for n in range(extra_pistes)]
-            self.regular[discipline.id] = ids
-            self.reserve[discipline.id] = [
-                p.id
-                for p in ordered
-                if discipline.id in p.reserve and discipline.id not in p.regular
-            ]
-        self.reserve_pistes = {p.id for p in ordered if p.reserve}
-        self.days = {day.index: day for day in problem.days}
+    problem: Problem
+    need: Mapping[tuple[int, Stage], int]
+    capped: bool
+    regular_refs: dict[int, int]
+    reserve_refs: dict[int, int]
+    placed: list[Activity] = field(default_factory=list)
+    # a piste's busy spans, per day
+    busy: dict[tuple[int, int], list[tuple[int, int]]] = field(default_factory=dict)
+    # days whose reserve referees are open
+    open_refs: set[int] = field(default_factory=set)
 
-    def pistes_for(self, discipline: int, day: int) -> list[int]:
-        regular = self.regular.get(discipline, [])
-        if day in self.reserve_days:
-            return regular + self.reserve.get(discipline, [])
-        return regular
+    def snapshot(self) -> tuple[int, dict[tuple[int, int], list[tuple[int, int]]], set[int]]:
+        return len(self.placed), {k: list(v) for k, v in self.busy.items()}, set(self.open_refs)
+
+    def restore(
+        self, state: tuple[int, dict[tuple[int, int], list[tuple[int, int]]], set[int]]
+    ) -> None:
+        count, busy, refs = state
+        del self.placed[count:]
+        self.busy = busy
+        self.open_refs = refs
+
+    def available(self, day: int) -> int:
+        extra = self.reserve_refs.get(day, 0) if day in self.open_refs else 0
+        return self.regular_refs.get(day, 0) + extra
 
     def officials_fit(self, need: int, day: int, start: int, end: int) -> bool:
         if not self.capped or need == 0:
             return True
-        limit = self.available.get(day, 0)
+        limit = self.available(day)
         running = [a for a in self.placed if a.day == day and _overlaps(a.start, a.end, start, end)]
         points = [start] + [a.start for a in running if a.start > start]
         for point in points:
@@ -195,28 +262,24 @@ class _Floor:
 
     def fits(self, piste: int, template: Template, day: int, start: int) -> bool:
         end = start + template.duration
-        for pause in self.days[day].breaks:
-            if _overlaps(start, end, pause.start, pause.end):
-                return False
         for b_start, b_end in self.busy.get((piste, day), ()):
             if _overlaps(start, end, b_start, b_end):
                 return False
         need = self.need[(template.discipline, stage_of(template.kind))]
         return self.officials_fit(need, day, start, end)
 
-    def earliest(self, template: Template, day: int, ready: int) -> tuple[int, int] | None:
+    def earliest(
+        self, template: Template, pistes: list[int], day: int, ready: int
+    ) -> tuple[int, int] | None:
         """(start, piste) at the earliest start any piste allows, lowest
         ordinal first among equal starts."""
         best: tuple[int, int] | None = None
-        pistes = self.pistes_for(template.discipline, day)
         day_placed_ends = [a.end for a in self.placed if a.day == day]
-        breaks = [b.end for b in self.days[day].breaks]
         for order, piste in enumerate(pistes):
             candidates = sorted(
                 {ready}
                 | {e for _, e in self.busy.get((piste, day), ()) if e > ready}
                 | {e for e in day_placed_ends if e > ready}
-                | {e for e in breaks if e > ready}
             )
             for start in candidates:
                 if best is not None and start >= best[0]:
@@ -238,12 +301,42 @@ class _Floor:
         )
 
 
-def needs(problem: Problem) -> dict[tuple[int, Stage], int]:
-    """Referees one running piste needs, by discipline and stage."""
-    out: dict[tuple[int, Stage], int] = {}
-    for d in problem.disciplines:
-        out[(d.id, "pool")] = d.format.referees_for("pool")
-        out[(d.id, "elim")] = d.format.referees_for("elim")
+# ------------------------------------------------------------ the scheduler
+
+
+@dataclass(frozen=True)
+class _Position:
+    """Where a segment stands in the tournament: day, then skeleton order."""
+
+    day: int
+    ordinal: int
+
+
+def _listings(problem: Problem) -> dict[tuple[int, Item], list[_Position]]:
+    out: dict[tuple[int, Item], list[_Position]] = {}
+    for day in problem.days:
+        for ordinal, segment in enumerate(day.segments):
+            for lane in segment.lanes:
+                for listed in lane.items:
+                    out.setdefault(listed, []).append(_Position(day.index, ordinal))
+    return out
+
+
+def _lane_pistes(
+    segment: Segment,
+    reserve_open: bool,
+    extra_pistes: int,
+    fewer_pistes: int,
+) -> list[tuple[list[int], list[int]]]:
+    """Each lane's (regular, reserve) pistes as this run sees them. A
+    hypothetical piste for sensitivity has a negative id of its own lane."""
+    out: list[tuple[list[int], list[int]]] = []
+    for index, lane in enumerate(segment.lanes):
+        regular = list(lane.pistes)
+        if fewer_pistes:
+            regular = regular[: max(len(regular) - fewer_pistes, 0)]
+        regular += [-(1000 * (index + 1) + n) for n in range(extra_pistes)]
+        out.append((regular, list(lane.reserve) if reserve_open else []))
     return out
 
 
@@ -253,98 +346,82 @@ def schedule(
     *,
     lifted: frozenset[str] = frozenset(),
     ignored_pin: int | None = None,
-    reserve_days: frozenset[int] = frozenset(),
     extra_pistes: int = 0,
     fewer_pistes: int = 0,
 ) -> Outcome:
-    """Place every activity of the chosen variant. `lifted` names hard rules
-    left out, `ignored_pin` a pin left out, both only to explain an empty
-    result; `reserve_days` the days whose reserve pistes and referees are
-    open; `extra_pistes` and `fewer_pistes` change each discipline's piste
-    count, only for sensitivity."""
+    """Place every activity of the chosen variant into the skeleton. `lifted`
+    names hard rules left out and `ignored_pin` a pin left out, both only to
+    explain an empty result; `extra_pistes` and `fewer_pistes` change every
+    lane's regular piste count, only for sensitivity."""
     by_id = {d.id: d for d in problem.disciplines}
     chosen = {c.discipline: c for c in choices}
     need = needs(problem)
-    floor = _Floor(problem, need, lifted, reserve_days, extra_pistes, fewer_pistes)
-    last_day = max((day.index for day in problem.days), default=0)
-    finals = "elimination" if "finals" in lifted else problem.params.finals
+    capped = bool(problem.officials) and "officials" not in lifted
+    floor = _Floor(
+        problem=problem,
+        need=need,
+        capped=capped,
+        regular_refs={r.day: r.regular for r in problem.officials},
+        reserve_refs={r.day: r.reserve for r in problem.officials},
+    )
+    rest = 0 if "rest" in lifted else problem.params.min_rest
+    listings = _listings(problem)
+
+    def pause_of(discipline: int) -> int:
+        return by_id[discipline].format.pause
 
     # a discipline whose one piste outnumbers its day's referees never fits
-    if floor.capped:
-        for choice in chosen.values():
-            most = max(need[(choice.discipline, "pool")], need[(choice.discipline, "elim")])
-            if most > floor.available.get(choice.day, 0):
-                return Outcome((), (), understaffed=choice.discipline)
+    if capped:
+        for discipline_id in chosen:
+            for (listed_discipline, item), positions in listings.items():
+                if listed_discipline != discipline_id:
+                    continue
+                stage: Stage = "pool" if item == "pools" else "elim"
+                for position in positions:
+                    full = floor.regular_refs.get(position.day, 0) + floor.reserve_refs.get(
+                        position.day, 0
+                    )
+                    if need[(discipline_id, stage)] > full:
+                        return Outcome((), understaffed=discipline_id)
 
     pending: dict[str, Template] = {}
     for discipline_id, choice in chosen.items():
         for template in templates(by_id[discipline_id], choice.k):
             pending[template.id] = template
 
-    def day_of(template: Template) -> int:
-        if finals == "tournament" and template.final:
-            return last_day
-        return chosen[template.discipline].day
-
-    def pause_of(discipline: int) -> int:
-        return by_id[discipline].format.pause
-
     # what has started stays where it stands
     for activity in problem.frozen:
         floor.put(activity, pause_of(activity.discipline) if activity.discipline in by_id else 0)
         pending.pop(activity.id, None)
 
-    # placement pins hold exactly, or the variant cannot exist
+    pinned: dict[str, tuple[int, PlacePin]] = {}
     for index, pin in enumerate(problem.pins):
         if index == ignored_pin or not isinstance(pin, PlacePin):
             continue
-        template = pending.get(pin.activity)
-        if template is None:
-            if not any(a.id == pin.activity for a in problem.frozen):
-                return Outcome(tuple(floor.placed), (), broken_pin=index)
-            continue
-        if day_of(template) != pin.day or not floor.fits(pin.piste, template, pin.day, pin.start):
-            return Outcome(tuple(floor.placed), (), broken_pin=index)
-        floor.put(_activity(template, pin.piste, pin.day, pin.start), pause_of(template.discipline))
-        del pending[pin.activity]
+        if pin.activity in pending:
+            pinned[pin.activity] = (index, pin)
+        elif not any(a.id == pin.activity for a in problem.frozen):
+            return Outcome(tuple(floor.placed), broken_pin=index)
 
-    sequence: dict[int, int] = {}
-    after: dict[int, int | None] = {}
-    for index, pin in enumerate(problem.pins):
-        if index == ignored_pin or not isinstance(pin, SequencePin):
-            continue
-        listed = [d for d in pin.disciplines if d in chosen and chosen[d].day == pin.day]
-        for position, discipline_id in enumerate(listed):
-            sequence[discipline_id] = position
-            after[discipline_id] = listed[position - 1] if position else None
+    def deadline(template: Template) -> _Position | None:
+        positions = listings.get((template.discipline, template.item))
+        return positions[-1] if positions else None
 
-    rest = 0 if "rest" in lifted else problem.params.min_rest
-    finals_late = finals != "elimination"
-
-    def priority(t: Template) -> tuple[bool, int, int, int, int, str]:
-        # a taken-over discipline waits on its source: after the pools
-        follows = 1 if by_id[t.discipline].takes_from is not None else 0
-        return (
-            finals_late and t.final,
-            sequence.get(t.discipline, 0),
-            t.round,
-            follows,
-            -t.tail,
-            t.id,
+    def predecessors_done(template: Template) -> bool:
+        if template.round == 0:
+            return True
+        if template.round == 1:
+            source = by_id[template.discipline].takes_from or template.discipline
+            return not any(t.discipline == source and t.round == 0 for t in pending.values())
+        return not any(
+            t.discipline == template.discipline and t.round == template.round - 1
+            for t in pending.values()
         )
 
-    for template in sorted(pending.values(), key=priority):
-        day = day_of(template)
-        ready = floor.days[day].start
+    def ready_of(template: Template, day: int, start: int) -> int:
+        ready = start
         discipline = by_id[template.discipline]
-        mine = [a for a in floor.placed if a.discipline == template.discipline]
-        if template.round == 0:
-            previous = after.get(template.discipline)
-            if previous is not None:
-                theirs = [a.end for a in floor.placed if a.discipline == previous and not a.final]
-                if theirs:
-                    ready = max(ready, max(theirs) + rest)
-        elif template.round == 1:
+        if template.round == 1:
             seeds_from = discipline.takes_from or discipline.id
             pools = [
                 a.end
@@ -353,39 +430,254 @@ def schedule(
             ]
             if pools:
                 ready = max(ready, max(pools) + rest)
-        else:
-            # a final moved to the last day follows its semifinals on their day
-            earlier = [a.end for a in mine if a.round == template.round - 1 and a.day == day]
+        elif template.round > 1:
+            earlier = [
+                a.end
+                for a in floor.placed
+                if a.discipline == template.discipline
+                and a.round == template.round - 1
+                and a.day == day
+            ]
             if earlier:
                 ready = max(ready, max(earlier))
-        if finals_late and template.final:
-            others = [a.end for a in floor.placed if a.day == day and not a.final]
-            if others:
-                ready = max(ready, max(others))
-        found = floor.earliest(template, day, ready)
-        if found is None:
-            # no piste at all that day
-            return Outcome(tuple(floor.placed), ((day, 24 * 60),))
-        start, piste = found
-        floor.put(_activity(template, piste, day, start), pause_of(template.discipline))
+        return ready
 
-    overrun: dict[int, int] = {}
-    for activity in floor.placed:
-        late = activity.end - floor.days[activity.day].end
-        if late > 0:
-            overrun[activity.day] = max(overrun.get(activity.day, 0), late)
-    placed = tuple(sorted(floor.placed, key=lambda a: (a.day, a.start, a.piste, a.id)))
-    used = tuple(
-        sorted(
+    def priority(t: Template) -> tuple[bool, int, int, int, str]:
+        # a pinned activity takes its place first; a taken-over discipline
+        # waits on its source
+        follows = 1 if by_id[t.discipline].takes_from is not None else 0
+        return (t.id not in pinned, t.round, follows, -t.tail, t.id)
+
+    def fill(
+        segment: Segment,
+        lanes: list[tuple[list[int], list[int]]],
+        day: int,
+        here: _Position,
+        start: int,
+        upper: int,
+    ) -> tuple[Outcome | None, int, list[int]]:
+        """One segment's two passes. Returns a failure (a broken pin, or an
+        item that cannot follow what it needs), the content's end, and the
+        reserve pistes used."""
+        eligible: dict[str, list[int]] = {}
+
+        def pistes_for(template: Template) -> list[int]:
+            key = f"{template.discipline}:{template.item}"
+            found = eligible.get(key)
+            if found is None:
+                regular: list[int] = []
+                reserve: list[int] = []
+                for lane, (lane_regular, lane_reserve) in zip(segment.lanes, lanes, strict=True):
+                    if (template.discipline, template.item) in lane.items:
+                        regular += lane_regular
+                        reserve += lane_reserve
+                found = regular + reserve
+                eligible[key] = found
+            return found
+
+        reserve_ids = {p for _, lane_reserve in lanes for p in lane_reserve}
+        content_end = start
+
+        def place(template: Template, horizon: int | None) -> bool | Outcome:
+            nonlocal content_end
+            pistes = pistes_for(template)
+            if not pistes:
+                return False
+            ready = ready_of(template, day, start)
+            if template.id in pinned:
+                index, pin = pinned[template.id]
+                if pin.day != day or pin.piste not in pistes or pin.start < ready:
+                    return False
+                if horizon is not None and pin.start + template.duration > horizon:
+                    return False
+                if not floor.fits(pin.piste, template, day, pin.start):
+                    return Outcome((), broken_pin=index)
+                found: tuple[int, int] | None = (pin.start, pin.piste)
+            else:
+                found = floor.earliest(template, pistes, day, ready)
+            if found is None:
+                return False
+            at, piste = found
+            if horizon is not None and at + template.duration > horizon:
+                return False
+            floor.put(_activity(template, piste, day, at), pause_of(template.discipline))
+            content_end = max(content_end, at + template.duration)
+            del pending[template.id]
+            pinned.pop(template.id, None)
+            return True
+
+        # the first pass: what must end here
+        while True:
+            due = sorted(
+                (
+                    t
+                    for t in pending.values()
+                    if deadline(t) == here and predecessors_done(t) and pistes_for(t)
+                ),
+                key=priority,
+            )
+            if not due:
+                break
+            progressed = False
+            for template in due:
+                if template.id not in pending or not predecessors_done(template):
+                    continue
+                outcome = place(template, None)
+                if isinstance(outcome, Outcome):
+                    return outcome, content_end, []
+                if outcome:
+                    progressed = True
+                elif template.id in pinned:
+                    index, _ = pinned[template.id]
+                    return Outcome((), broken_pin=index), content_end, []
+            if not progressed:
+                break
+        blocked = [t for t in pending.values() if deadline(t) == here]
+        if blocked:
+            return (
+                Outcome((), Overrun(day, segment.id, 0, "order")),
+                content_end,
+                [],
+            )
+
+        # the second pass: what may run here and later, in the time there is
+        horizon = min(max(start + segment.lower, content_end), upper)
+        while True:
+            progressed = False
+            for template in sorted(pending.values(), key=priority):
+                if template.id not in pending or not predecessors_done(template):
+                    continue
+                if not pistes_for(template):
+                    continue
+                outcome = place(template, horizon)
+                if isinstance(outcome, Outcome):
+                    return outcome, content_end, []
+                progressed = progressed or bool(outcome)
+            if not progressed:
+                break
+
+        used = sorted(
             {
                 a.piste
-                for a in placed
-                if a.piste in floor.reserve_pistes
-                and a.piste not in floor.regular.get(a.discipline, [])
+                for a in floor.placed
+                if a.day == day and a.piste in reserve_ids and a.start >= start
             }
         )
+        return None, content_end, used
+
+    plans: list[SegmentPlan] = []
+    reserve_used: list[tuple[int, int]] = []
+    frozen_start = dict(problem.frozen_starts)
+    slack = problem.params.slack
+
+    for day in problem.days:
+        limits = latest_ends(day)
+        clock = day.start
+        for ordinal, (segment, limit) in enumerate(zip(day.segments, limits, strict=True)):
+            here = _Position(day.index, ordinal)
+            start = clock
+            if segment.window is not None:
+                start = max(start, segment.window[0])
+            start = frozen_start.get(segment.id, start)
+            idle = start - clock
+            upper = limit.end
+            bound: Bound = limit.bound
+            by = limit.by
+            if segment.cap is not None and start + segment.cap <= upper:
+                upper, bound, by = start + segment.cap, "max", segment.id
+            if start + segment.lower > upper:
+                return Outcome(
+                    tuple(floor.placed),
+                    Overrun(day.index, by, start + segment.lower - upper, bound),
+                    segments=tuple(plans),
+                )
+            if not segment.lanes:
+                end = start + segment.lower
+                plans.append(
+                    SegmentPlan(
+                        day.index, segment.id, start, end, start, idle_before=idle, has_items=False
+                    )
+                )
+                clock = end
+                continue
+
+            content_end = start
+            failure: Outcome | None = None
+            used: list[int] = []
+            for reserve_open in (False, True):
+                state = floor.snapshot()
+                kept_pending = dict(pending)
+                kept_pinned = dict(pinned)
+                if reserve_open:
+                    floor.open_refs.add(day.index)
+                lanes = _lane_pistes(segment, reserve_open, extra_pistes, fewer_pistes)
+                failure, content_end, used = fill(segment, lanes, day.index, here, start, upper)
+                if failure is None and content_end <= upper:
+                    break
+                if reserve_open or not any(lane.reserve for lane in segment.lanes):
+                    break
+                floor.restore(state)
+                pending.clear()
+                pending.update(kept_pending)
+                pinned.clear()
+                pinned.update(kept_pinned)
+            if failure is not None:
+                return Outcome(
+                    tuple(floor.placed),
+                    failure.overrun,
+                    broken_pin=failure.broken_pin,
+                    segments=tuple(plans),
+                )
+            if content_end > upper:
+                return Outcome(
+                    tuple(floor.placed),
+                    Overrun(day.index, by, content_end - upper, bound),
+                    segments=tuple(plans),
+                )
+            reserve_used += [(piste, segment.id) for piste in used]
+
+            content = content_end - start
+            wanted = start + math.ceil(content * (100 + slack) / 100)
+            end = max(start + segment.lower, min(wanted, upper))
+            target = math.ceil(content * slack / 100)
+            have = end - content_end
+            planned_bound: Bound | None = None
+            if end == upper and wanted > upper:
+                planned_bound = bound
+            elif end == start + segment.lower and wanted < end:
+                planned_bound = "min"
+            plans.append(
+                SegmentPlan(
+                    day=day.index,
+                    segment=segment.id,
+                    start=start,
+                    end=end,
+                    content_end=content_end,
+                    shortfall=max(target - have, 0),
+                    surplus=max(have - target, 0),
+                    idle_before=idle,
+                    bound=planned_bound,
+                )
+            )
+            clock = end
+
+    if pending:
+        # an item listed nowhere, or after its own deadline: Setup names it
+        # incomplete; here it is an overrun of the last segment it could use
+        template = min(pending.values(), key=priority)
+        positions = listings.get((template.discipline, template.item))
+        if positions:
+            last = positions[-1]
+            segment_id = problem.days[last.day].segments[last.ordinal].id
+            return Outcome(tuple(floor.placed), Overrun(last.day, segment_id, 0, "order"))
+        return Outcome(tuple(floor.placed), Overrun(0, 0, 0, "order"))
+
+    placed = tuple(sorted(floor.placed, key=lambda a: (a.day, a.start, a.piste, a.id)))
+    return Outcome(
+        placed,
+        segments=tuple(plans),
+        reserve_used=tuple(sorted(set(reserve_used))),
     )
-    return Outcome(placed, tuple(sorted(overrun.items())), reserve_used=used)
 
 
 def main_warnings(

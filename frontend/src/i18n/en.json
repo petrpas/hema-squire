@@ -2059,14 +2059,14 @@
         "moved": "moved",
         "added": "new",
         "removed": "removed"
-      }
+      },
+      "slack": "slack",
+      "idle": "idle"
     },
     "errors": {
       "invalid": "This value was not accepted.",
       "duplicate": "Already listed above.",
       "end_not_after_start": "The end must come after the start.",
-      "break_outside_day": "A break must lie inside its day.",
-      "breaks_overlap": "The breaks overlap.",
       "unknown_day": "This day is not among the saved days.",
       "not_found": "This row no longer exists; reload the page.",
       "unknown_discipline": "This discipline is not in the tournament.",
@@ -2078,15 +2078,25 @@
       "needs_schedule": "Not without planning a schedule.",
       "several_days": "Remove the other days first; one day stays.",
       "single_day": "The tournament has one day; the several-days tick adds another.",
-      "two_days": "The discipline already belongs to another day.",
-      "before_source": "The discipline would come before the one it takes pools over from.",
       "other_weapon": "Pools can be taken over only from the same weapon.",
       "source_takes_over": "A discipline that takes over cannot be taken over from.",
       "self": "A discipline cannot take over from itself.",
       "team_discipline": "A team discipline states points per bout.",
       "individual_discipline": "Points per bout are for teams only.",
       "taken_over": "The discipline takes over pools and has no draw of its own.",
-      "source_pools_open": "The source's pools are not closed yet."
+      "source_pools_open": "The source's pools are not closed yet.",
+      "fixed_and_range": "A length is either fixed or a range, not both.",
+      "min_above_max": "The least is more than the most.",
+      "window_incomplete": "A window needs a start and an end.",
+      "window_outside_day": "The window must lie inside the day.",
+      "window_too_short": "The window is shorter than the segment.",
+      "length_required": "A segment without fencing needs a length.",
+      "single_lane": "A single lane has no name; an undivided segment names no lane.",
+      "no_piste": "A lane with fencing needs at least one regular piste.",
+      "unknown_piste": "This piste no longer exists.",
+      "shared_piste": "Another lane of the segment already uses this piste.",
+      "takes_over": "The discipline takes its pools over and has none of its own.",
+      "in_use": "A segment uses this piste; remove it from the skeleton first."
     },
     "setup": {
       "save": "Save",
@@ -2097,36 +2107,23 @@
       "moveDown": "Move down",
       "days": {
         "title": "Tournament days",
-        "offered": "No day is saved yet. The tournament's date from 9:00 to 19:00 is offered; save it or change it.",
+        "offered": "No day is stored yet. The tournament day from 9 to 19 is offered with one segment for everything; save it, or change it.",
         "date": "Date",
         "start": "From",
         "end": "To",
-        "break": "Break",
-        "breakStart": "Break start",
-        "breakEnd": "Break end",
-        "addBreak": "Add a break",
         "addDay": "Add a day",
         "removeDay": "Remove the day",
-        "removeBreak": "Remove the break",
-        "breaks": "Breaks",
-        "disciplines": "Disciplines",
-        "all": "all",
-        "noBreak": "no break",
-        "dayless": "Without a day: {{names}}.",
-        "onDay": " (now {{day}})"
+        "skeleton": "Day skeleton"
       },
       "pistes": {
         "title": "Pistes",
         "name": "Name",
         "add": "Add a piste",
-        "disciplines": "Disciplines",
         "free": "free",
-        "freeNote": "Serving no discipline, kept free for use on the spot: {{names}}.",
-        "unserved": "No piste serves as regular: {{names}}.",
-        "servesTitle": "Piste {{name}}: disciplines",
-        "reserveNote": "Reserve pistes are used only once the regular ones are exhausted.",
+        "freeNote": "No segment uses them, so they stay free for use on the spot: {{names}}.",
         "moveUp": "Move up",
-        "remove": "Remove the piste"
+        "remove": "Remove the piste",
+        "uses": "Used in"
       },
       "formats": {
         "title": "Disciplines",
@@ -2187,12 +2184,7 @@
           "preference": "preference",
           "estimate": "estimate"
         },
-        "finals": "Finals",
-        "finalsAt": {
-          "elimination": "within the elimination",
-          "day": "at the end of the day",
-          "tournament": "at the end of the tournament"
-        }
+        "slack_percent": "Segment slack (percent)"
       },
       "tabs": {
         "label": "Setup parts",
@@ -2219,6 +2211,39 @@
         "no": "no",
         "regular": "regular",
         "reserve": "reserve"
+      },
+      "skeleton": {
+        "note": "Segments run one after another in this order. An item may run in every segment where it is ticked and must end in the last of them. A segment with nothing ticked is an opening, a break or a prize-giving, and needs a length.",
+        "empty": "no segments",
+        "hasErrors": "The skeleton has an error; open it.",
+        "add": "Add segment",
+        "newSegment": "New segment",
+        "name": "Segment name",
+        "segmentNumber": "Segment {{number}}",
+        "remove": "Remove segment",
+        "length": "Length",
+        "fixed": "fixed",
+        "range": "from–to",
+        "minutes": "Minutes",
+        "min": "At least minutes",
+        "max": "At most minutes",
+        "windowStart": "Not before",
+        "windowEnd": "Not after",
+        "split": "Split into lanes",
+        "addLane": "Add lane",
+        "removeLane": "Remove lane",
+        "lane": "Segment",
+        "laneName": "Lane name",
+        "laneNumber": "Lane {{number}}",
+        "pistes": "Pistes",
+        "piste": "piste {{name}}",
+        "noPistes": "There are no pistes yet; add them on the Pistes tab.",
+        "items": "What may be fenced here",
+        "item": {
+          "pools": "Pools",
+          "elim": "Elimination",
+          "finals": "Finals"
+        }
       }
     },
     "data": {
@@ -2273,7 +2298,21 @@
         "reserveUsed_one": "uses {{count}} reserve piste",
         "reserveUsed_other": "uses {{count}} reserve pistes",
         "mainShort_one": "{{day}} at {{at}}: {{count}} piste lacks a main referee",
-        "mainShort_other": "{{day}} at {{at}}: {{count}} pistes lack a main referee"
+        "mainShort_other": "{{day}} at {{at}}: {{count}} pistes lack a main referee",
+        "segment": "{{name}}: {{start}}–{{end}}",
+        "slackShort_one": "slack {{have}} min, {{count}} minute short",
+        "slackShort_other": "slack {{have}} min, {{count}} minutes short",
+        "slackOver_one": "slack {{have}} min, {{count}} minute over",
+        "slackOver_other": "slack {{have}} min, {{count}} minutes over",
+        "slackFit": "slack {{have}} min",
+        "idle": "idle {{minutes}} min before",
+        "deviation": "slack deviation {{minutes}} min",
+        "bound": {
+          "max": "held by its maximum",
+          "window": "held by a window",
+          "day_end": "held by the day’s end",
+          "min": "held by its minimum"
+        }
       },
       "infeasible": {
         "structure": "{{name}} does not fit its format ({{detail}}). Change the pool size range.",
@@ -2282,9 +2321,9 @@
         "pin": {
           "k": "No variant exists because {{name}} is pinned to {{k}} pools.",
           "place": "No variant exists because of the placement pin on {{name}}.",
-          "sequence": "No variant exists because of the discipline order pin.",
           "other": "No variant exists because of the pin on {{name}}."
-        }
+        },
+        "overrunSegment": "{{segment}} does not fit; it runs {{minutes}} min over ({{bound}})."
       },
       "rules": {
         "finals": "the finals placement",
@@ -2311,7 +2350,6 @@
         "none": "Nothing is pinned.",
         "k": "{{name}}: {{k}} pools",
         "place": "{{activity}} starts at {{start}}",
-        "sequence": "Discipline order",
         "gate": "added by the {{gate}} step; reopening it removes it",
         "discipline": "Discipline",
         "pools": "Number of pools",
@@ -2333,7 +2371,8 @@
         "limit": {
           "pistes": "The pistes limit the day.",
           "officials": "The officials limit the day."
-        }
+        },
+        "critical": "Critical: {{name}}, slack {{have}} min ({{bound}})."
       },
       "preferences": {
         "title": "Plan preferences",
@@ -2581,7 +2620,8 @@
       "round": "round {{round}}",
       "slip_one": "{{count}} minute behind",
       "slip_other": "{{count}} minutes behind",
-      "itinerary": "Your day"
+      "itinerary": "Your day",
+      "day": "The day’s programme"
     },
     "ops": {
       "open": "Operations",

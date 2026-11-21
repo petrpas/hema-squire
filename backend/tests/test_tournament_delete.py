@@ -20,9 +20,10 @@ from app.floor.models import (
     FloorBracket,
     FloorBracketSlot,
     FloorDay,
-    FloorDisciplineDay,
     FloorDraw,
     FloorFormat,
+    FloorLaneItem,
+    FloorLanePiste,
     FloorLineup,
     FloorLocalPerson,
     FloorOfficial,
@@ -30,14 +31,16 @@ from app.floor.models import (
     FloorOfficialDiscipline,
     FloorPin,
     FloorPiste,
-    FloorPisteDiscipline,
     FloorPlan,
     FloorPlanActivity,
+    FloorPlanSegment,
     FloorPool,
     FloorPoolMember,
     FloorPoolRanking,
     FloorPublishedResult,
     FloorRingKey,
+    FloorSegment,
+    FloorSegmentLane,
     FloorSettings,
     FloorSheetEdit,
     FloorSheetEntry,
@@ -247,15 +250,19 @@ def populate(session, tournament: Tournament, registration: Registration, actor:
     session.add(Operation(tournament_id=tid, kind=OperationKind.PARSE, started_by=actor.id))
 
     # the floor's tables, deleted by their prefix rather than by name
-    day = FloorDay(
-        tournament_id=tid, date=today, start=datetime.time(9), end=datetime.time(19), breaks=[]
-    )
+    day = FloorDay(tournament_id=tid, date=today, start=datetime.time(9), end=datetime.time(19))
     piste = FloorPiste(tournament_id=tid, name="1", ordinal=1)
     official = FloorOfficial(tournament_id=tid, name="Ref", ordinal=1)
     session.add_all([day, piste, official])
     session.flush()
-    session.add(FloorPisteDiscipline(piste_id=piste.id, discipline_id=discipline.id))
-    session.add(FloorDisciplineDay(discipline_id=discipline.id, day_id=day.id))
+    segment = FloorSegment(day_id=day.id, ordinal=1, name="Turnaj")
+    session.add(segment)
+    session.flush()
+    lane = FloorSegmentLane(segment_id=segment.id, ordinal=1)
+    session.add(lane)
+    session.flush()
+    session.add(FloorLanePiste(lane_id=lane.id, piste_id=piste.id))
+    session.add(FloorLaneItem(lane_id=lane.id, discipline_id=discipline.id, item="pools"))
     session.add(FloorOfficialDay(official_id=official.id, day_id=day.id))
     session.add(FloorOfficialDiscipline(official_id=official.id, discipline_id=discipline.id))
     session.add(
@@ -284,6 +291,16 @@ def populate(session, tournament: Tournament, registration: Registration, actor:
             piste_id=piste.id,
             starts_at=now,
             ends_at=now,
+        )
+    )
+    session.add(
+        FloorPlanSegment(
+            plan_id=plan.id,
+            segment_id=segment.id,
+            name="Turnaj",
+            starts_at=now,
+            ends_at=now,
+            content_ends_at=now,
         )
     )
     session.add(FloorPin(tournament_id=tid, kind="k", target="1", value={"k": 2}, created_at=now))
