@@ -63,6 +63,14 @@ built so that it plans as the day did:
 - **WHEN** a tournament held on 2027-03-06 opens floor Setup for the first time
 - **THEN** one day is offered: 2027-03-06, 09:00–19:00, with one segment "Turnaj" holding every item
 
+#### Scenario: Ticking a discipline moves it
+- **WHEN** Sabre's items are ticked in Sunday's skeleton and unticked in Saturday's
+- **THEN** Sabre is held on Sunday and no longer on Saturday
+
+#### Scenario: A discipline without a day is incomplete
+- **WHEN** a two-day tournament lists none of Rapier's items in either day's skeleton
+- **THEN** the Rozvrh tab carries the incomplete marker and names Rapier's items
+
 #### Scenario: A discipline over two days
 - **WHEN** Sabre's pools are listed on Saturday's skeleton and its finals on Sunday's
 - **THEN** both rows state Sabre among their segments, and nothing is refused
@@ -88,6 +96,10 @@ tab states that it stays free for use on the spot.
 **Names.** Piste names SHALL be unique within the tournament.
 
 **Order.** The order in which pistes are listed is their display order.
+
+#### Scenario: A reserve piste is held back
+- **WHEN** a segment lists pistes 1–4 as regular and piste 5 as reserve, and its Longsword Open fits on pistes 1–4
+- **THEN** the plan uses pistes 1–4 for Longsword Open and leaves piste 5 empty
 
 #### Scenario: A free piste is stated
 - **WHEN** piste 6 is listed by no segment
@@ -128,7 +140,7 @@ words: "pravidlo", "preference" or "odhad".
 - **WHEN** the organizer is on the `pools` tab
 - **THEN** no field there edits a draw weight, and the weights are read from the `plan` tab's preferences
 
-#### Scenario: Parameters on first opening
+#### Scenario: Finals default to the elimination's own order
 - **WHEN** the organizer opens Parametry for the first time
 - **THEN** "Rezerva úseku" reads 10 % and the minimum rest reads 10, and no finals parameter is offered
 
