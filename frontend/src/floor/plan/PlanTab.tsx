@@ -15,11 +15,15 @@ import { useWorkbench } from "./useWorkbench";
 import { VariantAction } from "./VariantAction";
 import { asVariant, keptVersion, standingOf } from "./versions";
 
+/** Parked: not shown until the process around them is finished (spec
+ *  floor-console, Parked features are not shown). Flip to bring one back. */
+const PARKED = { assignment: true, replan: true } as const;
+
 /** The Plan tab (spec floor-plan, The Plan tab's work is a row of tabs over
  *  one day's timeline): Kostra and the variants as tabs with Plan's actions
  *  at their head, the day as a timeline, the selected segment's detail and
- *  a context box; Obsazení under them. No operations panel (spec
- *  floor-console). Without a schedule, the variants alone. */
+ *  a context box; Obsazení under them, while not parked. No operations panel
+ *  (spec floor-console). Without a schedule, the variants alone. */
 export default function PlanTab({
   slug,
   onChanged,
@@ -146,12 +150,12 @@ export default function PlanTab({
   const current = tabs.some((tab) => tab.id === active) ? active : fallback;
   const pick = shown.find((s) => s.id === current);
   const standing = pick === undefined ? null : standingOf(pick.variant, plan);
-  const officials = setup.scope.plan_officials && planSchedule;
+  const officials = !PARKED.assignment && setup.scope.plan_officials && planSchedule;
 
   const actions = (
     <>
       {preferences}
-      {plan.published !== null && (
+      {!PARKED.replan && plan.published !== null && (
         <button
           type="button"
           className="secondary"
