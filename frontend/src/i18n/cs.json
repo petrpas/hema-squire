@@ -2376,10 +2376,6 @@
         "officials": "počet rozhodčích"
       },
       "working": {
-        "title": "Pracovní verze",
-        "none": "Zatím žádná. Navrhni varianty a jednu zvol.",
-        "version": "Pracovní verze {{version}}.",
-        "published": "Zveřejněná je verze {{version}}.",
         "publish": "Publikovat plán",
         "replan": "Přeplánovat",
         "confirmTitle": "Publikovat plán",

@@ -2308,10 +2308,6 @@
         "officials": "the number of referees"
       },
       "working": {
-        "title": "Working version",
-        "none": "None yet. Propose variants and choose one.",
-        "version": "Working version {{version}}.",
-        "published": "Version {{version}} is published.",
         "publish": "Publish the plan",
         "replan": "Re-plan",
         "confirmTitle": "Publish the plan",
