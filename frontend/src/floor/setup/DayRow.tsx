@@ -1,26 +1,20 @@
-import { IconPencil, IconTrash } from "@tabler/icons-react";
+import { IconTrash } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 
 import type { FloorDay } from "../floorApi";
-import { skeletonText } from "./schedule/skeleton";
 import { FieldNote, weekday } from "./shared";
 
-/** One day as a table row. Its skeleton reads as text, segment names in
- *  order; it is edited in the day's dialog. */
+/** One day as a table row: its date, start and end. A refusal naming a
+ *  segment of the day's skeleton names it beside the time. */
 export function DayRow({
   day,
   errorAt,
-  skeletonError,
   onChange,
-  onEdit,
   onRemove,
 }: {
   day: FloorDay;
   errorAt: (field: string) => string | null;
-  /** whether any field of the skeleton carries an error */
-  skeletonError: boolean;
   onChange: (day: FloorDay) => void;
-  onEdit: () => void;
   /** Absent for the last day standing: a tournament keeps at least one. */
   onRemove?: () => void;
 }) {
@@ -46,8 +40,10 @@ export function DayRow({
           type="time"
           aria-label={t("floor.setup.days.start")}
           value={day.start}
+          aria-invalid={errorAt("start") !== null}
           onChange={(event) => onChange({ ...day, start: event.target.value })}
         />
+        <FieldNote text={errorAt("start")} />
       </td>
       <td>
         <input
@@ -59,21 +55,8 @@ export function DayRow({
         />
         <FieldNote text={errorAt("end")} />
       </td>
-      <td className="floor-days-text">
-        {skeletonText(day.segments) || t("floor.setup.skeleton.empty")}
-        <FieldNote text={skeletonError ? t("floor.setup.skeleton.hasErrors") : null} />
-      </td>
       <td>
         <div className="row-actions">
-          <button
-            type="button"
-            className="row-action"
-            title={t("floor.setup.edit")}
-            onClick={onEdit}
-          >
-            <IconPencil size={16} stroke={1.5} aria-hidden="true" />
-            <span className="visually-hidden">{t("floor.setup.edit")}</span>
-          </button>
           {onRemove && (
             <button
               type="button"

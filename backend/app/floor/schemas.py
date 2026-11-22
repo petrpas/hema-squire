@@ -135,19 +135,55 @@ class SegmentIO(BaseModel):
 
 
 class DayIO(BaseModel):
+    """A day's frame, as floor Setup holds it (spec floor-setup, Days are the
+    tournament's working windows). Its skeleton is the Plan tab's."""
+
     model_config = ConfigDict(extra="forbid")
 
     date: date
     start: Clock
     # the day's hard ceiling
     end: Clock
-    segments: list[SegmentIO] = []
 
 
 class DaysOut(BaseModel):
     # False where nothing is stored and `days` is the offered default
     stored: bool
     days: list[DayIO]
+
+
+class SkeletonDayIO(BaseModel):
+    """One day's skeleton as the Plan tab saves it (spec floor-plan, The
+    skeleton is edited on the Plan tab)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    date: date
+    segments: list[SegmentIO] = []
+
+
+class SkeletonDayOut(BaseModel):
+    date: date
+    start: str
+    end: str
+    # False where the day has none stored and `segments` is the offered default
+    stored: bool
+    segments: list[SegmentIO]
+
+
+class SkeletonOut(BaseModel):
+    # False where no day has a stored segment
+    stored: bool
+    days: list[SkeletonDayOut]
+
+
+class AskIn(BaseModel):
+    """Asking for variants, optionally with the skeleton to save first
+    (design add-plan-workbench D2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    skeleton: list[SkeletonDayIO] | None = None
 
 
 class ServesIO(BaseModel):
@@ -283,9 +319,10 @@ class FloorSummaryOut(BaseModel):
 
     plan_published: bool
     badges: dict[str, bool]
-    # Setup's waiting conditions, named: "days", "item:<discipline id>:<item>",
-    # "order:<discipline id>:<item>", "pistes:<segment id>", "format:<discipline id>",
-    # "take_over:<discipline id>"
+    # every waiting condition, named: Setup's "days", "format:<discipline id>",
+    # "take_over:<discipline id>", and the skeleton's (badging `plan`)
+    # "item:<discipline id>:<item>", "order:<discipline id>:<item>",
+    # "pistes:<segment id>"
     setup_missing: list[str]
     plan_schedule: bool = True
 
@@ -313,6 +350,10 @@ class PlanActivityOut(BaseModel):
     end: str
     final: bool
     size: int
+    # the skeleton segment and lane index it is placed in (design
+    # add-plan-workbench D7); None in versions stored before it
+    segment_id: int | None = None
+    lane: int | None = None
 
 
 class MainWarningOut(BaseModel):
@@ -341,6 +382,14 @@ class SegmentPlanOut(BaseModel):
     bound: str | None
 
 
+class DayRefereesOut(BaseModel):
+    day: date
+    # regular and reserve referees of the day; the plan keeps within them
+    available: int
+    # main referees among them; more pistes running is a warning
+    main: int
+
+
 class ReserveUseOut(BaseModel):
     piste_id: int
     segment_id: int
@@ -358,6 +407,8 @@ class PlanMetricsOut(BaseModel):
     # twice the shortfalls plus the surpluses, minutes
     deviation: int = 0
     reserve_segments: list[ReserveUseOut] = []
+    # empty where officials are not planned
+    referees: list[DayRefereesOut] = []
 
 
 class ExclusionOut(BaseModel):
@@ -481,6 +532,9 @@ class FloorPlanStateOut(BaseModel):
     sensitivity: SensitivityOut | None
     # Setup's waiting conditions where the planner cannot run yet
     setup_missing: list[str]
+    # what the day skeleton leaves incomplete, named on the Plan tab (spec
+    # floor-day-skeleton): "item:…", "order:…", "pistes:<segment id>"
+    skeleton_missing: list[str] = []
 
 
 # ------------------------------------------------------------ check-in and today

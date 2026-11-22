@@ -59,12 +59,39 @@ def piste_ids(client, headers) -> list[int]:
     return [p["id"] for p in read(client, headers)["pistes"]]
 
 
+def read_skeleton(client, headers) -> dict:
+    response = client.get(f"{BASE}/plan/skeleton", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def put_skeleton(client, headers, days: list[dict]):
+    return client.put(f"{BASE}/plan/skeleton", json=days, headers=headers)
+
+
+def put_days(client, headers, days: list[dict]):
+    """Days with their skeletons, as two saves: the frame to floor Setup, then
+    the skeleton of each day that carries `segments` to the Plan tab (design
+    add-plan-workbench D1). Answers the first refusal, else the last save."""
+    frames = [{k: v for k, v in d.items() if k != "segments"} for d in days]
+    response = put(client, headers, "days", frames)
+    if response.status_code != 204:
+        return response
+    skeletons = [{"date": d["date"], "segments": d["segments"]} for d in days if "segments" in d]
+    return put_skeleton(client, headers, skeletons) if skeletons else response
+
+
 def pistes_and_default_day(client, headers, count: int = 4) -> None:
-    """`count` pistes, then the offered default day: one segment holding
-    every item on every piste (spec floor-day-skeleton)."""
+    """`count` pistes, then the offered day with its offered default skeleton
+    (spec floor-day-skeleton, A day's default skeleton follows its frame)."""
     ok(put(client, headers, "pistes", [{"name": str(n)} for n in range(1, count + 1)]))
-    offered = read(client, headers)["days"]["days"]
-    ok(put(client, headers, "days", offered))
+    ok(put(client, headers, "days", read(client, headers)["days"]["days"]))
+    offered = read_skeleton(client, headers)["days"]
+    ok(
+        put_skeleton(
+            client, headers, [{"date": d["date"], "segments": d["segments"]} for d in offered]
+        )
+    )
 
 
 def segment(name: str, *lanes: dict, **rest) -> dict:
@@ -95,6 +122,25 @@ def day(when: str = "2099-12-05", start: str = "09:00", end: str = "19:00", **re
 # ------------------------------------------------------------ days and the skeleton
 
 
+SEVEN = [
+    ("Kontrola zbraní a registrace", 60, None, None),
+    ("Zahájení turnaje", 30, None, None),
+    ("Skupiny", None, None, None),
+    ("Oběd", 60, "11:00", "16:00"),
+    ("Eliminace a finále", None, None, None),
+    ("Vyhlášení", 30, None, None),
+    ("Závěr turnaje", 30, None, None),
+]
+
+
+def shape(segments: list[dict]) -> list[tuple]:
+    return [(s["name"], s["fixed"], s["window_start"], s["window_end"]) for s in segments]
+
+
+def listed_in(segment: dict) -> set[tuple[int, str]]:
+    return {(i["discipline_id"], i["item"]) for lane in segment["lanes"] for i in lane["items"]}
+
+
 def test_the_default_day(client, auth_headers):
     organizer = auth_headers()
     setup_tournament(client, organizer)
@@ -104,46 +150,131 @@ def test_the_default_day(client, auth_headers):
 
     days = read(client, organizer)["days"]
 
-    assert days["stored"] is False
-    (offered,) = days["days"]
-    assert (offered["date"], offered["start"], offered["end"]) == ("2099-12-05", "09:00", "19:00")
-    (only,) = offered["segments"]
-    assert (only["name"], only["fixed"], only["min"], only["max"]) == ("Turnaj", None, None, None)
-    (whole,) = only["lanes"]
-    assert [p["piste_id"] for p in whole["pistes"]] == pistes
-    listed = {(i["discipline_id"], i["item"]) for i in whole["items"]}
-    assert listed == set(every(ids["LS"], ids["SB"]))
+    # Setup offers the frame only
+    assert days == {
+        "stored": False,
+        "days": [{"date": "2099-12-05", "start": "09:00", "end": "19:00"}],
+    }
+    # the Plan tab offers the seven segments
+    skeleton = read_skeleton(client, organizer)
+    assert skeleton["stored"] is False
+    (offered,) = skeleton["days"]
+    assert shape(offered["segments"]) == SEVEN
+    pools, elim = offered["segments"][2], offered["segments"][4]
+    assert listed_in(pools) == {(ids["LS"], "pools"), (ids["SB"], "pools")}
+    assert listed_in(elim) == {(d, i) for d in (ids["LS"], ids["SB"]) for i in ("elim", "finals")}
+    for fencing in (pools, elim):
+        (whole,) = fencing["lanes"]
+        assert [p["piste_id"] for p in whole["pistes"]] == pistes
+        assert not any(p["reserve"] for p in whole["pistes"])
+    assert offered["segments"][0]["lanes"] == []
+
+
+def test_several_days_start_from_the_first(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+    scope(client, organizer, multi_day=True)
+    ok(put(client, organizer, "pistes", [{"name": "A"}]))
+    ok(put(client, organizer, "days", [day(), day("2099-12-06")]))
+
+    saturday, sunday = read_skeleton(client, organizer)["days"]
+
+    assert shape(saturday["segments"]) == shape(sunday["segments"]) == SEVEN
+    assert listed_in(saturday["segments"][2]) and listed_in(saturday["segments"][4])
+    assert not any(listed_in(s) for s in sunday["segments"])
+    # Sunday's fencing segments carry the pistes with nothing ticked
+    assert sunday["segments"][2]["lanes"][0]["pistes"]
+
+
+def test_a_stored_skeleton_is_kept_beside_a_default(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+    scope(client, organizer, multi_day=True)
+    ids = discipline_ids(client, organizer)
+    ok(put(client, organizer, "pistes", [{"name": "A"}]))
+    (a,) = piste_ids(client, organizer)
+    saturday = day(segments=[segment("Turnaj", lane([a], every(ids["LS"], ids["SB"])))])
+    ok(put_days(client, organizer, [saturday, day("2099-12-06")]))
+
+    skeleton = read_skeleton(client, organizer)
+
+    assert skeleton["stored"] is True
+    stored, offered = skeleton["days"]
+    assert (stored["stored"], [s["name"] for s in stored["segments"]]) == (True, ["Turnaj"])
+    assert (offered["stored"], shape(offered["segments"])) == (False, SEVEN)
+    assert not any(listed_in(s) for s in offered["segments"])
+
+
+def test_saving_days_keeps_a_skeleton(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+    pistes_and_default_day(client, organizer)
+    (before,) = read_skeleton(client, organizer)["days"]
+
+    ok(put(client, organizer, "days", [day(end="20:00")]))
+
+    (after,) = read_skeleton(client, organizer)["days"]
+    assert after["end"] == "20:00"
+    assert after["segments"] == before["segments"]
+
+
+def test_a_frame_leaving_a_window_outside_is_refused(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+    pistes_and_default_day(client, organizer)
+
+    response = put(client, organizer, "days", [day(start="09:00", end="15:00")])
+
+    assert response.status_code == 422
+    (error,) = response.json()["detail"]["errors"]
+    assert (error["field"], error["code"], error["segment"]) == (
+        "0.end",
+        "window_outside_day",
+        "Oběd",
+    )
+    (still,) = read(client, organizer)["days"]["days"]
+    assert still["end"] == "19:00"
 
 
 def test_a_window_outside_the_day_is_refused(client, auth_headers):
     organizer = auth_headers()
     setup_tournament(client, organizer)
+    ok(put(client, organizer, "days", [day(end="18:00")]))
 
-    response = put(
+    response = put_skeleton(
         client,
         organizer,
-        "days",
         [
-            day(
-                end="18:00",
-                segments=[segment("Oběd", fixed=30, window_start="18:30", window_end="19:00")],
-            )
+            {
+                "date": "2099-12-05",
+                "segments": [segment("Oběd", fixed=30, window_start="18:30", window_end="19:00")],
+            }
         ],
     )
 
     assert errors(response) == {("0.segments.0.window_start", "window_outside_day")}
-    assert read(client, organizer)["days"]["stored"] is False
+    assert read_skeleton(client, organizer)["stored"] is False
 
 
-def test_lengths_and_a_backwards_day_are_refused(client, auth_headers):
+def test_a_backwards_day_is_refused(client, auth_headers):
     organizer = auth_headers()
     setup_tournament(client, organizer)
     scope(client, organizer, multi_day=True)
 
-    response = put(
+    response = put(client, organizer, "days", [day(), day("2099-12-06", "18:00", "09:00")])
+
+    assert errors(response) == {("1.end", "end_not_after_start")}
+
+
+def test_lengths_are_refused(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+    ok(put(client, organizer, "pistes", [{"name": "A"}]))
+    (a,) = piste_ids(client, organizer)
+
+    response = put_days(
         client,
         organizer,
-        "days",
         [
             day(
                 segments=[
@@ -151,9 +282,10 @@ def test_lengths_and_a_backwards_day_are_refused(client, auth_headers):
                     segment("B", min=120, max=60),
                     segment("Oběd"),
                     segment("C", fixed=90, window_start="11:00", window_end="12:00"),
+                    # pistes and nothing ticked: a fencing segment, no length asked
+                    segment("Skupiny", lane([a], [])),
                 ]
             ),
-            day("2099-12-06", "18:00", "09:00"),
         ],
     )
 
@@ -162,8 +294,19 @@ def test_lengths_and_a_backwards_day_are_refused(client, auth_headers):
         ("0.segments.1.max", "min_above_max"),
         ("0.segments.2.fixed", "length_required"),
         ("0.segments.3.window_end", "window_too_short"),
-        ("1.end", "end_not_after_start"),
     }
+
+
+def test_a_skeleton_for_an_unknown_day_is_refused(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+    ok(put(client, organizer, "days", [day()]))
+
+    response = put_skeleton(
+        client, organizer, [{"date": "2099-12-09", "segments": [segment("Oběd", fixed=30)]}]
+    )
+
+    assert errors(response) == {("0.date", "unknown_day")}
 
 
 def test_lanes_are_refused_where_they_overlap_or_lack_a_piste(client, auth_headers):
@@ -173,10 +316,9 @@ def test_lanes_are_refused_where_they_overlap_or_lack_a_piste(client, auth_heade
     ok(put(client, organizer, "pistes", [{"name": n} for n in "ABCD"]))
     a, b, c, d = piste_ids(client, organizer)
 
-    response = put(
+    response = put_days(
         client,
         organizer,
-        "days",
         [
             day(
                 segments=[
@@ -212,10 +354,9 @@ def test_a_discipline_over_two_days(client, auth_headers):
     sb = ids["SB"]
 
     ok(
-        put(
+        put_days(
             client,
             organizer,
-            "days",
             [
                 day(
                     segments=[
@@ -229,7 +370,7 @@ def test_a_discipline_over_two_days(client, auth_headers):
         )
     )
 
-    saturday, sunday = read(client, organizer)["days"]["days"]
+    saturday, sunday = read_skeleton(client, organizer)["days"]
     assert [s["name"] for s in saturday["segments"]] == ["Sobota"]
     assert sunday["segments"][0]["lanes"][0]["items"] == [{"discipline_id": sb, "item": "finals"}]
     missing = summary_missing(client, organizer)
@@ -240,15 +381,15 @@ def test_a_segment_keeps_its_id_across_saves(client, auth_headers):
     organizer = auth_headers()
     setup_tournament(client, organizer)
     pistes_and_default_day(client, organizer)
-    (stored,) = read(client, organizer)["days"]["days"]
-    first = stored["segments"][0]
+    (stored,) = read_skeleton(client, organizer)["days"]
+    pools = stored["segments"][2]
 
-    renamed = {**stored, "segments": [segment("Zahájení", fixed=30), {**first, "name": "Šerm"}]}
-    ok(put(client, organizer, "days", [renamed]))
+    renamed = [segment("Zahájení", fixed=30), {**pools, "name": "Šerm"}]
+    ok(put_skeleton(client, organizer, [{"date": stored["date"], "segments": renamed}]))
 
-    (again,) = read(client, organizer)["days"]["days"]
+    (again,) = read_skeleton(client, organizer)["days"]
     assert [s["name"] for s in again["segments"]] == ["Zahájení", "Šerm"]
-    assert again["segments"][1]["id"] == first["id"]
+    assert again["segments"][1]["id"] == pools["id"]
     assert again["segments"][0]["lanes"] == []
 
 
@@ -260,7 +401,7 @@ def test_an_item_never_listed_is_incomplete(client, auth_headers):
     (a,) = piste_ids(client, organizer)
     listed = [x for x in every(ids["LS"], ids["SB"]) if x != (ids["SB"], "finals")]
 
-    ok(put(client, organizer, "days", [day(segments=[segment("Turnaj", lane([a], listed))])]))
+    ok(put_days(client, organizer, [day(segments=[segment("Turnaj", lane([a], listed))])]))
 
     missing = summary_missing(client, organizer)
     assert f"item:{ids['SB']}:finals" in missing
@@ -276,10 +417,9 @@ def test_an_elimination_before_its_pools_is_incomplete(client, auth_headers):
     sb = ids["SB"]
 
     ok(
-        put(
+        put_days(
             client,
             organizer,
-            "days",
             [
                 day(
                     segments=[
@@ -366,10 +506,9 @@ def test_where_a_piste_is_used_is_stated(client, auth_headers):
     ok(put(client, organizer, "pistes", [{"name": n} for n in "ABCDEF"]))
     a, b, c, d, e, f = piste_ids(client, organizer)
     ok(
-        put(
+        put_days(
             client,
             organizer,
-            "days",
             [
                 day(
                     segments=[
@@ -534,10 +673,9 @@ def test_a_target_listed_before_its_source_is_incomplete(client, auth_headers):
     ok(put(client, organizer, "formats", [fmt(lsw, takes_pools_from=ids["LS"])]))
 
     ok(
-        put(
+        put_days(
             client,
             organizer,
-            "days",
             [
                 day(
                     segments=[

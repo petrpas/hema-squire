@@ -2089,6 +2089,7 @@
       "min_above_max": "The least is more than the most.",
       "window_incomplete": "A window needs a start and an end.",
       "window_outside_day": "The window must lie inside the day.",
+      "window_outside_day_segment": "The window of segment {{segment}} would lie outside the day; change it on the Plan tab first.",
       "window_too_short": "The window is shorter than the segment.",
       "length_required": "A segment without fencing needs a length.",
       "single_lane": "A single lane has no name; an undivided segment names no lane.",
@@ -2107,13 +2108,12 @@
       "moveDown": "Move down",
       "days": {
         "title": "Tournament days",
-        "offered": "No day is stored yet. The tournament day from 9 to 19 is offered with one segment for everything; save it, or change it.",
+        "offered": "No day is stored yet. The tournament day from 9 to 19 is offered; save it, or change it. The day's skeleton is edited on the Plan tab.",
         "date": "Date",
         "start": "From",
         "end": "To",
         "addDay": "Add a day",
-        "removeDay": "Remove the day",
-        "skeleton": "Day skeleton"
+        "removeDay": "Remove the day"
       },
       "pistes": {
         "title": "Pistes",
@@ -2211,39 +2211,6 @@
         "no": "no",
         "regular": "regular",
         "reserve": "reserve"
-      },
-      "skeleton": {
-        "note": "Segments run one after another in this order. An item may run in every segment where it is ticked and must end in the last of them. A segment with nothing ticked is an opening, a break or a prize-giving, and needs a length.",
-        "empty": "no segments",
-        "hasErrors": "The skeleton has an error; open it.",
-        "add": "Add segment",
-        "newSegment": "New segment",
-        "name": "Segment name",
-        "segmentNumber": "Segment {{number}}",
-        "remove": "Remove segment",
-        "length": "Length",
-        "fixed": "fixed",
-        "range": "from–to",
-        "minutes": "Minutes",
-        "min": "At least minutes",
-        "max": "At most minutes",
-        "windowStart": "Not before",
-        "windowEnd": "Not after",
-        "split": "Split into lanes",
-        "addLane": "Add lane",
-        "removeLane": "Remove lane",
-        "lane": "Segment",
-        "laneName": "Lane name",
-        "laneNumber": "Lane {{number}}",
-        "pistes": "Pistes",
-        "piste": "piste {{name}}",
-        "noPistes": "There are no pistes yet; add them on the Pistes tab.",
-        "items": "What may be fenced here",
-        "item": {
-          "pools": "Pools",
-          "elim": "Elimination",
-          "finals": "Finals"
-        }
       }
     },
     "data": {
@@ -2272,17 +2239,14 @@
     },
     "loadFailed": "The tournament-day console could not be loaded. Try reloading the page.",
     "plan": {
-      "title": "Plan",
       "loadFailed": "The plan could not be loaded.",
       "failed": "That did not work. Please try again.",
       "setupMissing": "The planner needs days, pistes, and every discipline's format and piste staffing. Complete them in Setup.",
       "variants": {
-        "title": "Variants",
         "ask": "Propose variants",
         "working": "Computing…",
         "number": "Variant {{number}}",
         "default": "default",
-        "choose": "Choose as working version",
         "pools_one": "{{count}} pool ({{sizes}})",
         "pools_other": "{{count}} pools ({{sizes}})",
         "ends": "{{day}} ends at {{end}}",
@@ -2297,15 +2261,11 @@
         "takenOver": "pools taken over",
         "reserveUsed_one": "uses {{count}} reserve piste",
         "reserveUsed_other": "uses {{count}} reserve pistes",
-        "mainShort_one": "{{day}} at {{at}}: {{count}} piste lacks a main referee",
-        "mainShort_other": "{{day}} at {{at}}: {{count}} pistes lack a main referee",
-        "segment": "{{name}}: {{start}}–{{end}}",
         "slackShort_one": "slack {{have}} min, {{count}} minute short",
         "slackShort_other": "slack {{have}} min, {{count}} minutes short",
         "slackOver_one": "slack {{have}} min, {{count}} minute over",
         "slackOver_other": "slack {{have}} min, {{count}} minutes over",
         "slackFit": "slack {{have}} min",
-        "idle": "idle {{minutes}} min before",
         "deviation": "slack deviation {{minutes}} min",
         "bound": {
           "max": "held by its maximum",
@@ -2381,6 +2341,166 @@
         "smaller": "smaller pools",
         "club_weight": "Draw weight of club separation",
         "nationality_weight": "Draw weight of nationality spread"
+      },
+      "skeleton": {
+        "add": "Add segment",
+        "newSegment": "New segment",
+        "name": "Segment name",
+        "remove": "Remove segment",
+        "length": "Length",
+        "minutes": "Minutes",
+        "min": "At least minutes",
+        "max": "At most minutes",
+        "windowStart": "Not before",
+        "windowEnd": "Not after",
+        "addLane": "Add lane",
+        "removeLane": "Remove lane",
+        "laneName": "Lane name",
+        "laneNumber": "Lane {{number}}",
+        "pistes": "Pistes",
+        "piste": "piste {{name}}",
+        "noPistes": "There are no pistes yet; add them on the Pistes tab.",
+        "window": "Window",
+        "addFencing": "Add pistes and items",
+        "lane": "Lane"
+      },
+      "workbench": {
+        "days": "Tournament days",
+        "dayFlagged": "to correct",
+        "offered": "No skeleton is stored yet; a usual tournament day is offered. It is stored with the first Propose variants.",
+        "stale": "These variants were computed from an earlier skeleton. Propose them again.",
+        "askHint": "stores the skeleton and proposes variants",
+        "refused": "The skeleton was not stored and nothing was planned; correct the marked fields.",
+        "incomplete": "The skeleton was stored but is incomplete; variants follow once it is complete.",
+        "missing": {
+          "item": "{{name}} — {{item}}: listed in no segment.",
+          "order": "{{name}} — {{item}}: listed before what it follows.",
+          "pistes": "A lane with items has no regular piste."
+        },
+        "itemName": {
+          "pools": "pools",
+          "elim": "elimination",
+          "finals": "finals"
+        },
+        "referees": {
+          "missing": "referees missing",
+          "unchecked": "Referees are not planned, so whether they are available is not checked. Tick “Plan the referees” in Setup → Scope.",
+          "stretch_one": "{{start}}–{{end}}: {{count}} piste has no main referee.",
+          "stretch_other": "{{start}}–{{end}}: {{count}} pistes have no main referee."
+        },
+        "refusedSave": "The skeleton was not saved; correct the marked fields."
+      },
+      "timeline": {
+        "title": "The day on a timeline",
+        "reservePiste": "res. {{name}}",
+        "nothingTicked": "nothing ticked",
+        "onPistes": "pistes {{names}}",
+        "upTo": "up to {{minutes}} min",
+        "fixedLength": "fixed {{minutes}} min",
+        "plannerLength": "length set by the planner",
+        "rangeLength": "{{min}}–{{max}} min",
+        "segmentRef": "segment {{number}}",
+        "segmentRefDay": "{{day}} · segment {{number}}",
+        "slack": "slack {{minutes}} min",
+        "idle": "idle {{minutes}} min before",
+        "insert": "Insert a segment here",
+        "addLane": "+ lane",
+        "window": "{{name}} {{from}}–{{to}}",
+        "dayEnd": "ends {{end}}",
+        "dayTab": "Day {{number}} · {{date}}",
+        "splitItem": {
+          "pools": "pools {{here}} of {{total}}",
+          "elim": "elimination {{here}} of {{total}} rounds",
+          "finals": "finals {{here}} of {{total}}"
+        },
+        "item": {
+          "pools_one": "{{count}} pool",
+          "pools_other": "{{count}} pools",
+          "elim_one": "elimination, {{count}} round",
+          "elim_other": "elimination, {{count}} rounds",
+          "finals_one": "final",
+          "finals_other": "final and third place"
+        },
+        "bouts_one": "{{count}} bout",
+        "bouts_other": "{{count}} bouts",
+        "atLeast": "at least {{minutes}} min"
+      },
+      "detail": {
+        "title": "Segment",
+        "number": "Segment {{number}} of {{count}}",
+        "fencing": "Pistes and items",
+        "addDiscipline": "+ discipline",
+        "earlier": "Move earlier",
+        "later": "Move later",
+        "nothingHere": "nothing here",
+        "pin": "pin",
+        "pinned": "pinned",
+        "pinLabel": "Pin {{name}} to {{k}} pools in all",
+        "splitRest": "{{item}}: the rest in {{where}} →",
+        "noSlack": "no slack",
+        "load": "Piste load",
+        "readOnly": "read only",
+        "edit": "edit in the skeleton →",
+        "mode": {
+          "fixed": "fixed",
+          "range": "from–to",
+          "planner": "set by the planner"
+        },
+        "entered": {
+          "planner": "set by the planner",
+          "fixed": "fixed {{minutes}} min",
+          "range": "{{min}}–{{max}} min",
+          "atLeast": "at least {{minutes}} min",
+          "atMost": "at most {{minutes}} min",
+          "noWindow": "no window"
+        },
+        "poolsOf_one": "{{count}} pool of {{size}}",
+        "poolsOf_other": "{{count}} pools of {{size}}",
+        "rounds_one": "{{count}} bracket round",
+        "rounds_other": "{{count}} bracket rounds",
+        "finals_one": "final",
+        "finals_other": "final and third place",
+        "refereeLoad": "Referee load",
+        "referees": "Ref.",
+        "mains": "Main"
+      },
+      "check": {
+        "title": "Skeleton check",
+        "listed": "Where each item is fenced",
+        "none": "missing",
+        "fine": "The skeleton is complete.",
+        "where": "Segment {{number}} ({{name}})",
+        "whereDay": "Day {{day}}, segment {{number}} ({{name}})"
+      },
+      "across": {
+        "title": "{{name}} across variants",
+        "variant": "Var.",
+        "time": "Time",
+        "pools": "{{name}} pools",
+        "count": "{{here}} of {{total}}",
+        "end": "Day ends",
+        "pinNote": "● pinned total pool count; applies from the next ask."
+      },
+      "context": {
+        "figures": "The variant in figures"
+      },
+      "action": {
+        "choose": "Choose as working",
+        "published": "Published (version {{version}})"
+      },
+      "tabs": {
+        "title": "Tournament plan",
+        "kostra": "Skeleton",
+        "draft": "draft · unsaved",
+        "saved": "saved",
+        "working": "working",
+        "workingTab": "Working",
+        "published": "Published",
+        "preferences": "Preferences",
+        "until": "until {{end}}",
+        "askAgain": "Ask again",
+        "none": "No variants yet. When the skeleton is ready, ask for variants.",
+        "save": "Save skeleton"
       }
     },
     "today": {
@@ -2411,7 +2531,10 @@
         "publish": "Plan: the working version waits to be published",
         "unfilled": "Plan: some referee places are unfilled",
         "without_main": "Plan: some blocks have no main referee",
-        "checkin_open": "Check-in: {{discipline}} is open and its first pool is near"
+        "checkin_open": "Check-in: {{discipline}} is open and its first pool is near",
+        "item": "Plan: the day skeleton is incomplete",
+        "order": "Plan: the day skeleton is incomplete",
+        "pistes": "Plan: the day skeleton is incomplete"
       },
       "steps": {
         "pools": {
@@ -2635,6 +2758,12 @@
         "bracketOpen": "Results can be published once the bracket is closed.",
         "running": "The pools can be closed once every bout is recorded."
       }
+    },
+    "leavePlan": {
+      "title": "unsaved changes to the skeleton",
+      "body": "leaving the plan now discards the skeleton's unsaved changes. You can save them before you go.",
+      "confirm": "discard and leave",
+      "save": "save and leave"
     }
   }
 }

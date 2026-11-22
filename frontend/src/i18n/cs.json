@@ -2141,6 +2141,7 @@
       "min_above_max": "Nejméně je víc než nejvýš.",
       "window_incomplete": "Okno potřebuje začátek i konec.",
       "window_outside_day": "Okno musí ležet uvnitř dne.",
+      "window_outside_day_segment": "Okno úseku {{segment}} by leželo mimo den; nejdřív ho uprav na záložce Plán.",
       "window_too_short": "Okno je kratší než úsek.",
       "length_required": "Úsek bez šermu potřebuje délku.",
       "single_lane": "Jedna dráha se nejmenuje; úsek bez rozdělení název dráhy nemá.",
@@ -2159,13 +2160,12 @@
       "moveDown": "Posunout níž",
       "days": {
         "title": "Turnajové dny",
-        "offered": "Zatím není uložen žádný den. Nabízíme den turnaje od 9 do 19 hodin s jedním úsekem pro všechno; ulož ho, nebo uprav.",
+        "offered": "Zatím není uložen žádný den. Nabízíme den turnaje od 9 do 19 hodin; ulož ho, nebo uprav. Kostru dne upravíš na záložce Plán.",
         "date": "Datum",
         "start": "Od",
         "end": "Do",
         "addDay": "Přidat den",
-        "removeDay": "Odebrat den",
-        "skeleton": "Kostra dne"
+        "removeDay": "Odebrat den"
       },
       "pistes": {
         "title": "Planše",
@@ -2263,39 +2263,6 @@
         "no": "ne",
         "regular": "běžně",
         "reserve": "rezerva"
-      },
-      "skeleton": {
-        "note": "Úseky jdou za sebou v tomto pořadí. Položka smí běžet v každém úseku, kde je zaškrtnutá, a musí skončit v posledním z nich. Úsek bez zaškrtnuté položky je zahájení, přestávka nebo vyhlášení a potřebuje délku.",
-        "empty": "bez úseků",
-        "hasErrors": "Kostra obsahuje chybu; otevři ji.",
-        "add": "Přidat úsek",
-        "newSegment": "Nový úsek",
-        "name": "Název úseku",
-        "segmentNumber": "Úsek {{number}}",
-        "remove": "Odebrat úsek",
-        "length": "Délka",
-        "fixed": "pevná",
-        "range": "od–do",
-        "minutes": "Minut",
-        "min": "Nejméně minut",
-        "max": "Nejvýš minut",
-        "windowStart": "Nejdřív od",
-        "windowEnd": "Nejpozději do",
-        "split": "Rozdělit na dráhy",
-        "addLane": "Přidat dráhu",
-        "removeLane": "Odebrat dráhu",
-        "lane": "Úsek",
-        "laneName": "Název dráhy",
-        "laneNumber": "Dráha {{number}}",
-        "pistes": "Planše",
-        "piste": "planš {{name}}",
-        "noPistes": "Zatím nejsou žádné planše; přidej je na záložce Planše.",
-        "items": "Co se tu smí šermovat",
-        "item": {
-          "pools": "Skupiny",
-          "elim": "Eliminace",
-          "finals": "Finále"
-        }
       }
     },
     "data": {
@@ -2326,17 +2293,14 @@
     },
     "loadFailed": "Konzoli dne turnaje se nepodařilo načíst. Zkus stránku načíst znovu.",
     "plan": {
-      "title": "Plán",
       "loadFailed": "Plán se nepodařilo načíst.",
       "failed": "Akce se nezdařila. Zkus to prosím znovu.",
       "setupMissing": "Plánovač potřebuje dny, planše a u každé disciplíny formát i obsazení planše. Doplň je v Nastavení.",
       "variants": {
-        "title": "Varianty",
         "ask": "Navrhnout varianty",
         "working": "Počítám…",
         "number": "Varianta {{number}}",
         "default": "výchozí",
-        "choose": "Zvolit jako pracovní verzi",
         "pools_one": "{{count}} skupina ({{sizes}})",
         "pools_few": "{{count}} skupiny ({{sizes}})",
         "pools_many": "{{count}} skupiny ({{sizes}})",
@@ -2361,11 +2325,6 @@
         "reserveUsed_few": "použije {{count}} záložní planše",
         "reserveUsed_many": "použije {{count}} záložní planše",
         "reserveUsed_other": "použije {{count}} záložních planší",
-        "mainShort_one": "{{day}} v {{at}}: {{count}} planši chybí hlavní rozhodčí",
-        "mainShort_few": "{{day}} v {{at}}: {{count}} planším chybí hlavní rozhodčí",
-        "mainShort_many": "{{day}} v {{at}}: {{count}} planším chybí hlavní rozhodčí",
-        "mainShort_other": "{{day}} v {{at}}: {{count}} planším chybí hlavní rozhodčí",
-        "segment": "{{name}}: {{start}}–{{end}}",
         "slackShort_one": "rezerva {{have}} min, o {{count}} minutu méně",
         "slackShort_few": "rezerva {{have}} min, o {{count}} minuty méně",
         "slackShort_many": "rezerva {{have}} min, o {{count}} minuty méně",
@@ -2375,7 +2334,6 @@
         "slackOver_many": "rezerva {{have}} min, o {{count}} minuty víc",
         "slackOver_other": "rezerva {{have}} min, o {{count}} minut víc",
         "slackFit": "rezerva {{have}} min",
-        "idle": "předtím volno {{minutes}} min",
         "deviation": "odchylka rezerv {{minutes}} min",
         "bound": {
           "max": "drží ho nejvýš",
@@ -2455,6 +2413,182 @@
         "smaller": "menší skupiny",
         "club_weight": "Váha oddělení klubů při losu",
         "nationality_weight": "Váha rozložení národností při losu"
+      },
+      "skeleton": {
+        "add": "Přidat úsek",
+        "newSegment": "Nový úsek",
+        "name": "Název úseku",
+        "remove": "Odebrat úsek",
+        "length": "Délka",
+        "minutes": "Minut",
+        "min": "Nejméně minut",
+        "max": "Nejvýš minut",
+        "windowStart": "Nejdřív od",
+        "windowEnd": "Nejpozději do",
+        "addLane": "Přidat dráhu",
+        "removeLane": "Odebrat dráhu",
+        "laneName": "Název dráhy",
+        "laneNumber": "Dráha {{number}}",
+        "pistes": "Planše",
+        "piste": "planš {{name}}",
+        "noPistes": "Zatím nejsou žádné planše; přidej je na záložce Planše.",
+        "window": "Okno",
+        "addFencing": "Přidat planše a položky",
+        "lane": "Dráha"
+      },
+      "workbench": {
+        "days": "Dny turnaje",
+        "dayFlagged": "k opravě",
+        "offered": "Kostra zatím není uložená; nabízíme obvyklý turnajový den. Uloží se s prvním Navrhnout varianty.",
+        "stale": "Varianty jsou spočítané z dřívější kostry. Navrhni je znovu.",
+        "askHint": "uloží kostru a navrhne varianty",
+        "refused": "Kostra se neuložila a nic se nenaplánovalo; oprav označená pole.",
+        "incomplete": "Kostra se uložila, ale není úplná; varianty navrhnu, až bude.",
+        "missing": {
+          "item": "{{name}} — {{item}}: není v žádném úseku.",
+          "order": "{{name}} — {{item}}: je v kostře dřív, než na co navazuje.",
+          "pistes": "Dráha s položkami nemá žádnou běžnou planš."
+        },
+        "itemName": {
+          "pools": "skupiny",
+          "elim": "eliminace",
+          "finals": "finále"
+        },
+        "referees": {
+          "missing": "chybí rozhodčí",
+          "unchecked": "Rozhodčí se neplánují, jejich dostupnost se proto nekontroluje. Zapni „Plánovat rozhodčí“ v Nastavení → Rozsah.",
+          "stretch_one": "{{start}}–{{end}}: {{count}} planši chybí hlavní rozhodčí.",
+          "stretch_few": "{{start}}–{{end}}: {{count}} planším chybí hlavní rozhodčí.",
+          "stretch_many": "{{start}}–{{end}}: {{count}} planším chybí hlavní rozhodčí.",
+          "stretch_other": "{{start}}–{{end}}: {{count}} planším chybí hlavní rozhodčí."
+        },
+        "refusedSave": "Kostra se neuložila; oprav označená pole."
+      },
+      "timeline": {
+        "title": "Den na časové ose",
+        "reservePiste": "rez. {{name}}",
+        "nothingTicked": "nic nezaškrtnuto",
+        "onPistes": "planše {{names}}",
+        "upTo": "až {{minutes}} min",
+        "fixedLength": "pevná {{minutes}} min",
+        "plannerLength": "délku určí plánovač",
+        "rangeLength": "{{min}}–{{max}} min",
+        "segmentRef": "úsek {{number}}",
+        "segmentRefDay": "{{day}} · úsek {{number}}",
+        "slack": "rezerva {{minutes}} min",
+        "idle": "předtím volno {{minutes}} min",
+        "insert": "Vložit úsek sem",
+        "addLane": "+ dráha",
+        "window": "{{name}} {{from}}–{{to}}",
+        "dayEnd": "konec {{end}}",
+        "dayTab": "Den {{number}} · {{date}}",
+        "splitItem": {
+          "pools": "skupiny {{here}} ze {{total}}",
+          "elim": "eliminace {{here}} ze {{total}} kol",
+          "finals": "finále {{here}} ze {{total}}"
+        },
+        "item": {
+          "pools_one": "{{count}} skupina",
+          "pools_few": "{{count}} skupiny",
+          "pools_many": "{{count}} skupiny",
+          "pools_other": "{{count}} skupin",
+          "elim_one": "eliminace, {{count}} kolo",
+          "elim_few": "eliminace, {{count}} kola",
+          "elim_many": "eliminace, {{count}} kola",
+          "elim_other": "eliminace, {{count}} kol",
+          "finals_one": "finále",
+          "finals_few": "finále a o 3. místo",
+          "finals_many": "finále a o 3. místo",
+          "finals_other": "finále a o 3. místo"
+        },
+        "bouts_one": "{{count}} z.",
+        "bouts_few": "{{count}} z.",
+        "bouts_many": "{{count}} z.",
+        "bouts_other": "{{count}} z.",
+        "atLeast": "nejméně {{minutes}} min"
+      },
+      "detail": {
+        "title": "Úsek",
+        "number": "Úsek {{number}} z {{count}}",
+        "fencing": "Planše a položky",
+        "addDiscipline": "+ disciplína",
+        "earlier": "Posunout dřív",
+        "later": "Posunout později",
+        "nothingHere": "zde nic",
+        "pin": "připnout",
+        "pinned": "připnuto",
+        "pinLabel": "Připnout {{name}} na {{k}} skupin celkem",
+        "splitRest": "{{item}}: zbytek v {{where}} →",
+        "noSlack": "bez rezervy",
+        "load": "Vytížení planší",
+        "readOnly": "jen pro čtení",
+        "edit": "upravit v kostře →",
+        "mode": {
+          "fixed": "pevná",
+          "range": "od–do",
+          "planner": "určí plánovač"
+        },
+        "entered": {
+          "planner": "určí plánovač",
+          "fixed": "pevná {{minutes}} min",
+          "range": "{{min}}–{{max}} min",
+          "atLeast": "nejméně {{minutes}} min",
+          "atMost": "nejvýš {{minutes}} min",
+          "noWindow": "bez omezení"
+        },
+        "poolsOf_one": "{{count}} sk. po {{size}}",
+        "poolsOf_few": "{{count}} sk. po {{size}}",
+        "poolsOf_many": "{{count}} sk. po {{size}}",
+        "poolsOf_other": "{{count}} sk. po {{size}}",
+        "rounds_one": "{{count}} kolo pavouka",
+        "rounds_few": "{{count}} kola pavouka",
+        "rounds_many": "{{count}} kola pavouka",
+        "rounds_other": "{{count}} kol pavouka",
+        "finals_one": "finále",
+        "finals_few": "finále a o 3. místo",
+        "finals_many": "finále a o 3. místo",
+        "finals_other": "finále a o 3. místo",
+        "refereeLoad": "Vytížení rozhodčích",
+        "referees": "Rozh.",
+        "mains": "Hl."
+      },
+      "check": {
+        "title": "Kontrola kostry",
+        "listed": "Kde se co šermuje",
+        "none": "chybí",
+        "fine": "Kostra je úplná.",
+        "where": "Úsek {{number}} ({{name}})",
+        "whereDay": "Den {{day}}, úsek {{number}} ({{name}})"
+      },
+      "across": {
+        "title": "{{name}} ve variantách",
+        "variant": "Var.",
+        "time": "Čas",
+        "pools": "{{name}} skupin",
+        "count": "{{here}} ze {{total}}",
+        "end": "Konec dne",
+        "pinNote": "● připnutý celkový počet skupin; platí od příštího Navrhnout."
+      },
+      "context": {
+        "figures": "Varianta v číslech"
+      },
+      "action": {
+        "choose": "Zvolit jako pracovní",
+        "published": "Publikováno (verze {{version}})"
+      },
+      "tabs": {
+        "title": "Plán turnaje",
+        "kostra": "Kostra",
+        "draft": "koncept · neuloženo",
+        "saved": "uloženo",
+        "working": "pracovní",
+        "workingTab": "Pracovní",
+        "published": "Publikovaná",
+        "preferences": "Preference",
+        "until": "do {{end}}",
+        "askAgain": "Navrhnout znovu",
+        "none": "Varianty zatím nejsou. Až bude kostra hotová, dej Navrhnout varianty.",
+        "save": "Uložit kostru"
       }
     },
     "today": {
@@ -2489,7 +2623,10 @@
         "publish": "Plán: pracovní verze čeká na publikování",
         "unfilled": "Plán: některá místa rozhodčích nejsou obsazena",
         "without_main": "Plán: některé bloky nemají hlavního rozhodčího",
-        "checkin_open": "Prezence: {{discipline}} je otevřená a první skupina se blíží"
+        "checkin_open": "Prezence: {{discipline}} je otevřená a první skupina se blíží",
+        "item": "Plán: kostra dne není úplná",
+        "order": "Plán: kostra dne není úplná",
+        "pistes": "Plán: kostra dne není úplná"
       },
       "steps": {
         "pools": {
@@ -2725,6 +2862,12 @@
         "bracketOpen": "Výsledky lze zveřejnit až po uzavření pavouka.",
         "running": "Skupiny lze uzavřít, až budou všechny zápasy zapsané."
       }
+    },
+    "leavePlan": {
+      "title": "neuložené změny v kostře",
+      "body": "opuštěním plánu se neuložené změny kostry zahodí. Můžeš je před odchodem uložit.",
+      "confirm": "zahodit a odejít",
+      "save": "uložit a odejít"
     }
   }
 }

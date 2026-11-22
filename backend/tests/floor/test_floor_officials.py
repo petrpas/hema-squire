@@ -185,3 +185,17 @@ def test_an_officials_rozpis_prints(client, auth_headers):
 
     assert response.status_code == 200, response.text
     assert response.content.startswith(b"%PDF")
+
+
+def test_a_variant_states_the_referees_it_was_fitted_to(client, auth_headers):
+    organizer, ids = planned(client, auth_headers)
+    officials = [
+        official("Eva", ids),
+        official("Filip", ids, main=False),
+        official("Gita", ids, main=False),
+    ]
+    ok(put(client, organizer, "officials", officials))
+
+    (first, *_) = variants(client, organizer)["variants"]
+
+    assert first["metrics"]["referees"] == [{"day": "2099-12-05", "available": 3, "main": 1}]

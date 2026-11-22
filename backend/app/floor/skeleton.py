@@ -1,10 +1,11 @@
-"""The day skeleton in floor Setup (spec floor-day-skeleton; design
-add-day-skeleton D1, D8): read, validated, saved, and what it leaves
-incomplete.
+"""The day skeleton, edited on the Plan tab (spec floor-day-skeleton; design
+add-day-skeleton D1, D8, add-plan-workbench D1, D3): read, offered by
+default, validated, saved, and what it leaves incomplete.
 
 A day's segments are rows in order; each has one lane or more, and a lane its
-pistes and items. An undivided segment is one unnamed lane; a segment
-without items is a ceremony or a break and keeps no lanes.
+pistes and items. An undivided segment is one unnamed lane. A segment with
+neither items nor pistes is a ceremony or a break and keeps no lanes; one
+with pistes and nothing ticked yet keeps its lanes and takes no time.
 """
 
 from collections.abc import Mapping, Sequence
@@ -31,7 +32,9 @@ from app.floor.schemas import (
 )
 
 ITEMS: tuple[SkeletonItem, ...] = ("pools", "elim", "finals")
-DEFAULT_NAME = "Turnaj"
+# the default skeleton's lunch (spec floor-day-skeleton)
+LUNCH_WINDOW = ("11:00", "16:00")
+LUNCH_MINUTES = 60
 
 
 @dataclass(frozen=True)
@@ -174,27 +177,72 @@ def to_io(segment: SegmentView) -> SegmentIO:
     )
 
 
-def default_segment(
-    pistes: Sequence[int], disciplines: Sequence[tuple[int, int | None]]
-) -> SegmentIO:
-    """One segment over the whole day, every item on every piste (spec
-    floor-day-skeleton, A day's default skeleton follows its frame)."""
-    return SegmentIO(
-        name=DEFAULT_NAME,
-        lanes=[
-            LaneIO(
-                pistes=[LanePisteIO(piste_id=p) for p in pistes],
-                items=[
-                    LaneItemIO(discipline_id=d, item=item)
-                    for d, takes in disciplines
-                    for item in items_of(d, takes)
-                ],
-            )
-        ],
+def default_day(
+    pistes: Sequence[int],
+    disciplines: Sequence[tuple[int, int | None]],
+    *,
+    with_items: bool,
+    day_start: str,
+    day_end: str,
+) -> list[SegmentIO]:
+    """The seven segments offered to a day without a stored skeleton (spec
+    floor-day-skeleton, A day's default skeleton follows its frame). Every
+    piste is regular in both fencing segments; `with_items` ticks every
+    discipline's items in them. Names are Czech literals, the organizer's to
+    rename. Oběd's window is kept inside the day, and left out where the day
+    leaves it no hour."""
+
+    def fencing(name: str, wanted: tuple[SkeletonItem, ...]) -> SegmentIO:
+        listed = [
+            LaneItemIO(discipline_id=d, item=item)
+            for d, takes in disciplines
+            for item in items_of(d, takes)
+            if item in wanted
+        ]
+        return SegmentIO(
+            name=name,
+            lanes=[
+                LaneIO(
+                    pistes=[LanePisteIO(piste_id=p) for p in pistes],
+                    items=listed if with_items else [],
+                )
+            ],
+        )
+
+    lunch_from = max(_minutes(LUNCH_WINDOW[0]), _minutes(day_start))
+    lunch_to = min(_minutes(LUNCH_WINDOW[1]), _minutes(day_end))
+    lunch = (
+        SegmentIO(
+            name="Oběd",
+            fixed=LUNCH_MINUTES,
+            window_start=_from_minutes(lunch_from),
+            window_end=_from_minutes(lunch_to),
+        )
+        if lunch_to - lunch_from >= LUNCH_MINUTES
+        else SegmentIO(name="Oběd", fixed=LUNCH_MINUTES)
     )
+    return [
+        SegmentIO(name="Kontrola zbraní a registrace", fixed=60),
+        SegmentIO(name="Zahájení turnaje", fixed=30),
+        fencing("Skupiny", ("pools",)),
+        lunch,
+        fencing("Eliminace a finále", ("elim", "finals")),
+        SegmentIO(name="Vyhlášení", fixed=30),
+        SegmentIO(name="Závěr turnaje", fixed=30),
+    ]
+
+
+def _from_minutes(value: int) -> str:
+    return f"{value // 60:02d}:{value % 60:02d}"
 
 
 # ------------------------------------------------------------ validation
+
+
+def _keeps_lanes(segment: SegmentIO) -> bool:
+    """A fencing segment: items ticked, or pistes chosen with nothing ticked
+    yet (design add-plan-workbench D3). Neither is a ceremony or a break."""
+    return any(lane.items or lane.pistes for lane in segment.lanes)
 
 
 def errors(
@@ -207,7 +255,7 @@ def errors(
     own_segments: set[int],
 ) -> list[dict]:
     """What is refused in one day's skeleton (spec floor-day-skeleton, The
-    skeleton is validated in floor Setup)."""
+    skeleton is validated where it is saved)."""
     out: list[dict] = []
     start, end = _minutes(day_start), _minutes(day_end)
     for j, segment in enumerate(segments):
@@ -229,8 +277,8 @@ def errors(
                 out.append({"field": f"{at}.window_start", "code": "window_outside_day"})
             elif w1 - w0 < lower:
                 out.append({"field": f"{at}.window_end", "code": "window_too_short"})
-        has_items = any(lane.items for lane in segment.lanes)
-        if not has_items:
+        if not _keeps_lanes(segment):
+            # a ceremony or a break: nothing fences in it, so it needs a length
             if segment.fixed is None and segment.min is None:
                 out.append({"field": f"{at}.fixed", "code": "length_required"})
             continue
@@ -291,7 +339,7 @@ def write(
         session.add(row)
         session.flush()
         session.execute(delete(FloorSegmentLane).where(FloorSegmentLane.segment_id == row.id))
-        if not any(lane.items for lane in segment.lanes):
+        if not _keeps_lanes(segment):
             continue
         for number, lane in enumerate(segment.lanes, start=1):
             lane_row = FloorSegmentLane(

@@ -38,11 +38,31 @@ export interface FloorSegment {
   lanes: FloorLane[];
 }
 
+/** A day's frame, as floor Setup holds it; its skeleton is the Plan tab's. */
 export interface FloorDay {
   date: string;
   start: string;
   /** the day's hard ceiling */
   end: string;
+}
+
+/** One day's skeleton as the Plan tab edits it (spec floor-plan, The
+ *  skeleton is edited on the Plan tab). */
+export interface SkeletonDay extends FloorDay {
+  /** false where `segments` is the offered default */
+  stored: boolean;
+  segments: FloorSegment[];
+}
+
+export interface Skeleton {
+  /** false where no day has a stored segment */
+  stored: boolean;
+  days: SkeletonDay[];
+}
+
+/** One day's skeleton as it is saved. */
+export interface SkeletonDayIn {
+  date: string;
   segments: FloorSegment[];
 }
 
@@ -227,6 +247,10 @@ export interface PlanActivity {
   end: string;
   final: boolean;
   size: number;
+  /** the skeleton segment and lane index it is placed in; absent in
+   *  versions stored before them (design add-plan-workbench D7) */
+  segment_id?: number | null;
+  lane?: number | null;
 }
 
 export interface PlanMetrics {
@@ -243,6 +267,9 @@ export interface PlanMetrics {
   /** twice the shortfalls plus the surpluses, minutes */
   deviation?: number;
   reserve_segments?: { piste_id: number; segment_id: number }[];
+  /** the referees each day offers, which the plan was fitted to; none where
+   *  officials are not planned */
+  referees?: { day: string; available: number; main: number }[];
 }
 
 /** A segment as a variant plans it: its span, where its content ends, and its
@@ -263,10 +290,21 @@ export interface SegmentPlan {
   bound: "max" | "window" | "day_end" | "min" | null;
 }
 
+/** Pools of `a` running beside `b`'s, which persons entered in both cannot
+ *  fence: the waves of `a` that run in parallel (spec floor-planner). */
+export interface Exclusion {
+  a: number;
+  b: number;
+  parallel_waves: number[];
+  shared: number;
+  free_places: number;
+}
+
 export interface Variant {
   key: string;
   choices: PlanChoice[];
   metrics: PlanMetrics;
+  exclusions?: Exclusion[];
   activities: PlanActivity[];
 }
 
@@ -334,11 +372,21 @@ export interface PlanState {
   obstacles: string[];
   sensitivity: Sensitivity | null;
   setup_missing: string[];
+  /** what the day skeleton leaves incomplete, named beside its rows */
+  skeleton_missing?: string[];
 }
 
 export const planApi = {
   state: (slug: string) => request<PlanState>(`${base(slug)}/plan`),
-  variants: (slug: string) => request<Variants>(`${base(slug)}/plan/variants`, { method: "POST" }),
+  skeleton: (slug: string) => request<Skeleton>(`${base(slug)}/plan/skeleton`),
+  saveSkeleton: (slug: string, days: SkeletonDayIn[]) =>
+    request<void>(`${base(slug)}/plan/skeleton`, { method: "PUT", body: JSON.stringify(days) }),
+  /** With a skeleton, it is saved first; a refused save plans nothing. */
+  variants: (slug: string, skeleton?: SkeletonDayIn[]) =>
+    request<Variants>(`${base(slug)}/plan/variants`, {
+      method: "POST",
+      ...(skeleton === undefined ? {} : { body: JSON.stringify({ skeleton }) }),
+    }),
   choose: (slug: string, key: string) =>
     request<void>(`${base(slug)}/plan/choose`, { method: "POST", body: JSON.stringify({ key }) }),
   publish: (slug: string) => request<void>(`${base(slug)}/plan/publish`, { method: "POST" }),

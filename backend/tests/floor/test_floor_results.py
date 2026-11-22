@@ -92,8 +92,17 @@ def test_segments_are_on_the_program(client, auth_headers):
 
     program = client.get(f"{PUBLIC}/program").json()
 
-    # the default skeleton: one segment over the day, with its planned start
-    assert [(s["day"], s["name"]) for s in program["segments"]] == [("2099-12-05", "Turnaj")]
+    # the default skeleton: seven segments over the day, each with its planned start
+    assert [s["name"] for s in program["segments"]] == [
+        "Kontrola zbraní a registrace",
+        "Zahájení turnaje",
+        "Skupiny",
+        "Oběd",
+        "Eliminace a finále",
+        "Vyhlášení",
+        "Závěr turnaje",
+    ]
+    assert {s["day"] for s in program["segments"]} == {"2099-12-05"}
     assert program["segments"][0]["start"] == "09:00"
     assert set(program["segments"][0]) == {"day", "start", "name"}
 

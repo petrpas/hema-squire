@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import type { Change, FloorSetup, PlanActivity, SegmentPlan } from "../floorApi";
+import type { Change, FloorLane, FloorSetup, PlanActivity, SegmentPlan } from "../floorApi";
 
 const STEP = 5;
 
@@ -28,6 +28,7 @@ export function ScheduleGrid({
   removed,
   changes,
   segments = [],
+  lanes = [],
   setup,
   officials,
 }: {
@@ -38,6 +39,8 @@ export function ScheduleGrid({
   changes: Change[];
   /** the shown version's segments as planned; none in a plan made before them */
   segments?: SegmentPlan[];
+  /** the lanes of the day's skeleton: which pistes it lists, regular or reserve */
+  lanes?: FloorLane[];
   setup: FloorSetup;
   /** The officials of each activity's block, by activity id. */
   officials?: Map<string, string>;
@@ -60,9 +63,6 @@ export function ScheduleGrid({
   const columns = Math.max((to - from) / STEP, 1);
   // the pistes the day's segments list, and any an activity stands on;
   // reserve where the day uses them only as reserve
-  const lanes = (setup.days.days.find((d) => d.date === day)?.segments ?? []).flatMap(
-    (s) => s.lanes,
-  );
   const regular = new Set(
     lanes.flatMap((l) => l.pistes.filter((p) => !p.reserve).map((p) => p.piste_id)),
   );
@@ -186,23 +186,29 @@ export function ScheduleGrid({
             ...here.map((activity) => {
               const kind = gone.includes(activity) ? "removed" : mark.get(activity.id);
 
-              return (
-                <span
-                  key={`${kind ?? "a"}-${activity.id}`}
-                  className={`floor-grid-activity${kind ? ` floor-grid-${kind}` : ""}`}
-                  style={{
-                    gridRow: line,
-                    gridColumn: span(minutes(activity.start), minutes(activity.end)),
-                  }}
-                  title={`${activityLabel(activity, slugs.get(activity.discipline_id) ?? "")} ${activity.start}–${activity.end}`}
-                >
-                  {activityLabel(activity, slugs.get(activity.discipline_id) ?? "")}
+              const label = activityLabel(activity, slugs.get(activity.discipline_id) ?? "");
+              const content = (
+                <>
+                  {label}
                   {officials?.get(activity.id) && (
                     <span className="floor-grid-officials"> · {officials.get(activity.id)}</span>
                   )}
                   {kind && (
                     <span className="floor-grid-mark"> {t(`floor.schedule.change.${kind}`)}</span>
                   )}
+                </>
+              );
+              const cell = {
+                className: `floor-grid-activity${kind ? ` floor-grid-${kind}` : ""}`,
+                style: {
+                  gridRow: line,
+                  gridColumn: span(minutes(activity.start), minutes(activity.end)),
+                },
+                title: `${label} ${activity.start}–${activity.end}`,
+              };
+              return (
+                <span key={`${kind ?? "a"}-${activity.id}`} {...cell}>
+                  {content}
                 </span>
               );
             }),

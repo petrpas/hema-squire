@@ -46,6 +46,9 @@ from app.floor.schemas import (
     PreferencesIO,
     ScopeIO,
     ServesIO,
+    SkeletonDayIO,
+    SkeletonDayOut,
+    SkeletonOut,
 )
 
 DEFAULT_START = "09:00"
@@ -144,20 +147,9 @@ def _piste_ids(session: Session, tid: int) -> list[int]:
     )
 
 
-def _default_day(session: Session, tournament: Tournament) -> DayIO:
-    """The day offered before any is stored, with the default skeleton."""
-    sources = _sources(session, tournament.id)
-    return DayIO(
-        date=tournament.date,
-        start=DEFAULT_START,
-        end=DEFAULT_END,
-        segments=[
-            skeleton.default_segment(
-                _piste_ids(session, tournament.id),
-                [(d.id, sources.get(d.id)) for d in tournament.disciplines],
-            )
-        ],
-    )
+def _default_day(tournament: Tournament) -> DayIO:
+    """The day offered before any is stored (spec floor-setup, The default)."""
+    return DayIO(date=tournament.date, start=DEFAULT_START, end=DEFAULT_END)
 
 
 def days_of(session: Session, tournament: Tournament) -> dict[int, frozenset[int]]:
@@ -168,21 +160,13 @@ def days_of(session: Session, tournament: Tournament) -> dict[int, frozenset[int
 
 
 def read_days(session: Session, tournament: Tournament) -> DaysOut:
+    """The frame only: date, start, end. The skeleton is the Plan tab's."""
     stored = _stored_days(session, tournament.id)
     if not stored:
-        return DaysOut(stored=False, days=[_default_day(session, tournament)])
-    segments = skeleton.read(session, [day.id for day in stored])
+        return DaysOut(stored=False, days=[_default_day(tournament)])
     return DaysOut(
         stored=True,
-        days=[
-            DayIO(
-                date=day.date,
-                start=_clock(day.start),
-                end=_clock(day.end),
-                segments=[skeleton.to_io(s) for s in segments.get(day.id, ())],
-            )
-            for day in stored
-        ],
+        days=[DayIO(date=day.date, start=_clock(day.start), end=_clock(day.end)) for day in stored],
     )
 
 
@@ -194,10 +178,8 @@ def _day_errors(
         errors.append({"field": "days", "code": "required"})
     if len(days) > 1 and not multi_day:
         errors.append({"field": "days", "code": "single_day"})
-    pistes = set(_piste_ids(session, tournament.id))
-    sources = _sources(session, tournament.id)
-    takes = {d.id: sources.get(d.id) for d in tournament.disciplines}
-    own = set(skeleton.stored_segments(session, tournament.id))
+    stored = {day.date: day.id for day in _stored_days(session, tournament.id)}
+    kept = skeleton.read(session, [stored[d.date] for d in days if d.date in stored])
     seen: set[date] = set()
     for i, day in enumerate(days):
         if day.date in seen:
@@ -206,13 +188,26 @@ def _day_errors(
         if day.start >= day.end:
             errors.append({"field": f"{i}.end", "code": "end_not_after_start"})
             continue
-        errors += skeleton.errors(str(i), day.start, day.end, day.segments, pistes, takes, own)
+        # a kept day's new frame must still hold its segments' windows
+        # (spec floor-setup, What is refused)
+        start, end = _time(day.start), _time(day.end)
+        for segment in kept.get(stored.get(day.date, -1), ()):
+            if segment.window is None:
+                continue
+            if segment.window[0] < start:
+                errors.append(
+                    {"field": f"{i}.start", "code": "window_outside_day", "segment": segment.name}
+                )
+            if segment.window[1] > end:
+                errors.append(
+                    {"field": f"{i}.end", "code": "window_outside_day", "segment": segment.name}
+                )
     return errors
 
 
 def save_days(session: Session, tournament: Tournament, days: Sequence[DayIO]) -> None:
-    """Replace the days and their skeletons. A day kept by its date keeps its
-    id, so the officials available on it stay so; a day dropped takes its
+    """Replace the days' frames. A day kept by its date keeps its id, so the
+    officials available on it and its skeleton stay; a day dropped takes its
     officials' availability and its segments along."""
     multi_day = read_scope(session, tournament.id).multi_day
     errors = _day_errors(session, tournament, days, multi_day)
@@ -224,10 +219,6 @@ def save_days(session: Session, tournament: Tournament, days: Sequence[DayIO]) -
 def _write_days(session: Session, tournament: Tournament, days: Sequence[DayIO]) -> None:
     stored = {day.date: day for day in _stored_days(session, tournament.id)}
     wanted = {day.date: day for day in days}
-    segments = skeleton.stored_segments(session, tournament.id)
-    kept = {s.id for day in days for s in day.segments if s.id is not None}
-    for sid in [sid for sid in segments if sid not in kept]:
-        session.delete(segments.pop(sid))
     for gone in stored.keys() - wanted.keys():
         row = stored[gone]
         session.execute(delete(FloorOfficialDay).where(FloorOfficialDay.day_id == row.id))
@@ -238,8 +229,85 @@ def _write_days(session: Session, tournament: Tournament, days: Sequence[DayIO])
         row.start = _time(day.start)
         row.end = _time(day.end)
         session.add(row)
-        session.flush()
-        skeleton.write(session, row, day.segments, segments)
+    session.flush()
+
+
+# ------------------------------------------------------------ the skeleton
+# (spec floor-day-skeleton; edited on the Plan tab, design add-plan-workbench D1)
+
+
+def read_skeleton(session: Session, tournament: Tournament) -> SkeletonOut:
+    """Every day's skeleton, the default offered to a day without one (design
+    add-plan-workbench D3). Items are ticked in a default only where no day
+    has a stored segment, and then on the first day only. Before any day is
+    stored, the offered day stands in."""
+    stored = _stored_days(session, tournament.id)
+    frames = (
+        [(day.date, _clock(day.start), _clock(day.end), day.id) for day in stored]
+        if stored
+        else [(tournament.date, DEFAULT_START, DEFAULT_END, None)]
+    )
+    segments = skeleton.read(session, [day.id for day in stored])
+    any_stored = any(segments.values())
+    sources = _sources(session, tournament.id)
+    disciplines = [(d.id, sources.get(d.id)) for d in tournament.disciplines]
+    pistes = _piste_ids(session, tournament.id)
+    out: list[SkeletonDayOut] = []
+    for index, (when, start, end, day_id) in enumerate(frames):
+        own = segments.get(day_id, ()) if day_id is not None else ()
+        out.append(
+            SkeletonDayOut(
+                date=when,
+                start=start,
+                end=end,
+                stored=bool(own),
+                segments=[skeleton.to_io(s) for s in own]
+                if own
+                else skeleton.default_day(
+                    pistes,
+                    disciplines,
+                    with_items=not any_stored and index == 0,
+                    day_start=start,
+                    day_end=end,
+                ),
+            )
+        )
+    return SkeletonOut(stored=any_stored, days=out)
+
+
+def save_skeleton(session: Session, tournament: Tournament, days: Sequence[SkeletonDayIO]) -> None:
+    """Save the skeletons of the days named, each a day that exists; refused
+    with field-level errors, never partially stored. A day not named keeps its
+    skeleton. Before any day is stored, the offered day is stored first."""
+    known = _day_ids(session, tournament)
+    frames = {day.date: day for day in _stored_days(session, tournament.id)}
+    pistes = set(_piste_ids(session, tournament.id))
+    sources = _sources(session, tournament.id)
+    takes = {d.id: sources.get(d.id) for d in tournament.disciplines}
+    stored = skeleton.stored_segments(session, tournament.id)
+    errors: list[dict] = []
+    seen: set[date] = set()
+    for i, day in enumerate(days):
+        frame = frames.get(day.date)
+        if frame is None:
+            errors.append({"field": f"{i}.date", "code": "unknown_day"})
+            continue
+        if day.date in seen:
+            errors.append({"field": f"{i}.date", "code": "duplicate"})
+        seen.add(day.date)
+        own = {sid for sid, row in stored.items() if row.day_id == known[day.date]}
+        errors += skeleton.errors(
+            str(i), _clock(frame.start), _clock(frame.end), day.segments, pistes, takes, own
+        )
+    if errors:
+        raise FieldValidationError(errors)
+    named = {known[day.date] for day in days}
+    kept = {s.id for day in days for s in day.segments if s.id is not None}
+    for sid in [sid for sid, row in stored.items() if row.day_id in named and sid not in kept]:
+        session.delete(stored.pop(sid))
+    session.flush()
+    for day in days:
+        skeleton.write(session, frames[day.date], day.segments, stored)
     session.flush()
 
 
@@ -248,7 +316,7 @@ def _day_ids(session: Session, tournament: Tournament) -> dict[date, int]:
     names the offered default, so it is stored first."""
     stored = _stored_days(session, tournament.id)
     if not stored:
-        _write_days(session, tournament, [_default_day(session, tournament)])
+        _write_days(session, tournament, [_default_day(tournament)])
         stored = _stored_days(session, tournament.id)
     return {day.date: day.id for day in stored}
 
@@ -766,11 +834,21 @@ def effective(session: Session, tournament: Tournament) -> Effective:
 # ------------------------------------------------------------ waiting
 
 
+# the codes the day skeleton leaves incomplete: they badge `plan`, not `setup`
+# (design add-plan-workbench D4)
+SKELETON_CODES = ("item", "order", "pistes")
+
+
+def is_skeleton_code(code: str) -> bool:
+    return code.split(":")[0] in SKELETON_CODES
+
+
 def setup_missing(session: Session, tournament: Tournament) -> list[str]:
     """What floor Setup names incomplete (spec floor-console, A badge means
     something here is waiting for you), by what scope shows: each discipline
     without a format or with a broken take-over; with the schedule, no day
-    stated, and what the skeleton leaves open (spec floor-day-skeleton)."""
+    stated, and what the skeleton leaves open (spec floor-day-skeleton). The
+    last are the Plan tab's to name; `is_skeleton_code` tells them apart."""
     missing: list[str] = []
     seen = effective(session, tournament)
     if seen.scope.plan_schedule:

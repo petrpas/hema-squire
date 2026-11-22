@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -47,6 +47,11 @@ export default function FloorConsole({
   const [account, setAccount] = useState<Account | null>(null);
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState<FloorTab | null>(null);
+  // the Plan tab's save of its skeleton draft, offered when leaving it
+  const saver = useRef<(() => Promise<boolean>) | null>(null);
+  const setSaver = useCallback((save: (() => Promise<boolean>) | null) => {
+    saver.current = save;
+  }, []);
   // the discipline last chosen on a step tab, carried to the next step tab
   // opened from the rail, through any detour; for the session only (spec
   // floor-console, Step tabs choose their discipline by tabs, kept across
@@ -68,11 +73,13 @@ export default function FloorConsole({
     return routes.floorPath(slug, next, STEP_TABS.has(next) ? (kept ?? undefined) : undefined);
   }
 
-  // Leaving Setup with unsaved changes is confirmed, as in the office console
-  // (spec floor-setup, Floor Setup saves as office Setup does).
+  // Leaving Setup, or Plan with the skeleton's draft unsaved, is confirmed,
+  // as in the office console (spec floor-setup, Floor Setup saves as office
+  // Setup does; spec floor-plan, The skeleton is edited on the Plan tab).
+  const guarded = (tab === "setup" || tab === "plan") && dirty;
   function select(next: FloorTab) {
     if (next === tab) return;
-    if (tab === "setup" && dirty) setPending(next);
+    if (guarded) setPending(next);
     else navigate(pathTo(next));
   }
 
@@ -108,7 +115,7 @@ export default function FloorConsole({
           tabs={barTabs(planned)}
           tab={tab}
           badges={summary.badges}
-          dirty={dirty ? "setup" : null}
+          dirty={guarded ? tab : null}
           onSelect={select}
         />
 
@@ -142,7 +149,12 @@ export default function FloorConsole({
           ) : tab === "checkin" ? (
             <CheckinTab slug={slug} discipline={discipline} />
           ) : tab === "plan" ? (
-            <PlanTab slug={slug} onChanged={onChanged} />
+            <PlanTab
+              slug={slug}
+              onChanged={onChanged}
+              onDirtyChange={setDirty}
+              onSaver={setSaver}
+            />
           ) : tab === "data" ? (
             <DataTab
               slug={slug}
@@ -163,23 +175,40 @@ export default function FloorConsole({
       {pending !== null && (
         <Modal onClose={() => setPending(null)}>
           <div className="modal">
-            <h2>{t("console.leaveSetup.title")}</h2>
-            <p>{t("console.leaveSetup.body")}</p>
+            <h2>{t(tab === "plan" ? "floor.leavePlan.title" : "console.leaveSetup.title")}</h2>
+            <p>{t(tab === "plan" ? "floor.leavePlan.body" : "console.leaveSetup.body")}</p>
             <div className="modal-actions">
               <button type="button" className="secondary" onClick={() => setPending(null)}>
                 {t("common.cancel")}
               </button>
               <button
                 type="button"
-                className="btn-primary"
+                className={tab === "plan" ? "secondary" : "btn-primary"}
                 onClick={() => {
                   setDirty(false);
                   navigate(pathTo(pending));
                   setPending(null);
                 }}
               >
-                {t("console.leaveSetup.confirm")}
+                {t(tab === "plan" ? "floor.leavePlan.confirm" : "console.leaveSetup.confirm")}
               </button>
+              {tab === "plan" && (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={async () => {
+                    const next = pending;
+                    setPending(null);
+                    // a refused save stays on Plan, its reasons at the fields
+                    if (saver.current !== null && (await saver.current())) {
+                      setDirty(false);
+                      navigate(pathTo(next));
+                    }
+                  }}
+                >
+                  {t("floor.leavePlan.save")}
+                </button>
+              )}
             </div>
           </div>
         </Modal>

@@ -2,15 +2,19 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
+import { ApiError } from "../../api";
 import i18n from "../../i18n";
 import {
+  type FloorFormatOut,
+  type FloorLane,
+  type FloorSegment,
   type FloorSetup,
   floorApi,
   type PlanActivity,
   type PlanState,
   planApi,
   type SegmentPlan,
+  type Skeleton,
   type Variant,
 } from "../floorApi";
 import { ScheduleGrid } from "../schedule/ScheduleGrid";
@@ -30,37 +34,7 @@ const setup: FloorSetup = {
   ],
   persons: [],
   scope: { plan_schedule: true, multi_day: false, plan_officials: false },
-  days: {
-    stored: true,
-    days: [
-      {
-        date: "2099-12-05",
-        start: "09:00",
-        end: "19:00",
-        segments: [
-          {
-            id: 1,
-            name: "Turnaj",
-            fixed: null,
-            min: null,
-            max: null,
-            window_start: null,
-            window_end: null,
-            lanes: [
-              {
-                name: null,
-                pistes: [
-                  { piste_id: 11, reserve: false },
-                  { piste_id: 12, reserve: false },
-                ],
-                items: [{ discipline_id: 1, item: "pools" }],
-              },
-            ],
-          },
-        ],
-      },
-    ],
-  },
+  days: { stored: true, days: [{ date: "2099-12-05", start: "09:00", end: "19:00" }] },
   pistes: [
     { id: 11, name: "1" },
     { id: 12, name: "2" },
@@ -69,6 +43,45 @@ const setup: FloorSetup = {
   officials: [],
   params: { slack_percent: 10, min_rest_minutes: 10 },
   preferences: { pool_size: "larger", club_weight: 10, nationality_weight: 3 },
+};
+
+const bothPistes: FloorLane = {
+  name: null,
+  pistes: [
+    { piste_id: 11, reserve: false },
+    { piste_id: 12, reserve: false },
+  ],
+  items: [{ discipline_id: 1, item: "pools" }],
+};
+
+function ceremony(id: number, name: string): FloorSegment {
+  return {
+    id,
+    name,
+    fixed: 30,
+    min: null,
+    max: null,
+    window_start: null,
+    window_end: null,
+    lanes: [],
+  };
+}
+
+const skeleton: Skeleton = {
+  stored: true,
+  days: [
+    {
+      date: "2099-12-05",
+      start: "09:00",
+      end: "19:00",
+      stored: true,
+      segments: [
+        ceremony(1, "Zahájení"),
+        { ...ceremony(2, "Skupiny"), fixed: null, lanes: [bothPistes] },
+        ceremony(3, "Vyhlášení"),
+      ],
+    },
+  ],
 };
 
 function activity(id: string, piste: number, start: string, end: string): PlanActivity {
@@ -95,14 +108,53 @@ const metrics = {
   average_pool: 5,
 };
 
+function planned(fields: Partial<SegmentPlan>): SegmentPlan {
+  return {
+    segment_id: 1,
+    name: "",
+    lanes: [],
+    has_items: false,
+    day: "2099-12-05",
+    start: "09:00",
+    end: "09:00",
+    content_end: "09:00",
+    shortfall: 0,
+    surplus: 0,
+    idle_before: 0,
+    bound: null,
+    ...fields,
+  };
+}
+
+// the skeleton's three segments as a variant plans them
+const segments = [
+  planned({ segment_id: 1, name: "Zahájení", start: "09:00", end: "09:30" }),
+  planned({
+    segment_id: 2,
+    name: "Skupiny",
+    has_items: true,
+    start: "09:30",
+    end: "10:00",
+    content_end: "09:45",
+  }),
+  planned({ segment_id: 3, name: "Vyhlášení", start: "10:00", end: "10:30" }),
+];
+
 function variant(key: string, k: number): Variant {
   return {
     key,
     choices: [{ discipline_id: 1, k, sizes: [5, 5] }],
-    metrics,
-    activities: [activity("LS:pool:1", 11, "09:00", "09:45")],
+    metrics: { ...metrics, segments },
+    activities: [activity("LS:pool:1", 11, "09:30", "09:45")],
   };
 }
+
+const two = {
+  variants: [variant("1:2@0", 2), variant("1:3@0", 3)],
+  infeasible: null,
+  capped: [],
+  empty: [],
+};
 
 function plan(fields: Partial<PlanState> = {}): PlanState {
   return {
@@ -129,18 +181,61 @@ async function settle() {
   }
 }
 
-async function mount(state: PlanState) {
+async function mount(state: PlanState, answer: FloorSetup = setup) {
   vi.spyOn(planApi, "state").mockResolvedValue(state);
-  vi.spyOn(floorApi, "setup").mockResolvedValue(setup);
+  vi.spyOn(floorApi, "setup").mockResolvedValue(answer);
+  vi.spyOn(planApi, "skeleton").mockResolvedValue(structuredClone(skeleton));
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  act(() => root?.render(<PlanTab slug="cup" onChanged={() => {}} />));
+  act(() => root?.render(<PlanTab slug="cup" onChanged={() => {}} onDirtyChange={() => {}} />));
   await settle();
 }
 
 function button(text: string): HTMLButtonElement | undefined {
   return [...(host?.querySelectorAll("button") ?? [])].find((b) => b.textContent === text);
+}
+
+async function ask() {
+  const asking = button(t("floor.plan.variants.ask")) ?? button(t("floor.plan.tabs.askAgain"));
+  act(() => asking?.click());
+  await settle();
+}
+
+function tab(label: string): HTMLButtonElement | undefined {
+  return [...(host?.querySelectorAll<HTMLButtonElement>("[role=tab]") ?? [])].find((b) =>
+    b.textContent?.startsWith(label),
+  );
+}
+
+/** Selects a segment on the timeline by its number from 1. */
+function select(number: number) {
+  const heads = host?.querySelectorAll<HTMLButtonElement>(".floor-tl-pick") ?? [];
+  act(() => heads[number - 1]?.click());
+}
+
+function detail(): HTMLElement | null {
+  return host?.querySelector<HTMLElement>(".floor-detail") ?? null;
+}
+
+function type(input: HTMLInputElement | null | undefined, value: string) {
+  if (!input) throw new Error("no field");
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  act(() => {
+    setter?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+function stored(from: Variant, version: number, status: "working" | "published") {
+  return {
+    version,
+    status,
+    created_at: "2099-12-01T10:00:00Z",
+    choices: from.choices,
+    metrics: from.metrics,
+    activities: from.activities,
+  };
 }
 
 beforeEach(() => void i18n.changeLanguage("cs"));
@@ -153,53 +248,311 @@ afterEach(() => {
 });
 
 describe("the Plan tab", () => {
-  it("chooses the second variant as the working version", async () => {
+  it("opens on Kostra with no variants yet and no operations panel", async () => {
     await mount(plan());
-    vi.spyOn(planApi, "variants").mockResolvedValue({
-      variants: [variant("1:2@0", 2), variant("1:3@0", 3)],
-      infeasible: null,
-      capped: [],
-      empty: [],
-    });
-    const choose = vi.spyOn(planApi, "choose").mockResolvedValue(undefined);
 
-    act(() => button(t("floor.plan.variants.ask"))?.click());
-    await settle();
-    const chooseButtons = [...(host?.querySelectorAll("button") ?? [])].filter(
-      (b) => b.textContent === t("floor.plan.variants.choose"),
-    );
-    expect(chooseButtons).toHaveLength(2);
-    expect(host?.textContent).toContain(t("floor.plan.variants.default"));
-    // asking is the tab's operation, in its panel; choosing stays with each variant
-    expect(button(t("floor.plan.variants.ask"))?.closest("aside.rail")).not.toBeNull();
-    for (const choice of chooseButtons) expect(choice.closest(".floor-work")).not.toBeNull();
-
-    act(() => chooseButtons[1]?.click());
-    await settle();
-
-    expect(choose).toHaveBeenCalledWith("cup", "1:3@0");
+    expect(tab(t("floor.plan.tabs.kostra"))?.getAttribute("aria-selected")).toBe("true");
+    expect(host?.textContent).toContain(t("floor.plan.tabs.none"));
+    expect(host?.querySelector("aside.rail")).toBeNull();
+    expect(button(t("floor.plan.variants.ask"))?.className).toBe("btn-primary");
   });
 
-  it("lists the obstacles and holds the publish gate shut", async () => {
-    const working = {
-      version: 2,
-      status: "working" as const,
-      created_at: "2099-12-01T10:00:00Z",
-      choices: [],
-      metrics,
-      activities: [],
-    };
-    await mount(plan({ working, obstacles: ["shortage:1:2"] }));
+  it("asks with the draft, so the skeleton is saved before planning", async () => {
+    await mount(plan());
+    const variants = vi.spyOn(planApi, "variants").mockResolvedValue(two);
 
-    const publish = button(t("floor.plan.working.publish"));
+    select(2);
+    type(detail()?.querySelector<HTMLInputElement>("input.floor-detail-name"), "Skupiny LS");
+    await ask();
+
+    const sent = variants.mock.calls[0]?.[1];
+    expect(sent?.[0]?.segments[1]?.name).toBe("Skupiny LS");
+    // the answer opens on the first variant
+    expect(tab(t("floor.plan.variants.number", { number: 1 }))?.getAttribute("aria-selected")).toBe(
+      "true",
+    );
+  });
+
+  it("saves the skeleton without planning, enabled only with a draft", async () => {
+    await mount(plan());
+    const save = vi.spyOn(planApi, "saveSkeleton").mockResolvedValue(undefined);
+    const variants = vi.spyOn(planApi, "variants");
+    expect(button(t("floor.plan.tabs.save"))?.disabled).toBe(true);
+
+    select(2);
+    type(detail()?.querySelector<HTMLInputElement>("input.floor-detail-name"), "Skupiny LS");
+    act(() => button(t("floor.plan.tabs.save"))?.click());
+    await settle();
+
+    expect(save.mock.calls[0]?.[1]?.[0]?.segments[1]?.name).toBe("Skupiny LS");
+    expect(variants).not.toHaveBeenCalled();
+  });
+
+  it("cycles a piste through ne, běžně and rezerva", async () => {
+    await mount(plan());
+    select(2);
+    const piste = () => detail()?.querySelector<HTMLButtonElement>("button.floor-piste") ?? null;
+    const state = () => piste()?.getAttribute("aria-label")?.split(", ").pop();
+
+    expect(state()).toBe(t("floor.setup.serves.regular"));
+    act(() => piste()?.click());
+    expect(state()).toBe(t("floor.setup.serves.reserve"));
+    act(() => piste()?.click());
+    expect(state()).toBe(t("floor.setup.serves.no"));
+    act(() => piste()?.click());
+    expect(state()).toBe(t("floor.setup.serves.regular"));
+  });
+
+  it("marks the variants stale after an edit, until asked again", async () => {
+    await mount(plan());
+    vi.spyOn(planApi, "variants").mockResolvedValue(two);
+    await ask();
+    expect(host?.textContent).not.toContain(t("floor.plan.workbench.stale"));
+
+    act(() => tab(t("floor.plan.tabs.kostra"))?.click());
+    select(3);
+    type(detail()?.querySelector<HTMLInputElement>("input.floor-detail-name"), "Konec");
+    expect(host?.textContent).toContain(t("floor.plan.workbench.stale"));
+    expect(tab(t("floor.plan.variants.number", { number: 2 }))).toBeDefined();
+
+    await ask();
+    expect(host?.textContent).not.toContain(t("floor.plan.workbench.stale"));
+  });
+
+  it("marks a refused save on the timeline and at its field, planning nothing", async () => {
+    await mount(plan());
+    vi.spyOn(planApi, "variants").mockRejectedValue(
+      new ApiError(422, {
+        errors: [{ field: "0.segments.2.window_end", code: "window_outside_day" }],
+      }),
+    );
+    await ask();
+
+    const heads = host?.querySelectorAll(".floor-tl-head") ?? [];
+    expect(heads[2]?.textContent).toContain(t("floor.plan.workbench.dayFlagged"));
+    select(3);
+    expect(detail()?.querySelector(".field-error")).not.toBeNull();
+    expect(host?.textContent).toContain(t("floor.plan.tabs.none"));
+  });
+
+  it("keeps the selected segment across Kostra and a variant, and comes back to edit it", async () => {
+    await mount(plan());
+    vi.spyOn(planApi, "variants").mockResolvedValue(two);
+    await ask();
+    act(() => tab(t("floor.plan.tabs.kostra"))?.click());
+    select(3);
+
+    act(() => tab(t("floor.plan.variants.number", { number: 2 }))?.click());
+    expect(detail()?.textContent).toContain(t("floor.plan.detail.number", { number: 3, count: 3 }));
+    expect(detail()?.textContent).toContain(t("floor.plan.detail.readOnly"));
+
+    act(() => button(t("floor.plan.detail.edit"))?.click());
+    expect(tab(t("floor.plan.tabs.kostra"))?.getAttribute("aria-selected")).toBe("true");
+    expect(detail()?.querySelector<HTMLInputElement>("input.floor-detail-name")?.value).toBe(
+      "Vyhlášení",
+    );
+  });
+
+  it("labels an item split across segments and marks its parts together", async () => {
+    const twoFencing: Skeleton = structuredClone(skeleton);
+    const day = twoFencing.days[0];
+    if (day === undefined) throw new Error("no day");
+    day.segments[2] = { ...ceremony(3, "Odpoledne"), fixed: null, lanes: [bothPistes] };
+    vi.spyOn(planApi, "skeleton").mockResolvedValue(twoFencing);
+    const split: Variant = {
+      ...variant("1:2@0", 2),
+      metrics: {
+        ...metrics,
+        segments: [
+          segments[0] as SegmentPlan,
+          segments[1] as SegmentPlan,
+          planned({
+            segment_id: 3,
+            name: "Odpoledne",
+            has_items: true,
+            start: "10:00",
+            end: "10:30",
+            content_end: "10:15",
+          }),
+        ],
+      },
+      activities: [
+        { ...activity("LS:pool:1", 11, "09:30", "09:45"), segment_id: 2, lane: 0 },
+        { ...activity("LS:pool:2", 11, "10:00", "10:15"), segment_id: 3, lane: 0 },
+      ],
+    };
+    await mount(plan());
+    vi.spyOn(planApi, "skeleton").mockResolvedValue(twoFencing);
+    vi.spyOn(planApi, "variants").mockResolvedValue({ ...two, variants: [split] });
+    await ask();
+
+    const parts = [...(host?.querySelectorAll<HTMLButtonElement>(".floor-tl-split") ?? [])];
+    expect(parts).toHaveLength(2);
+    const label = t("floor.plan.timeline.splitItem.pools", { here: 1, total: 2 });
+    expect(parts.every((b) => b.textContent?.includes(label))).toBe(true);
+    expect(parts[0]?.textContent).toContain(t("floor.plan.timeline.segmentRef", { number: 3 }));
+
+    act(() => parts[0]?.click());
+    expect(host?.querySelectorAll(".floor-tl-linked")).toHaveLength(2);
+  });
+
+  it("turns the variant's button from choosing to publishing to published", async () => {
+    const [first, second] = two.variants as [Variant, Variant];
+    await mount(plan({ working: stored(first, 2, "working") }));
+    vi.spyOn(planApi, "variants").mockResolvedValue(two);
+    const choose = vi.spyOn(planApi, "choose").mockResolvedValue(undefined);
+    await ask();
+
+    expect(tab(t("floor.plan.variants.number", { number: 1 }))?.textContent).toContain(
+      t("floor.plan.tabs.working"),
+    );
+    expect(button(t("floor.plan.working.publish"))).toBeDefined();
+    act(() => tab(t("floor.plan.variants.number", { number: 2 }))?.click());
+    expect(button(t("floor.plan.working.publish"))).toBeUndefined();
+    act(() => button(t("floor.plan.action.choose"))?.click());
+    await settle();
+    expect(choose).toHaveBeenCalledWith("cup", second.key);
+
+    act(() => root?.unmount());
+    host?.remove();
+    await mount(plan({ published: stored(first, 3, "published") }));
+    vi.spyOn(planApi, "variants").mockResolvedValue(two);
+    await ask();
+    const published = button(t("floor.plan.action.published", { version: 3 }));
+    expect(published?.disabled).toBe(true);
+  });
+
+  it("keeps a tab for the working version that no new variant matches", async () => {
+    const other = { ...variant("1:4@0", 4) };
+    await mount(plan({ working: stored(other, 5, "working") }));
+
+    const kept = tab(t("floor.plan.tabs.workingTab"));
+    expect(kept?.textContent).toContain(t("floor.plan.tabs.working"));
+    act(() => kept?.click());
+    expect(button(t("floor.plan.working.publish"))).toBeDefined();
+  });
+
+  it("lists the obstacles and holds publication shut", async () => {
+    const working = stored(variant("1:2@0", 2), 2, "working");
+    await mount(plan({ working, obstacles: ["shortage:1:2"] }));
+    act(() => tab(t("floor.plan.tabs.workingTab"))?.click());
 
     expect(host?.textContent).toContain(
       t("floor.plan.obstacles.shortage", { a: "Longsword", b: "Sabre" }),
     );
-    expect(publish?.disabled).toBe(true);
-    expect(publish?.closest("aside.rail")?.getAttribute("aria-label")).toBe(
-      `${t("rail.operations")} · ${t("floor.tabs.plan")}`,
+    expect(button(t("floor.plan.working.publish"))?.disabled).toBe(true);
+  });
+
+  it("shows missing referees without a click, and nothing where they are there", async () => {
+    await mount(plan(), { ...setup, scope: { ...setup.scope, plan_officials: true } });
+    const refereed = (main: number): Variant => ({
+      ...variant("1:2@0", 2),
+      metrics: { ...metrics, segments, referees: [{ day: "2099-12-05", available: 4, main }] },
+      activities: [
+        activity("LS:pool:1", 11, "09:30", "09:45"),
+        activity("LS:pool:2", 12, "09:30", "09:45"),
+      ],
+    });
+    const variants = vi
+      .spyOn(planApi, "variants")
+      .mockResolvedValue({ ...two, variants: [refereed(1)] });
+    await ask();
+
+    const missing = t("floor.plan.workbench.referees.missing");
+    expect(tab(t("floor.plan.variants.number", { number: 1 }))?.textContent).toContain(missing);
+    expect(host?.querySelectorAll(".floor-tl-head")[1]?.textContent).toContain(missing);
+    expect(host?.textContent).toContain(
+      t("floor.plan.workbench.referees.stretch", { start: "09:30", end: "09:45", count: 1 }),
     );
+    expect(host?.textContent).not.toContain(t("floor.plan.workbench.referees.unchecked"));
+
+    variants.mockResolvedValue({ ...two, variants: [refereed(2)] });
+    await ask();
+    expect(host?.textContent).not.toContain(missing);
+  });
+
+  it("states the referees' load of a segment beside its pistes'", async () => {
+    await mount(plan(), { ...setup, scope: { ...setup.scope, plan_officials: true } });
+    const busy: Variant = {
+      ...variant("1:2@0", 2),
+      metrics: { ...metrics, segments, referees: [{ day: "2099-12-05", available: 4, main: 2 }] },
+      // two pools of 15 minutes in Skupiny's 30, one referee each
+      activities: [
+        activity("LS:pool:1", 11, "09:30", "09:45"),
+        activity("LS:pool:2", 12, "09:30", "09:45"),
+      ],
+    };
+    vi.spyOn(planApi, "variants").mockResolvedValue({ ...two, variants: [busy] });
+    await ask();
+    select(2);
+
+    const load = detail()?.querySelector(".floor-piste-load")?.textContent ?? "";
+    expect(load).toContain(t("floor.plan.detail.refereeLoad"));
+    // 30 referee-minutes of 4 × 30; 30 piste-minutes of 2 main × 30
+    expect(load).toContain(`${t("floor.plan.detail.referees")}25 %`);
+    expect(load).toContain(`${t("floor.plan.detail.mains")}50 %`);
+  });
+
+  it("says referees go unchecked where they are not planned", async () => {
+    await mount(plan());
+    vi.spyOn(planApi, "variants").mockResolvedValue(two);
+    await ask();
+
+    expect(host?.textContent).toContain(t("floor.plan.workbench.referees.unchecked"));
+  });
+
+  it("offers no pools for a discipline that takes them over", async () => {
+    const takes: FloorFormatOut = {
+      discipline_id: 2,
+      pool_min: 5,
+      pool_max: 7,
+      advance: null,
+      third_place: true,
+      referees_pool: 1,
+      referees_elim: 1,
+      slot_pool_bout: 4,
+      slot_elim_bout: 6,
+      pause_between_pools: 10,
+      slot_team_match: null,
+      points_pool: null,
+      points_elim: null,
+      points_team_bout: null,
+      takes_pools_from: 1,
+      stored: true,
+      missing: [],
+    };
+    await mount(plan(), { ...setup, formats: [takes] });
+    select(2);
+    const add = detail()?.querySelector<HTMLSelectElement>("select.floor-lane-add-discipline");
+    if (!add) throw new Error("no select");
+    act(() => {
+      add.value = "2";
+      add.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+    const toggles = [...(detail()?.querySelectorAll("button.floor-item-toggle") ?? [])]
+      .map((b) => b.getAttribute("aria-label"))
+      .filter((label) => label?.includes("Sabre"));
+    expect(toggles).toHaveLength(2);
+    expect(toggles.some((label) => label?.endsWith(t("floor.plan.workbench.itemName.pools")))).toBe(
+      false,
+    );
+  });
+
+  it("names an incomplete point in the skeleton check with its segment", async () => {
+    await mount(plan({ skeleton_missing: ["pistes:2", "item:2:finals"] }));
+
+    const check = host?.querySelector(".floor-context")?.textContent ?? "";
+    expect(check).toContain(
+      `${t("floor.plan.check.where", { number: 2, name: "Skupiny" })}: ${t("floor.plan.workbench.missing.pistes")}`,
+    );
+    expect(check).toContain(
+      t("floor.plan.workbench.missing.item", {
+        name: "Sabre",
+        item: t("floor.plan.workbench.itemName.finals"),
+      }),
+    );
+    expect(check).toContain(t("floor.plan.check.none"));
   });
 
   it("names the pin that leaves no variant", async () => {
@@ -216,8 +569,7 @@ describe("the Plan tab", () => {
       empty: [],
     });
 
-    act(() => button(t("floor.plan.variants.ask"))?.click());
-    await settle();
+    await ask();
 
     expect(host?.textContent).toContain(t("floor.plan.infeasible.pin.k", { name: "Sabre", k: 3 }));
   });
@@ -337,6 +689,7 @@ describe("the schedule grid", () => {
               content_end: "10:15",
             }),
           ]}
+          lanes={[bothPistes]}
           setup={setup}
         />,
       ),

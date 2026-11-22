@@ -136,9 +136,6 @@ export default function FloorSetupTab({
             key={`days-${version}`}
             {...common}
             days={setup.days}
-            disciplines={setup.disciplines}
-            pistes={setup.pistes}
-            formats={setup.formats}
             multiDay={scope.multi_day}
           />,
         )}
