@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import type { FloorPiste, FloorSegment, Pin, SegmentPlan, Variant } from "../../floorApi";
+import type { FloorPiste, FloorSegment, SegmentPlan, Variant } from "../../floorApi";
 import { minutesOf } from "../timeline/model";
 import { segmentOfActivity, segmentsOf } from "../timeline/variantColumns";
 import { LaneResult } from "./LaneResult";
@@ -18,15 +18,11 @@ export function VariantDetail({
   count,
   pistes,
   names,
-  pins,
   homes,
   label,
   tone,
-  busy,
   onEdit,
   onGoto,
-  onPin,
-  onUnpin,
 }: {
   plan: SegmentPlan;
   /** the segment as the skeleton now holds it, where it still does */
@@ -36,15 +32,11 @@ export function VariantDetail({
   count: number;
   pistes: FloorPiste[];
   names: Map<number, string>;
-  pins: Pin[];
   homes: Map<string, SegmentPlan[]>;
   label: (segment: SegmentPlan) => string;
   tone: (discipline: number) => string;
-  busy: boolean;
   onEdit: () => void;
   onGoto: (segment: SegmentPlan) => void;
-  onPin: (discipline: number, k: number) => void;
-  onUnpin: (pin: number) => void;
 }) {
   const { t } = useTranslation();
   const start = minutesOf(plan.start);
@@ -108,16 +100,11 @@ export function VariantDetail({
               segmentEnd={end}
               pistes={pistes}
               names={names}
-              choices={variant.choices}
-              pins={pins}
               homes={homes}
               here={plan}
               label={label}
               tone={tone}
-              busy={busy}
               onGoto={onGoto}
-              onPin={onPin}
-              onUnpin={onUnpin}
             />
           ))}
           <PisteLoad

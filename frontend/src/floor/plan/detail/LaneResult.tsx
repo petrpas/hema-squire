@@ -1,14 +1,7 @@
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
-import type {
-  FloorLane,
-  FloorPiste,
-  Pin,
-  PlanActivity,
-  PlanChoice,
-  SegmentPlan,
-} from "../../floorApi";
+import type { FloorLane, FloorPiste, PlanActivity, SegmentPlan } from "../../floorApi";
 import { ITEMS } from "../skeleton/skeleton";
 import { clockOf, minutesOf } from "../timeline/model";
 import { boutsOf, itemOf } from "../timeline/variantColumns";
@@ -26,8 +19,8 @@ function poolSizes(t: TFunction, acts: PlanActivity[]): string {
 
 /** One lane of the selected segment on a variant's tab, read only (spec
  *  floor-plan, A segment's detail): its pistes and items as on Kostra, then
- *  per discipline what the planner made of it, a pin of its k, and where
- *  the rest of a split item runs. */
+ *  per discipline what the planner made of it, and where the rest of a split
+ *  item runs. A pool count is fixed in Kostra, not here. */
 export function LaneResult({
   name,
   lane,
@@ -35,16 +28,11 @@ export function LaneResult({
   segmentEnd,
   pistes,
   names,
-  choices,
-  pins,
   homes,
   here,
   label,
   tone,
-  busy,
   onGoto,
-  onPin,
-  onUnpin,
 }: {
   name: string | null;
   /** the lane as the skeleton holds it, where it still does */
@@ -54,17 +42,12 @@ export function LaneResult({
   segmentEnd: number;
   pistes: FloorPiste[];
   names: Map<number, string>;
-  choices: PlanChoice[];
-  pins: Pin[];
   homes: Map<string, SegmentPlan[]>;
   here: SegmentPlan;
   /** a segment as the organizer reads it, "úsek 4" */
   label: (segment: SegmentPlan) => string;
   tone: (discipline: number) => string;
-  busy: boolean;
   onGoto: (segment: SegmentPlan) => void;
-  onPin: (discipline: number, k: number) => void;
-  onUnpin: (pin: number) => void;
 }) {
   const { t } = useTranslation();
   const disciplines = [
@@ -96,8 +79,6 @@ export function LaneResult({
       </div>
       {disciplines.map((discipline) => {
         const mine = acts.filter((a) => a.discipline_id === discipline);
-        const choice = choices.find((c) => c.discipline_id === discipline);
-        const pin = pins.find((p) => p.kind === "k" && p.target === String(discipline));
         const ticked = ITEMS.filter(
           (item) =>
             lane?.items.some((i) => i.discipline_id === discipline && i.item === item) ??
@@ -132,23 +113,6 @@ export function LaneResult({
               <span className="floor-lane-result-figures">
                 {parts.length > 0 ? parts.join(" · ") : t("floor.plan.detail.nothingHere")}
               </span>
-              {choice !== undefined && choice.k > 0 && (
-                <button
-                  type="button"
-                  className={pin === undefined ? "floor-pin" : "floor-pin pinned"}
-                  disabled={busy || (pin !== undefined && pin.gate !== null)}
-                  aria-pressed={pin !== undefined}
-                  aria-label={t("floor.plan.detail.pinLabel", {
-                    name: names.get(discipline) ?? "",
-                    k: choice.k,
-                  })}
-                  onClick={() =>
-                    pin === undefined ? onPin(discipline, choice.k) : onUnpin(pin.id)
-                  }
-                >
-                  {pin === undefined ? t("floor.plan.detail.pin") : t("floor.plan.detail.pinned")}
-                </button>
-              )}
             </div>
             {from !== null && to !== null && (
               <p className="floor-lane-result-times">

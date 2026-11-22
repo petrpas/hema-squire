@@ -2362,9 +2362,9 @@
         "overrun": "Žádná varianta se nevejde do dne; nejlepší přetahuje o {{minutes}} min.",
         "rule": "Varianta neexistuje kvůli pravidlu: {{rule}}.",
         "pin": {
-          "k": "Varianta neexistuje kvůli pinu {{name}} na {{k}} skupin.",
-          "place": "Varianta neexistuje kvůli pinu umístění {{name}}.",
-          "other": "Varianta neexistuje kvůli pinu {{name}}."
+          "k": "Varianta neexistuje kvůli pevnému omezení: {{name}} na {{k}} skupin.",
+          "place": "Varianta neexistuje kvůli pevnému umístění {{name}}.",
+          "other": "Varianta neexistuje kvůli pevnému omezení u {{name}}."
         },
         "overrunSegment": "{{segment}} se nevejde; přetahuje o {{minutes}} min ({{bound}}).",
         "shortMain": "{{discipline}}: chybí hlavní rozhodčí, {{day}} od {{at}}.",
@@ -2387,14 +2387,10 @@
         "shortage": "{{a}} a {{b}}: sdílení šermíři se nevejdou mimo souběžnou vlnu."
       },
       "pins": {
-        "title": "Piny",
-        "none": "Nic není připnuto.",
+        "title": "Pevná omezení plánovače",
         "k": "{{name}}: {{k}} skupin",
         "place": "{{activity}} začíná v {{start}}",
         "gate": "přidal krok {{gate}}; odebere ho až jeho znovuotevření",
-        "discipline": "Disciplína",
-        "pools": "Počet skupin",
-        "add": "Připnout",
         "n": "{{name}}: N = {{n}}"
       },
       "sensitivity": {
@@ -2532,9 +2528,7 @@
         "earlier": "Posunout dřív",
         "later": "Posunout později",
         "nothingHere": "zde nic",
-        "pin": "připnout",
-        "pinned": "připnuto",
-        "pinLabel": "Připnout {{name}} na {{k}} skupin celkem",
+        "pinned": "pevný počet skupin",
         "splitRest": "{{item}}: zbytek v {{where}} →",
         "noSlack": "bez rezervy",
         "load": "Vytížení planší",
@@ -2573,6 +2567,14 @@
         "listed": "Kde se co šermuje",
         "none": "chybí",
         "fine": "Kostra je úplná.",
+        "segments_one": "úsek {{numbers}}",
+        "segments_few": "úseky {{numbers}}",
+        "segments_many": "úseky {{numbers}}",
+        "segments_other": "úseky {{numbers}}",
+        "day": "den {{day}}, {{segments}}",
+        "k": "Počet skupin",
+        "kLabel": "Počet skupin: {{name}}",
+        "planner": "plánovač",
         "where": "Úsek {{number}} ({{name}})",
         "whereDay": "Den {{day}}, úsek {{number}} ({{name}})"
       },
@@ -2583,7 +2585,7 @@
         "pools": "{{name}} skupin",
         "count": "{{here}} ze {{total}}",
         "end": "Konec dne",
-        "pinNote": "● připnutý celkový počet skupin; platí od příštího Navrhnout."
+        "pinNote": "● pevný celkový počet skupin, zadaný v kostře."
       },
       "context": {
         "figures": "Varianta v číslech"

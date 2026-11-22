@@ -54,10 +54,22 @@ export interface SkeletonDay extends FloorDay {
   segments: FloorSegment[];
 }
 
+/** A discipline's pinned pool count by its id; a discipline left out is
+ *  the planner's to decide (design move-pins-to-skeleton D1). */
+export type PinnedK = Record<string, number>;
+
 export interface Skeleton {
   /** false where no day has a stored segment */
   stored: boolean;
   days: SkeletonDay[];
+  k: PinnedK;
+}
+
+/** Kostra's draft as it is saved: the skeleton and the pinned pool counts,
+ *  stored together or refused together. */
+export interface SkeletonIn {
+  days: SkeletonDayIn[];
+  k: PinnedK;
 }
 
 /** One day's skeleton as it is saved. */
@@ -411,10 +423,10 @@ export interface PlanState {
 export const planApi = {
   state: (slug: string) => request<PlanState>(`${base(slug)}/plan`),
   skeleton: (slug: string) => request<Skeleton>(`${base(slug)}/plan/skeleton`),
-  saveSkeleton: (slug: string, days: SkeletonDayIn[]) =>
-    request<void>(`${base(slug)}/plan/skeleton`, { method: "PUT", body: JSON.stringify(days) }),
+  saveSkeleton: (slug: string, draft: SkeletonIn) =>
+    request<void>(`${base(slug)}/plan/skeleton`, { method: "PUT", body: JSON.stringify(draft) }),
   /** With a skeleton, it is saved first; a refused save plans nothing. */
-  variants: (slug: string, skeleton?: SkeletonDayIn[]) =>
+  variants: (slug: string, skeleton?: SkeletonIn) =>
     request<Variants>(`${base(slug)}/plan/variants`, {
       method: "POST",
       ...(skeleton === undefined ? {} : { body: JSON.stringify({ skeleton }) }),

@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { FloorSegment, FloorSetup, PlanState, SegmentPlan, Variant } from "../floorApi";
-import { planApi } from "../floorApi";
 import { dayLabel, useErrorText } from "../setup/shared";
 import { SegmentAcross } from "./context/SegmentAcross";
 import { SkeletonCheck } from "./context/SkeletonCheck";
@@ -100,14 +99,6 @@ export function PlanDay({
           .flatMap((s, i) => (within(calls, day.date, s.start, s.end).length > 0 ? [i] : [])),
   );
 
-  async function pinRun(action: () => Promise<unknown>) {
-    try {
-      await action();
-    } finally {
-      onChanged();
-    }
-  }
-
   let detail = null;
   let context = null;
   if (kostra) {
@@ -141,6 +132,8 @@ export function PlanDay({
         errors={Object.keys(workbench.errors)}
         errorText={errorAt}
         missing={missing}
+        k={workbench.k}
+        onK={workbench.setK}
       />
     );
   } else {
@@ -164,23 +157,15 @@ export function PlanDay({
           count={today.length}
           pistes={setup.pistes}
           names={names}
-          pins={plan.pins}
           homes={homes}
           label={segLabel}
           tone={tone}
-          busy={workbench.busy}
           onEdit={onKostra}
           onGoto={(s) => {
             const d = draft.findIndex((x) => x.date === s.day);
             if (d >= 0) setDayIndex(d);
             setSelected(numberOf(s) - 1);
           }}
-          onPin={(discipline, k) =>
-            void pinRun(() =>
-              planApi.pin(slug, { kind: "k", target: String(discipline), value: { k } }),
-            )
-          }
-          onUnpin={(pin) => void pinRun(() => planApi.unpin(slug, pin))}
         />
       );
     }

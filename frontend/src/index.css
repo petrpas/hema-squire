@@ -7093,8 +7093,7 @@ button.floor-piste {
 }
 
 button.floor-piste:focus-visible,
-.floor-item-toggle:focus-visible,
-.floor-pin:focus-visible {
+.floor-item-toggle:focus-visible {
   outline: var(--focus);
   outline-offset: 1px;
 }
@@ -7183,23 +7182,6 @@ button.floor-item-toggle {
   margin: 0;
   font-family: var(--font-data);
   color: var(--ink-faded);
-}
-
-.floor-pin {
-  padding: 0.1rem 0.5rem;
-  border: var(--border-w) solid var(--hairline-strong);
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--label-size);
-  cursor: pointer;
-}
-
-.floor-pin.pinned {
-  border-color: var(--stamp);
-  background: var(--stamp-tint);
-  color: var(--stamp);
 }
 
 .floor-piste-load {

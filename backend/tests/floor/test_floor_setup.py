@@ -68,8 +68,9 @@ def read_skeleton(client, headers) -> dict:
     return response.json()
 
 
-def put_skeleton(client, headers, days: list[dict]):
-    return client.put(f"{BASE}/plan/skeleton", json=days, headers=headers)
+def put_skeleton(client, headers, days: list[dict], k: dict[int, int] | None = None):
+    body = {"days": days, "k": k or {}}
+    return client.put(f"{BASE}/plan/skeleton", json=body, headers=headers)
 
 
 def put_days(client, headers, days: list[dict]):

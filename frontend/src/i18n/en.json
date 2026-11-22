@@ -2294,9 +2294,9 @@
         "overrun": "No variant fits the day; the best one runs {{minutes}} min over.",
         "rule": "No variant exists because of the rule: {{rule}}.",
         "pin": {
-          "k": "No variant exists because {{name}} is pinned to {{k}} pools.",
-          "place": "No variant exists because of the placement pin on {{name}}.",
-          "other": "No variant exists because of the pin on {{name}}."
+          "k": "No variant exists because of a fixed constraint: {{name}} at {{k}} pools.",
+          "place": "No variant exists because of the fixed placement of {{name}}.",
+          "other": "No variant exists because of a fixed constraint on {{name}}."
         },
         "overrunSegment": "{{segment}} does not fit; it runs {{minutes}} min over ({{bound}}).",
         "shortMain": "{{discipline}}: no main referee, {{day}} from {{at}}.",
@@ -2319,14 +2319,10 @@
         "shortage": "{{a}} and {{b}}: the shared fencers do not fit outside the parallel wave."
       },
       "pins": {
-        "title": "Pins",
-        "none": "Nothing is pinned.",
+        "title": "Fixed planner constraints",
         "k": "{{name}}: {{k}} pools",
         "place": "{{activity}} starts at {{start}}",
         "gate": "added by the {{gate}} step; reopening it removes it",
-        "discipline": "Discipline",
-        "pools": "Number of pools",
-        "add": "Pin",
         "n": "{{name}}: N = {{n}}"
       },
       "sensitivity": {
@@ -2452,9 +2448,7 @@
         "earlier": "Move earlier",
         "later": "Move later",
         "nothingHere": "nothing here",
-        "pin": "pin",
-        "pinned": "pinned",
-        "pinLabel": "Pin {{name}} to {{k}} pools in all",
+        "pinned": "fixed pool count",
         "splitRest": "{{item}}: the rest in {{where}} →",
         "noSlack": "no slack",
         "load": "Piste load",
@@ -2487,6 +2481,12 @@
         "listed": "Where each item is fenced",
         "none": "missing",
         "fine": "The skeleton is complete.",
+        "segments_one": "segment {{numbers}}",
+        "segments_other": "segments {{numbers}}",
+        "day": "day {{day}}, {{segments}}",
+        "k": "Number of pools",
+        "kLabel": "Number of pools: {{name}}",
+        "planner": "planner",
         "where": "Segment {{number}} ({{name}})",
         "whereDay": "Day {{day}}, segment {{number}} ({{name}})"
       },
@@ -2497,7 +2497,7 @@
         "pools": "{{name}} pools",
         "count": "{{here}} of {{total}}",
         "end": "Day ends",
-        "pinNote": "● pinned total pool count; applies from the next ask."
+        "pinNote": "● fixed total pool count, set in the skeleton."
       },
       "context": {
         "figures": "The variant in figures"

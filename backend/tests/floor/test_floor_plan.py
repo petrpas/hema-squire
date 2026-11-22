@@ -320,8 +320,9 @@ def test_replanning_freezes_a_started_segment(client, auth_headers):
 # (spec floor-plan, The skeleton is edited on the Plan tab; design add-plan-workbench D2)
 
 
-def ask(client, headers, skeleton: list[dict]):
-    return client.post(f"{BASE}/plan/variants", json={"skeleton": skeleton}, headers=headers)
+def ask(client, headers, skeleton: list[dict], k: dict[int, int] | None = None):
+    body = {"skeleton": {"days": skeleton, "k": k or {}}}
+    return client.post(f"{BASE}/plan/variants", json=body, headers=headers)
 
 
 def as_sent(days: list[dict]) -> list[dict]:
@@ -402,3 +403,89 @@ def test_an_empty_fencing_segment_takes_no_time(client, auth_headers):
         planned = next(s for s in variant["metrics"]["segments"] if s["name"] == "Skupiny 2")
         assert planned["start"] == planned["end"]
         assert (planned["shortfall"], planned["surplus"]) == (0, 0)
+
+
+# ------------------------------------------------------------ k pins in Kostra's draft
+# (spec floor-plan, Decisions are pinned and unpinned; design move-pins-to-skeleton D1-D2)
+
+
+def test_a_k_in_the_draft_is_pinned_with_the_skeleton(client, auth_headers):
+    organizer, ids = ready(client, auth_headers)
+    days = as_sent(read_skeleton(client, organizer)["days"])
+
+    response = ask(client, organizer, days, k={ids["LS"]: 1})
+
+    assert response.status_code == 200, response.text
+    assert read_skeleton(client, organizer)["k"] == {str(ids["LS"]): 1}
+    for variant in response.json()["variants"]:
+        (choice,) = [c for c in variant["choices"] if c["discipline_id"] == ids["LS"]]
+        assert choice["k"] == 1
+
+
+def test_a_discipline_left_out_of_the_draft_is_unpinned(client, auth_headers):
+    organizer, ids = ready(client, auth_headers)
+    days = as_sent(read_skeleton(client, organizer)["days"])
+    ok(put_skeleton(client, organizer, days, k={ids["LS"]: 2}))
+
+    ok(put_skeleton(client, organizer, days))
+
+    assert read_skeleton(client, organizer)["k"] == {}
+    assert state(client, organizer)["pins"] == []
+
+
+def test_a_gates_pin_survives_a_draft_save(client, auth_headers):
+    organizer, ids = ready(client, auth_headers)
+    session = db_session()
+    session.add(
+        FloorPin(
+            tournament_id=tournament(session).id,
+            kind="n",
+            target=str(ids["LS"]),
+            value={"n": 10},
+            gate="checkin",
+            created_at=datetime.now(UTC),
+            created_by=None,
+        )
+    )
+    session.commit()
+    days = as_sent(read_skeleton(client, organizer)["days"])
+
+    ok(put_skeleton(client, organizer, days, k={ids["LS"]: 2}))
+    ok(put_skeleton(client, organizer, days))
+
+    (kept,) = state(client, organizer)["pins"]
+    assert (kept["kind"], kept["gate"]) == ("n", "checkin")
+
+
+def test_a_refused_draft_stores_neither_skeleton_nor_pin(client, auth_headers):
+    organizer, ids = ready(client, auth_headers)
+    before = read_skeleton(client, organizer)
+    days = as_sent(read_skeleton(client, organizer)["days"])
+    lunch = next(s for s in days[0]["segments"] if s["name"] == "Oběd")
+    lunch |= {"window_start": "18:30", "window_end": "19:30"}
+
+    response = ask(client, organizer, days, k={ids["LS"]: 2, 999999: 3})
+
+    assert response.status_code == 422
+    fields = {(e["field"], e["code"]) for e in response.json()["detail"]["errors"]}
+    assert fields == {
+        ("0.segments.3.window_start", "window_outside_day"),
+        ("k.999999", "unknown_discipline"),
+    }
+    assert read_skeleton(client, organizer) == before
+
+
+def test_a_bad_k_alone_refuses_the_draft(client, auth_headers):
+    organizer, ids = ready(client, auth_headers)
+    days = read_skeleton(client, organizer)["days"]
+    pools = next(s for s in days[0]["segments"] if s["name"] == "Skupiny")
+    pools["max"] = 120
+
+    response = put_skeleton(client, organizer, as_sent(days), k={ids["LS"]: 0})
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["errors"] == [{"field": f"k.{ids['LS']}", "code": "invalid"}]
+    stored = next(
+        s for s in read_skeleton(client, organizer)["days"][0]["segments"] if s["name"] == "Skupiny"
+    )
+    assert stored["max"] != 120

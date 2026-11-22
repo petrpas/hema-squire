@@ -1,14 +1,15 @@
 import { useTranslation } from "react-i18next";
 
 import type { FloorSetup, PlanState, Variant } from "../../floorApi";
-import { PinForm, PinList } from "../PinsSection";
+import { PinsSection } from "../PinsSection";
 import { SensitivitySection } from "../SensitivitySection";
 import type { Standing } from "../VariantAction";
 import { VariantFigures } from "./VariantFigures";
 
 /** Under the segment's comparison, the shown variant's own context (spec
  *  floor-plan, The variant's context box): its figures, the referees, the
- *  sensitivity on the working version's tab, and the pins with adding one. */
+ *  sensitivity on the working version's tab, and the fixed planner
+ *  constraints. */
 export function VariantContext({
   slug,
   variant,
@@ -37,8 +38,7 @@ export function VariantContext({
       {standing === "working" && plan.sensitivity && (
         <SensitivitySection sensitivity={plan.sensitivity} names={names} />
       )}
-      <PinList slug={slug} pins={plan.pins} setup={setup} onChanged={onChanged} />
-      <PinForm slug={slug} setup={setup} onChanged={onChanged} />
+      <PinsSection slug={slug} pins={plan.pins} setup={setup} onChanged={onChanged} />
     </>
   );
 }

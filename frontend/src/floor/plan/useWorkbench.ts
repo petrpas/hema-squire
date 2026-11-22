@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 
 import { ApiError } from "../../api";
 import {
+  type PinnedK,
   planApi,
   type Skeleton,
   type SkeletonDay,
-  type SkeletonDayIn,
+  type SkeletonIn,
   type Variant,
   type Variants,
 } from "../floorApi";
@@ -18,6 +19,11 @@ export interface WorkbenchState extends VariantsState {
   /** every day's skeleton as edited */
   draft: SkeletonDay[];
   setDay: (index: number, day: SkeletonDay) => void;
+  /** the draft's pinned pool counts, part of it as the skeleton is (spec
+   *  floor-plan, Decisions are pinned and unpinned) */
+  k: PinnedK;
+  /** pins a discipline's pool count, or leaves it to the planner with null */
+  setK: (discipline: number, k: number | null) => void;
   /** stores the draft without planning; false where the save was refused,
    *  its reasons then standing at the fields */
   save: () => Promise<boolean>;
@@ -34,8 +40,9 @@ export interface WorkbenchState extends VariantsState {
   refusal: "refused" | "refusedSave" | "incomplete" | null;
 }
 
-function sent(days: SkeletonDay[]): SkeletonDayIn[] {
-  return days.map((day) => ({ date: day.date, segments: day.segments }));
+function sent(days: SkeletonDay[], k: PinnedK): SkeletonIn {
+  const ordered = Object.fromEntries(Object.entries(k).sort(([a], [b]) => Number(a) - Number(b)));
+  return { days: days.map((day) => ({ date: day.date, segments: day.segments })), k: ordered };
 }
 
 /** Whether asking was refused because the stored skeleton is incomplete;
@@ -73,6 +80,7 @@ export function useWorkbench({
 }): WorkbenchState {
   const [stored, setStored] = useState<Skeleton | null>(null);
   const [draft, setDraft] = useState<SkeletonDay[]>([]);
+  const [draftK, setDraftK] = useState<PinnedK>({});
   const [found, setFound] = useState<Variants | null>(null);
   const [askedFrom, setAskedFrom] = useState<string | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -80,19 +88,20 @@ export function useWorkbench({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const load = useCallback(async (): Promise<SkeletonDay[]> => {
+  const load = useCallback(async (): Promise<Skeleton> => {
     const loaded = await planApi.skeleton(slug);
     setStored(loaded);
     setDraft(loaded.days);
-    return loaded.days;
+    setDraftK(loaded.k);
+    return loaded;
   }, [slug]);
 
   useEffect(() => {
     if (planSchedule) load().catch(() => setFailed(true));
   }, [planSchedule, load]);
 
-  const shown = JSON.stringify(sent(draft));
-  const dirty = stored !== null && shown !== JSON.stringify(sent(stored.days));
+  const shown = JSON.stringify(sent(draft, draftK));
+  const dirty = stored !== null && shown !== JSON.stringify(sent(stored.days, stored.k));
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
   // the tab leaving the page holds no unsaved change any more
   useEffect(() => () => onDirty(false), [onDirty]);
@@ -102,11 +111,14 @@ export function useWorkbench({
     setFailed(false);
     setRefusal(null);
     try {
-      const answer = await planApi.variants(slug, planSchedule ? sent(draft) : undefined);
+      const answer = await planApi.variants(slug, planSchedule ? sent(draft, draftK) : undefined);
       setFound(answer);
       setErrors({});
       // the save gave new segments their ids, which the variants name
-      if (planSchedule) setAskedFrom(JSON.stringify(sent(await load())));
+      if (planSchedule) {
+        const loaded = await load();
+        setAskedFrom(JSON.stringify(sent(loaded.days, loaded.k)));
+      }
       onSaved();
       onAsked?.();
     } catch (error) {
@@ -134,7 +146,7 @@ export function useWorkbench({
     setFailed(false);
     setRefusal(null);
     try {
-      await planApi.saveSkeleton(slug, sent(draft));
+      await planApi.saveSkeleton(slug, sent(draft, draftK));
       setErrors({});
       await load();
       onSaved();
@@ -191,6 +203,11 @@ export function useWorkbench({
     stored,
     draft,
     setDay: (index, day) => setDraft(draft.map((d, i) => (i === index ? day : d))),
+    k: draftK,
+    setK: (discipline, k) => {
+      const { [String(discipline)]: _, ...rest } = draftK;
+      setDraftK(k === null ? rest : { ...rest, [String(discipline)]: k });
+    },
     dirty,
     errors,
     stale: found !== null && askedFrom !== null && askedFrom !== shown,

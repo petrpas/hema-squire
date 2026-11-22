@@ -32,7 +32,7 @@ from app.main import app
 BODIES: dict[tuple[str, str], object] = {
     # floor Setup saves a whole section; an empty one is a valid body
     ("PUT", "/api/tournaments/{slug}/floor/setup/days"): [],
-    ("PUT", "/api/tournaments/{slug}/floor/plan/skeleton"): [],
+    ("PUT", "/api/tournaments/{slug}/floor/plan/skeleton"): {"days": []},
     ("PUT", "/api/tournaments/{slug}/floor/setup/pistes"): [],
     ("PUT", "/api/tournaments/{slug}/floor/setup/formats"): [],
     ("PUT", "/api/tournaments/{slug}/floor/setup/officials"): [],
