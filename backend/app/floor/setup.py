@@ -349,12 +349,14 @@ def _serves_of(session: Session, ids: list[int]) -> dict[int, list[ServesIO]]:
     owner = FloorOfficialDiscipline.official_id
     model = FloorOfficialDiscipline
     out: dict[int, list[ServesIO]] = {}
-    for owner_id, discipline_id, reserve in session.execute(
-        select(owner, model.discipline_id, model.reserve)
+    for owner_id, discipline_id, reserve, finals in session.execute(
+        select(owner, model.discipline_id, model.reserve, model.finals)
         .where(owner.in_(ids))
         .order_by(owner, model.discipline_id)
     ).tuples():
-        out.setdefault(owner_id, []).append(ServesIO(discipline_id=discipline_id, reserve=reserve))
+        out.setdefault(owner_id, []).append(
+            ServesIO(discipline_id=discipline_id, reserve=reserve, finals=finals)
+        )
     return out
 
 
@@ -372,6 +374,7 @@ def read_pistes(session: Session, tid: int) -> list[PisteOut]:
         PisteOut(
             id=p.id,
             name=p.name,
+            finals=p.finals,
             uses=[
                 PisteUseOut(date=when, segment=segment, lane=lane, reserve=reserve)
                 for when, segment, lane, reserve in uses.get(p.id, [])
@@ -427,6 +430,7 @@ def save_pistes(session: Session, tournament: Tournament, pistes: Sequence[Piste
         row = stored[piste.id] if piste.id is not None else FloorPiste(tournament_id=tournament.id)
         row.name = piste.name
         row.ordinal = ordinal
+        row.finals = piste.finals
         session.add(row)
     session.flush()
 
@@ -675,6 +679,11 @@ def save_officials(
             errors.append({"field": f"{i}.name", "code": "required"})
         names.append(name)
         errors += _serves_errors(f"{i}.serves", official.serves, disciplines)
+        errors += [
+            {"field": f"{i}.serves.{j}", "code": "finals_reserve"}
+            for j, served in enumerate(official.serves)
+            if served.finals and served.reserve
+        ]
         errors += _unknown_days(f"{i}.days", official.days, known_days)
     if errors:
         raise FieldValidationError(errors)
@@ -714,7 +723,10 @@ def save_officials(
         for served in official.serves:
             session.add(
                 FloorOfficialDiscipline(
-                    official_id=row.id, discipline_id=served.discipline_id, reserve=served.reserve
+                    official_id=row.id,
+                    discipline_id=served.discipline_id,
+                    reserve=served.reserve,
+                    finals=served.finals,
                 )
             )
     session.flush()
@@ -779,6 +791,8 @@ class Effective:
     officials: tuple[tuple[FloorOfficial, frozenset[int], frozenset[int], frozenset[int]], ...] = (
         field(default_factory=tuple)
     )
+    # official id → the disciplines they are the finals referee of
+    finals: Mapping[int, frozenset[int]] = field(default_factory=dict)
 
 
 def _split(serves: Sequence[ServesIO]) -> tuple[frozenset[int], frozenset[int]]:
@@ -800,6 +814,7 @@ def effective(session: Session, tournament: Tournament) -> Effective:
         return Effective(scope=scope, days=(), formats=formats)
     segments = skeleton.read(session, [day.id for day in days])
     officials = []
+    finals: dict[int, frozenset[int]] = {}
     if scope.plan_officials:
         rows = list(
             session.scalars(
@@ -818,6 +833,9 @@ def effective(session: Session, tournament: Tournament) -> Effective:
             days_of.setdefault(official_id, set()).add(day_id)
         every_day = frozenset(day.id for day in days)
         for row in rows:
+            finals[row.id] = frozenset(
+                s.discipline_id for s in serves.get(row.id, []) if s.finals and not s.reserve
+            )
             regular, reserve = _split(serves.get(row.id, []))
             available = frozenset(days_of.get(row.id, set())) if scope.multi_day else every_day
             officials.append((row, regular, reserve, available))
@@ -828,6 +846,7 @@ def effective(session: Session, tournament: Tournament) -> Effective:
         segments=segments,
         held=skeleton.held(segments),
         officials=tuple(officials),
+        finals=finals,
     )
 
 

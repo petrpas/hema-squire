@@ -108,6 +108,7 @@ def crew(
     serves: tuple[int, ...] = tuple(range(1, 50)),
     reserve: tuple[int, ...] = (),
     first: int = 1,
+    finals: tuple[int, ...] = (),
 ) -> tuple[Referee, ...]:
     """`count` officials serving every discipline a test names, the first
     `mains` of them main referees (all, unless said)."""
@@ -120,6 +121,7 @@ def crew(
             serves=frozenset(serves),
             reserve=frozenset(reserve),
             main=n < lead,
+            finals=frozenset(finals),
         )
         for n in range(count)
     )
@@ -140,6 +142,7 @@ def problem(
     pins: tuple[Pin, ...] = (),
     params: Params | None = None,
     schedule: bool = True,
+    finals: tuple[int, ...] = (),
 ) -> Problem:
     """A day stated without segments gets the default skeleton: one segment
     with no bounds, holding every item of the disciplines `on` it (all on
@@ -161,7 +164,7 @@ def problem(
         filled.append(replace(d, segments=(default,)))
     return Problem(
         days=tuple(filled),
-        pistes=tuple(Piste(id=n, ordinal=n) for n in range(1, piste_count + 1)),
+        pistes=tuple(Piste(id=n, ordinal=n, finals=n in finals) for n in range(1, piste_count + 1)),
         disciplines=disciplines,
         shared=shared,
         officials=officials,

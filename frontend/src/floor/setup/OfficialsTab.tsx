@@ -113,6 +113,7 @@ export function OfficialsTab({
                 disciplines,
                 t("floor.setup.serves.reserve"),
                 t("floor.setup.officials.noDiscipline"),
+                t("floor.setup.serves.finals"),
               )}
             </span>
             <button type="button" className="secondary" onClick={() => setEditing(index)}>

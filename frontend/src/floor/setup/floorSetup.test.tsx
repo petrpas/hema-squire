@@ -232,3 +232,48 @@ describe("the disciplines tab", () => {
     expect(options).toEqual([t("floor.setup.formats.ownPools"), "Longsword"]);
   });
 });
+
+describe("finals marks", () => {
+  it("saves a piste's finals tick", async () => {
+    const save = vi.spyOn(floorApi, "save").mockResolvedValue(undefined);
+    await mount(setup());
+    click(tab(t("floor.setup.tabs.pistes")));
+    click(
+      visible()?.querySelector(
+        `input[aria-label="${t("floor.setup.pistes.finalsOf", { name: "A" })}"]`,
+      ),
+    );
+    click(buttonIn(visible(), t("floor.setup.save")));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(save).toHaveBeenCalledWith("cup", "pistes", [{ id: 7, name: "A", finals: true }]);
+  });
+
+  it("offers finálový per discipline and states it on the row", async () => {
+    const eva = {
+      id: 4,
+      name: "Eva",
+      person_key: null,
+      main: true,
+      serves: [{ discipline_id: 1, reserve: false }],
+      days: [],
+      link_lost: false,
+    };
+    await mount(
+      setup({
+        scope: { plan_schedule: true, multi_day: false, plan_officials: true },
+        officials: [eva],
+      }),
+    );
+    click(tab(t("floor.setup.tabs.officials")));
+    click(buttonIn(visible(), t("floor.setup.edit")));
+    click(
+      document.querySelector(`input[aria-label="Longsword: ${t("floor.setup.serves.finals")}"]`),
+    );
+    click(buttonIn(document.querySelector(".floor-serves-dialog"), t("floor.setup.done")));
+
+    expect(visible()?.textContent).toContain(`Longsword (${t("floor.setup.serves.finals")})`);
+  });
+});

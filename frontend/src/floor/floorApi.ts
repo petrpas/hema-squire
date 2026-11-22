@@ -77,6 +77,8 @@ export interface FloorScope {
 export interface Serves {
   discipline_id: number;
   reserve: boolean;
+  /** an official only: the discipline's finals referee, never with reserve */
+  finals?: boolean;
 }
 
 /** Where a piste is used: a segment of a day, a lane of it if split. */
@@ -90,6 +92,8 @@ export interface PisteUse {
 export interface FloorPiste {
   id: number | null;
   name: string;
+  /** a finals piste, whatever the discipline */
+  finals?: boolean;
   /** read only: the save sends id and name */
   uses?: PisteUse[];
 }
@@ -282,6 +286,16 @@ export interface PlanMetrics {
   max_load?: number;
   fence_waves?: { official_id: number; name: string; discipline_id: number; wave: number }[];
   fence_shortage?: { official_id: number; name: string; discipline_id: number }[];
+  /** disciplines whose finals a lane places off a finals piste */
+  finals_off?: { discipline_id: number; segment_id: number; segment: string }[];
+  /** each finals referee's minutes before their discipline's final, and the pause */
+  finals_rest?: {
+    official_id: number;
+    name: string;
+    discipline_id: number;
+    minutes: number;
+    pause: number | null;
+  }[];
 }
 
 /** A reserve referee the variant calls for one block. */

@@ -211,7 +211,7 @@ def build(
         for s in found
     }
     pistes = tuple(
-        Piste(id=p.id, ordinal=p.ordinal)
+        Piste(id=p.id, ordinal=p.ordinal, finals=p.finals)
         for p in session.scalars(
             select(FloorPiste).where(FloorPiste.tournament_id == tid).order_by(FloorPiste.ordinal)
         )
@@ -270,6 +270,7 @@ def build(
                     fences=state.fences,
                     pool=tuple(sorted(state.pool.items())),
                     out=state.out,
+                    finals=seen.finals.get(official.id, frozenset()) & frozenset(serves) & planned,
                 )
             )
 
@@ -686,6 +687,26 @@ def metrics_json(context: Context, chosen: Plan) -> dict[str, object]:
                 "discipline_id": discipline,
             }
             for official, discipline in m.fence_shortage
+        ],
+        # finals placed off a finals piste, and each finals referee's rest
+        # (spec floor-plan, The finals referees' rest and the finals pistes)
+        "finals_off": [
+            {
+                "discipline_id": discipline,
+                "segment_id": segment,
+                "segment": context.segments.get(segment, ("", ()))[0],
+            }
+            for discipline, segment in m.finals_off
+        ],
+        "finals_rest": [
+            {
+                "official_id": official,
+                "name": context.officials.get(official, ""),
+                "discipline_id": discipline,
+                "minutes": minutes,
+                "pause": pause,
+            }
+            for official, discipline, minutes, pause in m.finals_rest
         ],
         "handovers": [
             {

@@ -79,6 +79,29 @@ export function VariantFigures({
             })}
           </li>
         ))}
+        {(metrics.finals_off ?? []).map((f) => (
+          <li key={`off-${f.discipline_id}-${f.segment_id}`} className="floor-missing">
+            {t("floor.plan.workbench.referees.finalsOff", {
+              discipline: names.get(f.discipline_id) ?? "",
+              segment: f.segment,
+            })}
+          </li>
+        ))}
+        {(metrics.finals_rest ?? []).map((r) => (
+          <li key={`rest-${r.official_id}-${r.discipline_id}`}>
+            {t(
+              r.pause === null
+                ? "floor.plan.workbench.referees.finalsFresh"
+                : "floor.plan.workbench.referees.finalsRest",
+              {
+                name: r.name,
+                discipline: names.get(r.discipline_id) ?? "",
+                minutes: r.minutes,
+                pause: r.pause ?? 0,
+              },
+            )}
+          </li>
+        ))}
         {(metrics.fence_shortage ?? []).map((w) => (
           <li key={`${w.official_id}-${w.discipline_id}`} className="floor-missing">
             {t("floor.plan.workbench.referees.fenceShort", {

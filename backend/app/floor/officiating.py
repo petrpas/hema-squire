@@ -99,6 +99,7 @@ def inputs(session: Session, tournament: Tournament, roster: Roster) -> Inputs |
             needs=b.needs,
             activities=b.activities,
             stage=b.stage,
+            final=b.final,
             clubs=frozenset(
                 club
                 for activity in b.activities
@@ -126,6 +127,7 @@ def inputs(session: Session, tournament: Tournament, roster: Roster) -> Inputs |
             main=row.main,
             days=frozenset(i for d in available if (i := day_index.get(d)) is not None),
             club=known[row.person_key].club if row.person_key in known else None,
+            finals=seen.finals.get(row.id, frozenset()) & regular,
             blocked=_blocked(
                 fenced.get(row.person_key or ""),
                 waves_of.get(row.id, {}),

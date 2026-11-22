@@ -272,3 +272,65 @@ def test_a_planned_seat_lost_is_refilled_and_stated(client, auth_headers):
     assert gone not in {s["name"] for s in longsword}
     assert lost and {x["name"] for x in lost} == {gone}
     assert {x["rule"] for x in lost} == {"not_qualified"}
+
+
+def test_setup_keeps_the_finals_marks_and_refuses_finals_with_reserve(client, auth_headers):
+    organizer, ids = planned(client, auth_headers)
+    pistes = client.get(f"{BASE}/setup", headers=organizer).json()["pistes"]
+    ok(
+        put(
+            client,
+            organizer,
+            "pistes",
+            [{"id": p["id"], "name": p["name"], "finals": i == 1} for i, p in enumerate(pistes)],
+        )
+    )
+    finals = [{"discipline_id": ids["LS"], "reserve": False, "finals": True}]
+    ok(put(client, organizer, "officials", [official("Eva", ids, serves=finals)]))
+    both = [{"discipline_id": ids["LS"], "reserve": True, "finals": True}]
+    refused = put(client, organizer, "officials", [official("Eva", ids, serves=both)])
+
+    body = client.get(f"{BASE}/setup", headers=organizer).json()
+
+    assert [p["finals"] for p in body["pistes"]] == [i == 1 for i in range(len(pistes))]
+    assert body["officials"][0]["serves"] == finals
+    assert refused.status_code == 422
+    assert "finals_reserve" in refused.text
+
+
+def test_the_final_sits_on_the_finals_piste_with_the_finals_referee(client, auth_headers):
+    organizer, ids = planned(client, auth_headers)
+    pistes = client.get(f"{BASE}/setup", headers=organizer).json()["pistes"]
+    finals_piste = pistes[1]["id"]
+    ok(
+        put(
+            client,
+            organizer,
+            "pistes",
+            [{"id": p["id"], "name": p["name"], "finals": p["id"] == finals_piste} for p in pistes],
+        )
+    )
+    eva = [{"discipline_id": ids["LS"], "reserve": False, "finals": True}]
+    names = ["Filip", "Gita", "Hana"]
+    ok(
+        put(
+            client,
+            organizer,
+            "officials",
+            [official(n, ids) for n in names] + [official("Eva", ids, serves=eva)],
+        )
+    )
+    (first, *_) = variants(client, organizer)["variants"]
+    choose(client, organizer, first["key"])
+    ok(publish(client, organizer))
+
+    finals = [a for a in first["activities"] if a["final"]]
+    blocks = [
+        b
+        for b in assignments(client, organizer)["blocks"]
+        if set(b["activities"]) & {a["id"] for a in finals}
+    ]
+
+    assert finals and {a["piste_id"] for a in finals} == {finals_piste}
+    assert blocks and all(any(s["name"] == "Eva" for s in b["seats"]) for b in blocks)
+    assert any(r["name"] == "Eva" for r in first["metrics"]["finals_rest"])
