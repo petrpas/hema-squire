@@ -8,14 +8,23 @@ interface LoadRow {
   share: number;
 }
 
-function LoadRows({ label, rows }: { label: string; rows: LoadRow[] }) {
+function LoadRows({
+  label,
+  rows,
+  names = false,
+}: {
+  label: string;
+  rows: LoadRow[];
+  /** rows named by a person, not a piste: a wider name column */
+  names?: boolean;
+}) {
   return (
     <>
       <span className="floor-detail-label">{label}</span>
-      <dl>
+      <dl className={names ? "floor-load-names" : undefined}>
         {rows.map((row) => (
           <div key={row.name}>
-            <dt>{row.name}</dt>
+            <dt title={row.name}>{row.name}</dt>
             <dd>
               <span className="floor-load-bar" aria-hidden="true">
                 <span style={{ width: `${row.share}%` }} />
@@ -78,7 +87,7 @@ export function PisteLoad({
     <div className="floor-lane-card floor-piste-load">
       <LoadRows label={t("floor.plan.detail.load")} rows={pisteRows} />
       {refereeRows.length > 0 && (
-        <LoadRows label={t("floor.plan.detail.refereeLoad")} rows={refereeRows} />
+        <LoadRows label={t("floor.plan.detail.refereeLoad")} rows={refereeRows} names />
       )}
     </div>
   );

@@ -7142,6 +7142,16 @@ button.floor-item-toggle {
   font-family: var(--font-data);
 }
 
+.floor-piste-load dl.floor-load-names > div {
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+}
+
+.floor-load-names dt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .floor-piste-load dd {
   display: flex;
   align-items: center;
