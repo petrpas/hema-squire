@@ -90,6 +90,10 @@ tab states that it stays free for use on the spot.
 
 **Order.** The order in which pistes are listed is their display order.
 
+**Finals pistes.** A piste MAY be ticked "Finálová", whatever the discipline. A final
+and a third-place bout are placed only on a finals piste (`floor-planner`, Finals go
+on finals pistes). The tick is off for a new piste.
+
 #### Scenario: A reserve piste is held back
 - **WHEN** a segment lists pistes 1–4 as regular and piste 5 as reserve, and its Longsword Open fits on pistes 1–4
 - **THEN** the plan uses pistes 1–4 for Longsword Open and leaves piste 5 empty
@@ -101,6 +105,10 @@ tab states that it stays free for use on the spot.
 #### Scenario: Where a piste is used is stated
 - **WHEN** piste E is regular in the lane "Dlouhý meč" of Eliminace and reserve in Eliminace LS
 - **THEN** the Planše tab states both beside piste E
+
+#### Scenario: A finals piste is marked
+- **WHEN** the organizer ticks "Finálová" beside piste A and saves
+- **THEN** piste A is a finals piste for every discipline, and the Planše tab shows the tick
 
 ### Requirement: Every discipline has a format
 Floor Setup's `formats` tab SHALL hold one format per discipline. The format refers to
@@ -180,8 +188,10 @@ officials. Every official is a referee. Each official has:
   shows that person's name, which is the name used. Without a link, the name is typed.
 - **"Hlavní rozhodčí"**, a tick, default yes. It marks a referee who can lead a piste
   (`floor-officials`, A block has one main referee).
-- **Disciplines.** Each is one of "ne", "běžně" or "rezerva", edited in a dialog as a
-  piste's disciplines are.
+- **Disciplines.** Each is one of "ne", "běžně", "finálový" or "rezerva", edited in a
+  dialog as a piste's disciplines are. "Finálový" is "běžně" and more: the official is
+  taken first for that discipline's final and third-place bout (`floor-planner`,
+  Finals referees are taken first and spared).
 - **Days available.** These are asked only with "Vícedenní turnaj" on. On a one-day
   tournament every official is available on the day.
 
@@ -211,6 +221,10 @@ The link SHALL NOT be dropped silently.
 #### Scenario: Reserve is per discipline
 - **WHEN** Eva serves Longsword Open as regular and Sabre Open as reserve
 - **THEN** Eva is assigned in Sabre only where no regular Sabre referee can fill the role
+
+#### Scenario: Finals referee is per discipline
+- **WHEN** Eva is "finálový" for Longsword Open and "běžně" for Sabre Open
+- **THEN** Eva is taken first for Longsword Open's final and third-place bout, and as any regular referee in Sabre Open
 
 ### Requirement: Parameters have a default and one editor
 Floor Setup's `params` tab SHALL hold these parameters:
