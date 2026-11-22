@@ -139,14 +139,17 @@ difference:
 - activities added;
 - activities removed.
 
-The `plan` tab states the difference in its work. The `schedule` tab, showing the
-working version, SHALL mark the moved, added and removed activities without colour
+The `schedule` tab, showing the working version, SHALL mark the moved, added and removed activities without colour
 beyond the design tokens. When a schedule hangs printed on the wall, "what changed
 since the version on the wall" is the output that matters most.
 
+**Not listed on Plan.** The `plan` tab SHALL NOT list the difference (owner,
+2026-11-22): a list of activity moves did not serve, and Rozvrh is where the difference
+is seen. The difference stays in the plan's state for Rozvrh.
+
 #### Scenario: A moved pool is stated
 - **WHEN** re-planning moves Sabre pool 3 from piste 2 at 10:40 to piste 5 at 10:20
-- **THEN** the difference lists that pool with both placements
+- **THEN** the difference holds that pool with both placements, and the `plan` tab lists no difference
 
 #### Scenario: The change is marked on Rozvrh
 - **WHEN** the organizer opens `schedule` and switches it to the working version after that re-plan
@@ -166,8 +169,8 @@ Reserve pistes follow the same rule as in a first plan (`floor-planner`). A pist
 no segment lists stays free. To bring it into a plan, the organizer lists it in a
 segment in Setup and re-plans.
 
-**Showing it.** The new version is shown with its difference against the published
-version. It reaches the floor only when published.
+**Showing it.** The new version is shown on Rozvrh with its difference against the
+published version. It reaches the floor only when published.
 
 **Slip.** Slip between the published plan and the activities' actual progress SHALL be
 shown on the `schedule` tab once activities report progress (`floor-pools`,
@@ -536,9 +539,7 @@ On a variant tab, the context box SHALL show:
     referees called, each with discipline, day and times, the highest individual load,
     and the wave each fencing referee fences in;
   - the sensitivity (`floor-planner`), on the working version's tab;
-  - the pins, each with what it fixes and its removal, or its gate;
-  - on the working version's tab, its difference from the published version (The
-    working plan is compared with the published one).
+  - the pins, each with what it fixes and its removal, or its gate.
 
 #### Scenario: A segment compared across variants
 - **WHEN** the organizer selects Skupiny on Varianta 1, with four variants
