@@ -1,5 +1,5 @@
 """Filling a day's skeleton (spec floor-planner, Activities are scheduled
-within days, pistes and precedence; Each segment is planned with its slack;
+within days, pistes, precedence and referees; Each segment is planned with its slack;
 design add-day-skeleton D2–D4).
 
 Each day's segments are filled in order. Into a segment go, first, the

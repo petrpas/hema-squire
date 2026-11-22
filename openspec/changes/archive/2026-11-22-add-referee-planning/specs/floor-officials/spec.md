@@ -135,7 +135,9 @@ else.
 - **WHEN** Sabre's afternoon block needs two referees, one regular Sabre referee is free, and Eva serves Sabre as reserve
 - **THEN** the block is staffed by the regular referee and Eva, and Eva's place is marked reserve
 
-### Requirement: A block has one main referee
+## ADDED Requirements
+
+### Requirement: The main place takes a main referee
 Each block's main place SHALL be held by a main referee: an official with "Hlavní
 rozhodčí" ticked (`floor-setup`). Its further places may be held by any referee, side
 referees first.
@@ -155,8 +157,6 @@ activity it cannot staff; it arises when officials change after publication.
 - **WHEN** a published plan's Rapier pool block was planned with Karel in the main place, Karel is then marked unavailable on Sunday, and no other main referee is free then
 - **THEN** the re-run leaves the block's main place unfilled, and the `plan` tab carries a badge naming it
 
-## ADDED Requirements
-
 ### Requirement: The assignment starts from the plan
 With a schedule planned, publishing a plan version SHALL make the variant's planned
 seats (`floor-planner`, Referees are seated while activities are placed) the starting
@@ -175,3 +175,12 @@ were told the plan.
 #### Scenario: A lost seat is refilled and stated
 - **WHEN** Jan Novák is planned on a Sabre pool block on Sunday, and is marked unavailable on Sunday after publication
 - **THEN** the re-run seats another referee on that block, and "Obsazení" states that Jan Novák's planned seat was lost to his availability
+
+## REMOVED Requirements
+
+### Requirement: A block has one main referee
+**Reason**: A block without a main referee is no longer tolerated: only a main referee
+may take the main place (owner, 2026-11-22). Replaced by "The main place takes a main
+referee".
+**Migration**: None in data. A plan published before the change keeps its assignment
+until re-run; a re-run leaves a main place without a main referee unfilled and states it.
