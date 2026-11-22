@@ -124,15 +124,51 @@ def test_one_main_referee_leads_the_piste():
     result = assign([block("b", 600, 700, needs=2)], [petr, eva], [])
 
     assert [(s.slot, s.official) for s in result.seats] == [(0, 2), (1, 1)]
-    assert result.without_main == ()
 
 
-def test_no_main_referee_is_tolerated():
+def test_no_side_referee_leads_a_piste():
     result = assign([block("b", 600, 700)], [official(1, main=False)], [])
 
+    assert [s.official for s in result.unfilled] == [None]
+    assert result.unfilled[0].slot == 0
+
+
+def test_side_places_spare_main_referees():
+    eva, karel, petr = official(1), official(2), official(3, main=False)
+
+    result = assign([block("b", 600, 700, needs=2)], [eva, karel, petr], [])
+
+    assert {s.slot: s.official for s in result.seats}[1] == 3
+
+
+def test_a_planned_seat_outranks_a_club_conflict():
+    planned, other = official(1, club="A"), official(2)
+
+    result = assign([block("b", 600, 700, clubs=["A"])], [planned, other], [], {("b", 0): 1})
+
     assert [s.official for s in result.seats] == [1]
-    assert result.unfilled == ()
-    assert result.without_main == ("b",)
+    assert result.conflicts == ((1, "b"),)
+    assert result.lost == ()
+
+
+def test_a_planned_seat_lost_is_stated():
+    gone, other = official(1, days=(1,)), official(2)
+
+    result = assign([block("b", 600, 700)], [gone, other], [], {("b", 0): 1})
+
+    assert [s.official for s in result.seats] == [2]
+    assert result.lost == (("b", 0, 1, "unavailable"),)
+
+
+def test_a_planned_handover_splits_the_block():
+    first = activity("p1", 1, 600, 640)
+    second = activity("p2", 1, 645, 685)
+
+    cut = blocks([first, second], {1: 10}, {(1, "pool"): 1}, {"p1": (1,), "p2": (2,)})
+    whole = blocks([first, second], {1: 10}, {(1, "pool"): 1}, {"p1": (1,), "p2": (1,)})
+
+    assert [b.activities for b in cut] == [("p1",), ("p2",)]
+    assert [b.activities for b in whole] == [("p1", "p2")]
 
 
 def test_a_reserve_fills_a_gap_only():
@@ -146,14 +182,13 @@ def test_a_reserve_fills_a_gap_only():
     assert sorted(s.official for s in two.seats if s.official is not None) == [1, 2]
 
 
-def test_a_regular_non_main_comes_before_a_reserve_main():
+def test_a_reserve_main_leads_where_no_regular_main_can():
     other = official(1, main=False)
     reserve_main = official(2, disciplines=(), reserve=(1,))
 
     result = assign([block("b", 600, 700)], [other, reserve_main], [])
 
-    assert [s.official for s in result.seats] == [1]
-    assert result.without_main == ("b",)
+    assert [s.official for s in result.seats] == [2]
 
 
 @settings(max_examples=20)
@@ -200,7 +235,5 @@ def test_no_hard_constraint_is_ever_broken_and_the_result_is_deterministic(spans
             for s in first.seats
             if s.official == seat.official and s.block != seat.block
         ]
-        assert hard_ok(by_id[seat.official], by_key[seat.block], seat.role, others) is None
-    for key in first.without_main:
-        seated = [s.official for s in first.seats if s.block == key and s.official is not None]
-        assert seated and not any(by_id[i].main for i in seated)
+        rule = hard_ok(by_id[seat.official], by_key[seat.block], seat.role, others, seat.slot)
+        assert rule is None

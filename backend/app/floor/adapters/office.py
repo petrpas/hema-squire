@@ -139,6 +139,12 @@ def setup_facts(tournament: Tournament) -> SetupTournament:
     )
 
 
+def setup_facts_of(session: Session, tournament_id: int) -> SetupTournament | None:
+    """Setup's facts of a tournament known only by id, as a piste screen knows it."""
+    tournament = session.get(Tournament, tournament_id)
+    return setup_facts(tournament) if tournament is not None else None
+
+
 def person_key_for(session: Session, tournament: Tournament, fencer: Fencer) -> str | None:
     """The floor person a signed-in fencer is: their live registration's
     replay row id, which the roster issues as the person's key (design

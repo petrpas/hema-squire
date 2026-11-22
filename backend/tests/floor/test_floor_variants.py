@@ -3,10 +3,10 @@ floor-planner). No database."""
 
 from dataclasses import replace
 
-from app.floor.engine.model import KPin, Params, Referees
+from app.floor.engine.model import KPin, Params
 from app.floor.engine.sensitivity import sensitivity
 from app.floor.engine.variants import plan
-from tests.floor.engine_fixtures import day, discipline, fmt, items, lane, problem, segment
+from tests.floor.engine_fixtures import crew, day, discipline, fmt, items, lane, problem, segment
 
 
 def test_determinism():
@@ -151,7 +151,7 @@ def test_a_shortage_is_reported():
 def test_the_officials_limit_is_named():
     # one referee a piste; four referees: the fifth piste and beyond change nothing
     d = discipline(1, 60, format=fmt(5, 6))
-    prob = problem(d, days=(day(0, "08:00", "23:59"),), piste_count=3, officials=(Referees(0, 4),))
+    prob = problem(d, days=(day(0, "08:00", "23:59"),), piste_count=3, officials=crew(4))
     variant = plan(prob).variants[0]
 
     effect = sensitivity(prob, variant).days[0]

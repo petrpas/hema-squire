@@ -260,16 +260,38 @@ export interface PlanMetrics {
   shortage: number;
   average_pool: number;
   reserve_used?: number[];
-  /** moments where more pistes run than the day has main referees: a warning */
-  main_warnings?: { day: string; at: string; short: number }[];
   /** each segment as planned, in order; none in a plan made before them */
   segments?: SegmentPlan[];
   /** twice the shortfalls plus the surpluses, minutes */
   deviation?: number;
   reserve_segments?: { piste_id: number; segment_id: number }[];
-  /** the referees each day offers, which the plan was fitted to; none where
-   *  officials are not planned */
+  /** the referees each day offers, which the plan was staffed from; none
+   *  where officials are not planned */
   referees?: { day: string; available: number; main: number }[];
+  /** the seats by name (spec floor-planner, What the variant carries) */
+  reserve_places?: number;
+  reserve_calls?: ReserveCall[];
+  seated?: {
+    segment_id: number;
+    official_id: number;
+    name: string;
+    minutes: number;
+    reserve?: boolean;
+  }[];
+  /** the highest share of a segment's span one official is seated, percent */
+  max_load?: number;
+  fence_waves?: { official_id: number; name: string; discipline_id: number; wave: number }[];
+  fence_shortage?: { official_id: number; name: string; discipline_id: number }[];
+}
+
+/** A reserve referee the variant calls for one block. */
+export interface ReserveCall {
+  official_id: number;
+  name: string;
+  discipline_id: number;
+  day: string;
+  start: string;
+  end: string;
 }
 
 /** A segment as a variant plans it: its span, where its content ends, and its
@@ -316,6 +338,8 @@ export interface Infeasible {
     | { date: string | null; segment: string };
   minutes: number;
   detail: string;
+  /** where referees, not pistes or time, stopped the plan */
+  short?: { discipline_id: number; date: string | null; at: string; main: boolean } | null;
 }
 
 export interface Variants {
@@ -357,7 +381,7 @@ export interface Sensitivity {
     one_fewer: number | null;
     one_more: number | null;
     two_more: number | null;
-    limit: "pistes" | "officials" | "none";
+    limit: "pistes" | "main" | "officials" | "none";
   }[];
   /** segments whose slack falls short of "Rezerva úseku" */
   critical?: SegmentPlan[];
@@ -774,8 +798,9 @@ export interface AssignmentBlock {
   end: string;
   activities: string[];
   stage?: "pool" | "elim";
-  /** staffed with no main referee among them: tolerated, stated */
-  without_main?: boolean;
+  /** planned seats no longer held by their planned official, with the rule
+   *  that took them, or "changed" where the organizer did */
+  lost?: { slot: number; official_id: number; name: string; rule: string }[];
   seats: Seat[];
 }
 

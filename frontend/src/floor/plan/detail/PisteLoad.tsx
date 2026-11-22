@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import type { FloorFormat, FloorPiste, PlanActivity } from "../../floorApi";
+import type { FloorPiste, PlanActivity } from "../../floorApi";
 import { minutesOf } from "../timeline/model";
 
 interface LoadRow {
@@ -35,25 +35,22 @@ function share(used: number, capacity: number): number {
 
 /** The load of the selected segment (spec floor-plan, A segment's detail):
  *  each piste with the share of the segment's span it is in use, and, with
- *  officials planned, the referees and the main referees the same way — the
- *  referee-minutes its bouts need against the day's referees over the span,
- *  and the piste-minutes running against its main referees. */
+ *  officials planned, each referee by name the same way, the most loaded
+ *  first, a reserve marked. */
 export function PisteLoad({
   acts,
   start,
   end,
   pistes,
-  formats,
-  referees,
+  seated,
 }: {
   acts: PlanActivity[];
   /** minutes since midnight */
   start: number;
   end: number;
   pistes: FloorPiste[];
-  formats: FloorFormat[];
-  /** the day's referees, where officials are planned */
-  referees?: { available: number; main: number };
+  /** the referees seated in the segment, where officials are planned */
+  seated?: { name: string; minutes: number; reserve?: boolean }[];
 }) {
   const { t } = useTranslation();
   const span = Math.max(end - start, 1);
@@ -70,24 +67,12 @@ export function PisteLoad({
     }));
   if (pisteRows.length === 0) return null;
 
-  const need = (a: PlanActivity) => {
-    const format = formats.find((f) => f.discipline_id === a.discipline_id);
-    return a.kind === "pool" ? (format?.referees_pool ?? 1) : (format?.referees_elim ?? 1);
-  };
-  const running = acts.reduce((sum, a) => sum + minutes(a), 0);
-  const refereeRows =
-    referees === undefined
-      ? []
-      : [
-          {
-            name: t("floor.plan.detail.referees"),
-            share: share(
-              acts.reduce((sum, a) => sum + minutes(a) * need(a), 0),
-              referees.available * span,
-            ),
-          },
-          { name: t("floor.plan.detail.mains"), share: share(running, referees.main * span) },
-        ];
+  const refereeRows = (seated ?? [])
+    .map((r) => ({
+      name: r.reserve ? `${r.name} · ${t("floor.plan.detail.reserve")}` : r.name,
+      share: share(r.minutes, span),
+    }))
+    .sort((a, b) => b.share - a.share || a.name.localeCompare(b.name));
 
   return (
     <div className="floor-lane-card floor-piste-load">

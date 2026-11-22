@@ -4,7 +4,9 @@ add-floor-officials D2, D3).
 Builds the engine's blocks and officials from the published plan, floor
 Setup and who fences where, runs the assignment, and stores it. Pinned seats
 survive every re-run; a pin whose block no longer exists is listed as
-unmatched for the organizer to resolve.
+unmatched for the organizer to resolve. The published plan's seats are the
+starting assignment (spec floor-officials, The assignment starts from the
+plan; design add-referee-planning D3, D6).
 """
 
 from dataclasses import dataclass
@@ -13,11 +15,13 @@ from datetime import datetime
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.floor import people, planning, setup
+from app.floor import fencing, people, planning, setup
 from app.floor.engine import officials as engine
 from app.floor.engine.model import Activity, Stage
+from app.floor.engine.schedule import waves
 from app.floor.models import (
     FloorAssignment,
+    FloorBout,
     FloorOfficial,
     FloorPlan,
     FloorPool,
@@ -36,6 +40,8 @@ class Inputs:
     activities: list[Activity]
     blocks: list[engine.Block]
     officials: list[engine.Official]
+    # (block, slot) → the official the published plan seated there
+    planned: dict[tuple[str, int], int]
 
 
 def inputs(session: Session, tournament: Tournament, roster: Roster) -> Inputs | None:
@@ -59,7 +65,14 @@ def inputs(session: Session, tournament: Tournament, roster: Roster) -> Inputs |
         needs[(d, "pool")] = f.referees_pool
         needs[(d, "elim")] = f.referees_elim
     pause = {d: f.pause_between_pools for d, f in seen.formats.items()}
-    raw_blocks = engine.blocks(activities, pause, needs)
+    seats = planning.planned_of(session, plan)
+    raw_blocks = engine.blocks(activities, pause, needs, seats or None)
+    starting = {
+        (b.key, slot): official
+        for b in raw_blocks
+        for slot, official in enumerate(seats.get(b.activities[0], ()))
+        if official is not None
+    }
 
     # who fences where: the clubs of each pool, and each person's pools
     known = people.persons(session, tid, roster)
@@ -97,6 +110,14 @@ def inputs(session: Session, tournament: Tournament, roster: Roster) -> Inputs |
     ]
 
     day_index = {day.id: context.index_of(day.date) for day in seen.days}
+    fenced = fencing.of(
+        session,
+        tid,
+        roster,
+        tournament.disciplines,
+        [row.person_key for row, _, _, _ in seen.officials if row.person_key],
+    )
+    waves_of = _fence_waves(plan)
     officials = [
         engine.Official(
             id=row.id,
@@ -106,39 +127,57 @@ def inputs(session: Session, tournament: Tournament, roster: Roster) -> Inputs |
             days=frozenset(i for d in available if (i := day_index.get(d)) is not None),
             club=known[row.person_key].club if row.person_key in known else None,
             blocked=_blocked(
-                session, tid, roster, tournament, row.person_key, activities, pool_members
+                fenced.get(row.person_key or ""),
+                waves_of.get(row.id, {}),
+                activities,
             ),
         )
         for row, regular, reserve, available in seen.officials
     ]
-    return Inputs(plan, context, activities, blocks, officials)
+    return Inputs(plan, context, activities, blocks, officials, starting)
+
+
+def _fence_waves(plan: FloorPlan) -> dict[int, dict[int, int]]:
+    """official → discipline → the wave the published plan has them fence in."""
+    out: dict[int, dict[int, int]] = {}
+    found = plan.metrics.get("fence_waves") if isinstance(plan.metrics, dict) else None
+    for entry in found if isinstance(found, list) else []:
+        if isinstance(entry, dict):
+            official, discipline, wave = (
+                entry.get("official_id"),
+                entry.get("discipline_id"),
+                entry.get("wave"),
+            )
+            if isinstance(official, int) and isinstance(discipline, int) and isinstance(wave, int):
+                out.setdefault(official, {})[discipline] = wave
+    return out
 
 
 def _blocked(
-    session: Session,
-    tid: int,
-    roster: Roster,
-    tournament: Tournament,
-    person: str | None,
+    state: fencing.Fencing | None,
+    waves_of: dict[int, int],
     activities: list[Activity],
-    pool_members: dict[str, list[str]],
 ) -> tuple[tuple[int, int, int], ...]:
-    """When the official fences: before a discipline's draw, every activity of
-    a discipline they entered; after it, their own pool and the elimination."""
-    if person is None:
+    """When the official fences (spec floor-officials, Hard constraints):
+    before a discipline's draw, the pools of the wave the plan gives them, or
+    every pool where it gives none; after it, their own pool; and the
+    elimination's bouts until they are out of it."""
+    if state is None:
         return ()
     spans: list[tuple[int, int, int]] = []
-    for discipline in tournament.disciplines:
-        found = people.entrants(session, tid, roster, discipline)
-        enters = any(e.key == person or person in e.members for e in found)
-        if not enters:
-            continue
-        draw = draw_of(session, tid, discipline.id)
-        announced = draw is not None and draw.announced_at is not None
-        for a in activities:
-            if a.discipline != discipline.id:
-                continue
-            if not announced or a.kind == "bout" or person in pool_members.get(a.id, []):
+    for discipline in state.fences:
+        mine = [a for a in activities if a.discipline == discipline]
+        wave_of = waves(mine, discipline)
+        drawn = state.pool.get(discipline)
+        wave = waves_of.get(discipline)
+        for a in mine:
+            if a.kind == "bout":
+                hit = discipline not in state.out
+            elif drawn is not None:
+                hit = a.id == drawn
+            else:
+                hit = wave is None or wave_of.get(a.id) == wave
+            if hit:
                 spans.append((a.day, a.start, a.end))
     return tuple(spans)
 
@@ -164,7 +203,7 @@ def run(session: Session, tournament: Tournament, roster: Roster, now: datetime)
         for s in stored
         if s.pinned and s.official_id is not None and s.block_key in keys
     ]
-    result = engine.assign(found.blocks, found.officials, pins)
+    result = engine.assign(found.blocks, found.officials, pins, found.planned)
     # unmatched pins stay as they were, for the organizer to resolve
     session.execute(
         delete(FloorAssignment).where(
@@ -186,6 +225,35 @@ def run(session: Session, tournament: Tournament, roster: Roster, now: datetime)
             )
         )
     session.flush()
+
+
+def after_bout(
+    session: Session, tournament: Tournament, roster: Roster, bout: FloorBout, now: datetime
+) -> None:
+    """An official beaten in their discipline's elimination is free for the
+    rest of it: the assignment is run again (spec floor-officials, The
+    assignment follows the plan)."""
+    if bout.bracket_id is None or not planned(session, tournament.id):
+        return
+    beaten = fencing.loser(bout)
+    if beaten is None:
+        return
+    keys = {
+        key
+        for key in session.scalars(
+            select(FloorOfficial.person_key).where(FloorOfficial.tournament_id == tournament.id)
+        )
+        if key
+    }
+    discipline = next((d for d in tournament.disciplines if d.id == bout.discipline_id), None)
+    if not keys or discipline is None:
+        return
+    team = next(
+        (e for e in people.entrants(session, tournament.id, roster, discipline) if e.key == beaten),
+        None,
+    )
+    if ({beaten} | set(team.members if team else ())) & keys:
+        run(session, tournament, roster, now)
 
 
 class Refused(Exception):
@@ -233,7 +301,7 @@ def _check(session: Session, found: Inputs, seat: FloorAssignment, official_id: 
         )
         if s.block_key == b.key
     ]
-    rule = engine.hard_ok(official, block, seat.role, others)
+    rule = engine.hard_ok(official, block, seat.role, others, seat.slot)
     if rule is not None:
         raise Refused(rule)
 
@@ -267,8 +335,8 @@ def swap(session: Session, tournament: Tournament, roster: Roster, a_id: int, b_
 
 
 def view(session: Session, tournament: Tournament, roster: Roster) -> dict[str, object]:
-    """Blocks with their referees, the main place, reserve places, blocks
-    without a main referee, the unfilled, the club conflicts, and pins whose
+    """Blocks with their referees, the main place, reserve places, the
+    planned seats lost, the unfilled, the club conflicts, and pins whose
     block is gone."""
     found = inputs(session, tournament, roster)
     if found is None:
@@ -307,7 +375,7 @@ def view(session: Session, tournament: Tournament, roster: Roster) -> dict[str, 
                 "end": planning.clock(block.end),
                 "activities": list(block.activities),
                 "stage": block.stage,
-                "without_main": _without_main(seats, people),
+                "lost": _lost(found, block, seats, stored, names),
                 "seats": [
                     {
                         "id": s.id,
@@ -345,29 +413,41 @@ def view(session: Session, tournament: Tournament, roster: Roster) -> dict[str, 
     }
 
 
-def _without_main(seats: list[FloorAssignment], people: dict[int, engine.Official]) -> bool:
-    seated = [s.official_id for s in seats if s.official_id is not None]
-    return bool(seated) and not any(people[i].main for i in seated if i in people)
-
-
-def without_main(session: Session, tid: int) -> int:
-    """Blocks staffed with no main referee among them, for the `plan` badge:
-    tolerated, but stated (owner decision 2026-11-17)."""
-    if not planned(session, tid):
-        return 0
-    main = {
-        o.id: o.main
-        for o in session.scalars(select(FloorOfficial).where(FloorOfficial.tournament_id == tid))
-    }
-    seated: dict[str, list[int]] = {}
-    for block, official in session.execute(
-        select(FloorAssignment.block_key, FloorAssignment.official_id).where(
-            FloorAssignment.tournament_id == tid, FloorAssignment.official_id.is_not(None)
-        )
-    ).tuples():
+def _lost(
+    found: Inputs,
+    block: engine.Block,
+    seats: list[FloorAssignment],
+    stored: list[FloorAssignment],
+    names: dict[int, str],
+) -> list[dict[str, object]]:
+    """Each planned seat of the block no longer held by its planned official,
+    with the hard rule that took it, or "changed" where the organizer did
+    (spec floor-officials, Stating a change)."""
+    people = {o.id: o for o in found.officials}
+    by_key = {b.key: b for b in found.blocks}
+    out: list[dict[str, object]] = []
+    for s in seats:
+        wanted = found.planned.get((block.key, s.slot))
+        if wanted is None or wanted == s.official_id:
+            continue
+        official = people.get(wanted)
+        rule: str | None = "unavailable"
         if official is not None:
-            seated.setdefault(block, []).append(official)
-    return sum(1 for ids in seated.values() if not any(main.get(i, False) for i in ids))
+            others = [
+                by_key[x.block_key]
+                for x in stored
+                if x.official_id == wanted and x.block_key in by_key and x.block_key != block.key
+            ]
+            rule = engine.hard_ok(official, block, s.role, others, s.slot)
+        out.append(
+            {
+                "slot": s.slot,
+                "official_id": wanted,
+                "name": names.get(wanted, ""),
+                "rule": rule or "changed",
+            }
+        )
+    return out
 
 
 def unfilled(session: Session, tid: int) -> int:

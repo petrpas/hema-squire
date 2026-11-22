@@ -1,27 +1,30 @@
 """Referees on blocks (spec floor-officials; design add-floor-officials D1,
-design rework-floor-setup D8).
+design rework-floor-setup D8, design add-referee-planning D3).
 
 A block is one piste's run of one discipline's consecutive activities of one
 stage. Each block wants its stage's referees per bout; its first place is the
-main place. Places are filled pins first, then the lowest-penalty feasible
-official in block start order, then pairwise swaps while they lower the
-total. Hard constraints are never broken; a place that cannot be filled stays
-empty and is stated.
+main place, which only a main referee may hold. Places are filled pins first,
+then the planned seats that still keep the hard rules, then the
+lowest-penalty feasible official in block start order, then pairwise swaps
+while they lower the total. Hard constraints are never broken; a place that
+cannot be filled stays empty and is stated.
 
-The penalties rank, for the main place: a regular main referee, a regular
-other, a reserve main, a reserve other; for any other place a regular before
-a reserve. Below those, club conflicts, load and piste changes.
+The penalties rank: a regular before a reserve; on a side place a side
+referee before a main one; the planned seat; then club conflicts, load and
+piste changes. The planner ranks by the same tiers (`order`).
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from app.floor.engine.model import Activity, Stage
 
 CLUB = 100
 PISTE_CHANGE = 10
-# a block's main place held by someone who is not a main referee
-NOT_MAIN = 100_000
+# a main referee on a side place, used there only where no side referee can be
+MAIN_ON_SIDE = 100_000
+# a place not held by the official the published plan put there
+PLANNED_LOST = 10_000
 # a reserve official, used only where no regular one can be
 RESERVE = 1_000_000
 MAX_SWAPS = 200
@@ -82,9 +85,8 @@ class Result:
     seats: tuple[Seat, ...]
     # (official, block) where the official shares a club with a fencer of the block
     conflicts: tuple[tuple[int, str], ...] = field(default_factory=tuple)
-
-    # blocks staffed with no main referee among them: tolerated, stated
-    without_main: tuple[str, ...] = field(default_factory=tuple)
+    # (block, slot, official, rule) of each planned seat the hard rules took away
+    lost: tuple[tuple[str, int, int, str], ...] = field(default_factory=tuple)
 
     @property
     def unfilled(self) -> tuple[Seat, ...]:
@@ -95,9 +97,12 @@ def blocks(
     activities: Sequence[Activity],
     pause: dict[int, int],
     needs: dict[tuple[int, Stage], int],
+    planned: Mapping[str, tuple[int | None, ...]] | None = None,
 ) -> list[Block]:
     """One piste's consecutive activities of one discipline and one stage, a
-    gap of at most the discipline's pause between pools between them."""
+    gap of at most the discipline's pause between pools between them. Where
+    the plan seated officials, a run also splits where they change: at a
+    planned handover (spec floor-officials, Officials are assigned to blocks)."""
     out: list[Block] = []
     ordered = sorted(activities, key=lambda a: (a.day, a.piste, a.start, a.id))
     current: list[Activity] = []
@@ -134,6 +139,7 @@ def blocks(
                 and stage(last) == stage(activity)
                 and activity.start - max(a.end for a in current)
                 <= pause.get(activity.discipline, 0)
+                and (planned is None or planned.get(last.id, ()) == planned.get(activity.id, ()))
             )
             if not same:
                 flush()
@@ -151,8 +157,12 @@ def hard_ok(
     block: Block,
     role: str,
     taken: Sequence[Block],
+    slot: int | None = None,
 ) -> str | None:
-    """None where the official may sit there; otherwise the broken rule."""
+    """None where the official may sit there; otherwise the broken rule.
+    `slot` 0 is the main place, which only a main referee may hold."""
+    if slot == 0 and not official.main:
+        return "not_main"
     if block.day not in official.days:
         return "unavailable"
     if block.discipline not in official.disciplines:
@@ -168,12 +178,20 @@ def hard_ok(
     return None
 
 
+def order(reserve: bool, main: bool, slot: int, minutes: int, ordinal: int) -> tuple[int, ...]:
+    """The planner's order among officials who may take a place: a regular
+    before a reserve, on a side place a side referee before a main one, then
+    the least loaded so far, then the order in Setup (design
+    add-referee-planning D3, R5)."""
+    return (int(reserve), int(slot > 0 and main), minutes, ordinal)
+
+
 def _rank(official: Official, block: Block, slot: int) -> int:
-    """The tiers above every soft penalty: reserve last, the main place to a
-    main referee first."""
+    """The tiers above every soft penalty: reserve last, then a main referee
+    kept off a side place."""
     reserve = RESERVE if block.discipline in official.reserve else 0
-    not_main = NOT_MAIN if slot == 0 and not official.main else 0
-    return reserve + not_main
+    side = MAIN_ON_SIDE if slot > 0 and official.main else 0
+    return reserve + side
 
 
 def _penalty(official: Official, block: Block, taken: Sequence[Block], slot: int = 1) -> int:
@@ -186,23 +204,48 @@ def _penalty(official: Official, block: Block, taken: Sequence[Block], slot: int
 
 
 def assign(
-    block_list: Sequence[Block], officials: Sequence[Official], pins: Sequence[Pin]
+    block_list: Sequence[Block],
+    officials: Sequence[Official],
+    pins: Sequence[Pin],
+    planned: Mapping[tuple[str, int], int] | None = None,
 ) -> Result:
+    """`planned` is the published plan's seats by (block, slot): the starting
+    assignment, kept wherever the hard rules allow (spec floor-officials, The
+    assignment starts from the plan)."""
     by_key = {b.key: b for b in block_list}
     people = {o.id: o for o in officials}
     taken: dict[int, list[Block]] = {o.id: [] for o in officials}
     seats: dict[tuple[str, str, int], Seat] = {}
+    start = dict(planned or {})
 
     for pin in pins:
         block = by_key.get(pin.block)
         official = people.get(pin.official)
         if block is None or official is None:
             continue
-        if hard_ok(official, block, pin.role, taken[official.id]) is not None:
+        if hard_ok(official, block, pin.role, taken[official.id], pin.slot) is not None:
             continue
         seats[(pin.block, pin.role, pin.slot)] = Seat(
             pin.block, pin.role, pin.slot, pin.official, True
         )
+        taken[official.id].append(block)
+
+    lost: list[tuple[str, int, int, str]] = []
+    for (key, slot), official_id in sorted(start.items()):
+        block = by_key.get(key)
+        official = people.get(official_id)
+        if block is None or slot >= block.needs or (key, REFEREE, slot) in seats:
+            continue
+        if official is None:
+            lost.append((key, slot, official_id, "unavailable"))
+            continue
+        rule = hard_ok(official, block, REFEREE, taken[official.id], slot)
+        if rule is None and block in taken[official.id]:
+            rule = "double_booked"
+        if rule is not None:
+            lost.append((key, slot, official_id, rule))
+            continue
+        seats[(key, REFEREE, slot)] = Seat(key, REFEREE, slot, official_id)
         taken[official.id].append(block)
 
     role = REFEREE
@@ -213,7 +256,7 @@ def assign(
             candidates = [
                 (_penalty(o, block, taken[o.id], slot), o.id)
                 for o in officials
-                if hard_ok(o, block, role, taken[o.id]) is None and block not in taken[o.id]
+                if hard_ok(o, block, role, taken[o.id], slot) is None and block not in taken[o.id]
             ]
             if not candidates:
                 seats[(block.key, role, slot)] = Seat(block.key, role, slot, None)
@@ -222,7 +265,7 @@ def assign(
             seats[(block.key, role, slot)] = Seat(block.key, role, slot, chosen)
             taken[chosen].append(block)
 
-    _improve(seats, by_key, people, taken)
+    _improve(seats, by_key, people, taken, start)
     ordered = sorted(
         seats.values(),
         key=lambda s: (
@@ -240,17 +283,14 @@ def assign(
         and people[s.official].club
         and people[s.official].club in by_key[s.block].clubs
     )
-    seated: dict[str, list[int]] = {}
-    for s in ordered:
-        if s.official is not None:
-            seated.setdefault(s.block, []).append(s.official)
-    # a block someone sits on with no main referee among them
-    without_main = tuple(key for key, ids in seated.items() if not any(people[i].main for i in ids))
-    return Result(seats=tuple(ordered), conflicts=conflicts, without_main=without_main)
+    return Result(seats=tuple(ordered), conflicts=conflicts, lost=tuple(lost))
 
 
 def _total(
-    seats: dict[tuple[str, str, int], Seat], by_key: dict[str, Block], people: dict[int, Official]
+    seats: dict[tuple[str, str, int], Seat],
+    by_key: dict[str, Block],
+    people: dict[int, Official],
+    planned: Mapping[tuple[str, int], int],
 ) -> int:
     total = 0
     loads: dict[int, int] = {}
@@ -260,6 +300,9 @@ def _total(
         block = by_key[seat.block]
         official = people[seat.official]
         total += _rank(official, block, seat.slot)
+        wanted = planned.get((seat.block, seat.slot))
+        if wanted is not None and wanted != seat.official:
+            total += PLANNED_LOST
         if official.club and official.club in block.clubs:
             total += CLUB
         loads[seat.official] = loads.get(seat.official, 0) + block.end - block.start
@@ -273,11 +316,12 @@ def _improve(
     by_key: dict[str, Block],
     people: dict[int, Official],
     taken: dict[int, list[Block]],
+    planned: Mapping[tuple[str, int], int],
 ) -> None:
     """Swap two officials' seats while the total penalty drops."""
     for _ in range(MAX_SWAPS):
         best: tuple[int, tuple[str, str, int], tuple[str, str, int]] | None = None
-        current = _total(seats, by_key, people)
+        current = _total(seats, by_key, people, planned)
         keys = sorted(k for k, s in seats.items() if s.official is not None and not s.pinned)
         for i, ka in enumerate(keys):
             for kb in keys[i + 1 :]:
@@ -289,7 +333,7 @@ def _improve(
                 trial = dict(seats)
                 trial[ka] = Seat(a.block, a.role, a.slot, b.official)
                 trial[kb] = Seat(b.block, b.role, b.slot, a.official)
-                gain = current - _total(trial, by_key, people)
+                gain = current - _total(trial, by_key, people, planned)
                 if gain > 0 and (best is None or gain > best[0]):
                     best = (gain, ka, kb)
         if best is None:
@@ -320,8 +364,8 @@ def _swappable(
     rest_a = [x for x in taken[oa.id] if x.key != block_a.key]
     rest_b = [x for x in taken[ob.id] if x.key != block_b.key]
     return (
-        hard_ok(oa, block_b, b.role, rest_a) is None
-        and hard_ok(ob, block_a, a.role, rest_b) is None
+        hard_ok(oa, block_b, b.role, rest_a, b.slot) is None
+        and hard_ok(ob, block_a, a.role, rest_b, a.slot) is None
         and block_b not in rest_a
         and block_a not in rest_b
     )

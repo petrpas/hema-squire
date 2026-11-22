@@ -7,11 +7,12 @@ from dataclasses import replace
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app.floor.engine.model import Activity, Choice, Params, PlacePin, Problem, Referees
-from app.floor.engine.schedule import Outcome, main_warnings, schedule, templates
+from app.floor.engine.model import Activity, Choice, Params, PlacePin, Problem
+from app.floor.engine.schedule import Outcome, schedule, templates
 from app.floor.engine.structure import pool_counts
 from app.floor.engine.variants import plan
 from tests.floor.engine_fixtures import (
+    crew,
     day,
     discipline,
     fmt,
@@ -211,7 +212,7 @@ def test_concurrency_never_exceeds_the_referees(sizes, cap, pool_refs):
         *disciplines,
         days=(day(0, "08:00", "23:59"),),
         piste_count=6,
-        officials=(Referees(0, cap),),
+        officials=crew(cap),
     )
     choices = [
         Choice(discipline=d.id, k=pool_counts(d.n_pool, 5, 7)[0])
@@ -230,7 +231,7 @@ def test_concurrency_never_exceeds_the_referees(sizes, cap, pool_refs):
 def test_referees_cap_the_pistes():
     # five pistes, four referees, two referees a pool: two pools at a time
     d = discipline(1, 40, format=fmt(referees=(2, 1)))
-    prob = problem(d, days=(day(0, "08:00", "23:59"),), piste_count=5, officials=(Referees(0, 4),))
+    prob = problem(d, days=(day(0, "08:00", "23:59"),), piste_count=5, officials=crew(4))
 
     activities = schedule(prob, [Choice(1, pool_counts(40, 5, 7)[0])]).activities
 
@@ -593,17 +594,16 @@ def test_a_started_segment_keeps_its_start():
 
 
 @settings(max_examples=20)
-@given(mains=st.integers(0, 6), regular=st.integers(4, 8))
-def test_main_warnings_never_change_feasibility_or_order(mains, regular):
-    base = problem(
-        discipline(1, 30), discipline(2, 24), piste_count=5, officials=(Referees(0, regular),)
+@given(mains=st.integers(1, 5), side=st.integers(0, 6), pistes=st.integers(2, 6))
+def test_main_referees_cap_the_pistes(mains, side, pistes):
+    prob = problem(
+        discipline(1, 30),
+        discipline(2, 24),
+        piste_count=pistes,
+        officials=crew(mains + side, mains=mains),
     )
-    with_mains = replace(base, officials=(Referees(0, regular, main=mains),))
 
-    a, b = plan(base), plan(with_mains)
-
-    assert [v.key for v in a.variants] == [v.key for v in b.variants]
-    for variant in b.variants:
-        for _, _, short in variant.metrics.main_warnings:
-            assert short > 0
-        assert main_warnings(with_mains, variant.activities) == variant.metrics.main_warnings
+    for variant in plan(prob).variants:
+        for a in variant.activities:
+            running = {b.piste for b in variant.activities if b.start <= a.start < b.end}
+            assert len(running) <= mains

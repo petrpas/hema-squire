@@ -12,7 +12,7 @@ from app.floor.engine.model import (
     Pin,
     Piste,
     Problem,
-    Referees,
+    Referee,
     Segment,
 )
 
@@ -100,6 +100,31 @@ def segment(
     )
 
 
+def crew(
+    count: int,
+    *,
+    mains: int | None = None,
+    days: tuple[int, ...] = (0,),
+    serves: tuple[int, ...] = tuple(range(1, 50)),
+    reserve: tuple[int, ...] = (),
+    first: int = 1,
+) -> tuple[Referee, ...]:
+    """`count` officials serving every discipline a test names, the first
+    `mains` of them main referees (all, unless said)."""
+    lead = count if mains is None else mains
+    return tuple(
+        Referee(
+            id=first + n,
+            ordinal=first + n,
+            days=frozenset(days),
+            serves=frozenset(serves),
+            reserve=frozenset(reserve),
+            main=n < lead,
+        )
+        for n in range(count)
+    )
+
+
 def day(index: int = 0, start: str = "09:00", end: str = "19:00", *segments: Segment) -> Day:
     return Day(index=index, start=minutes(start), end=minutes(end), segments=segments)
 
@@ -111,7 +136,7 @@ def problem(
     piste_count: int = 4,
     reserve: int = 0,
     shared: tuple[tuple[int, int, int], ...] = (),
-    officials: tuple[Referees, ...] = (),
+    officials: tuple[Referee, ...] = (),
     pins: tuple[Pin, ...] = (),
     params: Params | None = None,
     schedule: bool = True,

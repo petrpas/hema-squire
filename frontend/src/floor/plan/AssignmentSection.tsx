@@ -6,7 +6,8 @@ import { type Assignments, type FloorSetup, officialsApi } from "../floorApi";
 import { openPdf } from "../pdf";
 
 /** Obsazení: blocks with their referees, the main place, reserve places,
- *  blocks without a main referee, empty seats, club conflicts and pins
+ *  planned seats given up with the rule that took them, empty seats, club
+ *  conflicts and pins
  *  whose block is gone; a seat is set (and pinned) here, refused with the
  *  broken rule named; each official's rozpis and each piste's sheet print
  *  (spec floor-officials). */
@@ -72,9 +73,17 @@ export function AssignmentSection({
               <th scope="row">
                 {block.start}–{block.end} · {pistes.get(block.piste_id) ?? block.piste_id} ·{" "}
                 {names.get(block.discipline_id)}
-                {block.without_main && (
-                  <span className="floor-missing"> {t("floor.officials.withoutMain")}</span>
-                )}
+                {(block.lost ?? []).map((lost) => (
+                  <span key={`${lost.slot}-${lost.official_id}`} className="floor-missing">
+                    {" "}
+                    {t("floor.officials.lost", {
+                      name: lost.name,
+                      rule: t(`floor.officials.rules.${lost.rule}`, {
+                        defaultValue: lost.rule,
+                      }),
+                    })}
+                  </span>
+                ))}
               </th>
               {block.seats.map((seat) => (
                 <td key={seat.id}>

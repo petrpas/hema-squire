@@ -9,7 +9,7 @@ import { InfeasibleText } from "./InfeasibleText";
 import { PlanDay } from "./PlanDay";
 import { type PlanTabId, type PlanTabSpec, PlanTabs } from "./PlanTabs";
 import { PreferencesDialog } from "./PreferencesDialog";
-import { mainShorts } from "./referees";
+import { reserveCalls } from "./referees";
 import { shortName } from "./timeline/model";
 import { useWorkbench } from "./useWorkbench";
 import { VariantAction } from "./VariantAction";
@@ -138,7 +138,7 @@ export default function PlanTab({
         stamp: standing === "working",
         sub: summary(variant),
         flag:
-          mainShorts(variant).length > 0 ? t("floor.plan.workbench.referees.missing") : undefined,
+          reserveCalls(variant).length > 0 ? t("floor.plan.workbench.referees.reserve") : undefined,
       };
     }),
   ];
