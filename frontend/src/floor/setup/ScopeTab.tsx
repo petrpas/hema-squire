@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 
+import HelpHint from "../../HelpHint";
 import type { FloorScope } from "../floorApi";
 import {
   FieldNote,
@@ -10,9 +11,10 @@ import {
   useSectionSave,
 } from "./shared";
 
-/** What the floor plans: three ticks that decide what the rest of Setup and
- *  the console show (spec floor-setup, Scope decides what is planned). Turning
- *  one off hides what it governs and deletes nothing. */
+/** What the floor plans: four ticks nested by what they depend on (spec
+ *  floor-setup, Scope decides what is planned). Turning one off turns off
+ *  those under it, hides what it governs and deletes nothing. What a tick
+ *  means is behind its [i], never running text. */
 export function ScopeTab({ slug, onSaved, onDirty, scope }: SectionProps & { scope: FloorScope }) {
   const { t } = useTranslation();
   const [draft, setDraft, dirty] = useDraft(scope, "scope", onDirty);
@@ -20,12 +22,20 @@ export function ScopeTab({ slug, onSaved, onDirty, scope }: SectionProps & { sco
   const errorAt = useErrorText(errors);
 
   function schedule(on: boolean) {
-    // several days and the officials both need the schedule
     setDraft(
       on
         ? { ...draft, plan_schedule: true }
-        : { plan_schedule: false, multi_day: false, plan_officials: false },
+        : {
+            plan_schedule: false,
+            multi_day: false,
+            plan_officials: false,
+            fencing_referees: false,
+          },
     );
+  }
+
+  function officials(on: boolean) {
+    setDraft({ ...draft, plan_officials: on, fencing_referees: on && draft.fencing_referees });
   }
 
   return (
@@ -45,8 +55,8 @@ export function ScopeTab({ slug, onSaved, onDirty, scope }: SectionProps & { sco
               onChange={(event) => schedule(event.target.checked)}
             />
             {t("floor.setup.scope.plan_schedule")}
+            <HelpHint text={t("floor.setup.scope.plan_scheduleHint")} />
           </label>
-          <p className="muted">{t("floor.setup.scope.plan_scheduleHint")}</p>
         </div>
         <div className="floor-scope-item floor-nested">
           <label className="floor-check">
@@ -60,20 +70,30 @@ export function ScopeTab({ slug, onSaved, onDirty, scope }: SectionProps & { sco
           </label>
           <FieldNote text={errorAt("multi_day")} />
         </div>
-        <div className="floor-scope-item">
+        <div className="floor-scope-item floor-nested">
           <label className="floor-check">
             <input
               type="checkbox"
               checked={draft.plan_officials}
               disabled={!draft.plan_schedule}
-              onChange={(event) => setDraft({ ...draft, plan_officials: event.target.checked })}
+              onChange={(event) => officials(event.target.checked)}
             />
             {t("floor.setup.scope.plan_officials")}
           </label>
-          {!draft.plan_schedule && (
-            <p className="muted">{t("floor.setup.scope.officialsNeedSchedule")}</p>
-          )}
           <FieldNote text={errorAt("plan_officials")} />
+        </div>
+        <div className="floor-scope-item floor-nested-2">
+          <label className="floor-check">
+            <input
+              type="checkbox"
+              checked={draft.fencing_referees}
+              disabled={!draft.plan_officials}
+              onChange={(event) => setDraft({ ...draft, fencing_referees: event.target.checked })}
+            />
+            {t("floor.setup.scope.fencing_referees")}
+            <HelpHint text={t("floor.setup.scope.fencing_refereesHint")} />
+          </label>
+          <FieldNote text={errorAt("fencing_referees")} />
         </div>
       </div>
     </SectionCard>

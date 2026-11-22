@@ -158,6 +158,7 @@ export default function FloorSetupTab({
             disciplines={setup.disciplines}
             persons={setup.persons}
             days={scope.multi_day ? days : []}
+            fencing={scope.fencing_referees}
           />,
         )}
         {panel("pistes", <PistesTab key={`pistes-${version}`} {...common} pistes={setup.pistes} />)}

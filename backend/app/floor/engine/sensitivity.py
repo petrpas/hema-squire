@@ -91,7 +91,10 @@ def sensitivity(problem: Problem, plan: Plan) -> Sensitivity:
     # (design add-referee-planning D8)
     unled = (
         _last_ends(
-            replace(problem, officials=tuple(replace(r, main=True) for r in problem.officials)),
+            replace(
+                problem,
+                officials=tuple(replace(r, main=r.serves | r.reserve) for r in problem.officials),
+            ),
             plan,
             extra=2,
         )

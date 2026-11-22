@@ -84,6 +84,8 @@ class ScopeIO(BaseModel):
     plan_schedule: bool = True
     multi_day: bool = False
     plan_officials: bool = False
+    # some officials also fence: "Šermuje jako" is asked and read
+    fencing_referees: bool = False
 
 
 SkeletonItem = Literal["pools", "elim", "finals"]
@@ -193,7 +195,9 @@ class ServesIO(BaseModel):
 
     discipline_id: int
     reserve: bool = False
-    # an official only: the discipline's finals referee, never with reserve
+    # may hold the discipline's main place ("hlavní")
+    main: bool = True
+    # the discipline's finals referee: main, never with reserve
     finals: bool = False
 
 
@@ -207,17 +211,8 @@ class PisteIn(BaseModel):
     finals: bool = False
 
 
-class PisteUseOut(BaseModel):
-    """Where a piste is used: a segment of a day, a lane of it if split."""
-
-    date: date
-    segment: str
-    lane: str | None
-    reserve: bool
-
-
 class PisteOut(PisteIn):
-    uses: list[PisteUseOut] = []
+    pass
 
 
 class FormatIn(BaseModel):
@@ -257,7 +252,6 @@ class OfficialIn(BaseModel):
     # with a person link the person's name is used, whatever is sent
     name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
     person_key: Annotated[str, StringConstraints(max_length=80)] | None = None
-    main: bool = True
     serves: list[ServesIO] = []
     days: list[date] = []
 

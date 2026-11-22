@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError } from "../../api";
+import HelpHint from "../../HelpHint";
 import { floorApi, type SetupSection } from "../floorApi";
 
 /** A field's refusal: its code, and what the server names with it (a
@@ -98,6 +99,7 @@ export function FieldNote({ text }: { text: string | null }) {
 export function SectionCard({
   title,
   hideTitle = false,
+  hint,
   dirty,
   saving,
   failed,
@@ -108,6 +110,8 @@ export function SectionCard({
   /** the tab's own label already names it: the heading stays for a screen
    *  reader only */
   hideTitle?: boolean;
+  /** what the card's heading means, behind an [i] beside it */
+  hint?: string;
   dirty: boolean;
   saving: boolean;
   failed: boolean;
@@ -117,7 +121,10 @@ export function SectionCard({
   const { t } = useTranslation();
   return (
     <section className="rail-card floor-section">
-      <h2 className={hideTitle ? "visually-hidden" : undefined}>{title}</h2>
+      <h2 className={hideTitle ? "visually-hidden" : undefined}>
+        {title}
+        {hint && <HelpHint text={hint} />}
+      </h2>
       {children}
       <div className="floor-section-actions">
         {failed && (
@@ -249,4 +256,30 @@ export function swapped<T>(list: T[], index: number, by: -1 | 1): T[] {
   next[index] = b;
   next[index + by] = a;
   return next;
+}
+
+/** An icon button of a row, named for a screen reader and on hover. */
+export function RowIcon({
+  label,
+  disabled = false,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className="row-action"
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {children}
+      <span className="visually-hidden">{label}</span>
+    </button>
+  );
 }

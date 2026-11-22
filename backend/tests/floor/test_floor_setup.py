@@ -51,8 +51,11 @@ def scope(client, headers, **ticks) -> None:
     ok(put(client, headers, "scope", {"plan_schedule": True, "multi_day": False, **ticks}))
 
 
-def serving(*discipline_ids: int, reserve: bool = False) -> list[dict]:
-    return [{"discipline_id": d, "reserve": reserve, "finals": False} for d in discipline_ids]
+def serving(*discipline_ids: int, reserve: bool = False, main: bool = True) -> list[dict]:
+    return [
+        {"discipline_id": d, "reserve": reserve, "main": main, "finals": False}
+        for d in discipline_ids
+    ]
 
 
 def piste_ids(client, headers) -> list[int]:
@@ -467,6 +470,7 @@ def test_officials_need_the_schedule(client, auth_headers):
     assert read(client, organizer)["scope"] == {
         "plan_schedule": True,
         "multi_day": False,
+        "fencing_referees": False,
         "plan_officials": False,
     }
 
@@ -499,7 +503,7 @@ def test_officials_hidden_not_deleted(client, auth_headers):
 # ------------------------------------------------------------ pistes
 
 
-def test_where_a_piste_is_used_is_stated(client, auth_headers):
+def test_setup_shows_no_piste_use_and_refuses_removing_a_used_one(client, auth_headers):
     organizer = auth_headers()
     setup_tournament(client, organizer)
     ids = discipline_ids(client, organizer)
@@ -524,14 +528,8 @@ def test_where_a_piste_is_used_is_stated(client, auth_headers):
         )
     )
 
-    pistes = {p["name"]: p["uses"] for p in read(client, organizer)["pistes"]}
-
-    assert pistes["E"] == [
-        {"date": "2099-12-05", "segment": "Eliminace", "lane": "Dlouhý meč", "reserve": False},
-        {"date": "2099-12-05", "segment": "Eliminace LS", "lane": None, "reserve": True},
-    ]
-    # a free piste is listed by no segment
-    assert pistes["F"] == []
+    # waterfall: Setup states what the organizer set, not what the plan uses
+    assert {tuple(p) for p in read(client, organizer)["pistes"]} == {("id", "name", "finals")}
     refused = put(
         client,
         organizer,
@@ -541,6 +539,7 @@ def test_where_a_piste_is_used_is_stated(client, auth_headers):
     assert refused.status_code == 422
     (error,) = refused.json()["detail"]["errors"]
     assert (error["code"], error["piste"]) == ("in_use", "E")
+    assert error["segments"] == ["Eliminace", "Eliminace LS"]
 
 
 def test_piste_names_are_unique_and_may_swap(client, auth_headers):
@@ -748,7 +747,6 @@ def test_choosing_the_fencer_names_the_official(client, auth_headers):
         person["key"],
         False,
     )
-    assert stored["main"] is True
 
 
 def test_a_link_whose_person_left_is_stated(client, auth_headers):
@@ -788,12 +786,12 @@ def test_reserve_is_per_discipline(client, auth_headers):
     organizer = auth_headers()
     setup_tournament(client, organizer)
     ids = discipline_ids(client, organizer)
-    both = serving(ids["LS"]) + serving(ids["SB"], reserve=True)
+    both = serving(ids["LS"]) + serving(ids["SB"], reserve=True, main=False)
 
-    ok(put(client, organizer, "officials", [official("Eva", main=False, serves=both)]))
+    ok(put(client, organizer, "officials", [official("Eva", serves=both)]))
 
     (eva,) = read(client, organizer)["officials"]
-    assert (eva["serves"], eva["main"]) == (both, False)
+    assert eva["serves"] == both
 
 
 def test_a_new_link_to_nobody_is_refused(client, auth_headers):
@@ -842,3 +840,28 @@ def test_parameters_read_their_defaults_and_refuse_unknown_keys(client, auth_hea
     )
     # each section keeps the other's keys
     assert stored["params"]["slack_percent"] == 15
+
+
+def test_fencing_referees_need_the_officials(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+
+    response = put(
+        client,
+        organizer,
+        "scope",
+        {"plan_schedule": True, "plan_officials": False, "fencing_referees": True},
+    )
+
+    assert errors(response) == {("fencing_referees", "needs_officials")}
+
+
+def test_finals_without_main_is_refused(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+    ids = discipline_ids(client, organizer)
+    serves = [{"discipline_id": ids["LS"], "reserve": False, "main": False, "finals": True}]
+
+    response = put(client, organizer, "officials", [official("Eva", serves=serves)])
+
+    assert errors(response) == {("0.serves.0", "finals_main")}

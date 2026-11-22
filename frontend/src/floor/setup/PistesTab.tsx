@@ -1,11 +1,11 @@
 import { IconArrowDown, IconArrowUp, IconTrash } from "@tabler/icons-react";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { FloorPiste, PisteUse } from "../floorApi";
+import HelpHint from "../../HelpHint";
+import type { FloorPiste } from "../floorApi";
 import {
-  dayLabel,
   FieldNote,
+  RowIcon,
   SectionCard,
   type SectionProps,
   useDraft,
@@ -13,34 +13,21 @@ import {
   useSectionSave,
 } from "./shared";
 
-/** The pistes in their display order, each with the segments that use it,
- *  regular or reserve, and its finals tick (spec floor-setup, Pistes and their
- *  availability).
- *  Which piste serves what is the skeleton's to say; a piste no segment
- *  lists stays free for the floor. */
+/** The pistes in their display order, each with its finals tick (spec
+ *  floor-setup, Pistes and their availability). Setup states only what the
+ *  organizer sets: where a piste is used is the Plan tab's skeleton, and is
+ *  not shown back here (waterfall). A piste a segment lists is still not
+ *  removed; the refusal names the segments. */
 export function PistesTab({
   slug,
   onSaved,
   onDirty,
   pistes,
 }: SectionProps & { pistes: FloorPiste[] }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [draft, setDraft, dirty] = useDraft(pistes, "pistes", onDirty);
   const { errors, failed, saving, save } = useSectionSave(slug, "pistes", onSaved);
   const errorAt = useErrorText(errors);
-
-  function usesText(uses: PisteUse[]): string {
-    const days = new Set(uses.map((u) => u.date));
-    return uses
-      .map((u) => {
-        const where = u.lane ? `${u.segment} (${u.lane})` : u.segment;
-        const when = days.size > 1 ? `${dayLabel(u.date, i18n.language)} ` : "";
-        return u.reserve
-          ? `${when}${where} – ${t("floor.setup.serves.reserve")}`
-          : `${when}${where}`;
-      })
-      .join(", ");
-  }
 
   function patch(index: number, fields: Partial<FloorPiste>) {
     setDraft(draft.map((piste, i) => (i === index ? { ...piste, ...fields } : piste)));
@@ -57,10 +44,6 @@ export function PistesTab({
     setDraft(next);
   }
 
-  const free = draft
-    .filter((piste) => piste.id !== null && (piste.uses ?? []).length === 0)
-    .map((piste) => piste.name);
-
   return (
     <SectionCard
       title={t("floor.setup.pistes.title")}
@@ -74,18 +57,19 @@ export function PistesTab({
     >
       <div className="floor-days-scroll">
         <table className="sheet-table floor-pistes">
-          {/* fixed columns; what is left goes to the disciplines */}
+          {/* fixed columns; what is left goes to the name */}
           <colgroup>
-            <col className="floor-pistes-name" />
-            <col className="floor-pistes-finals" />
             <col />
+            <col className="floor-pistes-finals" />
             <col className="floor-pistes-actions" />
           </colgroup>
           <thead>
             <tr>
               <th scope="col">{t("floor.setup.pistes.name")}</th>
-              <th scope="col">{t("floor.setup.pistes.finals")}</th>
-              <th scope="col">{t("floor.setup.pistes.uses")}</th>
+              <th scope="col">
+                {t("floor.setup.pistes.finals")}
+                <HelpHint text={t("floor.setup.pistes.finalsHint")} align="center" />
+              </th>
               <th scope="col">
                 <span className="visually-hidden">{t("floor.setup.actions")}</span>
               </th>
@@ -110,9 +94,6 @@ export function PistesTab({
                     aria-label={t("floor.setup.pistes.finalsOf", { name: piste.name })}
                     onChange={(event) => patch(index, { finals: event.target.checked })}
                   />
-                </td>
-                <td className="floor-days-text">
-                  {usesText(piste.uses ?? []) || t("floor.setup.pistes.free")}
                 </td>
                 <td>
                   <div className="row-actions">
@@ -143,9 +124,6 @@ export function PistesTab({
           </tbody>
         </table>
       </div>
-      {free.length > 0 && (
-        <p className="muted">{t("floor.setup.pistes.freeNote", { names: free.join(", ") })}</p>
-      )}
       <FieldNote text={errorAt("pistes")} />
       <button
         type="button"
@@ -155,31 +133,5 @@ export function PistesTab({
         {t("floor.setup.pistes.add")}
       </button>
     </SectionCard>
-  );
-}
-
-/** An icon button of a row, named for a screen reader and on hover. */
-function RowIcon({
-  label,
-  disabled = false,
-  onClick,
-  children,
-}: {
-  label: string;
-  disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      className="row-action"
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {children}
-      <span className="visually-hidden">{label}</span>
-    </button>
   );
 }

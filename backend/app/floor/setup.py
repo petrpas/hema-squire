@@ -42,7 +42,6 @@ from app.floor.schemas import (
     ParamsIO,
     PisteIn,
     PisteOut,
-    PisteUseOut,
     PreferencesIO,
     ScopeIO,
     ServesIO,
@@ -76,7 +75,12 @@ def _time(clock: str) -> time:
 
 def _settings(session: Session, tid: int) -> FloorSettings:
     return session.get(FloorSettings, tid) or FloorSettings(
-        tournament_id=tid, params={}, plan_schedule=True, multi_day=False, plan_officials=False
+        tournament_id=tid,
+        params={},
+        plan_schedule=True,
+        multi_day=False,
+        plan_officials=False,
+        fencing_referees=False,
     )
 
 
@@ -91,6 +95,7 @@ def read_scope(session: Session, tid: int) -> ScopeIO:
         plan_schedule=row.plan_schedule,
         multi_day=row.multi_day,
         plan_officials=row.plan_officials,
+        fencing_referees=row.fencing_referees,
     )
 
 
@@ -102,6 +107,8 @@ def save_scope(session: Session, tid: int, scope: ScopeIO) -> None:
         errors.append({"field": "plan_officials", "code": "needs_schedule"})
     if scope.multi_day and not scope.plan_schedule:
         errors.append({"field": "multi_day", "code": "needs_schedule"})
+    if scope.fencing_referees and not scope.plan_officials:
+        errors.append({"field": "fencing_referees", "code": "needs_officials"})
     if not scope.multi_day and len(_stored_days(session, tid)) > 1:
         errors.append({"field": "multi_day", "code": "several_days"})
     if errors:
@@ -110,6 +117,7 @@ def save_scope(session: Session, tid: int, scope: ScopeIO) -> None:
     row.plan_schedule = scope.plan_schedule
     row.multi_day = scope.multi_day
     row.plan_officials = scope.plan_officials
+    row.fencing_referees = scope.fencing_referees
     session.add(row)
     session.flush()
 
@@ -349,13 +357,13 @@ def _serves_of(session: Session, ids: list[int]) -> dict[int, list[ServesIO]]:
     owner = FloorOfficialDiscipline.official_id
     model = FloorOfficialDiscipline
     out: dict[int, list[ServesIO]] = {}
-    for owner_id, discipline_id, reserve, finals in session.execute(
-        select(owner, model.discipline_id, model.reserve, model.finals)
+    for owner_id, discipline_id, reserve, main, finals in session.execute(
+        select(owner, model.discipline_id, model.reserve, model.main, model.finals)
         .where(owner.in_(ids))
         .order_by(owner, model.discipline_id)
     ).tuples():
         out.setdefault(owner_id, []).append(
-            ServesIO(discipline_id=discipline_id, reserve=reserve, finals=finals)
+            ServesIO(discipline_id=discipline_id, reserve=reserve, main=main, finals=finals)
         )
     return out
 
@@ -364,24 +372,13 @@ def _serves_of(session: Session, ids: list[int]) -> dict[int, list[ServesIO]]:
 
 
 def read_pistes(session: Session, tid: int) -> list[PisteOut]:
-    """The pistes in order, each with the segments that use it (spec
-    floor-setup, Pistes and their availability)."""
+    """The pistes in order, as the organizer set them. Where a piste is used
+    is the Plan tab's to show (spec floor-setup, Pistes and their
+    availability: Setup shows nothing the plan derives)."""
     pistes = session.scalars(
         select(FloorPiste).where(FloorPiste.tournament_id == tid).order_by(FloorPiste.ordinal)
     ).all()
-    uses = skeleton.piste_uses(session, tid)
-    return [
-        PisteOut(
-            id=p.id,
-            name=p.name,
-            finals=p.finals,
-            uses=[
-                PisteUseOut(date=when, segment=segment, lane=lane, reserve=reserve)
-                for when, segment, lane, reserve in uses.get(p.id, [])
-            ],
-        )
-        for p in pistes
-    ]
+    return [PisteOut(id=p.id, name=p.name, finals=p.finals) for p in pistes]
 
 
 def _owned(session: Session, model: type[FloorPiste] | type[FloorOfficial], tid: int) -> dict:
@@ -639,7 +636,6 @@ def read_officials(session: Session, tid: int, persons: Mapping[str, str]) -> li
                 id=o.id,
                 name=linked if linked is not None else o.name,
                 person_key=o.person_key,
-                main=o.main,
                 serves=serves.get(o.id, []),
                 days=sorted(available.get(o.id, [])),
                 link_lost=o.person_key is not None and linked is None,
@@ -684,6 +680,11 @@ def save_officials(
             for j, served in enumerate(official.serves)
             if served.finals and served.reserve
         ]
+        errors += [
+            {"field": f"{i}.serves.{j}", "code": "finals_main"}
+            for j, served in enumerate(official.serves)
+            if served.finals and not served.main
+        ]
         errors += _unknown_days(f"{i}.days", official.days, known_days)
     if errors:
         raise FieldValidationError(errors)
@@ -710,7 +711,6 @@ def save_officials(
         )
         row.name = name
         row.person_key = official.person_key
-        row.main = official.main
         row.ordinal = ordinal
         session.add(row)
         session.flush()
@@ -726,6 +726,7 @@ def save_officials(
                     official_id=row.id,
                     discipline_id=served.discipline_id,
                     reserve=served.reserve,
+                    main=served.main,
                     finals=served.finals,
                 )
             )
@@ -777,6 +778,20 @@ class ServedBy:
 
 
 @dataclass(frozen=True)
+class OfficialView:
+    """An official as the floor reads them. `person_key` is the "Šermuje jako"
+    link only with "Šermující rozhodčí" on; with it off, no official fences
+    and none has a club (design refresh-floor-setup D3). `main` is the
+    disciplines where they may hold the main place."""
+
+    id: int
+    name: str
+    person_key: str | None
+    ordinal: int
+    main: frozenset[int]
+
+
+@dataclass(frozen=True)
 class Effective:
     """Setup as the floor reads it, with what scope hides left out."""
 
@@ -788,7 +803,7 @@ class Effective:
     # discipline id → the day ids it is held on
     held: Mapping[int, frozenset[int]] = field(default_factory=dict)
     # official id → (row, regular disciplines, reserve disciplines, day ids)
-    officials: tuple[tuple[FloorOfficial, frozenset[int], frozenset[int], frozenset[int]], ...] = (
+    officials: tuple[tuple[OfficialView, frozenset[int], frozenset[int], frozenset[int]], ...] = (
         field(default_factory=tuple)
     )
     # official id → the disciplines they are the finals referee of
@@ -838,7 +853,14 @@ def effective(session: Session, tournament: Tournament) -> Effective:
             )
             regular, reserve = _split(serves.get(row.id, []))
             available = frozenset(days_of.get(row.id, set())) if scope.multi_day else every_day
-            officials.append((row, regular, reserve, available))
+            view = OfficialView(
+                id=row.id,
+                name=row.name,
+                person_key=row.person_key if scope.fencing_referees else None,
+                ordinal=row.ordinal,
+                main=frozenset(s.discipline_id for s in serves.get(row.id, []) if s.main),
+            )
+            officials.append((view, regular, reserve, available))
     return Effective(
         scope=scope,
         days=days,

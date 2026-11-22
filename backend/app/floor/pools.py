@@ -14,7 +14,7 @@ from datetime import datetime
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.floor import gates, people, planning
+from app.floor import gates, people, planning, setup
 from app.floor.engine import draw as engine
 from app.floor.engine.model import Activity
 from app.floor.engine.pool_order import order
@@ -170,7 +170,8 @@ def _fence_waves(
         official, wave = entry.get("official_id"), entry.get("wave")
         if isinstance(official, int) and isinstance(wave, int) and wave in wave_numbers:
             wanted[official] = wave_numbers.index(wave)
-    if not wanted:
+    # with no fencing referees, no link is read (spec floor-setup)
+    if not wanted or not setup.read_scope(session, tid).fencing_referees:
         return {}
     return {
         row.person_key: (wanted[row.id],)

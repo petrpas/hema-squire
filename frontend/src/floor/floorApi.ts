@@ -71,31 +71,26 @@ export interface FloorScope {
   plan_schedule: boolean;
   multi_day: boolean;
   plan_officials: boolean;
+  /** "Šermující rozhodčí": some officials fence, and "Šermuje jako" is read */
+  fencing_referees: boolean;
 }
 
 /** A piste or an official serves a discipline, as regular or as reserve. */
 export interface Serves {
   discipline_id: number;
   reserve: boolean;
-  /** an official only: the discipline's finals referee, never with reserve */
-  finals?: boolean;
+  /** may hold the discipline's main place: "hlavní" */
+  main: boolean;
+  /** the discipline's finals referee: main, never with reserve */
+  finals: boolean;
 }
 
 /** Where a piste is used: a segment of a day, a lane of it if split. */
-export interface PisteUse {
-  date: string;
-  segment: string;
-  lane: string | null;
-  reserve: boolean;
-}
-
 export interface FloorPiste {
   id: number | null;
   name: string;
   /** a finals piste, whatever the discipline */
   finals?: boolean;
-  /** read only: the save sends id and name */
-  uses?: PisteUse[];
 }
 
 export interface FloorFormat {
@@ -125,7 +120,6 @@ export interface FloorOfficial {
   name: string;
   /** "Šermuje jako": with a link, the person's name is the official's */
   person_key: string | null;
-  main: boolean;
   serves: Serves[];
   days: string[];
 }

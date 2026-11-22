@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { FloorDiscipline, FloorFormat, FloorScope } from "../floorApi";
 import { NumberField } from "./NumberField";
 import { PointsFields } from "./PointsFields";
+import { RefereesFields } from "./RefereesFields";
 import { FieldNote, wholeNumber } from "./shared";
 
 /** The fields of one discipline's format (spec floor-setup, Every discipline
@@ -123,6 +124,8 @@ export function FormatFields({
             value={format.advance ?? ""}
             onChange={(event) => patch({ advance: wholeNumber(event.target.value) ?? 0 })}
           />
+          {/* a team discipline advances teams: "prvních [8] týmů" */}
+          {team && <span>{t("floor.setup.formats.advanceTeams")}</span>}
         </div>
         <FieldNote text={errorAt("advance")} />
         <label className="floor-check">
@@ -145,31 +148,12 @@ export function FormatFields({
       />
 
       {scope.plan_officials && (
-        <fieldset>
-          <legend>{t("floor.setup.formats.referees")}</legend>
-          {pools && (
-            <NumberField
-              label={t("floor.setup.formats.referees_pool")}
-              value={format.referees_pool}
-              min={1}
-              max={9}
-              error={errorAt("referees_pool")}
-              onChange={(value) => patch({ referees_pool: value ?? 0 })}
-            />
-          )}
-          <NumberField
-            label={t("floor.setup.formats.referees_elim")}
-            value={format.referees_elim}
-            min={1}
-            max={9}
-            error={errorAt("referees_elim")}
-            onChange={(value) => patch({ referees_elim: value ?? 0 })}
-          />
-        </fieldset>
+        <RefereesFields format={format} pools={pools} errorAt={errorAt} onChange={patch} />
       )}
 
       {scope.plan_schedule && (
-        <fieldset className="floor-wide">
+        // beside the referees where both are shown, across the width otherwise
+        <fieldset className={scope.plan_officials ? "floor-slots" : "floor-slots floor-wide"}>
           <legend>{t("floor.setup.formats.slots")}</legend>
           {pools && number("slot_pool_bout", 1, 600)}
           {team ? (

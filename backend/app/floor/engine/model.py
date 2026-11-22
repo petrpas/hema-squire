@@ -125,7 +125,8 @@ class Referee:
     serves: frozenset[int] = frozenset()
     # disciplines served only as reserve
     reserve: frozenset[int] = frozenset()
-    main: bool = False
+    # disciplines where they may hold the main place ("hlavní" or "finálový")
+    main: frozenset[int] = frozenset()
     # disciplines they fence in
     fences: frozenset[int] = frozenset()
     # (discipline, pool activity id) they were drawn into, once its draw is announced
@@ -141,6 +142,10 @@ class Referee:
     def backs(self, discipline: int) -> bool:
         """Serves the discipline only as reserve."""
         return discipline in self.reserve and discipline not in self.serves
+
+    def leads(self, discipline: int) -> bool:
+        """May hold the discipline's main place."""
+        return discipline in self.main and self.qualified(discipline)
 
 
 @dataclass(frozen=True)
@@ -161,7 +166,7 @@ def day_counts(officials: tuple[Referee, ...], days: tuple[Day, ...]) -> tuple[R
         here = [r for r in officials if day.index in r.days]
         regular = sum(1 for r in here if r.serves)
         reserve = sum(1 for r in here if not r.serves and r.reserve)
-        main = sum(1 for r in here if r.main and (r.serves or r.reserve))
+        main = sum(1 for r in here if any(r.leads(d) for d in r.main))
         out.append(Referees(day=day.index, regular=regular, reserve=reserve, main=main))
     return tuple(out)
 

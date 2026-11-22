@@ -409,7 +409,7 @@ class _Floor:
                 and r.qualified(template.discipline)
                 and r.id not in chosen
                 and r.id not in fence
-                and (slot > 0 or r.main)
+                and (slot > 0 or r.leads(template.discipline))
                 and self._free(r.id, day, start, end)
                 and not self._fencing(r, day, start, end)
             ]
@@ -421,7 +421,7 @@ class _Floor:
                 found,
                 key=lambda r: officials.order(
                     r.backs(template.discipline),
-                    r.main,
+                    r.leads(template.discipline),
                     slot,
                     self.minutes.get(r.id, 0),
                     r.ordinal,
@@ -510,7 +510,7 @@ class _Floor:
                 for x in relievers
                 if first.day in x.days
                 and x.qualified(discipline)
-                and (slot > 0 or x.main)
+                and (slot > 0 or x.leads(discipline))
                 and all(x.id not in self.seats.get(a.id, ()) for a in taken)
                 and all(self._free(x.id, *held[a.id]) for a in taken)
                 and not any(self._fencing(x, a.day, a.start, a.end) for a in taken)
@@ -521,7 +521,7 @@ class _Floor:
                 found,
                 key=lambda x: officials.order(
                     x.backs(discipline),
-                    x.main,
+                    x.leads(discipline),
                     slot,
                     self.minutes.get(x.id, 0),
                     x.ordinal,
@@ -703,7 +703,7 @@ def schedule(
                         for r in problem.officials
                         if position.day in r.days and r.qualified(discipline_id)
                     ]
-                    if wanted > len(here) or not any(r.main for r in here):
+                    if wanted > len(here) or not any(r.leads(discipline_id) for r in here):
                         return Outcome((), understaffed=discipline_id)
 
     pending: dict[str, Template] = {}

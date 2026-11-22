@@ -44,6 +44,7 @@ export function ScheduleTab({
   return (
     <SectionCard
       title={t("floor.setup.days.title")}
+      hint={t("floor.setup.days.addHint")}
       dirty={dirty}
       saving={saving}
       failed={failed}

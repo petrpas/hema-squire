@@ -64,7 +64,8 @@ class Official:
     days: frozenset[int]
     # the disciplines among them served only as reserve
     reserve: frozenset[int] = frozenset()
-    main: bool = True
+    # the disciplines where they may hold the main place
+    main: frozenset[int] = frozenset()
     club: str | None = None
     # (day, start, end) the official fences
     blocked: tuple[tuple[int, int, int], ...] = ()
@@ -171,13 +172,15 @@ def hard_ok(
     slot: int | None = None,
 ) -> str | None:
     """None where the official may sit there; otherwise the broken rule.
-    `slot` 0 is the main place, which only a main referee may hold."""
-    if slot == 0 and not official.main:
-        return "not_main"
+    `slot` 0 is the main place, which only a main referee of the block's
+    discipline may hold."""
     if block.day not in official.days:
         return "unavailable"
     if block.discipline not in official.disciplines:
         return "not_qualified"
+    # main is per discipline: judged once they serve it at all
+    if slot == 0 and block.discipline not in official.main:
+        return "not_main"
     if any(
         _overlap(other, block.day, block.start, block.end)
         for other in taken
@@ -215,7 +218,7 @@ def _rank(official: Official, block: Block, slot: int) -> int:
     off a side place."""
     reserve = RESERVE if block.discipline in official.reserve else 0
     elsewhere = NOT_FINALS if block.final and block.discipline not in official.finals else 0
-    side = MAIN_ON_SIDE if slot > 0 and official.main else 0
+    side = MAIN_ON_SIDE if slot > 0 and block.discipline in official.main else 0
     return reserve + elsewhere + side
 
 
