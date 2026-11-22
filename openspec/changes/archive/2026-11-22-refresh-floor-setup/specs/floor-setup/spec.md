@@ -110,13 +110,13 @@ existují, finále se plánuje pouze na finálové planše."
 - **WHEN** a segment lists pistes 1–4 as regular and piste 5 as reserve, and its Longsword Open fits on pistes 1–4
 - **THEN** the plan uses pistes 1–4 for Longsword Open and leaves piste 5 empty
 
-#### Scenario: A free piste is not planned on
+#### Scenario: A free piste is stated
 - **WHEN** piste 6 is listed by no segment
-- **THEN** no plan places an activity on it
+- **THEN** no plan places an activity on it, and it shows as free on the Plan tab's skeleton, where no lane lists it, not on the Planše tab
 
-#### Scenario: Setup does not show where a piste is used
+#### Scenario: Where a piste is used is stated
 - **WHEN** piste E is regular in the lane "Dlouhý meč" of Eliminace and reserve in Eliminace LS
-- **THEN** the Planše tab shows piste E's name, finals tick and order only, and no segment beside it
+- **THEN** the Plan tab's skeleton states both in those segments, and the Planše tab shows piste E's name, finals tick and order only, and no segment beside it
 
 #### Scenario: A finals piste is marked
 - **WHEN** the organizer ticks "Finálová" beside piste A and saves
@@ -271,7 +271,7 @@ The link SHALL NOT be dropped silently.
 - **WHEN** the linked person's registration is cancelled
 - **THEN** the official keeps the name Jan Novák and their disciplines, and the row states that the link no longer finds a person
 
-#### Scenario: A new referee is main everywhere
+#### Scenario: A new referee is a main referee
 - **WHEN** the organizer adds an official
 - **THEN** every discipline reads "hlavní" without reserve, and the organizer may change each
 
