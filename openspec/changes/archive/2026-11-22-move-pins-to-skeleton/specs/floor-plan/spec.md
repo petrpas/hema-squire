@@ -57,6 +57,10 @@ the pin is removed.
 - **WHEN** the organizer sets Longsword Open's pool count to 4, gives Oběd a window outside the day, and asks for variants
 - **THEN** nothing is stored: neither the skeleton nor the pin
 
+#### Scenario: No sequence pin is offered
+- **WHEN** the organizer fixes planner constraints on the `plan` tab
+- **THEN** a discipline's pool count can be fixed, and no sequence of disciplines and no place
+
 #### Scenario: No k is pinned on a variant with a schedule
 - **WHEN** "Plánovat rozvrh" is on and the organizer opens a variant tab
 - **THEN** neither its segment detail nor its context box offers to pin or unpin a k
@@ -124,7 +128,7 @@ the organizer reads the same places in both.
 - **WHEN** the organizer opens Skupiny on Varianta 1 and chooses "upravit v kostře"
 - **THEN** the Kostra tab opens with Skupiny selected and its fields editable
 
-#### Scenario: No pin in the detail
+#### Scenario: A pin from the detail
 - **WHEN** the organizer opens Skupiny's detail on Varianta 1
 - **THEN** each discipline's result states its pools, bouts, times and slack, and offers no pin
 
