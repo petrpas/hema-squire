@@ -71,7 +71,26 @@ The organizer SHALL be able to pin these decisions:
 
 The order of a day's work is not pinned. It is the skeleton's (`floor-day-skeleton`).
 
-Each pin is listed with what it fixes and can be removed.
+**Where a k is pinned.** With a schedule planned, a discipline's k SHALL be pinned on
+the Kostra tab, in its context box (Kostra's context box checks the skeleton), and
+nowhere else (owner, 2026-11-22). It is a constraint before planning, as the skeleton
+is, and it is part of Kostra's draft:
+- changing it makes the draft differ from what is stored;
+- "Uložit kostru" and "Navrhnout varianty" store it together with every day's skeleton;
+- where the save is refused, neither the skeleton nor the pin is stored.
+
+Without a schedule there is no Kostra tab, and the k is pinned in the variant's context
+box, stored at once: a row per discipline with the same "Počet skupin" choice as in
+Kostra, and no separate choice of discipline.
+
+**What the organizer reads.** The UI SHALL call pins "pevná omezení plánovače" (owner,
+2026-11-22), never "piny" or "připnout": the box listing them is titled "Pevná omezení
+plánovače", a pinned k reads as a fixed pool count, and a variant the planner cannot
+make names the "pevné omezení" that prevents it.
+
+**Place pins** are not set by hand. They come from gates.
+
+Each pin is listed with what it fixes. A pin set by hand can be removed where it is set.
 
 **Pins from gates.** Gates elsewhere in the floor add pins of their own. For example,
 closing a discipline's check-in pins its N (`floor-checkin`), and announcing a draw pins
@@ -93,9 +112,21 @@ the pin is removed.
 - **WHEN** a pin was added by closing Sabre's check-in
 - **THEN** the Plan tab lists it as the check-in gate's, and offers to reopen check-in instead of a remove control
 
+#### Scenario: A k pinned in Kostra waits for the save
+- **WHEN** the organizer sets Longsword Open's pool count to 4 in Kostra and leaves the tab
+- **THEN** the leave dialog is shown, and Longsword Open's k is pinned only if the organizer chooses "uložit a odejít"
+
+#### Scenario: A refused save stores no pin
+- **WHEN** the organizer sets Longsword Open's pool count to 4, gives Oběd a window outside the day, and asks for variants
+- **THEN** nothing is stored: neither the skeleton nor the pin
+
 #### Scenario: No sequence pin is offered
-- **WHEN** the organizer opens the pin form on the `plan` tab
-- **THEN** it offers a k pin and a place pin, and no sequence of disciplines
+- **WHEN** the organizer fixes planner constraints on the `plan` tab
+- **THEN** a discipline's pool count can be fixed, and no sequence of disciplines and no place
+
+#### Scenario: No k is pinned on a variant with a schedule
+- **WHEN** "Plánovat rozvrh" is on and the organizer opens a variant tab
+- **THEN** neither its segment detail nor its context box offers to pin or unpin a k
 
 ### Requirement: Publishing is a gate with its obstacles listed
 A variant's tab SHALL carry one button at the head of the tab row, whose face follows
@@ -437,15 +468,29 @@ fit a gap, the blocks overrun it as entered; the planner, not Kostra, settles th
 On the Kostra tab, the context box SHALL check the whole tournament's skeleton:
 - **Where each item is listed:** a table of disciplines × skupiny, eliminace and finále,
   each cell naming the days and segment numbers that list it, or "chybí" where none does.
+  A cell reads in words (owner, 2026-11-22): "úsek 3", or "úseky 3, 5" where several
+  list it; on a tournament of more than one day each day leads its numbers, "den 1,
+  úsek 3; den 2, úseky 1, 2". No abbreviation such as "D1 · 3".
+  A last column, "Počet skupin", holds each discipline's k pin as part of the draft
+  (Decisions are pinned and unpinned): "plánovač" where none is pinned, else the pinned
+  number, which the organizer can change or set back to "plánovač".
 - **What stands against it:** each refusal of the draft and each incomplete point
   (`floor-day-skeleton`, The skeleton is validated where it is saved), in words, each
   naming its segment.
 
-It states nothing beyond these (owner, 2026-11-22).
+It states nothing beyond these (owner, 2026-11-22). Gate pins are not shown here.
 
 #### Scenario: An item listed nowhere
 - **WHEN** Team Sabre Open's finals are listed in no segment
 - **THEN** its finále cell reads "chybí", and the list says that Team Sabre Open has no finals in any segment
+
+#### Scenario: A cell in words
+- **WHEN** Team Sabre Open's pools are listed in segment 3 of a one-day tournament
+- **THEN** its skupiny cell reads "úsek 3"
+
+#### Scenario: Pinning a pool count in Kostra
+- **WHEN** the organizer sets Team Sabre Open's "Počet skupin" from "plánovač" to 3 and asks for variants
+- **THEN** Team Sabre Open's k is pinned to 3, and every variant gives it three pools
 
 ### Requirement: A variant is drawn on the skeleton's timeline
 After variants are asked for, each variant SHALL be a tab after Kostra: "Varianta 1",
@@ -497,9 +542,7 @@ the organizer reads the same places in both.
 - Pistes and items are shown as on Kostra, not as controls. Pistes not in the lane are
   drawn faded.
 - **Each lane card** ends with the planner's result per discipline: pool sizes, bouts,
-  times, slack, and a toggle pinning the discipline's k (Decisions are pinned and
-  unpinned). The pin fixes the discipline's total k, not its count in this segment, and
-  takes effect on the next "Navrhnout".
+  times and slack. It offers no pin (owner, 2026-11-22); a k is pinned in Kostra.
 - **An item split** links to the segment holding the rest: "skupiny 3 ze 6 · zbylé 3 v
   úseku 4".
 - **Piste load:** each piste of the segment with the share of the segment's span it is
@@ -524,8 +567,8 @@ the organizer reads the same places in both.
 - **THEN** the Kostra tab opens with Skupiny selected and its fields editable
 
 #### Scenario: A pin from the detail
-- **WHEN** the organizer pins Sabre Open in Skupiny's detail on Varianta 1, where Sabre has six pools in all
-- **THEN** Sabre Open's k is pinned to 6, the toggle reads "připnuto", and the current variants stay as they are until variants are asked for again
+- **WHEN** the organizer opens Skupiny's detail on Varianta 1
+- **THEN** each discipline's result states its pools, bouts, times and slack, and offers no pin
 
 ### Requirement: The variant's context box
 On a variant tab, the context box SHALL show:
@@ -539,7 +582,10 @@ On a variant tab, the context box SHALL show:
     referees called, each with discipline, day and times, the highest individual load,
     and the wave each fencing referee fences in;
   - the sensitivity (`floor-planner`), on the working version's tab;
-  - the pins, each with what it fixes and its removal, or its gate.
+  - "Pevná omezení plánovače": with a schedule planned, only the pins gates added,
+    each with what it fixes and its gate, and no box where there are none; without a
+    schedule, a row per discipline with its "Počet skupin" (Decisions are pinned and
+    unpinned), then the pins gates added.
 
 #### Scenario: A segment compared across variants
 - **WHEN** the organizer selects Skupiny on Varianta 1, with four variants
@@ -548,6 +594,14 @@ On a variant tab, the context box SHALL show:
 #### Scenario: A reserve called is listed
 - **WHEN** Varianta 2 seats Petr Dvořák as a Sabre reserve on Saturday 10:00–11:30
 - **THEN** its figures list "Petr Dvořák · šavle · sobota 10:00–11:30" among the reserve referees called
+
+#### Scenario: A gate's pin stays on the variant
+- **WHEN** closing Sabre's check-in has pinned its N, and the organizer opens the working version's tab
+- **THEN** its context box lists Sabre's N with the check-in gate under "Pevná omezení plánovače", and offers no form and no removal
+
+#### Scenario: Without a schedule, one row per discipline
+- **WHEN** "Plánovat rozvrh" is off and the organizer opens a variant with two disciplines
+- **THEN** "Pevná omezení plánovače" lists both disciplines, each with its "Počet skupin" choice on its own row, and no choice of discipline
 
 ### Requirement: Referees that are not there are shown unasked
 Where referees limit the plan, the Plan tab SHALL show it without a click (owner,
