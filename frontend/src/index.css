@@ -5929,6 +5929,17 @@ tr.export-line td {
   width: 5rem;
 }
 
+/* a parameter and the line explaining it read as one entry: no rule between
+   them, the line tight under its field */
+.floor-params tr:has(+ .floor-param-explained) > * {
+  border-bottom: none;
+}
+
+.floor-params .floor-param-explained > td {
+  padding-top: 0;
+  max-width: 40rem;
+}
+
 .floor-row-actions {
   display: flex;
   flex-wrap: wrap;
@@ -5972,13 +5983,12 @@ tr.export-line td {
   }
 }
 
-/* the team note beside the two fields, small, in at most two lines */
+/* the team note beside the two fields, in the body size, in at most two lines */
 .floor-format-fields fieldset > p.floor-pools-hint {
   flex: 1 1 14rem;
   max-width: 30rem;
   margin-left: 1.2rem;
   align-self: center;
-  font-size: var(--label-size);
 }
 
 .floor-format-fields fieldset {
@@ -6070,8 +6080,7 @@ tr.export-line td {
   display: none;
 }
 
-/* one item per tick, its hint and its error tight beneath it; the items are
-   spaced evenly whether or not they carry a hint */
+/* one item per tick, its error tight beneath it, its hint behind an [i] */
 .floor-scope {
   display: flex;
   flex-direction: column;
@@ -6098,10 +6107,17 @@ tr.export-line td {
   margin-left: 1.6rem;
 }
 
-/* Planše: the name and the actions fixed; the disciplines take the rest */
+/* a tick under a nested tick: "Šermující rozhodčí" under "Plánovat rozhodčí" */
+.floor-nested-2 {
+  margin-left: 3.2rem;
+}
+
+/* Planše: the finals tick and the actions fixed; the name takes the rest of
+   a table no wider than it needs (no plan-derived column: waterfall) */
 .floor-pistes {
   table-layout: fixed;
-  min-width: 26rem;
+  min-width: 20rem;
+  max-width: 30rem;
 }
 
 .floor-pistes td {
@@ -6113,16 +6129,12 @@ tr.export-line td {
   min-width: 0;
 }
 
-.floor-pistes-name {
-  width: 8rem;
-}
-
 .floor-pistes-actions {
   width: 7.5rem;
 }
 
 .floor-pistes-finals {
-  width: 5.5rem;
+  width: 7rem;
 }
 
 .floor-pistes input[type="checkbox"] {
@@ -6209,8 +6221,36 @@ tr.export-line td {
   font-size: var(--label-size);
 }
 
+/* four roles and the reserve tick beside the discipline's name: wider than
+   the standard dialog, and never wider than the screen */
+.modal.floor-serves-dialog {
+  width: min(36rem, calc(100vw - 32px));
+}
+
+.floor-serves-dialog table {
+  overflow-x: auto;
+}
+
 .floor-serves-dialog td {
   text-align: center;
+}
+
+/* the reserve tick stands apart from the role: a rule before its column */
+.floor-serves-dialog .floor-serves-reserve {
+  border-left: var(--border-w) solid var(--hairline);
+}
+
+/* "Přidat rozhodčího" stands as far from the last official's row as "Přidat
+   planš" does from its table, which keeps the sheet table's bottom margin */
+.floor-officials-add {
+  align-self: flex-start;
+  margin-top: 0.6rem;
+}
+
+/* an official's row actions close the row, at its right end */
+.floor-row > .floor-row-end {
+  margin-left: auto;
+  align-self: center;
 }
 
 .floor-serves-note {
@@ -6220,8 +6260,7 @@ tr.export-line td {
 
 /* the elimination: "Postupují (•) všichni (•) prvních [ ]" on one line, the
    third place beneath it */
-.floor-format-fields fieldset.floor-elimination,
-.floor-format-fields fieldset.floor-points {
+.floor-format-fields fieldset.floor-elimination {
   flex-direction: column;
   align-items: flex-start;
   flex-wrap: nowrap;
@@ -6232,7 +6271,15 @@ tr.export-line td {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem 0.8rem;
-  font-size: var(--label-size);
+}
+
+/* the elimination, the point limits and the referees read in the body size,
+   as the owner asked; the small label size stays on the fields set above
+   their label */
+.floor-format-fields fieldset.floor-elimination label,
+.floor-format-fields fieldset.floor-points label,
+.floor-format-fields fieldset.floor-referees label {
+  font-size: inherit;
 }
 
 .floor-format-fields .floor-advance label {
@@ -6262,13 +6309,36 @@ tr.export-line td {
   margin-top: 0;
 }
 
-/* the point limits stacked: label, field, and the team total after it */
-.floor-format-fields label.floor-points-row {
+/* the point limits stacked: label, field, and the team total after it; the
+   rows share one grid, so their fields line up under the longest label */
+.floor-format-fields fieldset.floor-points {
   display: grid;
-  /* wide enough for the longest label, "Počet bodů na střet", and no wider */
-  grid-template-columns: 7.5rem 5rem auto;
+  grid-template-columns: max-content 3.5rem auto;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.4rem 0.6rem;
+}
+
+/* "Ve skupině  1 hlavní + [n] vedlejší", the stages lined up the same way */
+.floor-format-fields fieldset.floor-referees {
+  display: grid;
+  grid-template-columns: max-content max-content 3.5rem auto;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+}
+
+.floor-format-fields label.floor-points-row,
+.floor-format-fields label.floor-referees-row {
+  display: contents;
+}
+
+.floor-format-fields fieldset.floor-points > .field-error,
+.floor-format-fields fieldset.floor-referees > .field-error {
+  grid-column: 1 / -1;
+}
+
+.floor-format-fields fieldset.floor-points input[type="number"],
+.floor-format-fields fieldset.floor-referees input[type="number"] {
+  width: 3.5rem;
 }
 
 .floor-row input:disabled {

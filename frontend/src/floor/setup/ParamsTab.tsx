@@ -11,7 +11,8 @@ import {
   wholeNumber,
 } from "./shared";
 
-/** Setup's parameters, each with its kind in words: the slack planned into
+/** Setup's parameters, each with its kind in words and a line under it
+ *  saying what it does: the slack planned into
  *  each segment and the minimum rest (spec floor-setup, Parameters have a
  *  default and one editor). Where finals go is the skeleton's; the pool-size
  *  preference and the draw weights are the plan's. */
@@ -56,6 +57,7 @@ export function ParamsTab({
             </td>
             <td className="muted">{t("floor.setup.params.kind.preference")}</td>
           </tr>
+          <Explained text={t("floor.setup.params.slack_percentHint")} />
           <tr>
             <th scope="row">
               <label htmlFor="floor-param-min-rest">
@@ -78,8 +80,20 @@ export function ParamsTab({
             </td>
             <td className="muted">{t("floor.setup.params.kind.estimate")}</td>
           </tr>
+          <Explained text={t("floor.setup.params.min_rest_minutesHint")} />
         </tbody>
       </table>
     </SectionCard>
+  );
+}
+
+/** The line under a parameter: what it does to the plan, in plain words. */
+function Explained({ text }: { text: string }) {
+  return (
+    <tr className="floor-param-explained">
+      <td colSpan={3} className="muted">
+        {text}
+      </td>
+    </tr>
   );
 }

@@ -33,10 +33,10 @@ def staffed(client, auth_headers, names: list[str], *, referees: int = 1, main: 
     return organizer, ids
 
 
-def official(name: str, ids: dict, **extra) -> dict:
+def official(name: str, ids: dict, *, main: bool = True, **extra) -> dict:
     return {
         "name": name,
-        "serves": serving(ids["LS"], ids["SB"]),
+        "serves": serving(ids["LS"], ids["SB"], main=main),
         "days": ["2099-12-05"],
         **extra,
     }
@@ -67,6 +67,7 @@ def test_publishing_assigns_every_block(client, auth_headers):
 
 def test_an_official_who_fences_is_kept_off_their_discipline(client, auth_headers):
     organizer, ids = planned(client, auth_headers)
+    scope(client, organizer, plan_officials=True, fencing_referees=True)
     fencer = desk(client, organizer)["persons"][0]["key"]
     ok(
         put(
@@ -285,9 +286,9 @@ def test_setup_keeps_the_finals_marks_and_refuses_finals_with_reserve(client, au
             [{"id": p["id"], "name": p["name"], "finals": i == 1} for i, p in enumerate(pistes)],
         )
     )
-    finals = [{"discipline_id": ids["LS"], "reserve": False, "finals": True}]
+    finals = [{"discipline_id": ids["LS"], "reserve": False, "main": True, "finals": True}]
     ok(put(client, organizer, "officials", [official("Eva", ids, serves=finals)]))
-    both = [{"discipline_id": ids["LS"], "reserve": True, "finals": True}]
+    both = [{"discipline_id": ids["LS"], "reserve": True, "main": True, "finals": True}]
     refused = put(client, organizer, "officials", [official("Eva", ids, serves=both)])
 
     body = client.get(f"{BASE}/setup", headers=organizer).json()
@@ -334,3 +335,38 @@ def test_the_final_sits_on_the_finals_piste_with_the_finals_referee(client, auth
     assert finals and {a["piste_id"] for a in finals} == {finals_piste}
     assert blocks and all(any(s["name"] == "Eva" for s in b["seats"]) for b in blocks)
     assert any(r["name"] == "Eva" for r in first["metrics"]["finals_rest"])
+
+
+def test_without_fencing_referees_a_linked_official_is_not_kept_off(client, auth_headers):
+    """Spec floor-setup, Officials and their availability: with "Šermující
+    rozhodčí" off no link is read, and the stored link is kept."""
+    organizer, ids = planned(client, auth_headers)
+    person = desk(client, organizer)["persons"][0]
+    fencer = person["key"]
+    ok(put(client, organizer, "officials", [official("Jan", ids, person_key=fencer)]))
+    choose(client, organizer, variants(client, organizer)["variants"][0]["key"])
+    ok(publish(client, organizer))
+
+    longsword = {
+        s["name"]
+        for s in seats(assignments(client, organizer))
+        if s["block"]["discipline_id"] == ids["LS"]
+    }
+    stored = client.get(f"{BASE}/setup", headers=organizer).json()["officials"]
+
+    # the only referee, and the one Longsword entrant he is linked to
+    assert longsword == {person["name"]}
+    assert stored[0]["person_key"] == fencer
+
+
+def test_main_is_judged_per_discipline(client, auth_headers):
+    """Spec floor-officials, The main place takes a main referee: main in
+    Sabre leads no Longsword piste."""
+    organizer, ids = planned(client, auth_headers)
+    serves = serving(ids["LS"], main=False) + serving(ids["SB"])
+    ok(put(client, organizer, "officials", [official("Petr", ids, serves=serves)]))
+
+    found = variants(client, organizer)
+
+    assert found["variants"] == []
+    assert found["infeasible"]["subject"] == "officials"

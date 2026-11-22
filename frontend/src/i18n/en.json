@@ -2098,7 +2098,9 @@
       "shared_piste": "Another lane of the segment already uses this piste.",
       "takes_over": "The discipline takes its pools over and has none of its own.",
       "in_use": "A segment uses this piste; remove it from the skeleton first.",
-      "finals_reserve": "A finals referee cannot also be a reserve."
+      "finals_reserve": "A finals referee cannot also be a reserve.",
+      "needs_officials": "Not without planning the referees.",
+      "finals_main": "A finals referee must be a main referee."
     },
     "setup": {
       "save": "Save",
@@ -2114,19 +2116,18 @@
         "start": "From",
         "end": "To",
         "addDay": "Add a day",
-        "removeDay": "Remove the day"
+        "removeDay": "Remove the day",
+        "addHint": "Another day can be added only to a multi-day tournament."
       },
       "pistes": {
         "title": "Pistes",
         "name": "Name",
         "add": "Add a piste",
-        "free": "free",
-        "freeNote": "No segment uses them, so they stay free for use on the spot: {{names}}.",
         "moveUp": "Move up",
         "remove": "Remove the piste",
-        "uses": "Used in",
         "finals": "Finals",
-        "finalsOf": "{{name}}: finals piste"
+        "finalsOf": "{{name}}: finals piste",
+        "finalsHint": "Where there are any, finals are planned only on finals pistes."
       },
       "formats": {
         "title": "Disciplines",
@@ -2138,7 +2139,7 @@
         "pool_min": "smallest",
         "pool_max": "largest",
         "elimination": "Elimination",
-        "teamStages": "Team members fence individual pools, followed by a team elimination.",
+        "teamStages": "Team members fence in individual pools and a team elimination.",
         "advanceAll": "all",
         "advance": "Number advancing",
         "thirdPlace": "Third-place bout",
@@ -2150,17 +2151,21 @@
         "ownPools": "none, its own pools",
         "takenFrom": "Pools taken over from {{name}}.",
         "advanceFixed": "the first",
+        "advanceTeams": "teams",
         "points": "Point limits",
         "points_pool": "Pool bout",
         "points_elim": "Elimination bout",
-        "points_team_bout": "Points per bout",
+        "points_team_bout": "Points per bout in the elimination",
         "teamTotal": "to {{total}} points in all",
         "referees": "Referees per bout",
         "referees_pool": "In the pools",
         "referees_elim": "In the elimination",
         "pause_between_pools": "Pause between pools",
         "teamElimination": "Team elimination",
-        "advanceLead": "Advancing"
+        "advanceLead": "Advancing",
+        "refereesMain": "1 main +",
+        "refereesSide": "side",
+        "refereesSideOf": "{{stage}}: side referees"
       },
       "officials": {
         "title": "Officials",
@@ -2173,11 +2178,12 @@
         "disciplines": "Disciplines",
         "days": "Days they are available",
         "add": "Add an official",
-        "main": "Main referee",
         "noDiscipline": "none",
         "servesTitle": "{{name}}: disciplines",
         "unnamed": "Referee",
-        "reserveNote": "Reserve officials step in only where the regular ones do not suffice."
+        "reserveNote": "A main referee may lead a piste, a side referee only assists. A finals referee is main and comes first on the final and the third-place bout. A reserve steps in only where the regular ones do not suffice.",
+        "editServes": "Edit the disciplines",
+        "remove": "Remove the official"
       },
       "params": {
         "title": "Parameters",
@@ -2187,7 +2193,9 @@
           "preference": "preference",
           "estimate": "estimate"
         },
-        "slack_percent": "Segment slack (percent)"
+        "slack_percent": "Segment slack (percent)",
+        "slack_percentHint": "A segment's time reserve above the expected length of all its bouts.",
+        "min_rest_minutesHint": "The least time a fencer gets between the end of their pool or bout and the start of the next."
       },
       "tabs": {
         "label": "Setup parts",
@@ -2201,10 +2209,11 @@
       "scope": {
         "title": "Planning scope",
         "plan_schedule": "Plan a schedule",
-        "plan_scheduleHint": "Without a schedule only the pools are planned: how many and how large, with no pistes and no times.",
+        "plan_scheduleHint": "Without a schedule only the pools' make-up is planned.",
         "multi_day": "Several days",
         "plan_officials": "Plan the referees",
-        "officialsNeedSchedule": "Referees are assigned to the schedule's blocks, so they can be planned only with a schedule."
+        "fencing_referees": "Fencing referees",
+        "fencing_refereesHint": "The tournament has referees who compete themselves."
       },
       "actions": "Actions",
       "edit": "Edit",
@@ -2212,9 +2221,11 @@
       "serves": {
         "discipline": "Discipline",
         "no": "no",
-        "regular": "regular",
         "reserve": "reserve",
-        "finals": "finals"
+        "finals": "finals",
+        "side": "side",
+        "main": "main",
+        "reserveOf": "{{name}}: reserve"
       }
     },
     "data": {

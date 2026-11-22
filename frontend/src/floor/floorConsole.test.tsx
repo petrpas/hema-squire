@@ -49,7 +49,12 @@ const setup: FloorSetup = {
     { id: 2, slug: "SB", name: "Sabre", kind: "individual" },
   ],
   persons: [],
-  scope: { plan_schedule: true, multi_day: false, plan_officials: false },
+  scope: {
+    plan_schedule: true,
+    multi_day: false,
+    plan_officials: false,
+    fencing_referees: false,
+  },
   days: {
     stored: false,
     days: [{ date: "2099-12-05", start: "09:00", end: "19:00" }],

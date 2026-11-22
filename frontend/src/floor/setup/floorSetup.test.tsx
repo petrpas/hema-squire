@@ -46,7 +46,7 @@ function setup(fields: Partial<FloorSetup> = {}): FloorSetup {
       { id: 3, slug: "LT", name: "Longsword Teams", kind: "team", weapon: "ls", team_min: 3 },
     ],
     persons: [],
-    scope: { plan_schedule: true, multi_day: true, plan_officials: false },
+    scope: { plan_schedule: true, multi_day: true, plan_officials: false, fencing_referees: false },
     days: {
       stored: true,
       days: [
@@ -54,7 +54,7 @@ function setup(fields: Partial<FloorSetup> = {}): FloorSetup {
         { date: "2099-12-06", start: "09:00", end: "19:00" },
       ],
     },
-    pistes: [{ id: 7, name: "A", uses: [] }],
+    pistes: [{ id: 7, name: "A" }],
     formats: [format(1), format(2), format(3, { slot_team_match: 25, points_team_bout: 5 })],
     officials: [],
     params: { slack_percent: 10, min_rest_minutes: 10 },
@@ -107,6 +107,11 @@ function click(element: Element | null | undefined) {
   act(() => void element?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 }
 
+/** A button by its accessible name: the visually hidden label of an icon button. */
+function labelled(scope: Element | null | undefined, label: string) {
+  return [...(scope?.querySelectorAll("button") ?? [])].find((b) => b.title === label);
+}
+
 function buttonIn(scope: Element | null | undefined, label: string) {
   return [...(scope?.querySelectorAll("button") ?? [])].find((b) => b.textContent === label);
 }
@@ -138,7 +143,14 @@ describe("floor Setup's tabs", () => {
 
   it("offers only scope and disciplines without a schedule", async () => {
     await mount(
-      setup({ scope: { plan_schedule: false, multi_day: false, plan_officials: false } }),
+      setup({
+        scope: {
+          plan_schedule: false,
+          multi_day: false,
+          plan_officials: false,
+          fencing_referees: false,
+        },
+      }),
     );
 
     expect(tabs().map((button) => button.textContent)).toEqual([
@@ -256,24 +268,168 @@ describe("finals marks", () => {
       id: 4,
       name: "Eva",
       person_key: null,
-      main: true,
-      serves: [{ discipline_id: 1, reserve: false }],
+      serves: [{ discipline_id: 1, reserve: false, main: true, finals: false }],
       days: [],
       link_lost: false,
     };
     await mount(
       setup({
-        scope: { plan_schedule: true, multi_day: false, plan_officials: true },
+        scope: {
+          plan_schedule: true,
+          multi_day: false,
+          plan_officials: true,
+          fencing_referees: false,
+        },
         officials: [eva],
       }),
     );
     click(tab(t("floor.setup.tabs.officials")));
-    click(buttonIn(visible(), t("floor.setup.edit")));
+    click(labelled(visible(), t("floor.setup.officials.editServes")));
     click(
       document.querySelector(`input[aria-label="Longsword: ${t("floor.setup.serves.finals")}"]`),
     );
     click(buttonIn(document.querySelector(".floor-serves-dialog"), t("floor.setup.done")));
 
     expect(visible()?.textContent).toContain(`Longsword (${t("floor.setup.serves.finals")})`);
+  });
+});
+
+const eva = {
+  id: 4,
+  name: "Eva",
+  person_key: "p:1",
+  serves: [{ discipline_id: 1, reserve: false, main: true, finals: false }],
+  days: [],
+  link_lost: false,
+};
+
+function officialsSetup(fencing: boolean): FloorSetup {
+  return setup({
+    scope: {
+      plan_schedule: true,
+      multi_day: false,
+      plan_officials: true,
+      fencing_referees: fencing,
+    },
+    persons: [{ key: "p:1", name: "Eva" }],
+    officials: [eva],
+  });
+}
+
+describe("the scope tab", () => {
+  it("nests the ticks and keeps its hints behind markers", async () => {
+    await mount(setup());
+
+    const items = [...(visible()?.querySelectorAll(".floor-scope-item") ?? [])];
+    expect(items.map((item) => item.className.split(" ")[1] ?? "")).toEqual([
+      "",
+      "floor-nested",
+      "floor-nested",
+      "floor-nested-2",
+    ]);
+    expect(visible()?.querySelectorAll(".help-hint")).toHaveLength(2);
+    // no hint stands as running text
+    expect(visible()?.querySelector(".floor-scope p")).toBeNull();
+  });
+
+  it("turns off the fencing referees with the referees", async () => {
+    await mount(officialsSetup(true));
+    const boxes = () => [
+      ...(visible()?.querySelectorAll<HTMLInputElement>("input[type=checkbox]") ?? []),
+    ];
+    const officials = boxes()[2];
+    expect(boxes()[3]?.checked).toBe(true);
+
+    click(officials);
+
+    expect(boxes()[3]?.checked).toBe(false);
+    expect(boxes()[3]?.disabled).toBe(true);
+  });
+});
+
+describe("the officials tab", () => {
+  it("asks Šermuje jako only with fencing referees", async () => {
+    await mount(officialsSetup(false));
+    click(tab(t("floor.setup.tabs.officials")));
+    expect(visible()?.textContent).not.toContain(t("floor.setup.officials.person"));
+    expect(visible()?.querySelector("select")).toBeNull();
+    act(() => root?.unmount());
+    host?.remove();
+
+    await mount(officialsSetup(true));
+    click(tab(t("floor.setup.tabs.officials")));
+    expect(visible()?.textContent).toContain(t("floor.setup.officials.person"));
+  });
+
+  it("offers the reserve tick only with vedlejší or hlavní", async () => {
+    const save = vi.spyOn(floorApi, "save").mockResolvedValue(undefined);
+    await mount(officialsSetup(false));
+    click(tab(t("floor.setup.tabs.officials")));
+    click(labelled(visible(), t("floor.setup.officials.editServes")));
+    const dialog = document.querySelector(".floor-serves-dialog");
+    const reserve = (name: string) =>
+      dialog?.querySelector<HTMLInputElement>(
+        `input[aria-label="${t("floor.setup.serves.reserveOf", { name })}"]`,
+      );
+    const role = (name: string, which: string) =>
+      dialog?.querySelector(`input[aria-label="${name}: ${t(`floor.setup.serves.${which}`)}"]`);
+
+    click(role("Longsword", "side"));
+    click(reserve("Longsword"));
+    click(role("Sabre", "finals"));
+    expect(reserve("Sabre")?.disabled).toBe(true);
+    click(buttonIn(dialog, t("floor.setup.done")));
+    click(buttonIn(visible(), t("floor.setup.save")));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(save).toHaveBeenCalledWith("cup", "officials", [
+      expect.objectContaining({
+        serves: [
+          { discipline_id: 1, reserve: true, main: false, finals: false },
+          { discipline_id: 2, reserve: false, main: true, finals: true },
+        ],
+      }),
+    ]);
+  });
+});
+
+describe("referees per bout", () => {
+  it("states the main referee and stores 1 + the side referees", async () => {
+    const save = vi.spyOn(floorApi, "save").mockResolvedValue(undefined);
+    await mount(officialsSetup(false));
+    click(tab(t("floor.setup.tabs.formats")));
+    const stage = t("floor.setup.formats.referees_elim");
+    const side = visible()?.querySelector<HTMLInputElement>(
+      `input[aria-label="${t("floor.setup.formats.refereesSideOf", { stage })}"]`,
+    );
+    expect(side?.value).toBe("0");
+    expect(visible()?.textContent).toContain(t("floor.setup.formats.refereesMain"));
+    act(() => {
+      if (side) {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        setter?.call(side, "1");
+        side.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    });
+    click(buttonIn(visible(), t("floor.setup.save")));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const sent = save.mock.calls[0]?.[2] as FloorFormatOut[] | undefined;
+    expect(sent?.[0]?.referees_elim).toBe(2);
+  });
+});
+
+describe("the pistes tab", () => {
+  it("shows no plan-derived column", async () => {
+    await mount(setup());
+    click(tab(t("floor.setup.tabs.pistes")));
+
+    const heads = [...(visible()?.querySelectorAll("thead th") ?? [])].map((th) => th.textContent);
+    expect(heads).toHaveLength(3);
+    expect(visible()?.querySelector("thead .help-hint")).not.toBeNull();
   });
 });

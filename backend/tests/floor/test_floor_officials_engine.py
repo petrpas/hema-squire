@@ -38,7 +38,7 @@ def official(
         disciplines=frozenset(disciplines) | frozenset(reserve),
         days=frozenset(days),
         reserve=frozenset(reserve),
-        main=main,
+        main=frozenset(disciplines) | frozenset(reserve) if main else frozenset(),
         club=club,
         blocked=tuple(blocked),
     )

@@ -165,8 +165,6 @@ class FloorOfficial(Base):
     name: Mapped[str] = mapped_column(String(200))
     # the roster person this official is, when they also fence
     person_key: Mapped[str | None] = mapped_column(String(80))
-    # a main referee can lead a piste (spec floor-officials)
-    main: Mapped[bool] = mapped_column(Boolean, default=True)
     ordinal: Mapped[int] = mapped_column(Integer)
 
 
@@ -180,7 +178,10 @@ class FloorOfficialDiscipline(Base):
         ForeignKey("disciplines.id", ondelete="CASCADE"), primary_key=True
     )
     reserve: Mapped[bool] = mapped_column(Boolean, default=False)
-    # the discipline's finals referee: regular, and taken first on its finals
+    # may lead a piste of this discipline: "hlavní" (spec floor-officials,
+    # The main place takes a main referee)
+    main: Mapped[bool] = mapped_column(Boolean, default=True)
+    # the discipline's finals referee: regular, main, and taken first on its finals
     finals: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
@@ -205,6 +206,8 @@ class FloorSettings(Base):
     plan_schedule: Mapped[bool] = mapped_column(Boolean, default=True)
     multi_day: Mapped[bool] = mapped_column(Boolean, default=False)
     plan_officials: Mapped[bool] = mapped_column(Boolean, default=False)
+    # some officials also fence: their "Šermuje jako" link is read
+    fencing_referees: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class FloorPlan(Base):

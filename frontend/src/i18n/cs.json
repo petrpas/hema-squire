@@ -2150,7 +2150,9 @@
       "shared_piste": "Tuto planš už používá jiná dráha úseku.",
       "takes_over": "Disciplína přebírá skupiny a vlastní skupiny nemá.",
       "in_use": "Planš používá některý úsek; nejdřív ji odeber z kostry.",
-      "finals_reserve": "Finálový rozhodčí nemůže být zároveň rezerva."
+      "finals_reserve": "Finálový rozhodčí nemůže být zároveň rezerva.",
+      "needs_officials": "Bez plánování rozhodčích to nejde.",
+      "finals_main": "Finálový rozhodčí musí být hlavní."
     },
     "setup": {
       "save": "Uložit",
@@ -2166,19 +2168,18 @@
         "start": "Od",
         "end": "Do",
         "addDay": "Přidat den",
-        "removeDay": "Odebrat den"
+        "removeDay": "Odebrat den",
+        "addHint": "Přidání dalšího dne je možné jen pro vícedenní turnaj."
       },
       "pistes": {
         "title": "Planše",
         "name": "Název",
         "add": "Přidat planš",
-        "free": "volná",
-        "freeNote": "Žádný úsek je nepoužívá, zůstávají volné pro použití na místě: {{names}}.",
         "moveUp": "Posunout výš",
         "remove": "Odebrat planš",
-        "uses": "Použití",
         "finals": "Finálová",
-        "finalsOf": "{{name}}: finálová planš"
+        "finalsOf": "{{name}}: finálová planš",
+        "finalsHint": "Pokud existují, finále se plánuje pouze na finálové planše."
       },
       "formats": {
         "title": "Disciplíny",
@@ -2190,7 +2191,7 @@
         "pool_min": "nejmenší",
         "pool_max": "největší",
         "elimination": "Eliminace",
-        "teamStages": "Členové týmů šermují v individuálních skupinách, pak následuje týmová eliminace.",
+        "teamStages": "Členové týmů šermují v individuálních skupinách a týmové eliminaci.",
         "advanceAll": "všichni",
         "advance": "Počet postupujících",
         "thirdPlace": "Zápas o třetí místo",
@@ -2202,17 +2203,21 @@
         "ownPools": "nepřebírat, vlastní skupiny",
         "takenFrom": "Skupiny převzaty z {{name}}.",
         "advanceFixed": "prvních",
+        "advanceTeams": "týmů",
         "points": "Bodové hranice",
         "points_pool": "Zápas ve skupině",
         "points_elim": "Zápas v eliminaci",
-        "points_team_bout": "Počet bodů na střet",
+        "points_team_bout": "Počet bodů na střet v eliminaci",
         "teamTotal": "celkem do {{total}} bodů",
         "referees": "Rozhodčí na zápas",
         "referees_pool": "Ve skupině",
         "referees_elim": "V eliminaci",
         "pause_between_pools": "Pauza mezi skupinami",
         "teamElimination": "Týmová eliminace",
-        "advanceLead": "Postupují"
+        "advanceLead": "Postupují",
+        "refereesMain": "1 hlavní +",
+        "refereesSide": "vedlejší",
+        "refereesSideOf": "{{stage}}: vedlejší rozhodčí"
       },
       "officials": {
         "title": "Rozhodčí",
@@ -2225,11 +2230,12 @@
         "disciplines": "Disciplíny",
         "days": "Dny, kdy je k dispozici",
         "add": "Přidat rozhodčího",
-        "main": "Hlavní rozhodčí",
         "noDiscipline": "žádná",
         "servesTitle": "{{name}}: disciplíny",
         "unnamed": "Rozhodčí",
-        "reserveNote": "Rezervní rozhodčí nastoupí, až když řádní nestačí."
+        "reserveNote": "Hlavní smí vést planš, vedlejší jen pomáhá. Finálový je hlavní a má přednost na finále a zápase o třetí místo. Rezerva nastoupí, až když řádní nestačí.",
+        "editServes": "Upravit disciplíny",
+        "remove": "Odebrat rozhodčího"
       },
       "params": {
         "title": "Parametry",
@@ -2239,7 +2245,9 @@
           "preference": "preference",
           "estimate": "odhad"
         },
-        "slack_percent": "Rezerva úseku (procenta)"
+        "slack_percent": "Rezerva úseku (procenta)",
+        "slack_percentHint": "Časová rezerva úseku nad očekávanou dobu všech jeho zápasů.",
+        "min_rest_minutesHint": "Nejkratší doba, kterou šermíř dostane mezi koncem své skupiny nebo zápasu a začátkem dalšího."
       },
       "tabs": {
         "label": "Části nastavení",
@@ -2253,10 +2261,11 @@
       "scope": {
         "title": "Rozsah plánování",
         "plan_schedule": "Plánovat rozvrh",
-        "plan_scheduleHint": "Bez rozvrhu se plánují jen skupiny: jejich počet a velikost, bez planší a časů.",
+        "plan_scheduleHint": "Bez rozvrhu se plánuje jen složení skupin.",
         "multi_day": "Vícedenní turnaj",
         "plan_officials": "Plánovat rozhodčí",
-        "officialsNeedSchedule": "Rozhodčí se přiřazují k blokům rozvrhu, proto je jde plánovat jen s rozvrhem."
+        "fencing_referees": "Šermující rozhodčí",
+        "fencing_refereesHint": "Turnaj obsahuje rozhodčí, kteří sami soutěží."
       },
       "actions": "Akce",
       "edit": "Upravit",
@@ -2264,9 +2273,11 @@
       "serves": {
         "discipline": "Disciplína",
         "no": "ne",
-        "regular": "běžně",
         "reserve": "rezerva",
-        "finals": "finálový"
+        "finals": "finálový",
+        "side": "vedlejší",
+        "main": "hlavní",
+        "reserveOf": "{{name}}: rezerva"
       }
     },
     "data": {

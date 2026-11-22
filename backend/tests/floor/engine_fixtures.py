@@ -120,7 +120,7 @@ def crew(
             days=frozenset(days),
             serves=frozenset(serves),
             reserve=frozenset(reserve),
-            main=n < lead,
+            main=frozenset(serves) | frozenset(reserve) if n < lead else frozenset(),
             finals=frozenset(finals),
         )
         for n in range(count)

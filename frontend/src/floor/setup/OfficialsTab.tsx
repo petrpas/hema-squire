@@ -1,3 +1,4 @@
+import { IconPencil, IconTrash } from "@tabler/icons-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -6,6 +7,7 @@ import { ServesDialog, servesText } from "./ServesDialog";
 import {
   DayTicks,
   FieldNote,
+  RowIcon,
   SectionCard,
   type SectionProps,
   useDraft,
@@ -14,10 +16,12 @@ import {
 } from "./shared";
 
 /** The tournament's referees (spec floor-setup, Officials and their
- *  availability). "Šermuje jako" comes first: a referee who fences is named by
- *  their roster person, and the name field greys out. Each discipline is
- *  served as regular or as reserve; days are asked only on a tournament of
- *  several days. A link whose person left is stated, not dropped. */
+ *  availability). With "Šermující rozhodčí" on, "Šermuje jako" comes first: a
+ *  referee who fences is named by their roster person, and the name field
+ *  greys out; with it off the link is neither asked nor shown, and is kept.
+ *  Each discipline has a role (vedlejší, hlavní, finálový) and may be
+ *  reserve; days are asked only on a tournament of several days. A link
+ *  whose person left is stated, not dropped. */
 export function OfficialsTab({
   slug,
   onSaved,
@@ -26,12 +30,15 @@ export function OfficialsTab({
   disciplines,
   persons,
   days,
+  fencing,
 }: SectionProps & {
   officials: FloorOfficialOut[];
   disciplines: FloorDiscipline[];
   persons: { key: string; name: string }[];
   /** Empty on a one-day tournament: every referee is there on the day. */
   days: string[];
+  /** "Šermující rozhodčí": "Šermuje jako" is asked */
+  fencing: boolean;
 }) {
   const { t } = useTranslation();
   const stored = officials.map(({ link_lost: _lost, ...official }) => official);
@@ -66,27 +73,31 @@ export function OfficialsTab({
       {draft.length === 0 && <p className="muted">{t("floor.setup.officials.none")}</p>}
       {draft.map((official, index) => (
         <div key={official.id ?? `new-${index}`} className="floor-row">
-          <label>
-            {t("floor.setup.officials.person")}
-            <select
-              value={official.person_key ?? ""}
-              onChange={(event) => link(index, event.target.value || null)}
-            >
-              <option value="">{t("floor.setup.officials.noPerson")}</option>
-              {official.person_key !== null && !nameOf.has(official.person_key) && (
-                <option value={official.person_key}>{t("floor.setup.officials.lostOption")}</option>
+          {fencing && (
+            <label>
+              {t("floor.setup.officials.person")}
+              <select
+                value={official.person_key ?? ""}
+                onChange={(event) => link(index, event.target.value || null)}
+              >
+                <option value="">{t("floor.setup.officials.noPerson")}</option>
+                {official.person_key !== null && !nameOf.has(official.person_key) && (
+                  <option value={official.person_key}>
+                    {t("floor.setup.officials.lostOption")}
+                  </option>
+                )}
+                {persons.map((person) => (
+                  <option key={person.key} value={person.key}>
+                    {person.name}
+                  </option>
+                ))}
+              </select>
+              {official.id !== null && lost.has(official.id) && (
+                <span className="floor-missing">{t("floor.setup.officials.linkLost")}</span>
               )}
-              {persons.map((person) => (
-                <option key={person.key} value={person.key}>
-                  {person.name}
-                </option>
-              ))}
-            </select>
-            {official.id !== null && lost.has(official.id) && (
-              <span className="floor-missing">{t("floor.setup.officials.linkLost")}</span>
-            )}
-            <FieldNote text={errorAt(`${index}.person_key`)} />
-          </label>
+              <FieldNote text={errorAt(`${index}.person_key`)} />
+            </label>
+          )}
           <label>
             {t("floor.setup.officials.name")}
             <input
@@ -97,28 +108,17 @@ export function OfficialsTab({
             />
             <FieldNote text={errorAt(`${index}.name`)} />
           </label>
-          <label className="floor-check">
-            <input
-              type="checkbox"
-              checked={official.main}
-              onChange={(event) => patch(index, { main: event.target.checked })}
-            />
-            {t("floor.setup.officials.main")}
-          </label>
           <div className="floor-serves">
             <span className="floor-serves-label">{t("floor.setup.officials.disciplines")}</span>
             <span>
-              {servesText(
-                official.serves,
-                disciplines,
-                t("floor.setup.serves.reserve"),
-                t("floor.setup.officials.noDiscipline"),
-                t("floor.setup.serves.finals"),
-              )}
+              {servesText(official.serves, disciplines, {
+                side: t("floor.setup.serves.side"),
+                main: t("floor.setup.serves.main"),
+                finals: t("floor.setup.serves.finals"),
+                reserve: t("floor.setup.serves.reserve"),
+                none: t("floor.setup.officials.noDiscipline"),
+              })}
             </span>
-            <button type="button" className="secondary" onClick={() => setEditing(index)}>
-              {t("floor.setup.edit")}
-            </button>
             <FieldNote text={errorAt(`${index}.serves.0`)} />
           </div>
           {days.length > 1 && (
@@ -129,18 +129,25 @@ export function OfficialsTab({
               onChange={(chosen) => patch(index, { days: chosen })}
             />
           )}
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setDraft(draft.filter((_, i) => i !== index))}
-          >
-            {t("floor.setup.remove")}
-          </button>
+          <div className="row-actions floor-row-end">
+            <RowIcon
+              label={t("floor.setup.officials.editServes")}
+              onClick={() => setEditing(index)}
+            >
+              <IconPencil size={16} stroke={1.5} aria-hidden="true" />
+            </RowIcon>
+            <RowIcon
+              label={t("floor.setup.officials.remove")}
+              onClick={() => setDraft(draft.filter((_, i) => i !== index))}
+            >
+              <IconTrash size={16} stroke={1.5} aria-hidden="true" />
+            </RowIcon>
+          </div>
         </div>
       ))}
       <button
         type="button"
-        className="secondary"
+        className="secondary floor-officials-add"
         onClick={() =>
           setDraft([
             ...draft,
@@ -148,8 +155,13 @@ export function OfficialsTab({
               id: null,
               name: "",
               person_key: null,
-              main: true,
-              serves: disciplines.map((d) => ({ discipline_id: d.id, reserve: false })),
+              // a new referee is hlavní everywhere, not reserve
+              serves: disciplines.map((d) => ({
+                discipline_id: d.id,
+                reserve: false,
+                main: true,
+                finals: false,
+              })),
               days,
             },
           ])

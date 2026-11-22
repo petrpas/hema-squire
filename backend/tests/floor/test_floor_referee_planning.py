@@ -54,8 +54,9 @@ def test_qualification_caps_a_discipline():
 
 
 def test_a_reserve_is_called_for_one_block():
-    regular = Referee(id=1, ordinal=1, days=frozenset({0}), serves=frozenset({1}), main=True)
-    reserve = Referee(id=2, ordinal=2, days=frozenset({0}), reserve=frozenset({1}), main=True)
+    one = frozenset({1})
+    regular = Referee(id=1, ordinal=1, days=frozenset({0}), serves=one, main=one)
+    reserve = Referee(id=2, ordinal=2, days=frozenset({0}), reserve=one, main=one)
     variant = first(problem(discipline(1, 14), piste_count=2, officials=(regular, reserve)))
 
     calls = variant.metrics.reserve_calls
@@ -177,12 +178,17 @@ def test_a_short_names_the_place_in_the_overrun():
     pistes=st.integers(1, 4),
     fencer=st.booleans(),
     pool_refs=st.integers(1, 2),
+    lead_one=st.booleans(),
 )
-def test_every_seat_keeps_every_hard_rule(sizes, count, mains, pistes, fencer, pool_refs):
+def test_every_seat_keeps_every_hard_rule(sizes, count, mains, pistes, fencer, pool_refs, lead_one):
     disciplines = tuple(
         discipline(i + 1, n, format=fmt(referees=(pool_refs, 1))) for i, n in enumerate(sizes)
     )
     referees = crew(count, mains=min(mains, count))
+    if lead_one:
+        # main per discipline: the first official leads only the first discipline
+        first, *rest = referees
+        referees = (replace(first, main=frozenset({1})), *rest)
     if fencer:
         referees = fencing(referees, 1)
     prob = problem(*disciplines, days=(day(0, "08:00", "23:59"),), piste_count=pistes)
@@ -199,7 +205,7 @@ def test_every_seat_keeps_every_hard_rule(sizes, count, mains, pistes, fencer, p
         for activity_id, officials in people.items():
             a = by_activity[activity_id]
             assert len(set(officials)) == len(officials)
-            assert by_id[officials[0]].main
+            assert by_id[officials[0]].leads(a.discipline)
             for o in officials:
                 assert a.day in by_id[o].days and by_id[o].qualified(a.discipline)
         # nobody holds two places at once

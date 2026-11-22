@@ -93,7 +93,8 @@ function PointRow({
           value={value ?? ""}
           onChange={(event) => onChange(wholeNumber(event.target.value))}
         />
-        {after && <span>{after}</span>}
+        {/* always a cell: the rows share one grid of three columns */}
+        <span>{after}</span>
       </label>
       <FieldNote text={error} />
     </>

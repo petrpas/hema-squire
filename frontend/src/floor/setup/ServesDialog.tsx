@@ -3,13 +3,15 @@ import { useTranslation } from "react-i18next";
 import Modal from "../../Modal";
 import type { FloorDiscipline, Serves } from "../floorApi";
 
-type Tier = "no" | "regular" | "finals" | "reserve";
+type Role = "no" | "side" | "main" | "finals";
 
-const TIERS = ["no", "regular", "finals", "reserve"] as const;
+const ROLES = ["no", "side", "main", "finals"] as const;
 
-/** Which disciplines an official serves, each "ne", "běžně", "finálový" or
- *  "rezerva" (spec floor-setup, Officials and their availability). The
- *  choice is its tab's draft: closing saves nothing. */
+/** What an official is in each discipline: a role, "ne", "vedlejší",
+ *  "hlavní" or "finálový", and beside it a "rezerva" tick, offered with
+ *  vedlejší or hlavní only (spec floor-setup, Officials and their
+ *  availability). Main is per discipline; finálový is hlavní and taken first
+ *  on the finals. The choice is its tab's draft: closing saves nothing. */
 export function ServesDialog({
   title,
   note,
@@ -19,7 +21,7 @@ export function ServesDialog({
   onClose,
 }: {
   title: string;
-  /** what a reserve means for what is being edited */
+  /** what the roles and a reserve mean */
   note: string;
   serves: Serves[];
   disciplines: FloorDiscipline[];
@@ -28,25 +30,37 @@ export function ServesDialog({
 }) {
   const { t } = useTranslation();
 
-  function tierOf(discipline: number): Tier {
-    const found = serves.find((s) => s.discipline_id === discipline);
-    if (found === undefined) return "no";
-    if (found.reserve) return "reserve";
-    return found.finals ? "finals" : "regular";
+  function find(discipline: number): Serves | undefined {
+    return serves.find((s) => s.discipline_id === discipline);
   }
 
-  function choose(discipline: number, tier: Tier) {
+  function replace(discipline: number, next: Serves | null) {
     const rest = serves.filter((s) => s.discipline_id !== discipline);
-    const next =
-      tier === "no"
-        ? rest
-        : [
-            ...rest,
-            { discipline_id: discipline, reserve: tier === "reserve", finals: tier === "finals" },
-          ];
+    const all = next === null ? rest : [...rest, next];
     // kept in discipline order, as the server lists them
     const order = disciplines.map((d) => d.id);
-    onChange(next.sort((a, b) => order.indexOf(a.discipline_id) - order.indexOf(b.discipline_id)));
+    onChange(all.sort((a, b) => order.indexOf(a.discipline_id) - order.indexOf(b.discipline_id)));
+  }
+
+  function choose(discipline: number, role: Role) {
+    const reserve = role !== "finals" && (find(discipline)?.reserve ?? false);
+    replace(
+      discipline,
+      role === "no"
+        ? null
+        : {
+            discipline_id: discipline,
+            reserve,
+            main: role !== "side",
+            finals: role === "finals",
+          },
+    );
+  }
+
+  function reserve(discipline: number, on: boolean) {
+    const found = find(discipline);
+    if (found === undefined) return;
+    replace(discipline, { ...found, reserve: on });
   }
 
   return (
@@ -57,30 +71,45 @@ export function ServesDialog({
           <thead>
             <tr>
               <th scope="col">{t("floor.setup.serves.discipline")}</th>
-              {TIERS.map((tier) => (
-                <th key={tier} scope="col">
-                  {t(`floor.setup.serves.${tier}`)}
+              {ROLES.map((role) => (
+                <th key={role} scope="col">
+                  {t(`floor.setup.serves.${role}`)}
                 </th>
               ))}
+              <th scope="col" className="floor-serves-reserve">
+                {t("floor.setup.serves.reserve")}
+              </th>
             </tr>
           </thead>
           <tbody>
-            {disciplines.map((discipline) => (
-              <tr key={discipline.id}>
-                <th scope="row">{discipline.name}</th>
-                {TIERS.map((tier) => (
-                  <td key={tier}>
+            {disciplines.map((discipline) => {
+              const role = roleOf(find(discipline.id));
+              return (
+                <tr key={discipline.id}>
+                  <th scope="row">{discipline.name}</th>
+                  {ROLES.map((each) => (
+                    <td key={each}>
+                      <input
+                        type="radio"
+                        name={`serves-${discipline.id}`}
+                        aria-label={`${discipline.name}: ${t(`floor.setup.serves.${each}`)}`}
+                        checked={role === each}
+                        onChange={() => choose(discipline.id, each)}
+                      />
+                    </td>
+                  ))}
+                  <td className="floor-serves-reserve">
                     <input
-                      type="radio"
-                      name={`serves-${discipline.id}`}
-                      aria-label={`${discipline.name}: ${t(`floor.setup.serves.${tier}`)}`}
-                      checked={tierOf(discipline.id) === tier}
-                      onChange={() => choose(discipline.id, tier)}
+                      type="checkbox"
+                      aria-label={t("floor.setup.serves.reserveOf", { name: discipline.name })}
+                      disabled={role !== "side" && role !== "main"}
+                      checked={find(discipline.id)?.reserve ?? false}
+                      onChange={(event) => reserve(discipline.id, event.target.checked)}
                     />
                   </td>
-                ))}
-              </tr>
-            ))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
         <p className="muted floor-serves-note">{note}</p>
@@ -94,21 +123,37 @@ export function ServesDialog({
   );
 }
 
-/** What a serves list reads as on its row: "Longsword (finálový), Sabre (rezerva)". */
+function roleOf(served: Serves | undefined): Role {
+  if (served === undefined) return "no";
+  if (served.finals) return "finals";
+  return served.main ? "main" : "side";
+}
+
+/** The words a serves list is told in. */
+export interface ServesWords {
+  side: string;
+  main: string;
+  finals: string;
+  reserve: string;
+  none: string;
+}
+
+/** What a serves list reads as on its row:
+ *  "Longsword (finálový), Sabre (vedlejší, rezerva)". */
 export function servesText(
   serves: Serves[],
   disciplines: FloorDiscipline[],
-  reserveWord: string,
-  none: string,
-  finalsWord = "",
+  words: ServesWords,
 ): string {
   const named = serves
     .map((s) => {
       const discipline = disciplines.find((d) => d.id === s.discipline_id);
       if (discipline === undefined) return null;
-      if (s.reserve) return `${discipline.name} (${reserveWord})`;
-      return s.finals && finalsWord ? `${discipline.name} (${finalsWord})` : discipline.name;
+      const role = roleOf(s);
+      const told = role === "no" ? [] : [words[role]];
+      if (s.reserve) told.push(words.reserve);
+      return `${discipline.name} (${told.join(", ")})`;
     })
     .filter((name): name is string => name !== null);
-  return named.join(", ") || none;
+  return named.join(", ") || words.none;
 }

@@ -392,7 +392,7 @@ def view(session: Session, tournament: Tournament, roster: Roster) -> dict[str, 
                         and block.discipline in people[s.official_id].reserve,
                         "main": s.official_id is not None
                         and s.official_id in people
-                        and people[s.official_id].main,
+                        and block.discipline in people[s.official_id].main,
                     }
                     for s in seats
                 ],

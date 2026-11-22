@@ -266,7 +266,7 @@ def build(
                     days=frozenset(index[d] for d in available if d in index),
                     serves=frozenset(serves) & planned,
                     reserve=frozenset(backs - serves) & planned,
-                    main=official.main,
+                    main=official.main & planned,
                     fences=state.fences,
                     pool=tuple(sorted(state.pool.items())),
                     out=state.out,
