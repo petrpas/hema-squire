@@ -19,12 +19,13 @@ one published version. Publishing makes the working version the published one.
 - **THEN** the new version is published, and version 3 is kept as history
 
 ### Requirement: The organizer chooses a variant on the Plan tab
-The `plan` tab SHALL present the planner's variants side by side. Each states, per
-discipline, k and the pool sizes.
+The `plan` tab SHALL present the planner's variants, each in its tab after Kostra (A
+variant is drawn on the skeleton's timeline). Each states, per discipline, k and the
+pool sizes.
 - **With a schedule planned,** each variant also states:
   - per day, the last end time;
-  - per segment with items, its planned start and length, its slack, and its
-    shortfall or surplus against "Rezerva úseku";
+  - per segment, its planned start and end. A segment with items also states its
+    slack and its shortfall or surplus against "Rezerva úseku";
   - the slack deviation;
   - idle time between segments, where a window leaves some;
   - the exclusion-set load;
@@ -34,22 +35,25 @@ discipline, k and the pool sizes.
 
 **The default.** The first variant SHALL be marked as the default.
 
-**Choosing.** Choosing a variant makes it the working version. Each variant carries its
-own choice in the work. Asking for variants is an action of the tab's operations panel
-(`floor-console`, A tab's operations stand in a panel on the right).
+**Choosing.** Choosing a variant makes it the working version. It is done by the shown
+variant's button, "Zvolit jako pracovní", at the head of the tab row (Publishing is a
+gate with its obstacles listed).
 
 **When there are none.** Where the planner returns no variant, the tab SHALL show the
-planner's explanation in place of the variants.
+planner's explanation in place of the variant tabs.
 
 **Without a schedule.** With "Plánovat rozvrh" off, the tab SHALL show none of the
 following:
+- Kostra and the timeline;
 - the sensitivity;
 - the "Obsazení" section;
 - place pins.
 
+Variants then list k and pool sizes per discipline, with no segments.
+
 #### Scenario: Choosing a variant
-- **WHEN** the organizer chooses the second variant
-- **THEN** it becomes the working version, and the `schedule` tab draws it
+- **WHEN** the organizer opens the tab of the second variant and chooses it
+- **THEN** it becomes the working version, its tab carries the stamp "pracovní", and the `schedule` tab draws it
 
 #### Scenario: Choosing pool counts only
 - **WHEN** "Plánovat rozvrh" is off and the organizer chooses a variant
@@ -57,7 +61,7 @@ following:
 
 #### Scenario: Slack is stated per segment
 - **WHEN** a variant plans Eliminace SA at 4 h on 3 h 50 of content
-- **THEN** the variant states Eliminace SA with 10 minutes of slack, 13 short of the target
+- **THEN** Eliminace SA's lane ends in 10 minutes of slack, and its figures state 13 short of the target
 
 ### Requirement: Decisions are pinned and unpinned
 The organizer SHALL be able to pin these decisions:
@@ -94,10 +98,18 @@ the pin is removed.
 - **THEN** it offers a k pin and a place pin, and no sequence of disciplines
 
 ### Requirement: Publishing is a gate with its obstacles listed
-The `plan` tab SHALL offer "Publikovat plán" only for the working version.
+A variant's tab SHALL carry one button at the head of the tab row, whose face follows
+the shown variant (owner, 2026-11-22):
+- **Not the working version:** "Zvolit jako pracovní".
+- **The working version, differing from the published one or with none published:**
+  "Publikovat plán".
+- **The working version, the same as the published one:** "Publikováno", with the
+  version number, and no action.
 
-**Obstacles.** Before confirming, it SHALL list what prevents publication, in the manner
-of the office `PUBLISH` tab:
+So the plan published is always the one shown. Kostra's tab carries no such button.
+
+**Obstacles.** Before confirming publication, it SHALL list what prevents publication,
+in the manner of the office `PUBLISH` tab:
 - a discipline without a format;
 - with a schedule planned:
   - what the skeleton names incomplete (`floor-day-skeleton`): an item listed in no
@@ -107,6 +119,10 @@ of the office `PUBLISH` tab:
 Publication SHALL be refused while an obstacle stands.
 
 **After publication.** Once published, the floor console's default tab becomes `today`.
+
+#### Scenario: The button follows the variant
+- **WHEN** Varianta 1 is the working version and unpublished, and the organizer switches from Varianta 2's tab to Varianta 1's
+- **THEN** the button reads "Zvolit jako pracovní" on Varianta 2 and "Publikovat plán" on Varianta 1
 
 #### Scenario: An obstacle blocks publication
 - **WHEN** the working version has an exclusion-set shortage in Longsword Open
@@ -166,7 +182,8 @@ shown on the `schedule` tab once activities report progress (`floor-pools`,
 - **THEN** the new working version may place Eliminace SA's remaining activities on piste 6
 
 ### Requirement: The plan's preferences are edited on the Plan tab
-The `plan` tab SHALL hold the plan's preferences, above the variants, with one save:
+The `plan` tab SHALL hold the plan's preferences behind "Preference" at the head of the
+tab row, in a dialog with one save:
 
 | Kind | Preference | Default |
 |---|---|---|
@@ -236,4 +253,310 @@ is placed on whole columns, its start rounded down and its end up.
 #### Scenario: A ceremony spans the pistes
 - **WHEN** Vyhlášení šavle is planned 15:40–16:25
 - **THEN** a span named Vyhlášení šavle crosses every piste row from 15:40 to 16:25
+
+### Requirement: The Plan tab's work is a row of tabs over one day's timeline
+With a schedule planned, the `plan` tab's work SHALL be:
+1. **A row of tabs.** "Kostra" first, then one tab per variant (A variant is drawn on
+   the skeleton's timeline).
+2. **The day.** A switcher of the tournament's days, in date order, and that day's
+   timeline (The day is drawn as a timeline).
+3. **Under the timeline,** side by side: the selected segment's detail, at most as wide
+   as three lane cards, and a context box taking the rest, whose content follows the tab.
+
+**Days.** The switcher offers the days floor Setup states, and nothing to add or remove
+one (owner, 2026-11-22: the organizer knows the days ahead and does not change them
+here). The first day is shown until another is chosen. The chosen day and the selected
+segment are kept when the organizer switches between Kostra and a variant.
+
+**The Kostra tab** states under its label whether the skeleton is a draft ("koncept ·
+neuloženo") or stored ("uloženo" with the time). Before any variant has been asked for,
+the place of the variant tabs says in one line that there are none yet.
+
+**The tab row's actions.** The plan's preferences, "Uložit kostru", "Navrhnout varianty"
+(later "Navrhnout znovu") with the line "uloží kostru a navrhne varianty", and on a variant tab
+its choose-or-publish button (Publishing is a gate with its obstacles listed) stand at
+the head of the tab row, not in an operations panel (`floor-console`).
+
+**A narrow screen.** Below the canonical breakpoint (`responsive-layout`), the timeline
+scrolls sideways, and the detail and the context box stand under it, the detail first.
+
+#### Scenario: Before the first ask
+- **WHEN** the organizer opens `plan` on a tournament with no variants asked for
+- **THEN** the Kostra tab is shown, marked "koncept · neuloženo", and the place of the variant tabs says that there are no variants yet
+
+#### Scenario: The day and the segment are kept
+- **WHEN** the organizer selects Skupiny on Sunday in Kostra and opens Varianta 2
+- **THEN** Varianta 2 shows Sunday with Skupiny selected
+
+### Requirement: The day is drawn as a timeline
+The day SHALL be drawn with time running left to right, from the day's start to its end,
+with an hour scale.
+
+**Segments.** Each segment is a column, in the skeleton's order, headed by its number
+and name. A fencing segment is drawn as its lanes, one row each, in order. A segment
+with neither items nor pistes is one block across every row, and states its length.
+Where it is too narrow for its name, the name is written vertically.
+
+**Windows.** A segment's window is drawn under the scale as a bracket from its earliest
+start to its latest end, labelled with the segment and the times.
+
+**Selecting.** Clicking a segment selects it, marks it on the timeline and shows its
+detail (A segment's detail). One segment is selected at a time; the first is selected
+until another is chosen.
+
+**Colours.** Each discipline is drawn in a pastel pair of the design tokens, assigned in
+the order of the disciplines, with a legend. A block also names its discipline in words,
+so no colour carries meaning alone. Blocks spanning several disciplines, such as finals
+on one piste, are drawn on paper with each discipline named in a small label of its
+pair.
+
+**Drawing.** The timeline SHALL be static markup and obeys the `design-system`
+prohibitions.
+
+#### Scenario: A lunch window is drawn
+- **WHEN** Oběd has the window 11:00–14:00
+- **THEN** a bracket under the scale runs from 11:00 to 14:00, labelled "oběd 11–14"
+
+### Requirement: The skeleton is edited on the Kostra tab
+The Kostra tab SHALL hold the tournament's skeleton (`floor-day-skeleton`). No other tab
+offers a field for it.
+
+**On the timeline.** Each lane block names its lane, its disciplines, its items and its
+pistes. A segment can be dragged to another place in the order; a mark between two
+segments inserts a new one there; a "+" after the last adds one at the end; an empty
+row under a segment's lanes adds a lane.
+
+**In the detail.** The selected segment's detail edits:
+- **its name;**
+- **its length,** one of: "pevná" with minutes; "od–do" with a minimum, a maximum or
+  both; "určí plánovač", which is a range with neither;
+- **its window,** earliest start and latest end, each optional;
+- **its lanes,** each a card with:
+  - its name, and a control to remove it;
+  - each piste as a button that cycles "ne" → "běžně" → "rezerva" → "ne", each state
+    drawn differently and named in the button's accessible name;
+  - its disciplines, each with three toggles: skupiny, eliminace, finále. A discipline
+    that takes over another's pools offers no skupiny. "+ disciplína" adds a discipline
+    to the lane;
+- **"Přidat dráhu",** which splits the segment or adds a lane.
+
+The detail also moves the segment earlier or later and removes it. These do what
+dragging does, and work from the keyboard.
+
+**Kostra draws the skeleton, not the day.** Kostra SHALL NOT simulate how the day runs
+(owner, 2026-11-22):
+- a segment with a window stands in its window: centred where the window is wider than
+  its determined length, else from its earliest start, or ending at its latest end
+  where it has only that;
+- the segments between two such segments, or between one and the day's start or end,
+  fill that gap in order;
+- a segment of determined length (fixed, or a maximum) takes that length, the part of a
+  range beyond its minimum drawn lighter;
+- a segment the planner sizes (no fixed length and no maximum) shares what the gap has
+  left, and is never drawn shorter than 30 minutes or its minimum.
+
+Each segment's head states its entered length, not a time. Where entered lengths do not
+fit a gap, the blocks overrun it as entered; the planner, not Kostra, settles the times.
+
+**A draft until saved.** Edits are a draft. It is stored two ways (owner, 2026-11-22):
+- **"Uložit kostru"** at the head of the tab row stores every day's skeleton and plans
+  nothing. It is offered only while there is a draft. The variants shown are then marked
+  stale.
+- **"Navrhnout varianty"** SHALL save every day's skeleton first, then plan from what was
+  saved.
+- **Refused.** Where either save is refused, nothing is stored and nothing is planned.
+  Each reason is stated at its field in the detail, marks its segment on the timeline,
+  and marks the day that holds it.
+- **Leaving.** Leaving the tab with a draft unsaved is confirmed, as in floor Setup. The
+  dialog offers "uložit a odejít" beside discarding: it saves, and leaves only where the
+  save is stored; a refused save stays on Plan with its reasons at the fields.
+
+**Before anything is stored.** The default skeleton is shown as the draft, and the first
+"Navrhnout varianty" stores it.
+
+#### Scenario: Asking saves the skeleton
+- **WHEN** the organizer changes Skupiny to at most 2 h and asks for variants
+- **THEN** the skeleton is stored with Skupiny at most 2 h, and the variants are planned from it
+
+#### Scenario: Saving without planning
+- **WHEN** the organizer renames Skupiny and chooses "Uložit kostru"
+- **THEN** the skeleton is stored with the new name, no variant is computed, and the Kostra tab reads "uloženo"
+
+#### Scenario: Saving on the way out
+- **WHEN** the organizer edits the skeleton, opens Data, and chooses "uložit a odejít" in the dialog
+- **THEN** the skeleton is stored and Data opens
+
+#### Scenario: A refused save plans nothing
+- **WHEN** the organizer gives Oběd a window 18:30–19:30 on a day ending at 19:00 and asks for variants
+- **THEN** nothing is stored, no variant is computed, Oběd is marked on the timeline, and its window states in the detail that it lies outside the day
+
+#### Scenario: A piste cycles through its states
+- **WHEN** the organizer clicks piste C of Dráha 1 three times, starting from "ne"
+- **THEN** piste C reads "běžně", then "rezerva", then "ne"
+
+#### Scenario: A window holds its segment in place
+- **WHEN** Zahájení is fixed at 30 minutes, Skupiny has no length, and Oběd is fixed at 60 minutes in the window 12:00–13:00, on a day from 09:00
+- **THEN** Kostra draws Zahájení 09:00–09:30, Skupiny filling 09:30–12:00, and Oběd 12:00–13:00
+
+#### Scenario: A wide window centres its segment
+- **WHEN** Oběd is fixed at 60 minutes in the window 11:00–16:00
+- **THEN** Kostra draws Oběd 13:00–14:00
+
+#### Scenario: A segment the planner sizes keeps half an hour
+- **WHEN** a segment with no length stands in a gap of ten minutes
+- **THEN** Kostra draws it 30 minutes long
+
+#### Scenario: Asking saves the skeleton
+- **WHEN** the organizer changes Skupiny to at most 2 h and asks for variants
+- **THEN** the skeleton is stored with Skupiny at most 2 h, and the variants are planned from it
+
+#### Scenario: Saving without planning
+- **WHEN** the organizer renames Skupiny and chooses "Uložit kostru"
+- **THEN** the skeleton is stored with the new name, no variant is computed, and the Kostra tab reads "uloženo"
+
+#### Scenario: Saving on the way out
+- **WHEN** the organizer edits the skeleton, opens Data, and chooses "uložit a odejít" in the dialog
+- **THEN** the skeleton is stored and Data opens
+
+#### Scenario: A refused save plans nothing
+- **WHEN** the organizer gives Oběd a window 18:30–19:30 on a day ending at 19:00 and asks for variants
+- **THEN** nothing is stored, no variant is computed, Oběd is marked on the timeline, and its window states in the detail that it lies outside the day
+
+#### Scenario: A piste cycles through its states
+- **WHEN** the organizer clicks piste C of Dráha 1 three times, starting from "ne"
+- **THEN** piste C reads "běžně", then "rezerva", then "ne"
+
+#### Scenario: An edited length shows at once
+- **WHEN** variants planned Zahájení at its fixed 60 minutes, and the organizer changes it to 30
+- **THEN** Kostra draws Zahájení 30 minutes long, and every segment after it 30 minutes earlier
+
+### Requirement: Kostra's context box checks the skeleton
+On the Kostra tab, the context box SHALL check the whole tournament's skeleton:
+- **Where each item is listed:** a table of disciplines × skupiny, eliminace and finále,
+  each cell naming the days and segment numbers that list it, or "chybí" where none does.
+- **What stands against it:** each refusal of the draft and each incomplete point
+  (`floor-day-skeleton`, The skeleton is validated where it is saved), in words, each
+  naming its segment.
+
+It states nothing beyond these (owner, 2026-11-22).
+
+#### Scenario: An item listed nowhere
+- **WHEN** Team Sabre Open's finals are listed in no segment
+- **THEN** its finále cell reads "chybí", and the list says that Team Sabre Open has no finals in any segment
+
+### Requirement: A variant is drawn on the skeleton's timeline
+After variants are asked for, each variant SHALL be a tab after Kostra: "Varianta 1",
+"Varianta 2", and so on, in the planner's order. The first is marked "výchozí". Each tab
+states under its label each day's end and each discipline's k. The working version's tab
+carries the stamp "pracovní".
+
+**The working version stays.** Where the working version is none of the variants asked
+for, it keeps a tab of its own, "Pracovní", after the variants, until another variant
+is chosen.
+
+**The timeline.** A variant's tab draws the same timeline at the variant's planned times:
+- each lane holds a block per discipline and item, naming the discipline, its pistes,
+  the item with its count, its bouts and its times;
+- **an item split across segments** states its count as "N ze M": in pools the pools
+  here of the discipline's pools, in an elimination its rounds here of its rounds. Its
+  blocks are marked alike and point to the segment holding the rest. Selecting one
+  marks the others;
+- **slack:** where a lane ends before its segment, the rest is drawn as slack with its
+  minutes;
+- **idle time** before a segment, where a window leaves some, is drawn and stated in
+  minutes;
+- the day's end stands after the last segment.
+
+**The detail is read only** (A segment's detail).
+
+**The context box** (The variant's context box).
+
+**Stale variants.** After the skeleton is edited, the variant tabs SHALL stay, marked in
+words as computed from an earlier skeleton, with the time it was stored. Their choice
+stays available. The mark clears when variants are asked for again.
+
+#### Scenario: Pools split between two segments
+- **WHEN** a variant places three of Sabre Open's six pools in Skupiny and three in Eliminace
+- **THEN** both blocks read "skupiny 3 ze 6", the first points to Eliminace and the second to Skupiny, and selecting either marks both
+
+#### Scenario: An edit marks the variants stale
+- **WHEN** the organizer changes Vyhlášení to 45 minutes after asking for variants
+- **THEN** the variant tabs stay, marked as computed from an earlier skeleton, until variants are asked for again
+
+### Requirement: A segment's detail
+The selected segment's detail SHALL be laid out alike on Kostra and on a variant tab, so
+the organizer reads the same places in both.
+
+**On a variant tab it is read only.**
+- It says so, and offers "upravit v kostře", which opens Kostra at the same segment.
+- Length and window are stated as entered and as planned: "120–180 min → 140 min",
+  "bez omezení → 10:00–12:20".
+- Pistes and items are shown as on Kostra, not as controls. Pistes not in the lane are
+  drawn faded.
+- **Each lane card** ends with the planner's result per discipline: pool sizes, bouts,
+  times, slack, and a toggle pinning the discipline's k (Decisions are pinned and
+  unpinned). The pin fixes the discipline's total k, not its count in this segment, and
+  takes effect on the next "Navrhnout".
+- **An item split** links to the segment holding the rest: "skupiny 3 ze 6 · zbylé 3 v
+  úseku 4".
+- **Piste load:** each piste of the segment with the share of the segment's span it is
+  in use.
+- **Referee load,** with officials planned, drawn the same way: the referees as the
+  referee-minutes the segment's bouts need against the day's referees over the span,
+  and the main referees as the piste-minutes running against the day's main referees
+  over the span.
+
+#### Scenario: The referees' load
+- **WHEN** Skupiny runs 30 minutes, two pools of one referee each run 15 minutes in it, and the day has four referees, two of them main
+- **THEN** Skupiny's detail states the referees at 25 % and the main referees at 50 %, beside its pistes' load
+
+#### Scenario: Read only, with the way back
+- **WHEN** the organizer opens Skupiny on Varianta 1 and chooses "upravit v kostře"
+- **THEN** the Kostra tab opens with Skupiny selected and its fields editable
+
+#### Scenario: A pin from the detail
+- **WHEN** the organizer pins Sabre Open in Skupiny's detail on Varianta 1, where Sabre has six pools in all
+- **THEN** Sabre Open's k is pinned to 6, the toggle reads "připnuto", and the current variants stay as they are until variants are asked for again
+
+### Requirement: The variant's context box
+On a variant tab, the context box SHALL show:
+- **With a segment selected:** that segment across every variant, a row per variant
+  with the segment's planned times, each discipline's count in it as "N ze M" with a
+  mark where its k is pinned, and the day's end. The shown variant's row is marked.
+- **With the variant's figures** under it, or alone where no segment is selected:
+  - each day's end, the slack deviation, the exclusion-set load and any shortage, the
+    bracket collisions, the reserve pistes used;
+  - the referees (Referees that are not there are shown unasked);
+  - the sensitivity (`floor-planner`), on the working version's tab;
+  - the pins, each with what it fixes and its removal, or its gate;
+  - on the working version's tab, its difference from the published version (The
+    working plan is compared with the published one).
+
+#### Scenario: A segment compared across variants
+- **WHEN** the organizer selects Skupiny on Varianta 1, with four variants
+- **THEN** the context box lists four rows with Skupiny's times and pool counts in each variant and the day's end, Varianta 1's row marked
+
+### Requirement: Referees that are not there are shown unasked
+Where a variant leaves referees short, the Plan tab SHALL show it without a click
+(owner, 2026-11-21: the point is to find out that referees are not there).
+- **Too few referees at all.** The planner keeps every moment within the day's
+  referees; where no variant fits them, none is offered and the planner's explanation
+  names the referee count (The organizer chooses a variant, When there are none).
+- **Main referees short.** Where more pistes run than the day has main referees, the
+  variant's tab, each segment concerned on the timeline and the variant's figures say
+  so in words; the figures name each stretch with its times and the pistes without a
+  main referee.
+- **Officials not planned.** With "Plánovat rozhodčí" off, the variants state that
+  referee availability is not checked.
+
+Each variant's metrics carry, per day, the referees available and the main referees
+among them.
+
+#### Scenario: Main referees short
+- **WHEN** a variant runs four pistes 10:00–10:45 on a day with three main referees
+- **THEN** its tab and the Skupiny column read "chybí rozhodčí", and the figures state "10:00–10:45: 1 planši chybí hlavní rozhodčí"
+
+#### Scenario: Referees unchecked
+- **WHEN** "Plánovat rozhodčí" is off and variants are asked for
+- **THEN** the variants state that referee availability is not checked
 

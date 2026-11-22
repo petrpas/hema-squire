@@ -71,9 +71,13 @@ offers no action, the panel SHALL say so in one line. An example is the pools of
 discipline whose check-in is still open. The panel keeps its place, so the work does
 not shift as states change.
 
-#### Scenario: Plan has no panel
+#### Scenario: The publish gate stands beside the variants
 - **WHEN** the organizer opens `plan` on a wide screen with variants asked for
-- **THEN** no operations panel is drawn, the timeline takes the full width, and "Navrhnout znovu" and the shown variant's button stand at the head of the tab row
+- **THEN** no operations panel is drawn, the timeline takes the full width, and "Navrhnout znovu" and the shown variant's button, which publishes on the working version's tab, stand at the head of the tab row
+
+#### Scenario: A row keeps its action
+- **WHEN** the organizer opens `plan` with three variants
+- **THEN** each variant's tab offers its own "Zvolit jako pracovní" at the head of the tab row while it is shown, and no panel offers a choice of variant
 
 #### Scenario: The ratings refresh stands in Data's panel
 - **WHEN** the organizer opens `data` at Sabre with Sabre's check-in open

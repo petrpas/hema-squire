@@ -8,15 +8,15 @@ With "Plánovat rozvrh" on, floor Setup's `schedule` tab SHALL hold the tourname
 days as a table. Each row has these columns:
 - a date;
 - a start time (od);
-- an end time (do), the day's hard ceiling;
-- the day's skeleton (`floor-day-skeleton`), stated as text: the segments' names in
-  order, with each lane's name after its segment's.
+- an end time (do), the day's hard ceiling.
 
-**Editing the skeleton.** The skeleton SHALL be edited in a dialog (`Modal`) opened
-from the row. It lists the segments in order. Each segment can be moved up or down,
-split into lanes, and removed. A segment or lane edits its items by ticking each
-discipline's Skupiny, Eliminace and Finále, and edits its pistes as "ne", "běžně" or
-"rezerva".
+**The skeleton is not here.** Each day's skeleton (`floor-day-skeleton`) SHALL be edited
+on the Plan tab (`floor-plan`, The skeleton is edited on the Plan tab). The Rozvrh tab
+offers no field and no dialog for it.
+
+**Saving keeps skeletons.** Saving the days SHALL keep the skeleton of every day kept,
+by date. A day removed takes its skeleton along. A day added has none until the Plan
+tab stores one.
 
 **Disciplines held that day.** These are derived from the items the day's skeleton
 lists. They are not edited separately. A discipline MAY be held on more than one day.
@@ -29,58 +29,48 @@ and offers no "add day".
 
 **What is refused.** The following SHALL be refused:
 - a day whose start is not before its end;
-- whatever `floor-day-skeleton` refuses for the day's skeleton.
+- two days on one date;
+- a kept day whose new start or end leaves a stored segment's window outside it. The
+  refusal names the segment.
 
-**What is incomplete.** What `floor-day-skeleton` names incomplete.
+**What is incomplete.** No day stated. What the skeleton leaves incomplete is the Plan
+tab's to name (`floor-day-skeleton`).
 
 **The default.** A tournament that has stated no day SHALL be offered one day, on the
-tournament's date, from 09:00 to 19:00, with the default skeleton
-(`floor-day-skeleton`). The offer is a default to save, not a stored day.
-
-**Days stored before the skeleton.** Each stored day SHALL be given a skeleton once,
-built so that it plans as the day did:
-- **Segments from the day's stretches.** Each stretch of the day between its breaks
-  becomes a segment. It is named "Turnaj", or "Turnaj 1", "Turnaj 2" where there are
-  several. Its window is the stretch's own start and end. A stretch followed by a
-  break is fixed at the stretch's length, because a segment never lengthens for work
-  that may still carry over. The day's last stretch has no minimum, so the day can
-  still end early.
-- **Pistes.** Disciplines served by the same pistes form one lane. Where those groups'
-  pistes are disjoint, the segment is split into one lane per group. Otherwise it is
-  one lane on every piste that served one of the day's disciplines, and a discipline
-  may then use a piste it did not serve before.
-- **Items.** Every item of the day's disciplines is listed in every such segment.
-  - Where the "finals" parameter read "na konci dne", the finals are listed instead in
-    a last segment of the day named "Finále".
-  - Where it read "na konci turnaje", they go in that segment of the last day only.
-- **Breaks.** Each break becomes a segment without items, named "Přestávka", fixed at
-  the break's length, with the break's own window.
-- **Sequence pins.** A day's sequence pin splits each of its stretches into one
-  segment per pinned discipline, in the pinned order.
-
-#### Scenario: A break outside the day is refused
-- **WHEN** the organizer saves a day 09:00–18:00 whose skeleton has a segment with the window 18:30–19:00
-- **THEN** the save is refused and the segment states why
+tournament's date, from 09:00 to 19:00. The offer is a default to save, not a stored
+day.
 
 #### Scenario: The default day
 - **WHEN** a tournament held on 2027-03-06 opens floor Setup for the first time
-- **THEN** one day is offered: 2027-03-06, 09:00–19:00, with one segment "Turnaj" holding every item
+- **THEN** one day is offered: 2027-03-06, 09:00–19:00, and the Rozvrh tab offers no skeleton
+
+#### Scenario: Saving days keeps a skeleton
+- **WHEN** Saturday has a stored skeleton and the organizer changes Saturday's end to 20:00 and saves
+- **THEN** Saturday ends at 20:00 and keeps its segments
+
+#### Scenario: A break outside the day is refused
+- **WHEN** Saturday's skeleton has Oběd with the window 11:00–16:00, and the organizer saves Saturday as 09:00–15:00
+- **THEN** the save is refused, naming Oběd's window as outside the day
 
 #### Scenario: Ticking a discipline moves it
-- **WHEN** Sabre's items are ticked in Sunday's skeleton and unticked in Saturday's
+- **WHEN** Sabre's items are ticked in Sunday's skeleton on the Plan tab and unticked in Saturday's
 - **THEN** Sabre is held on Sunday and no longer on Saturday
 
 #### Scenario: A discipline without a day is incomplete
 - **WHEN** a two-day tournament lists none of Rapier's items in either day's skeleton
-- **THEN** the Rozvrh tab carries the incomplete marker and names Rapier's items
+- **THEN** the Plan tab names Rapier's items, and the `setup` tab carries no badge for it
 
 #### Scenario: A discipline over two days
-- **WHEN** Sabre's pools are listed on Saturday's skeleton and its finals on Sunday's
-- **THEN** both rows state Sabre among their segments, and nothing is refused
+- **WHEN** Sabre's pools are listed in Saturday's skeleton and its finals in Sunday's
+- **THEN** Sabre is held on both days, and nothing is refused
 
 #### Scenario: A stored day becomes a skeleton
-- **WHEN** a day 09:00–18:00 with a break 12:00–13:00, served by pistes A–D, existed before this change
-- **THEN** its skeleton reads Turnaj 1 (fixed 3 h, 09:00–12:00), Přestávka (fixed 1 h, 12:00–13:00), Turnaj 2 (13:00–18:00, no minimum), both Turnaj segments holding every item on A–D
+- **WHEN** a day stored before the skeleton existed is opened
+- **THEN** it has the skeleton its migration gave it, edited on the Plan tab, and Setup shows its date, start and end only
+
+#### Scenario: A backwards day is refused
+- **WHEN** the organizer saves a day from 18:00 to 09:00
+- **THEN** the save is refused and the day's end states why
 
 ### Requirement: Pistes and their availability
 With "Plánovat rozvrh" on, floor Setup's `pistes` tab SHALL hold the pistes. Each piste
@@ -272,8 +262,12 @@ draft and saves nothing.
 - **THEN** the console asks for confirmation before leaving
 
 #### Scenario: A dialog does not save
-- **WHEN** the organizer adds a segment in Saturday's skeleton dialog and closes it
-- **THEN** Saturday's row names the new segment, Rozvrh carries the unsaved marker, and nothing is stored until Rozvrh is saved
+- **WHEN** the organizer ticks Sabre in an official's disciplines dialog and closes it
+- **THEN** the official's row names Sabre, Rozhodčí carries the unsaved marker, and nothing is stored until Rozhodčí is saved
+
+#### Scenario: A changed day does not save by itself
+- **WHEN** the organizer changes Saturday's start to 08:00 and switches to the Planše tab
+- **THEN** Rozvrh carries the unsaved marker, and nothing is stored until Rozvrh is saved
 
 ### Requirement: Floor Setup has its own tabs
 Floor Setup SHALL lay its sections out as small tabs across the top of the work area, as
@@ -363,8 +357,7 @@ own. Its elimination is seeded from the source's closed overall pool ranking
 
 **Order in the skeleton.** With the schedule planned, a target whose elimination is
 last listed before the first listing of its source's pools SHALL be incomplete
-(`floor-day-skeleton`, The skeleton is validated in floor Setup). A discipline has no
-single day to compare.
+(`floor-day-skeleton`). The Plan tab names it.
 
 **What the format then asks.** A target's format asks for no pool range, no
 pool-bout points and no pause between pools. It states the source in their place.
@@ -379,5 +372,5 @@ pool-bout points and no pause between pools. It states the source in their place
 
 #### Scenario: A target listed before its source is incomplete
 - **WHEN** Longsword Teams takes over Longsword Open, and its elimination is listed only on Saturday while Longsword Open's pools are listed only on Sunday
-- **THEN** Rozvrh is incomplete and names Longsword Teams' elimination as unable to follow its pools
+- **THEN** the Plan tab names Longsword Teams' elimination as unable to follow its pools
 
