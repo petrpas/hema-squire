@@ -34,10 +34,12 @@ A `Problem` has four parts, as the owner document names them:
 **An official, as the problem carries them.** Each official SHALL carry:
 - the days they are available;
 - the disciplines they serve, each as regular or as reserve;
-- whether they are a main referee;
-- the disciplines they fence in, from their "Šermuje jako" link to the floor roster
-  (`floor-setup`); after a discipline's draw is announced, their pool in it; and, on
-  the day, whether they are out of its elimination.
+- the disciplines where they are a main referee ("hlavní" or "finálový",
+  `floor-setup`);
+- with "Šermující rozhodčí" on, the disciplines they fence in, from their "Šermuje
+  jako" link to the floor roster (`floor-setup`); after a discipline's draw is
+  announced, their pool in it; and, on the day, whether they are out of its
+  elimination. With the tick off, no official fences.
 
 **Which N.** Before check-in has closed for a discipline, N SHALL be the discipline's
 entry count on the floor roster. Afterwards it is the count check-in froze.
@@ -51,6 +53,10 @@ entry count on the floor roster. Afterwards it is the count check-in froze.
 #### Scenario: A plan made ahead counts registrations
 - **WHEN** a plan is made a week before the tournament for a discipline with 31 seated entrants
 - **THEN** the planner plans that discipline for N = 31
+
+#### Scenario: Fencing referees off
+- **WHEN** "Šermující rozhodčí" is off and Jan Novák, an official, is linked to a Longsword entrant
+- **THEN** the problem carries Jan Novák as fencing in no discipline, and he may be seated on Longsword's pools
 
 ### Requirement: Pool structure follows the format and the hard rule
 For a discipline with N pool participants, the planner SHALL consider exactly the pool
@@ -355,13 +361,14 @@ stage; its first place is the main place.
 - they serve the block's discipline, as regular or as reserve;
 - they hold no other place at an overlapping time;
 - they do not fence then (Referees who fence);
-- the main place only to a main referee.
+- the main place only to an official who is main for the block's discipline.
 
 **Whom the planner takes, in this order:**
 1. a regular referee of the discipline before a reserve one; a reserve referee is
    taken for a block only where no regular one can fill the place;
-2. for the main place, any main referee; for a side place, a side referee before a
-   main one, so main referees stay free to lead pistes;
+2. for the main place, any official main for the discipline; for a side place, one
+   who is side for it before one who is main for it, so main referees stay free to
+   lead pistes;
 3. the official already seated on this block, so a block keeps its referees;
 4. the least loaded: the fewest minutes seated so far, summed over every block already
    seated on any day, rather than the first free official in order;
@@ -369,7 +376,7 @@ stage; its first place is the main place.
 
 Club conflicts are not judged by the planner, which plans before the draw.
 
-**Referees who fence.**
+**Referees who fence.** These apply only with "Šermující rozhodčí" on (`floor-setup`).
 - **Pools, before the draw: referee first, then fence** (owner, 2026-11-22). An
   official who fences in a discipline fences in one of its pool waves, and referees
   during the waves before it. Once all the discipline's pools are placed, the planner
@@ -427,6 +434,10 @@ one is seated and referees cap nothing.
 - **WHEN** Rapier's pools run in a single wave, and Jan Novák fences Rapier
 - **THEN** Jan Novák is seated on no block overlapping Rapier's pools
 
+#### Scenario: Main in one discipline only
+- **WHEN** Sabre's pool block needs one referee, and the only free Sabre referee is Eva, who is "hlavní" for Longsword and "vedlejší" for Sabre
+- **THEN** Eva does not take the block's main place, and the variant states the main place as short
+
 ### Requirement: Finals go on finals pistes
 Where the segment or lane that lists a final or a third-place bout holds a finals piste
 (`floor-setup`, Finals pistes), the bout SHALL be placed only on a finals piste there.
@@ -472,11 +483,11 @@ with the bouts before it, so the finals are staffed on their own (`floor-officia
 the pause between their last seat before it and its start.
 
 #### Scenario: A finals referee leads the final
-- **WHEN** Eva and Karel are free main referees, and Eva is "finálový" for Sabre
+- **WHEN** Eva and Karel are free Sabre referees, Eva "finálový" and Karel "hlavní" for Sabre
 - **THEN** Eva takes the main place of Sabre's final
 
 #### Scenario: A finals referee is spared
-- **WHEN** Eva ("finálový" for Sabre) and Karel are free regular Sabre side referees, Eva has refereed 40 minutes and Karel 60
+- **WHEN** Eva ("finálový" for Sabre) and Karel ("hlavní" for Sabre) are free regular Sabre referees, Eva has refereed 40 minutes and Karel 60
 - **THEN** the next Sabre pool's side place goes to Karel, since Eva's 40 minutes count as 80
 
 #### Scenario: The finals stand apart
