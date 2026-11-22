@@ -110,14 +110,98 @@ class Params:
 
 
 @dataclass(frozen=True)
+class Referee:
+    """An official as the planner seats them (spec floor-planner, The planner
+    reads a problem; design add-referee-planning D1)."""
+
+    id: int
+    # their order in Setup: the last tie-break
+    ordinal: int
+    days: frozenset[int]
+    # disciplines served as regular
+    serves: frozenset[int] = frozenset()
+    # disciplines served only as reserve
+    reserve: frozenset[int] = frozenset()
+    main: bool = False
+    # disciplines they fence in
+    fences: frozenset[int] = frozenset()
+    # (discipline, pool activity id) they were drawn into, once its draw is announced
+    pool: tuple[tuple[int, str], ...] = ()
+    # disciplines whose elimination they are out of
+    out: frozenset[int] = frozenset()
+
+    def qualified(self, discipline: int) -> bool:
+        return discipline in self.serves or discipline in self.reserve
+
+    def backs(self, discipline: int) -> bool:
+        """Serves the discipline only as reserve."""
+        return discipline in self.reserve and discipline not in self.serves
+
+
+@dataclass(frozen=True)
 class Referees:
-    """Referees available on a day: those serving one of its disciplines as
-    regular, those serving only as reserve, and the main referees among all."""
+    """Referees available on a day: those serving a discipline as regular,
+    those serving only as reserve, and the main referees among all. Derived
+    from the named officials, for the figures only."""
 
     day: int
     regular: int
     reserve: int = 0
     main: int = 0
+
+
+def day_counts(officials: tuple[Referee, ...], days: tuple[Day, ...]) -> tuple[Referees, ...]:
+    out: list[Referees] = []
+    for day in days:
+        here = [r for r in officials if day.index in r.days]
+        regular = sum(1 for r in here if r.serves)
+        reserve = sum(1 for r in here if not r.serves and r.reserve)
+        main = sum(1 for r in here if r.main and (r.serves or r.reserve))
+        out.append(Referees(day=day.index, regular=regular, reserve=reserve, main=main))
+    return tuple(out)
+
+
+@dataclass(frozen=True)
+class PlannedSeat:
+    """An official on a place of an activity's block; slot 0 is the main place."""
+
+    activity: str
+    slot: int
+    official: int
+    reserve: bool = False
+
+
+@dataclass(frozen=True)
+class Handover:
+    """A fencing official relieved on a pool block from `activity` to the
+    block's end, so they can fence (design add-referee-planning D4)."""
+
+    piste: int
+    activity: str
+    slot: int
+    official: int
+    relief: int
+
+
+@dataclass(frozen=True)
+class FenceWave:
+    """The pool wave an official fences in; the draw honours it."""
+
+    official: int
+    discipline: int
+    wave: int
+
+
+@dataclass(frozen=True)
+class Short:
+    """A placement refused for want of a referee: the first one met in a
+    segment that then could not be planned."""
+
+    discipline: int
+    day: int
+    minute: int
+    # True where the main place was the one no one could take
+    main: bool
 
 
 @dataclass(frozen=True)
@@ -167,8 +251,10 @@ class Problem:
     disciplines: tuple[DisciplineFacts, ...]
     # (discipline a, discipline b, persons in both), a < b
     shared: tuple[tuple[int, int, int], ...] = ()
-    # referees per day; empty means officials are not counted
-    officials: tuple[Referees, ...] = ()
+    # the officials by name; empty means officials are not counted
+    officials: tuple[Referee, ...] = ()
+    # who sits on the activities that have started
+    frozen_seats: tuple[PlannedSeat, ...] = ()
     pins: tuple[Pin, ...] = ()
     params: Params = field(default_factory=Params)
     # activities that have started, kept where they stand
@@ -240,13 +326,23 @@ class Metrics:
     average_pool: float
     # reserve pistes the variant uses, by id
     reserve_used: tuple[int, ...] = ()
-    # (day, minute, pistes beyond the day's main referees): a warning only
-    main_warnings: tuple[tuple[int, int, int], ...] = ()
     segments: tuple[SegmentPlan, ...] = ()
     # twice the shortfalls plus the surpluses, minutes
     deviation: int = 0
     # (piste, segment) for each reserve piste used
     reserve_segments: tuple[tuple[int, int], ...] = ()
+    # places filled by a reserve referee: a dominance axis
+    reserve_places: int = 0
+    # (official, discipline, day, start, end) of each reserve called, per block
+    reserve_calls: tuple[tuple[int, int, int, int, int], ...] = ()
+    # (segment, official, minutes seated in it)
+    seated: tuple[tuple[int, int, int], ...] = ()
+    # the highest share of a segment's span one official is seated, percent
+    max_load: int = 0
+    # per day: referees available, reserve only, main
+    staff: tuple[Referees, ...] = ()
+    # (official, discipline) a fence wave could not be found for
+    fence_shortage: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -256,6 +352,9 @@ class Plan:
     metrics: Metrics
     exclusions: tuple[Exclusion, ...]
     collisions: tuple[Collision, ...]
+    seats: tuple[PlannedSeat, ...] = ()
+    handovers: tuple[Handover, ...] = ()
+    fence_waves: tuple[FenceWave, ...] = ()
 
     @property
     def key(self) -> str:
@@ -275,6 +374,8 @@ class Infeasible:
     subject: str
     minutes: int = 0
     detail: str = ""
+    # where referees, not pistes or time, stopped the plan
+    short: Short | None = None
 
 
 @dataclass(frozen=True)

@@ -23,6 +23,7 @@ from app.floor.models import (
     FloorBout,
     FloorDraw,
     FloorFormat,
+    FloorOfficial,
     FloorPin,
     FloorPlanActivity,
     FloorPool,
@@ -153,6 +154,31 @@ def _parallel(session: Session, tid: int, discipline: int) -> tuple[set[int], se
     return parallel, beside
 
 
+def _fence_waves(
+    session: Session, tid: int, discipline: int, wave_numbers: list[int]
+) -> dict[str, tuple[int, ...]]:
+    """Person key → the 0-based wave the published plan gives an official who
+    fences the discipline (spec floor-draw, Wave constraint)."""
+    current = planning.published(session, tid)
+    found = current.metrics.get("fence_waves") if current is not None else None
+    if not isinstance(found, list):
+        return {}
+    wanted: dict[int, int] = {}
+    for entry in found:
+        if not isinstance(entry, dict) or entry.get("discipline_id") != discipline:
+            continue
+        official, wave = entry.get("official_id"), entry.get("wave")
+        if isinstance(official, int) and isinstance(wave, int) and wave in wave_numbers:
+            wanted[official] = wave_numbers.index(wave)
+    if not wanted:
+        return {}
+    return {
+        row.person_key: (wanted[row.id],)
+        for row in session.scalars(select(FloorOfficial).where(FloorOfficial.id.in_(wanted)))
+        if row.person_key
+    }
+
+
 def participants(
     session: Session, tid: int, roster: Roster, discipline: FloorDiscipline
 ) -> list[people.Entrant]:
@@ -232,6 +258,7 @@ def _solve(
         wave_sizes=tuple(sum(1 for p in planned if p.wave == w) for w in wave_numbers),
         parallel_waves=tuple(i for i, w in enumerate(wave_numbers) if w in parallel),
     )
+    fence = _fence_waves(session, tid, discipline.id, wave_numbers)
     fencers = [
         engine.PoolFencer(
             key=e.key,
@@ -239,6 +266,7 @@ def _solve(
             nationality=e.nationality,
             club=e.club,
             other_disciplines=("parallel",) if e.key in in_beside else (),
+            waves=fence.get(e.key),
         )
         for index, e in enumerate(entrants, start=1)
     ]
@@ -333,6 +361,7 @@ def _assignment(
         wave_sizes=tuple(sum(1 for p in pools if p.wave == w) for w in wave_numbers),
         parallel_waves=tuple(i for i, w in enumerate(wave_numbers) if w in parallel),
     )
+    fence = _fence_waves(session, tid, discipline.id, wave_numbers)
     assignment = [
         [
             engine.PoolFencer(
@@ -343,6 +372,7 @@ def _assignment(
                 else None,
                 club=entrants[m.entrant_key].club if m.entrant_key in entrants else None,
                 other_disciplines=("parallel",) if m.entrant_key in in_beside else (),
+                waves=fence.get(m.entrant_key),
             )
             for m in members_of(session, pool)
         ]
@@ -373,9 +403,7 @@ def swap(
     n = config.num_pools
     if engine.seed_tier(fa.seed, n) == 0 or engine.seed_tier(fb.seed, n) == 0:
         raise Refused("locked_seed")
-    if (fa.other_disciplines and config.is_parallel(config.wave_of_pool(pb))) or (
-        fb.other_disciplines and config.is_parallel(config.wave_of_pool(pa))
-    ):
+    if config.barred(fa, pb) or config.barred(fb, pa):
         raise Refused("wave")
     assignment[pa][ia], assignment[pb][ib] = fb, fa
     weights = engine.Weights(

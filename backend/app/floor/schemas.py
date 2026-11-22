@@ -356,13 +356,6 @@ class PlanActivityOut(BaseModel):
     lane: int | None = None
 
 
-class MainWarningOut(BaseModel):
-    day: date
-    at: str
-    # pistes running beyond the day's main referees
-    short: int
-
-
 class SegmentPlanOut(BaseModel):
     """A segment as a variant plans it (spec floor-plan, The organizer chooses
     a variant on the Plan tab)."""
@@ -386,8 +379,46 @@ class DayRefereesOut(BaseModel):
     day: date
     # regular and reserve referees of the day; the plan keeps within them
     available: int
-    # main referees among them; more pistes running is a warning
+    # main referees among them; no more pistes run than these
     main: int
+
+
+class ReserveCallOut(BaseModel):
+    official_id: int
+    name: str
+    discipline_id: int
+    day: date
+    start: str
+    end: str
+
+
+class SeatedOut(BaseModel):
+    segment_id: int
+    official_id: int
+    name: str
+    minutes: int
+    reserve: bool = False
+
+
+class FenceWaveOut(BaseModel):
+    official_id: int
+    name: str
+    discipline_id: int
+    wave: int
+
+
+class FenceShortOut(BaseModel):
+    official_id: int
+    name: str
+    discipline_id: int
+
+
+class HandoverOut(BaseModel):
+    piste_id: int
+    activity_id: str
+    slot: int
+    official_id: int
+    relief_id: int
 
 
 class ReserveUseOut(BaseModel):
@@ -402,13 +433,20 @@ class PlanMetricsOut(BaseModel):
     shortage: int
     average_pool: float
     reserve_used: list[int] = []
-    main_warnings: list[MainWarningOut] = []
     segments: list[SegmentPlanOut] = []
     # twice the shortfalls plus the surpluses, minutes
     deviation: int = 0
     reserve_segments: list[ReserveUseOut] = []
     # empty where officials are not planned
     referees: list[DayRefereesOut] = []
+    # the seats by name (spec floor-planner, What the variant carries)
+    reserve_places: int = 0
+    reserve_calls: list[ReserveCallOut] = []
+    seated: list[SeatedOut] = []
+    max_load: int = 0
+    fence_waves: list[FenceWaveOut] = []
+    fence_shortage: list[FenceShortOut] = []
+    handovers: list[HandoverOut] = []
 
 
 class ExclusionOut(BaseModel):
@@ -442,6 +480,8 @@ class InfeasibleOut(BaseModel):
     subject: str | dict[str, object]
     minutes: int
     detail: str
+    # where referees stopped the plan: {"discipline_id", "date", "at", "main"}
+    short: dict[str, object] | None = None
 
 
 class VariantsOut(BaseModel):
@@ -511,7 +551,7 @@ class DayEffectOut(BaseModel):
     one_fewer: int | None
     one_more: int | None
     two_more: int | None
-    limit: Literal["pistes", "officials", "none"]
+    limit: Literal["pistes", "main", "officials", "none"]
 
 
 class SensitivityOut(BaseModel):

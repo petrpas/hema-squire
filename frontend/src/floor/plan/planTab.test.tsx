@@ -443,11 +443,27 @@ describe("the Plan tab", () => {
     expect(button(t("floor.plan.working.publish"))?.disabled).toBe(true);
   });
 
-  it("shows missing referees without a click, and nothing where they are there", async () => {
+  it("shows a reserve called without a click, and nothing where none is", async () => {
     await mount(plan(), { ...setup, scope: { ...setup.scope, plan_officials: true } });
-    const refereed = (main: number): Variant => ({
+    const refereed = (calls: boolean): Variant => ({
       ...variant("1:2@0", 2),
-      metrics: { ...metrics, segments, referees: [{ day: "2099-12-05", available: 4, main }] },
+      metrics: {
+        ...metrics,
+        segments,
+        referees: [{ day: "2099-12-05", available: 4, main: 2 }],
+        reserve_calls: calls
+          ? [
+              {
+                official_id: 7,
+                name: "Petr Dvořák",
+                discipline_id: 1,
+                day: "2099-12-05",
+                start: "09:30",
+                end: "09:45",
+              },
+            ]
+          : [],
+      },
       activities: [
         activity("LS:pool:1", 11, "09:30", "09:45"),
         activity("LS:pool:2", 12, "09:30", "09:45"),
@@ -455,28 +471,34 @@ describe("the Plan tab", () => {
     });
     const variants = vi
       .spyOn(planApi, "variants")
-      .mockResolvedValue({ ...two, variants: [refereed(1)] });
+      .mockResolvedValue({ ...two, variants: [refereed(true)] });
     await ask();
 
-    const missing = t("floor.plan.workbench.referees.missing");
-    expect(tab(t("floor.plan.variants.number", { number: 1 }))?.textContent).toContain(missing);
-    expect(host?.querySelectorAll(".floor-tl-head")[1]?.textContent).toContain(missing);
-    expect(host?.textContent).toContain(
-      t("floor.plan.workbench.referees.stretch", { start: "09:30", end: "09:45", count: 1 }),
-    );
+    const reserve = t("floor.plan.workbench.referees.reserve");
+    expect(tab(t("floor.plan.variants.number", { number: 1 }))?.textContent).toContain(reserve);
+    expect(host?.querySelectorAll(".floor-tl-head")[1]?.textContent).toContain(reserve);
+    expect(host?.textContent).toContain("Petr Dvořák");
     expect(host?.textContent).not.toContain(t("floor.plan.workbench.referees.unchecked"));
 
-    variants.mockResolvedValue({ ...two, variants: [refereed(2)] });
+    variants.mockResolvedValue({ ...two, variants: [refereed(false)] });
     await ask();
-    expect(host?.textContent).not.toContain(missing);
+    expect(host?.textContent).not.toContain(reserve);
   });
 
-  it("states the referees' load of a segment beside its pistes'", async () => {
+  it("states each referee's load of a segment beside its pistes', and no aggregate", async () => {
     await mount(plan(), { ...setup, scope: { ...setup.scope, plan_officials: true } });
     const busy: Variant = {
       ...variant("1:2@0", 2),
-      metrics: { ...metrics, segments, referees: [{ day: "2099-12-05", available: 4, main: 2 }] },
-      // two pools of 15 minutes in Skupiny's 30, one referee each
+      metrics: {
+        ...metrics,
+        segments,
+        referees: [{ day: "2099-12-05", available: 4, main: 2 }],
+        // Skupiny spans 30 minutes: Jan 15 of them, Eva 30
+        seated: [
+          { segment_id: 2, official_id: 1, name: "Jan Novák", minutes: 15 },
+          { segment_id: 2, official_id: 2, name: "Eva", minutes: 30 },
+        ],
+      },
       activities: [
         activity("LS:pool:1", 11, "09:30", "09:45"),
         activity("LS:pool:2", 12, "09:30", "09:45"),
@@ -488,9 +510,9 @@ describe("the Plan tab", () => {
 
     const load = detail()?.querySelector(".floor-piste-load")?.textContent ?? "";
     expect(load).toContain(t("floor.plan.detail.refereeLoad"));
-    // 30 referee-minutes of 4 × 30; 30 piste-minutes of 2 main × 30
-    expect(load).toContain(`${t("floor.plan.detail.referees")}25 %`);
-    expect(load).toContain(`${t("floor.plan.detail.mains")}50 %`);
+    expect(load).toContain("Jan Novák50 %");
+    // the most loaded first
+    expect(load.indexOf("Eva100 %")).toBeLessThan(load.indexOf("Jan Novák"));
   });
 
   it("says referees go unchecked where they are not planned", async () => {

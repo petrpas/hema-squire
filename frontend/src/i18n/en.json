@@ -2283,7 +2283,9 @@
           "place": "No variant exists because of the placement pin on {{name}}.",
           "other": "No variant exists because of the pin on {{name}}."
         },
-        "overrunSegment": "{{segment}} does not fit; it runs {{minutes}} min over ({{bound}})."
+        "overrunSegment": "{{segment}} does not fit; it runs {{minutes}} min over ({{bound}}).",
+        "shortMain": "{{discipline}}: no main referee, {{day}} from {{at}}.",
+        "shortSide": "{{discipline}}: no referee, {{day}} from {{at}}."
       },
       "rules": {
         "finals": "the finals placement",
@@ -2330,7 +2332,8 @@
         "later_other": "{{count}} minutes later",
         "limit": {
           "pistes": "The pistes limit the day.",
-          "officials": "The officials limit the day."
+          "officials": "The officials limit the day.",
+          "main": "Main referees limit the day."
         },
         "critical": "Critical: {{name}}, slack {{have}} min ({{bound}})."
       },
@@ -2383,10 +2386,12 @@
           "finals": "finals"
         },
         "referees": {
-          "missing": "referees missing",
           "unchecked": "Referees are not planned, so whether they are available is not checked. Tick “Plan the referees” in Setup → Scope.",
-          "stretch_one": "{{start}}–{{end}}: {{count}} piste has no main referee.",
-          "stretch_other": "{{start}}–{{end}}: {{count}} pistes have no main referee."
+          "reserve": "calls a reserve",
+          "reserveCall": "Reserve {{name}}: {{discipline}}, {{day}} {{start}}–{{end}}",
+          "maxLoad": "Busiest referee: {{share}} % of a segment",
+          "fenceWave": "{{name}} fences {{discipline}} in wave {{wave}}, refereeing before it",
+          "fenceShort": "{{name}}: no wave left to fence {{discipline}} in; the draw decides"
         },
         "refusedSave": "The skeleton was not saved; correct the marked fields."
       },
@@ -2461,8 +2466,7 @@
         "finals_one": "final",
         "finals_other": "final and third place",
         "refereeLoad": "Referee load",
-        "referees": "Ref.",
-        "mains": "Main"
+        "reserve": "reserve"
       },
       "check": {
         "title": "Skeleton check",
@@ -2530,7 +2534,6 @@
         "take_over": "Setup: {{discipline}} takes over pools it cannot",
         "publish": "Plan: the working version waits to be published",
         "unfilled": "Plan: some referee places are unfilled",
-        "without_main": "Plan: some blocks have no main referee",
         "checkin_open": "Check-in: {{discipline}} is open and its first pool is near",
         "item": "Plan: the day skeleton is incomplete",
         "order": "Plan: the day skeleton is incomplete",
@@ -2719,12 +2722,14 @@
         "not_qualified": "The official does not take this discipline.",
         "double_booked": "The official already has a block then.",
         "fencing": "The official fences then.",
-        "failed": "That did not work."
+        "failed": "That did not work.",
+        "not_main": "Only a main referee may take the main place.",
+        "changed": "The organizer changed it."
       },
-      "withoutMain": "no main referee",
       "mainPlace": "Main",
       "place": "Referee",
-      "reserve": "reserve"
+      "reserve": "reserve",
+      "lost": "{{name}}'s planned place was given up: {{rule}}"
     },
     "results": {
       "published": "published",

@@ -27,7 +27,7 @@ export function DayTimeline({
   selected,
   linked,
   flagged,
-  shortOf,
+  reserveOf,
   editing,
   endLabel,
   onSelect,
@@ -44,8 +44,8 @@ export function DayTimeline({
   linked: string | null;
   /** segment indexes holding something to correct */
   flagged: ReadonlySet<number>;
-  /** segment indexes where a main referee is missing */
-  shortOf: ReadonlySet<number>;
+  /** segment indexes where the variant calls a reserve referee */
+  reserveOf: ReadonlySet<number>;
   editing?: TimelineEditing;
   /** the day's end as the variant plans it */
   endLabel?: string;
@@ -152,8 +152,8 @@ export function DayTimeline({
               {flagged.has(column.index) && (
                 <span className="floor-missing">{t("floor.plan.workbench.dayFlagged")}</span>
               )}
-              {shortOf.has(column.index) && (
-                <span className="floor-missing">{t("floor.plan.workbench.referees.missing")}</span>
+              {reserveOf.has(column.index) && (
+                <span className="floor-missing">{t("floor.plan.workbench.referees.reserve")}</span>
               )}
               {editing && (
                 <button

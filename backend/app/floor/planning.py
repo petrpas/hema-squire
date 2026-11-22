@@ -14,7 +14,8 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.floor import people, progress, setup, skeleton
+from app.floor import fencing, people, progress, setup, skeleton
+from app.floor.engine import officials as seating
 from app.floor.engine.model import (
     Activity,
     Choice,
@@ -28,17 +29,20 @@ from app.floor.engine.model import (
     Piste,
     PlacePin,
     Plan,
+    PlannedSeat,
     Problem,
-    Referees,
+    Referee,
     Result,
     Segment,
     SegmentPlan,
+    Stage,
 )
 from app.floor.engine.sensitivity import Sensitivity, sensitivity
 from app.floor.engine.structure import pool_sizes
 from app.floor.engine.variants import evaluate
 from app.floor.engine.variants import plan as run_planner
 from app.floor.models import (
+    FloorAssignment,
     FloorDay,
     FloorDraw,
     FloorFormat,
@@ -46,6 +50,7 @@ from app.floor.models import (
     FloorPiste,
     FloorPlan,
     FloorPlanActivity,
+    FloorPlanSeat,
     FloorPlanSegment,
     FloorPool,
     FloorPoolMember,
@@ -79,6 +84,8 @@ class Context:
     empty: tuple[int, ...]
     # segment id → (name, lane names of a split segment)
     segments: Mapping[int, tuple[str, tuple[str, ...]]] = field(default_factory=dict)
+    # official id → name
+    officials: Mapping[int, str] = field(default_factory=dict)
 
     def index_of(self, when: date) -> int | None:
         return self.dates.index(when) if when in self.dates else None
@@ -198,7 +205,7 @@ def build(
         )
         for i, day in enumerate(day_rows)
     )
-    names = {
+    segment_names = {
         s.id: (s.name, tuple(lane.name or "" for lane in s.lanes) if len(s.lanes) > 1 else ())
         for found in seen.segments.values()
         for s in found
@@ -237,23 +244,33 @@ def build(
             if both:
                 shared.append((min(a.id, b.id), max(a.id, b.id), both))
 
-    referees: list[Referees] = []
+    referees: list[Referee] = []
+    names: dict[int, str] = {}
     if seen.scope.plan_officials:
-        for day in day_rows:
-            on_day = {d for d, on in seen.held.items() if day.id in on}
-            regular = reserve = main = 0
-            for official, serves, backs, available in seen.officials:
-                if day.id not in available:
-                    continue
-                if serves & on_day:
-                    regular += 1
-                elif backs & on_day:
-                    reserve += 1
-                else:
-                    continue
-                main += 1 if official.main else 0
+        planned = {d.id for d in facts}
+        persons = [o.person_key for o, _, _, _ in seen.officials if o.person_key]
+        fenced = fencing.of(
+            session,
+            tid,
+            roster,
+            [d for d in tournament.disciplines if d.id in planned],
+            persons,
+        )
+        for official, serves, backs, available in seen.officials:
+            names[official.id] = official.name
+            state = fenced.get(official.person_key or "", fencing.Fencing())
             referees.append(
-                Referees(day=index[day.id], regular=regular, reserve=reserve, main=main)
+                Referee(
+                    id=official.id,
+                    ordinal=official.ordinal,
+                    days=frozenset(index[d] for d in available if d in index),
+                    serves=frozenset(serves) & planned,
+                    reserve=frozenset(backs - serves) & planned,
+                    main=official.main,
+                    fences=state.fences,
+                    pool=tuple(sorted(state.pool.items())),
+                    out=state.out,
+                )
             )
 
     stored = read_params(session, tid)
@@ -266,6 +283,7 @@ def build(
 
     frozen: tuple[Activity, ...] = ()
     frozen_starts: tuple[tuple[int, int], ...] = ()
+    frozen_seats: tuple[PlannedSeat, ...] = ()
     held: list[Pin] = []
     context = Context(
         problem=Problem(days=(), pistes=(), disciplines=()), dates=dates, zone=zone, empty=()
@@ -274,6 +292,12 @@ def build(
         started = progress.started(session, tid, replan_at)
         current = published(session, tid)
         frozen = tuple(a for a in _activities(session, current, context) if a.id in started)
+        # who sits on what has started stays seated there (design
+        # add-referee-planning D2)
+        if referees and current is not None:
+            frozen_seats = _sitting(
+                session, current, _activities(session, current, context), frozen, seen
+            )
         # a segment holding an activity that has started keeps its start
         # (spec floor-plan, Re-planning is asked for and never automatic;
         # design add-day-skeleton D6)
@@ -295,13 +319,21 @@ def build(
         disciplines=tuple(facts),
         shared=tuple(shared),
         officials=tuple(referees),
+        frozen_seats=frozen_seats,
         pins=_pins(session, tid, dates) + tuple(held),
         params=params,
         frozen=frozen,
         frozen_starts=frozen_starts,
         schedule=plans_schedule,
     )
-    return Context(problem=problem, dates=dates, zone=zone, empty=tuple(empty), segments=names)
+    return Context(
+        problem=problem,
+        dates=dates,
+        zone=zone,
+        empty=tuple(empty),
+        segments=segment_names,
+        officials=names,
+    )
 
 
 def _segment(view: skeleton.SegmentView) -> Segment:
@@ -341,6 +373,51 @@ def _segment_spans(session: Session, plan: FloorPlan | None, context: Context) -
         if day is not None:
             out.append(_Span(row.segment_id, day, start, end))
     return out
+
+
+def planned_of(session: Session, plan: FloorPlan) -> dict[str, tuple[int | None, ...]]:
+    """A version's planned seats, activity id → officials by place."""
+    out: dict[str, list[int | None]] = {}
+    for row in session.scalars(
+        select(FloorPlanSeat).where(FloorPlanSeat.plan_id == plan.id).order_by(FloorPlanSeat.slot)
+    ):
+        places = out.setdefault(row.activity_id, [])
+        places.extend([None] * (row.slot + 1 - len(places)))
+        places[row.slot] = row.official_id
+    return {k: tuple(v) for k, v in out.items()}
+
+
+def _sitting(
+    session: Session,
+    plan: FloorPlan,
+    activities: Sequence[Activity],
+    frozen: Sequence[Activity],
+    seen: setup.Effective,
+) -> tuple[PlannedSeat, ...]:
+    """Who sits on the activities that have started, as the assignment holds
+    them, block by block."""
+    started = {a.id for a in frozen}
+    need: dict[tuple[int, Stage], int] = {}
+    for d, f in seen.formats.items():
+        need[(d, "pool")] = f.referees_pool
+        need[(d, "elim")] = f.referees_elim
+    pause = {d: f.pause_between_pools for d, f in seen.formats.items()}
+    planned = planned_of(session, plan)
+    members = {
+        b.key: b.activities for b in seating.blocks(activities, pause, need, planned or None)
+    }
+    out: list[PlannedSeat] = []
+    for row in session.scalars(
+        select(FloorAssignment).where(
+            FloorAssignment.plan_id == plan.id, FloorAssignment.official_id.is_not(None)
+        )
+    ):
+        if row.official_id is None:
+            continue
+        for activity in members.get(row.block_key, ()):
+            if activity in started:
+                out.append(PlannedSeat(activity, row.slot, row.official_id))
+    return tuple(out)
 
 
 # ------------------------------------------------------------ versions
@@ -418,6 +495,7 @@ def store(
     previous = working(session, tid)
     if previous is not None:
         session.execute(delete(FloorPlanActivity).where(FloorPlanActivity.plan_id == previous.id))
+        session.execute(delete(FloorPlanSeat).where(FloorPlanSeat.plan_id == previous.id))
         session.execute(delete(FloorPlanSegment).where(FloorPlanSegment.plan_id == previous.id))
         session.delete(previous)
         session.flush()
@@ -470,6 +548,17 @@ def store(
                 lane=activity.lane,
             )
         )
+    for seat in chosen.seats:
+        if seat.official in context.officials:
+            session.add(
+                FloorPlanSeat(
+                    plan_id=row.id,
+                    activity_id=seat.activity,
+                    slot=seat.slot,
+                    official_id=seat.official,
+                    reserve=seat.reserve,
+                )
+            )
     for planned in chosen.metrics.segments:
         name, lanes = context.segments.get(planned.segment, ("", ()))
         session.add(
@@ -535,24 +624,78 @@ def metrics_json(context: Context, chosen: Plan) -> dict[str, object]:
         "shortage": m.shortage,
         "average_pool": m.average_pool,
         "reserve_used": list(m.reserve_used),
-        "main_warnings": [
-            {"day": context.dates[day].isoformat(), "at": clock(at), "short": short}
-            for day, at, short in m.main_warnings
-        ],
         "segments": [segment_json(context, s) for s in m.segments],
         "deviation": m.deviation,
         "reserve_segments": [
             {"piste_id": piste, "segment_id": segment} for piste, segment in m.reserve_segments
         ],
-        # the referees each day offers, which the plan was fitted to (spec
-        # floor-plan, A segment's row shows its detail, A block in words)
+        # the referees each day offers, which the plan was staffed from (spec
+        # floor-plan, Referees that are not there are shown unasked)
         "referees": [
             {
                 "day": context.dates[r.day].isoformat(),
                 "available": r.regular + r.reserve,
                 "main": r.main,
             }
-            for r in context.problem.officials
+            for r in m.staff
+        ],
+        # the seats by name (spec floor-planner, What the variant carries)
+        "reserve_places": m.reserve_places,
+        "reserve_calls": [
+            {
+                "official_id": official,
+                "name": context.officials.get(official, ""),
+                "discipline_id": discipline,
+                "day": context.dates[day].isoformat(),
+                "start": clock(start),
+                "end": clock(end),
+            }
+            for official, discipline, day, start, end in m.reserve_calls
+        ],
+        "seated": [
+            {
+                "segment_id": segment,
+                "official_id": official,
+                "name": context.officials.get(official, ""),
+                "minutes": minutes,
+                "reserve": any(
+                    c[0] == official
+                    and any(
+                        s.segment == segment and s.day == c[2] and s.start <= c[3] < s.end
+                        for s in m.segments
+                    )
+                    for c in m.reserve_calls
+                ),
+            }
+            for segment, official, minutes in m.seated
+        ],
+        "max_load": m.max_load,
+        "fence_waves": [
+            {
+                "official_id": w.official,
+                "name": context.officials.get(w.official, ""),
+                "discipline_id": w.discipline,
+                "wave": w.wave,
+            }
+            for w in chosen.fence_waves
+        ],
+        "fence_shortage": [
+            {
+                "official_id": official,
+                "name": context.officials.get(official, ""),
+                "discipline_id": discipline,
+            }
+            for official, discipline in m.fence_shortage
+        ],
+        "handovers": [
+            {
+                "piste_id": h.piste,
+                "activity_id": h.activity,
+                "slot": h.slot,
+                "official_id": h.official,
+                "relief_id": h.relief,
+            }
+            for h in chosen.handovers
         ],
     }
 
@@ -778,11 +921,23 @@ def infeasible_json(context: Context, result: Result) -> dict[str, object] | Non
             "date": context.dates[day].isoformat() if day < len(context.dates) else None,
             "segment": context.segments.get(segment, ("", ()))[0],
         }
+    short = found.short
     return {
         "reason": found.reason,
         "subject": subject,
         "minutes": found.minutes,
         "detail": found.detail,
+        # where referees stopped the plan: whom it lacked, for what, from when
+        "short": None
+        if short is None
+        else {
+            "discipline_id": short.discipline,
+            "date": context.dates[short.day].isoformat()
+            if short.day < len(context.dates)
+            else None,
+            "at": clock(short.minute),
+            "main": short.main,
+        },
     }
 
 

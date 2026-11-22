@@ -8,25 +8,36 @@ later, but only in the time the segment already has. Within a pass,
 activities are taken in priority order and each is put at the earliest start
 any eligible piste allows, lowest piste ordinal first. The segment is then
 planned at its content plus slack, held within its bounds. A segment whose
-content does not fit is tried again with its reserve pistes and referees
-open; failing that, the variant overruns, naming the segment and the bound.
+content does not fit is tried again with its reserve pistes open; failing
+that, the variant overruns, naming the segment and the bound.
+
+With officials planned, every placement is staffed by name as it is made: a
+start whose places no available, qualified official can take is refused like
+a start with the piste busy (design add-referee-planning D2).
 """
 
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
+from app.floor.engine import officials
 from app.floor.engine.model import (
     Activity,
     Bound,
     Choice,
     Day,
     DisciplineFacts,
+    FenceWave,
+    Handover,
     Item,
     PlacePin,
+    PlannedSeat,
     Problem,
+    Referee,
     Segment,
     SegmentPlan,
+    Short,
     Stage,
 )
 from app.floor.engine.structure import advancing, bracket, pool_bouts, pool_sizes
@@ -129,6 +140,8 @@ class Overrun:
     segment: int
     minutes: int
     bound: Bound
+    # where referees, not pistes or time, stopped the segment's content
+    short: Short | None = None
 
 
 @dataclass(frozen=True)
@@ -142,6 +155,10 @@ class Outcome:
     segments: tuple[SegmentPlan, ...] = ()
     # (piste, segment) for every reserve piste used
     reserve_used: tuple[tuple[int, int], ...] = ()
+    seats: tuple[PlannedSeat, ...] = ()
+    handovers: tuple[Handover, ...] = ()
+    fence_waves: tuple[FenceWave, ...] = ()
+    fence_shortage: tuple[tuple[int, int], ...] = ()
 
 
 def _overlaps(a_start: int, a_end: int, b_start: int, b_end: int) -> bool:
@@ -214,59 +231,308 @@ def skeleton_overrun(problem: Problem) -> Overrun | None:
 # ------------------------------------------------------------ placement state
 
 
+# a referee's place on an activity: (day, start, end), the gap before it in
+# its block included
+_Span = tuple[int, int, int]
+
+
+class _State(NamedTuple):
+    """A placement's state to go back to: counts of what only grows, copies
+    of the rest."""
+
+    placed: int
+    busy: dict[tuple[int, int], list[tuple[int, int]]]
+    seats: dict[str, tuple[int, ...]]
+    held: dict[int, dict[str, _Span]]
+    minutes: dict[int, int]
+    handovers: int
+    fence_waves: int
+    fence_shortage: int
+
+
 @dataclass
 class _Floor:
-    """The state of a placement in progress."""
+    """The state of a placement in progress, officials' seats included
+    (design add-referee-planning D2)."""
 
     problem: Problem
     need: Mapping[tuple[int, Stage], int]
     capped: bool
-    regular_refs: dict[int, int]
-    reserve_refs: dict[int, int]
+    pause: Mapping[int, int] = field(default_factory=dict)
     placed: list[Activity] = field(default_factory=list)
     # a piste's busy spans, per day
     busy: dict[tuple[int, int], list[tuple[int, int]]] = field(default_factory=dict)
-    # days whose reserve referees are open
-    open_refs: set[int] = field(default_factory=set)
+    # activity id -> its officials by place, the main place first
+    seats: dict[str, tuple[int, ...]] = field(default_factory=dict)
+    # official -> activity id -> the span they hold it
+    held: dict[int, dict[str, _Span]] = field(default_factory=dict)
+    # official -> minutes seated so far, every day counted
+    minutes: dict[int, int] = field(default_factory=dict)
+    handovers: list[Handover] = field(default_factory=list)
+    fence_waves: list[FenceWave] = field(default_factory=list)
+    fence_shortage: list[tuple[int, int]] = field(default_factory=list)
+    # the earliest placement refused for want of a referee in this segment
+    short: Short | None = None
+    index: dict[str, Activity] = field(default_factory=dict)
+    bouts: dict[int, list[Activity]] = field(default_factory=dict)
 
-    def snapshot(self) -> tuple[int, dict[tuple[int, int], list[tuple[int, int]]], set[int]]:
-        return len(self.placed), {k: list(v) for k, v in self.busy.items()}, set(self.open_refs)
+    def __post_init__(self) -> None:
+        self.refs = sorted(self.problem.officials, key=lambda r: (r.ordinal, r.id))
+        # who an activity keeps off: a discipline's bouts its fencers not yet
+        # out, a drawn pool its fencers
+        self.fence_bout: dict[int, list[Referee]] = {}
+        self.fence_pool: dict[str, list[Referee]] = {}
+        for r in self.refs:
+            for d in r.fences - r.out:
+                self.fence_bout.setdefault(d, []).append(r)
+            for _, pool in r.pool:
+                self.fence_pool.setdefault(pool, []).append(r)
 
-    def restore(
-        self, state: tuple[int, dict[tuple[int, int], list[tuple[int, int]]], set[int]]
-    ) -> None:
-        count, busy, refs = state
-        del self.placed[count:]
-        self.busy = busy
-        self.open_refs = refs
+    def snapshot(self) -> _State:
+        return _State(
+            len(self.placed),
+            {k: list(v) for k, v in self.busy.items()},
+            dict(self.seats),
+            {k: dict(v) for k, v in self.held.items()},
+            dict(self.minutes),
+            len(self.handovers),
+            len(self.fence_waves),
+            len(self.fence_shortage),
+        )
 
-    def available(self, day: int) -> int:
-        extra = self.reserve_refs.get(day, 0) if day in self.open_refs else 0
-        return self.regular_refs.get(day, 0) + extra
+    def restore(self, state: _State) -> None:
+        del self.placed[state.placed :]
+        self.busy = state.busy
+        self.seats = state.seats
+        self.held = state.held
+        self.minutes = state.minutes
+        del self.handovers[state.handovers :]
+        del self.fence_waves[state.fence_waves :]
+        del self.fence_shortage[state.fence_shortage :]
+        self.index = {a.id: a for a in self.placed}
+        self.bouts = {}
+        for a in self.placed:
+            if a.kind == "bout":
+                self.bouts.setdefault(a.discipline, []).append(a)
 
-    def officials_fit(self, need: int, day: int, start: int, end: int) -> bool:
+    # -------------------------------------------------- officials
+
+    def _free(self, official: int, day: int, start: int, end: int) -> bool:
+        return not any(
+            d == day and _overlaps(s, e, start, end)
+            for d, s, e in self.held.get(official, {}).values()
+        )
+
+    def _fencing(self, r: Referee, day: int, start: int, end: int) -> bool:
+        """Whether the official fences at some moment of the span."""
+        for _, pool in r.pool:
+            a = self.index.get(pool)
+            if a is not None and a.day == day and _overlaps(a.start, a.end, start, end):
+                return True
+        for d in r.fences - r.out:
+            for a in self.bouts.get(d, ()):
+                if a.day == day and _overlaps(a.start, a.end, start, end):
+                    return True
+        return False
+
+    def _neighbours(
+        self, piste: int, template: Template, day: int, start: int
+    ) -> tuple[Activity | None, Activity | None]:
+        """The activities of its block on either side, if it joins one."""
+        end = start + template.duration
+        stage = stage_of(template.kind)
+        pause = self.pause.get(template.discipline, 0)
+        before: Activity | None = None
+        after: Activity | None = None
+        for a in self.placed:
+            if (
+                a.piste != piste
+                or a.day != day
+                or a.discipline != template.discipline
+                or stage_of(a.kind) != stage
+            ):
+                continue
+            if a.end <= start and start - a.end <= pause and (before is None or a.end > before.end):
+                before = a
+            joins_after = a.start >= end and a.start - end <= pause
+            if joins_after and (after is None or a.start < after.start):
+                after = a
+        return before, after
+
+    def staff(
+        self, piste: int, template: Template, day: int, start: int
+    ) -> tuple[tuple[int, ...], _Span] | None:
+        """The officials who would sit on the activity placed here, and the
+        span they would hold; None where its places cannot all be filled."""
+        end = start + template.duration
+        fencers = (
+            self.fence_bout.get(template.discipline, [])
+            if template.kind != "pool"
+            else self.fence_pool.get(template.id, [])
+        )
+        # the activity cannot run while a fencer in it referees elsewhere
+        if self.capped and any(not self._free(r.id, day, start, end) for r in fencers):
+            return None
+        fence = {r.id for r in fencers}
+        need = self.need.get((template.discipline, stage_of(template.kind)), 0)
         if not self.capped or need == 0:
-            return True
-        limit = self.available(day)
-        running = [a for a in self.placed if a.day == day and _overlaps(a.start, a.end, start, end)]
-        points = [start] + [a.start for a in running if a.start > start]
-        for point in points:
-            load = need + sum(
-                self.need[(a.discipline, stage_of(a.kind))]
-                for a in running
-                if a.start <= point < a.end
+            return (), (day, start, end)
+        before, after = self._neighbours(piste, template, day, start)
+        span = (day, before.end if before else start, after.start if after else end)
+        if before is not None and after is not None:
+            if self.seats.get(before.id) != self.seats.get(after.id):
+                return None
+        joined = before or after
+        by_id = {r.id: r for r in self.refs}
+        if joined is not None:
+            kept = self.seats.get(joined.id, ())
+            for official in kept:
+                r = by_id.get(official)
+                if (
+                    r is None
+                    or official in fence
+                    or not self._free(official, *span)
+                    or self._fencing(r, day, start, end)
+                ):
+                    return None
+            return kept, span
+        chosen: list[int] = []
+        for slot in range(need):
+            found = [
+                r
+                for r in self.refs
+                if day in r.days
+                and r.qualified(template.discipline)
+                and r.id not in chosen
+                and r.id not in fence
+                and (slot > 0 or r.main)
+                and self._free(r.id, day, start, end)
+                and not self._fencing(r, day, start, end)
+            ]
+            if not found:
+                if self.short is None or start < self.short.minute:
+                    self.short = Short(template.discipline, day, start, slot == 0)
+                return None
+            best = min(
+                found,
+                key=lambda r: officials.order(
+                    r.backs(template.discipline),
+                    r.main,
+                    slot,
+                    self.minutes.get(r.id, 0),
+                    r.ordinal,
+                ),
             )
-            if load > limit:
+            chosen.append(best.id)
+        return tuple(chosen), span
+
+    def _seat(self, official: int, activity: str, span: _Span) -> None:
+        self.held.setdefault(official, {})[activity] = span
+        self.minutes[official] = self.minutes.get(official, 0) + span[2] - span[1]
+
+    def _unseat(self, official: int, activity: str) -> None:
+        span = self.held.get(official, {}).pop(activity, None)
+        if span is not None:
+            self.minutes[official] = self.minutes.get(official, 0) - (span[2] - span[1])
+
+    def handover(self, discipline: int) -> None:
+        """Once a discipline's pools are all placed: each official who fences
+        it, its draw not yet made, fences its last wave where they can be
+        relieved of every place over it, else the latest earlier wave; none
+        where no wave allows it (spec floor-planner, Referees who fence)."""
+        pools = [a for a in self.placed if a.discipline == discipline and a.kind == "pool"]
+        if not pools or not self.capped:
+            return
+        wave_of = waves(pools, discipline)
+        top = max(wave_of.values())
+        drawn = {r.id for r in self.refs if any(d == discipline for d, _ in r.pool)}
+        fencing = [r for r in self.refs if discipline in r.fences and r.id not in drawn]
+        relievers = [r for r in self.refs if r not in fencing]
+        for r in fencing:
+            for wave in range(top, 0, -1):
+                spans = [(a.day, a.start, a.end) for a in pools if wave_of[a.id] == wave]
+                state = self.snapshot()
+                if self._relieve(r, discipline, spans, relievers):
+                    self.fence_waves.append(FenceWave(r.id, discipline, wave))
+                    break
+                self.restore(state)
+            else:
+                self.fence_shortage.append((r.id, discipline))
+
+    def _relieve(
+        self,
+        r: Referee,
+        discipline: int,
+        spans: list[tuple[int, int, int]],
+        relievers: list[Referee],
+    ) -> bool:
+        over = [
+            self.index[activity]
+            for activity, (day, start, end) in self.held.get(r.id, {}).items()
+            if activity in self.index
+            and any(d == day and _overlaps(s, e, start, end) for d, s, e in spans)
+        ]
+        if any(a.discipline != discipline or a.kind != "pool" for a in over):
+            return False
+        # per piste, from the first place over the wave to the block's end
+        for piste in sorted({a.piste for a in over}):
+            first = min((a for a in over if a.piste == piste), key=lambda a: a.start)
+            slot = self.seats[first.id].index(r.id)
+            run = sorted(
+                (
+                    a
+                    for a in self.placed
+                    if a.piste == piste
+                    and a.day == first.day
+                    and a.discipline == discipline
+                    and a.kind == "pool"
+                    and a.start >= first.start
+                ),
+                key=lambda a: a.start,
+            )
+            taken: list[Activity] = []
+            for a in run:
+                here = self.seats.get(a.id, ())
+                if slot >= len(here) or here[slot] != r.id:
+                    break
+                taken.append(a)
+            held = {a.id: self.held[r.id][a.id] for a in taken}
+            for a in taken:
+                self._unseat(r.id, a.id)
+            found = [
+                x
+                for x in relievers
+                if first.day in x.days
+                and x.qualified(discipline)
+                and (slot > 0 or x.main)
+                and all(x.id not in self.seats.get(a.id, ()) for a in taken)
+                and all(self._free(x.id, *held[a.id]) for a in taken)
+                and not any(self._fencing(x, a.day, a.start, a.end) for a in taken)
+            ]
+            if not found:
                 return False
+            best = min(
+                found,
+                key=lambda x: officials.order(
+                    x.backs(discipline), x.main, slot, self.minutes.get(x.id, 0), x.ordinal
+                ),
+            )
+            for a in taken:
+                here = list(self.seats[a.id])
+                here[slot] = best.id
+                self.seats[a.id] = tuple(here)
+                self._seat(best.id, a.id, held[a.id])
+            self.handovers.append(Handover(piste, first.id, slot, r.id, best.id))
         return True
+
+    # -------------------------------------------------- pistes
 
     def fits(self, piste: int, template: Template, day: int, start: int) -> bool:
         end = start + template.duration
         for b_start, b_end in self.busy.get((piste, day), ()):
             if _overlaps(start, end, b_start, b_end):
                 return False
-        need = self.need[(template.discipline, stage_of(template.kind))]
-        return self.officials_fit(need, day, start, end)
+        return self.staff(piste, template, day, start) is not None
 
     def earliest(
         self, template: Template, pistes: list[int], day: int, ready: int
@@ -292,13 +558,52 @@ class _Floor:
             return None
         return best[0], pistes[best[1]]
 
-    def put(self, activity: Activity, pause: int = 0) -> None:
+    def put(
+        self,
+        activity: Activity,
+        pause: int = 0,
+        staffed: tuple[tuple[int, ...], _Span] | None = None,
+    ) -> None:
         """A pool keeps its piste for the pause after it."""
         self.placed.append(activity)
+        self.index[activity.id] = activity
+        if activity.kind == "bout":
+            self.bouts.setdefault(activity.discipline, []).append(activity)
         tail = pause if activity.kind == "pool" else 0
         self.busy.setdefault((activity.piste, activity.day), []).append(
             (activity.start, activity.end + tail)
         )
+        if staffed is not None and staffed[0]:
+            people, span = staffed
+            self.seats[activity.id] = people
+            for official in people:
+                self._seat(official, activity.id, span)
+
+    def planned_seats(self) -> tuple[PlannedSeat, ...]:
+        by_id = {r.id: r for r in self.refs}
+        out: list[PlannedSeat] = []
+        for activity, people in sorted(self.seats.items()):
+            discipline = self.index[activity].discipline if activity in self.index else None
+            for slot, official in enumerate(people):
+                r = by_id.get(official)
+                reserve = r is not None and discipline is not None and r.backs(discipline)
+                out.append(PlannedSeat(activity, slot, official, reserve))
+        return tuple(out)
+
+
+def waves(activities: Sequence[Activity], discipline: int) -> dict[str, int]:
+    """Each pool's wave: how many pools of its discipline ran on its piste
+    before it, from 1. Derived from placement, not from the clock alone."""
+    counted: dict[int, int] = {}
+    out: dict[str, int] = {}
+    pools = sorted(
+        (a for a in activities if a.discipline == discipline and a.kind == "pool"),
+        key=lambda a: (a.start, a.piste),
+    )
+    for pool in pools:
+        counted[pool.piste] = counted.get(pool.piste, 0) + 1
+        out[pool.id] = counted[pool.piste]
+    return out
 
 
 # ------------------------------------------------------------ the scheduler
@@ -361,8 +666,7 @@ def schedule(
         problem=problem,
         need=need,
         capped=capped,
-        regular_refs={r.day: r.regular for r in problem.officials},
-        reserve_refs={r.day: r.reserve for r in problem.officials},
+        pause={d.id: d.format.pause for d in problem.disciplines},
     )
     rest = 0 if "rest" in lifted else problem.params.min_rest
     listings = _listings(problem)
@@ -370,18 +674,24 @@ def schedule(
     def pause_of(discipline: int) -> int:
         return by_id[discipline].format.pause
 
-    # a discipline whose one piste outnumbers its day's referees never fits
+    # a discipline whose one piste outnumbers its day's qualified referees,
+    # or has no main referee to lead it, never fits
     if capped:
         for discipline_id in chosen:
             for (listed_discipline, item), positions in listings.items():
                 if listed_discipline != discipline_id:
                     continue
                 stage: Stage = "pool" if item == "pools" else "elim"
+                wanted = need[(discipline_id, stage)]
+                if wanted == 0:
+                    continue
                 for position in positions:
-                    full = floor.regular_refs.get(position.day, 0) + floor.reserve_refs.get(
-                        position.day, 0
-                    )
-                    if need[(discipline_id, stage)] > full:
+                    here = [
+                        r
+                        for r in problem.officials
+                        if position.day in r.days and r.qualified(discipline_id)
+                    ]
+                    if wanted > len(here) or not any(r.main for r in here):
                         return Outcome((), understaffed=discipline_id)
 
     pending: dict[str, Template] = {}
@@ -389,9 +699,17 @@ def schedule(
         for template in templates(by_id[discipline_id], choice.k):
             pending[template.id] = template
 
-    # what has started stays where it stands
+    # what has started stays where it stands, with who sits on it
+    sitting: dict[str, list[tuple[int, int]]] = {}
+    for seat in problem.frozen_seats:
+        sitting.setdefault(seat.activity, []).append((seat.slot, seat.official))
     for activity in problem.frozen:
-        floor.put(activity, pause_of(activity.discipline) if activity.discipline in by_id else 0)
+        people = tuple(o for _, o in sorted(sitting.get(activity.id, [])))
+        floor.put(
+            activity,
+            pause_of(activity.discipline) if activity.discipline in by_id else 0,
+            (people, (activity.day, activity.start, activity.end)),
+        )
         pending.pop(activity.id, None)
 
     pinned: dict[str, tuple[int, PlacePin]] = {}
@@ -506,10 +824,15 @@ def schedule(
             floor.put(
                 _activity(template, piste, day, at, segment.id, lane),
                 pause_of(template.discipline),
+                floor.staff(piste, template, day, at),
             )
             content_end = max(content_end, at + template.duration)
             del pending[template.id]
             pinned.pop(template.id, None)
+            if template.kind == "pool" and not any(
+                t.discipline == template.discipline and t.kind == "pool" for t in pending.values()
+            ):
+                floor.handover(template.discipline)
             return True
 
         # the first pass: what must end here
@@ -614,8 +937,7 @@ def schedule(
                 state = floor.snapshot()
                 kept_pending = dict(pending)
                 kept_pinned = dict(pinned)
-                if reserve_open:
-                    floor.open_refs.add(day.index)
+                floor.short = None
                 lanes = _lane_pistes(segment, reserve_open, extra_pistes, fewer_pistes)
                 failure, content_end, used = fill(segment, lanes, day.index, here, start, upper)
                 if failure is None and content_end <= upper:
@@ -628,16 +950,21 @@ def schedule(
                 pinned.clear()
                 pinned.update(kept_pinned)
             if failure is not None:
+                overrun = failure.overrun
+                if overrun is not None and floor.short is not None:
+                    overrun = Overrun(
+                        overrun.day, overrun.segment, overrun.minutes, overrun.bound, floor.short
+                    )
                 return Outcome(
                     tuple(floor.placed),
-                    failure.overrun,
+                    overrun,
                     broken_pin=failure.broken_pin,
                     segments=tuple(plans),
                 )
             if content_end > upper:
                 return Outcome(
                     tuple(floor.placed),
-                    Overrun(day.index, by, content_end - upper, bound),
+                    Overrun(day.index, by, content_end - upper, bound, floor.short),
                     segments=tuple(plans),
                 )
             reserve_used += [(piste, segment.id) for piste in used]
@@ -683,31 +1010,11 @@ def schedule(
         placed,
         segments=tuple(plans),
         reserve_used=tuple(sorted(set(reserve_used))),
+        seats=floor.planned_seats(),
+        handovers=tuple(floor.handovers),
+        fence_waves=tuple(floor.fence_waves),
+        fence_shortage=tuple(floor.fence_shortage),
     )
-
-
-def main_warnings(
-    problem: Problem, activities: Iterable[Activity]
-) -> tuple[tuple[int, int, int], ...]:
-    """Moments where more pistes run than the day has main referees: a
-    warning, never a constraint (spec floor-planner, Main referees,
-    tolerated). Each is (day, minute, pistes beyond)."""
-    mains = {r.day: r.main for r in problem.officials}
-    if not mains:
-        return ()
-    placed = list(activities)
-    out: list[tuple[int, int, int]] = []
-    for day, available in sorted(mains.items()):
-        mine = [a for a in placed if a.day == day]
-        previous = 0
-        for point in sorted({a.start for a in mine} | {a.end for a in mine}):
-            running = len({a.piste for a in mine if a.start <= point < a.end})
-            short = max(running - available, 0)
-            # a run of the same shortfall is one warning, at its first moment
-            if short and short != previous:
-                out.append((day, point, short))
-            previous = short
-    return tuple(out)
 
 
 def _activity(

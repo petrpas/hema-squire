@@ -22,6 +22,7 @@ from app.floor.adapters.office import (
     has_floor,
     limiter,
     setup_facts,
+    setup_facts_of,
 )
 from app.floor.datasheet import roster, roster_of
 from app.floor.models import FloorBout, FloorFormat, FloorPiste, FloorPool, FloorRingKey
@@ -531,7 +532,7 @@ def ring_record(
             )
             if discipline is None:
                 raise pools.Refused("bout_not_found")
-            bracket.record(
+            recorded = bracket.record(
                 session,
                 key.tournament_id,
                 bout_id,
@@ -542,6 +543,9 @@ def ring_record(
                 discipline,
                 piste=key.piste_id,
             )
+            facts = setup_facts_of(session, key.tournament_id)
+            if facts is not None and found is not None:
+                officiating.after_bout(session, facts, found, recorded, datetime.now(UTC))
         else:
             poolbouts.record(
                 session,
@@ -677,7 +681,7 @@ def floor_bracket_record(
     require_console_access(session, tournament, fencer)
     discipline = _write(tournament, discipline_id)
     try:
-        bracket.record(
+        recorded = bracket.record(
             session,
             tournament.id,
             bout_id,
@@ -689,6 +693,10 @@ def floor_bracket_record(
         )
     except pools.Refused as error:
         raise _refused(error) from None
+    # an official beaten here is free for the rest of the elimination
+    officiating.after_bout(
+        session, setup_facts(tournament), roster(session, tournament), recorded, datetime.now(UTC)
+    )
     session.commit()
 
 

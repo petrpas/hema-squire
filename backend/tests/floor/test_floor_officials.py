@@ -103,15 +103,38 @@ def test_an_unfillable_place_is_stated_and_badged(client, auth_headers):
     assert summary["badges"]["plan"] is True
 
 
-def test_no_main_referee_is_tolerated_and_badged(client, auth_headers):
-    organizer, _ = staffed(client, auth_headers, ["Petr"], main=False)
+def test_without_a_main_referee_no_variant_is_offered(client, auth_headers):
+    organizer, ids = planned(client, auth_headers)
+    ok(put(client, organizer, "officials", [official("Petr", ids, main=False)]))
 
+    found = variants(client, organizer)
+
+    assert found["variants"] == []
+    assert found["infeasible"]["reason"] == "rule"
+    assert found["infeasible"]["subject"] == "officials"
+
+
+def test_a_side_referee_cannot_be_swapped_into_the_main_place(client, auth_headers):
+    organizer, ids = staffed(client, auth_headers, ["Eva", "Filip"], referees=2)
+    ok(
+        put(
+            client,
+            organizer,
+            "officials",
+            [official("Eva", ids), official("Filip", ids, main=False)],
+        )
+    )
+    ok(client.post(f"{BASE}/officials/run", headers=organizer))
     body = assignments(client, organizer)
-    today = client.get(f"{BASE}/today", headers=organizer).json()
+    main = next(s for s in seats(body) if s["slot"] == 0 and s["name"] == "Eva")
+    side = next(s for s in seats(body) if s["slot"] == 1 and s["name"] == "Filip")
 
-    assert body["blocks"] and all(b["without_main"] for b in body["blocks"])
-    assert all(s["official_id"] is not None for s in seats(body))
-    assert {"tab": "plan", "discipline": None, "code": "without_main"} in today["waiting"]
+    response = client.post(
+        f"{BASE}/officials/swap", headers=organizer, json={"a": main["id"], "b": side["id"]}
+    )
+
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"] == "not_main"
 
 
 def test_no_officials_no_assignment(client, auth_headers):
@@ -199,3 +222,53 @@ def test_a_variant_states_the_referees_it_was_fitted_to(client, auth_headers):
     (first, *_) = variants(client, organizer)["variants"]
 
     assert first["metrics"]["referees"] == [{"day": "2099-12-05", "available": 3, "main": 1}]
+
+
+def test_the_published_plan_seats_are_the_assignment(client, auth_headers):
+    organizer, ids = planned(client, auth_headers)
+    names = ["Eva", "Filip", "Gita", "Hana"]
+    ok(put(client, organizer, "officials", [official(n, ids) for n in names]))
+    (first, *_) = variants(client, organizer)["variants"]
+    seated = {s["name"] for s in first["metrics"]["seated"]}
+    choose(client, organizer, first["key"])
+    ok(publish(client, organizer))
+
+    body = assignments(client, organizer)
+
+    assert {s["name"] for s in seats(body)} == seated
+    assert all(not b["lost"] for b in body["blocks"])
+
+
+def test_a_planned_seat_lost_is_refilled_and_stated(client, auth_headers):
+    organizer, ids = planned(client, auth_headers)
+    names = ["Eva", "Filip", "Gita", "Hana"]
+    ok(put(client, organizer, "officials", [official(n, ids) for n in names]))
+    choose(client, organizer, variants(client, organizer)["variants"][0]["key"])
+    ok(publish(client, organizer))
+    first = next(
+        s for s in seats(assignments(client, organizer)) if s["block"]["discipline_id"] == ids["LS"]
+    )
+    gone = first["name"]
+    rows = client.get(f"{BASE}/setup", headers=organizer).json()["officials"]
+    # after publication, the official serves Sabre only
+    ok(
+        put(
+            client,
+            organizer,
+            "officials",
+            [
+                official(o["name"], ids, id=o["id"])
+                | ({"serves": serving(ids["SB"])} if o["name"] == gone else {})
+                for o in rows
+            ],
+        )
+    )
+    ok(client.post(f"{BASE}/officials/run", headers=organizer))
+
+    body = assignments(client, organizer)
+    longsword = [s for s in seats(body) if s["block"]["discipline_id"] == ids["LS"]]
+    lost = [x for b in body["blocks"] for x in b["lost"]]
+
+    assert gone not in {s["name"] for s in longsword}
+    assert lost and {x["name"] for x in lost} == {gone}
+    assert {x["rule"] for x in lost} == {"not_qualified"}

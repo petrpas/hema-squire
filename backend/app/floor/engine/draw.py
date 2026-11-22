@@ -40,6 +40,9 @@ class PoolFencer:
     club: str | None
     # disciplines this fencer also fences, which keep them out of parallel waves
     other_disciplines: tuple[str, ...] = ()
+    # 0-based waves the fencer may be drawn into, None for any: an official
+    # who fences in the wave the plan gives them (spec floor-draw, Wave constraint)
+    waves: tuple[int, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -68,6 +71,13 @@ class PoolConfig:
 
     def is_parallel(self, wave: int) -> bool:
         return wave in self.parallel_waves
+
+    def barred(self, fencer: PoolFencer, pool: int) -> bool:
+        """Whether the wave constraint keeps the fencer out of the pool."""
+        wave = self.wave_of_pool(pool)
+        if fencer.other_disciplines and self.is_parallel(wave):
+            return True
+        return fencer.waves is not None and wave not in fencer.waves
 
 
 @dataclass(frozen=True)
@@ -188,8 +198,7 @@ def score(assignment: Assignment, weights: Weights, config: PoolConfig) -> Score
 
     violations = 0
     for pool_idx, pool in enumerate(assignment):
-        if config.is_parallel(config.wave_of_pool(pool_idx)):
-            violations += sum(1 for f in pool if f.other_disciplines)
+        violations += sum(1 for f in pool if config.barred(f, pool_idx))
 
     return Score(
         snake_deviation=snake_score,
@@ -227,24 +236,24 @@ def _window_cost(
                 cost[i][j] += nat_weight * sum(
                     1 for f in pools[j] if f.nationality == fencer.nationality
                 )
-            if fencer.other_disciplines and config.is_parallel(config.wave_of_pool(j)):
+            if config.barred(fencer, j):
                 cost[i][j] += 1e6
     return cost
 
 
 def _repair_waves(pools: Assignment, config: PoolConfig) -> None:
-    """Swap fencers of other disciplines out of parallel pools, tiers aside."""
+    """Swap fencers the wave constraint bars out of their pools, tiers aside."""
     n = config.num_pools
-    for pp in (j for j in range(n) if config.is_parallel(config.wave_of_pool(j))):
+    for pp in range(n):
         for i, fencer in enumerate(pools[pp]):
-            if not fencer.other_disciplines:
+            if not config.barred(fencer, pp):
                 continue
             swapped = False
             for other in range(n):
-                if config.is_parallel(config.wave_of_pool(other)):
+                if other == pp or config.barred(fencer, other):
                     continue
                 for k, candidate in enumerate(pools[other]):
-                    if not candidate.other_disciplines:
+                    if not config.barred(candidate, pp):
                         pools[pp][i], pools[other][k] = pools[other][k], pools[pp][i]
                         swapped = True
                         break
@@ -288,9 +297,7 @@ def improve(
                     tier_b = seed_tier(fb.seed, n)
                     if tier_b == 0 or tier_a != tier_b:
                         continue
-                    if fa.other_disciplines and config.is_parallel(config.wave_of_pool(pb)):
-                        continue
-                    if fb.other_disciplines and config.is_parallel(config.wave_of_pool(pa)):
+                    if config.barred(fa, pb) or config.barred(fb, pa):
                         continue
                     current[pa][ia], current[pb][ib] = current[pb][ib], current[pa][ia]
                     delta = current_score.total - score(current, weights, config).total

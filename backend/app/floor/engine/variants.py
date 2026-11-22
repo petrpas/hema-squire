@@ -8,6 +8,7 @@ pistes open per segment inside the scheduler.
 
 import itertools
 from collections.abc import Sequence
+from typing import TypedDict
 
 from app.floor.engine.model import (
     Activity,
@@ -20,15 +21,19 @@ from app.floor.engine.model import (
     Metrics,
     Plan,
     Problem,
+    Referees,
     Result,
+    day_counts,
 )
+from app.floor.engine.officials import blocks
 from app.floor.engine.schedule import (
     RULES,
     Outcome,
     Overrun,
-    main_warnings,
+    needs,
     schedule,
     skeleton_overrun,
+    waves,
 )
 from app.floor.engine.structure import pool_counts, pool_sizes
 
@@ -77,21 +82,6 @@ def _space(problem: Problem, ignored_pin: int | None) -> tuple[list[list[Choice]
 
 
 # ------------------------------------------------------------ waves and metrics
-
-
-def waves(activities: Sequence[Activity], discipline: int) -> dict[str, int]:
-    """Each pool's wave: how many pools of its discipline ran on its piste
-    before it, from 1. Derived from placement, not from the clock alone."""
-    counted: dict[int, int] = {}
-    out: dict[str, int] = {}
-    pools = sorted(
-        (a for a in activities if a.discipline == discipline and a.kind == "pool"),
-        key=lambda a: (a.start, a.piste),
-    )
-    for pool in pools:
-        counted[pool.piste] = counted.get(pool.piste, 0) + 1
-        out[pool.id] = counted[pool.piste]
-    return out
 
 
 def _overlap(a: Activity, b: Activity) -> bool:
@@ -177,10 +167,10 @@ def _plan(problem: Problem, choices: Sequence[Choice], outcome: Outcome) -> Plan
         shortage=_shortage(found),
         average_pool=round(sum(pools) / len(pools), 3) if pools else 0.0,
         reserve_used=tuple(sorted({piste for piste, _ in outcome.reserve_used})),
-        main_warnings=main_warnings(problem, activities),
         segments=outcome.segments,
         deviation=sum(2 * s.shortfall + s.surplus for s in outcome.segments),
         reserve_segments=outcome.reserve_used,
+        **_staffing(problem, outcome),
     )
     return Plan(
         choices=tuple(choices),
@@ -188,6 +178,65 @@ def _plan(problem: Problem, choices: Sequence[Choice], outcome: Outcome) -> Plan
         metrics=metrics,
         exclusions=found,
         collisions=clash,
+        seats=outcome.seats,
+        handovers=outcome.handovers,
+        fence_waves=outcome.fence_waves,
+    )
+
+
+class _Staffing(TypedDict):
+    reserve_places: int
+    reserve_calls: tuple[tuple[int, int, int, int, int], ...]
+    seated: tuple[tuple[int, int, int], ...]
+    max_load: int
+    staff: tuple[Referees, ...]
+    fence_shortage: tuple[tuple[int, int], ...]
+
+
+def _staffing(problem: Problem, outcome: Outcome) -> _Staffing:
+    """The variant's referee figures (spec floor-planner, What the variant
+    carries): reserves called per block, minutes seated per segment and
+    official, and the highest share of a segment one official is seated."""
+    by_activity = {a.id: a for a in outcome.activities}
+    planned: dict[str, list[int | None]] = {}
+    for seat in outcome.seats:
+        row = planned.setdefault(seat.activity, [])
+        row.extend([None] * (seat.slot + 1 - len(row)))
+        row[seat.slot] = seat.official
+    pause = {d.id: d.format.pause for d in problem.disciplines}
+    reserve_of = {r.id: r for r in problem.officials}
+    calls: set[tuple[int, int, int, int, int]] = set()
+    for block in blocks(
+        outcome.activities, pause, needs(problem), {k: tuple(v) for k, v in planned.items()}
+    ):
+        first = planned.get(block.activities[0], [])
+        for official in first:
+            r = reserve_of.get(official) if official is not None else None
+            if r is not None and r.backs(block.discipline):
+                calls.add((r.id, block.discipline, block.day, block.start, block.end))
+    seated: dict[tuple[int, int], int] = {}
+    for seat in outcome.seats:
+        activity = by_activity.get(seat.activity)
+        if activity is None or activity.segment is None:
+            continue
+        key = (activity.segment, seat.official)
+        seated[key] = seated.get(key, 0) + activity.end - activity.start
+    spans = {s.segment: s.end - s.start for s in outcome.segments}
+    load = max(
+        (
+            minutes * 100 // spans[segment]
+            for (segment, _), minutes in seated.items()
+            if spans.get(segment, 0) > 0
+        ),
+        default=0,
+    )
+    return _Staffing(
+        reserve_places=sum(1 for s in outcome.seats if s.reserve),
+        reserve_calls=tuple(sorted(calls, key=lambda c: (c[2], c[3], c[0]))),
+        seated=tuple(sorted((seg, off, m) for (seg, off), m in seated.items())),
+        max_load=load,
+        staff=day_counts(problem.officials, problem.days) if problem.officials else (),
+        fence_shortage=outcome.fence_shortage,
     )
 
 
@@ -198,6 +247,7 @@ def _criteria(plan: Plan) -> tuple[int, ...]:
         plan.metrics.exclusion_load,
         plan.metrics.collisions,
         len(plan.metrics.reserve_used),
+        plan.metrics.reserve_places,
     )
 
 
@@ -317,6 +367,7 @@ def _overrun(found: Overrun) -> Infeasible:
         subject=f"{found.day}:{found.segment}",
         minutes=found.minutes,
         detail=found.bound,
+        short=found.short,
     )
 
 
@@ -341,7 +392,8 @@ def _explain(problem: Problem, least_overrun: Overrun | None) -> Infeasible:
     for rule in RULES:
         found, _, _ = _feasible(problem, lifted=frozenset({rule}), stop_at_first=True)
         if found:
-            return Infeasible(reason="rule", subject=rule)
+            short = least_overrun.short if least_overrun is not None else None
+            return Infeasible(reason="rule", subject=rule, short=short)
     if least_overrun is None:
         return Infeasible(reason="overrun", subject="", minutes=0)
     return _overrun(least_overrun)

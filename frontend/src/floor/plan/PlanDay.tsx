@@ -12,7 +12,7 @@ import { SkeletonDetail } from "./detail/SkeletonDetail";
 import { VariantDetail } from "./detail/VariantDetail";
 import { placeMissing } from "./missing";
 import type { PlanTabId } from "./PlanTabs";
-import { mainShorts, within } from "./referees";
+import { reserveCalls, within } from "./referees";
 import { moved, newSegment, withLane } from "./skeleton/skeleton";
 import { DayTimeline } from "./timeline/DayTimeline";
 import { minutesOf, toneOf } from "./timeline/model";
@@ -91,13 +91,13 @@ export function PlanDay({
         dayLabel: label,
       });
   const at = Math.min(selected, Math.max(columns.length - 1, 0));
-  const shorts = kostra ? [] : mainShorts(shownVariant.variant);
-  const shortOf = new Set(
+  const calls = kostra ? [] : reserveCalls(shownVariant.variant);
+  const reserveOf = new Set(
     kostra || shownVariant === undefined
       ? []
       : segmentsOf(shownVariant.variant)
           .filter((s) => s.day === day.date)
-          .flatMap((s, i) => (within(shorts, day.date, s.start, s.end).length > 0 ? [i] : [])),
+          .flatMap((s, i) => (within(calls, day.date, s.start, s.end).length > 0 ? [i] : [])),
   );
 
   async function pinRun(action: () => Promise<unknown>) {
@@ -163,7 +163,6 @@ export function PlanDay({
           number={at + 1}
           count={today.length}
           pistes={setup.pistes}
-          formats={setup.formats}
           names={names}
           pins={plan.pins}
           homes={homes}
@@ -248,7 +247,7 @@ export function PlanDay({
           selected={at}
           linked={linked}
           flagged={kostra ? flagged : new Set()}
-          shortOf={shortOf}
+          reserveOf={reserveOf}
           endLabel={end === undefined ? undefined : t("floor.plan.timeline.dayEnd", { end })}
           editing={
             kostra

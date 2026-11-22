@@ -2,12 +2,14 @@ import { useTranslation } from "react-i18next";
 
 import type { Variant } from "../../floorApi";
 import { dayLabel } from "../../setup/shared";
-import { clock, mainShorts } from "../referees";
+import { reserveCalls } from "../referees";
 
 /** A variant's figures in its context box: per discipline k and the pool
  *  sizes, each day's end, the slack deviation, the exclusion-set load and
- *  any shortage, the bracket collisions, the reserve pistes used and where
- *  main referees are missing (spec floor-plan, The variant's context box).
+ *  any shortage, the bracket collisions, the reserve pistes used, and with
+ *  officials planned the reserve referees called, the busiest referee's
+ *  load and the wave each fencing referee fences in (spec floor-plan, The
+ *  variant's context box).
  *  A plan without a schedule has no times, waves or collisions. */
 export function VariantFigures({
   variant,
@@ -54,13 +56,34 @@ export function VariantFigures({
         {reserve.length > 0 && (
           <li>{t("floor.plan.variants.reserveUsed", { count: reserve.length })}</li>
         )}
-        {mainShorts(variant).map((short) => (
-          <li key={`${short.day}-${short.start}`} className="floor-missing">
-            {dayLabel(short.day, i18n.language)}{" "}
-            {t("floor.plan.workbench.referees.stretch", {
-              start: clock(short.start),
-              end: clock(short.end),
-              count: short.short,
+        {reserveCalls(variant).map((call) => (
+          <li key={`${call.official_id}-${call.day}-${call.start}`} className="floor-missing">
+            {t("floor.plan.workbench.referees.reserveCall", {
+              name: call.name,
+              discipline: names.get(call.discipline_id) ?? "",
+              day: dayLabel(call.day, i18n.language),
+              start: call.start,
+              end: call.end,
+            })}
+          </li>
+        ))}
+        {(metrics.seated ?? []).length > 0 && (
+          <li>{t("floor.plan.workbench.referees.maxLoad", { share: metrics.max_load ?? 0 })}</li>
+        )}
+        {(metrics.fence_waves ?? []).map((w) => (
+          <li key={`${w.official_id}-${w.discipline_id}`}>
+            {t("floor.plan.workbench.referees.fenceWave", {
+              name: w.name,
+              discipline: names.get(w.discipline_id) ?? "",
+              wave: w.wave,
+            })}
+          </li>
+        ))}
+        {(metrics.fence_shortage ?? []).map((w) => (
+          <li key={`${w.official_id}-${w.discipline_id}`} className="floor-missing">
+            {t("floor.plan.workbench.referees.fenceShort", {
+              name: w.name,
+              discipline: names.get(w.discipline_id) ?? "",
             })}
           </li>
         ))}

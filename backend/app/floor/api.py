@@ -207,7 +207,6 @@ def floor_summary(
         any(setup.is_skeleton_code(code) for code in missing)
         or planning.working(session, tournament.id) is not None
         or officiating.unfilled(session, tournament.id) > 0
-        or officiating.without_main(session, tournament.id) > 0
     )
     badges["checkin"] = bool(checkin.waiting(session, setup_facts(tournament), datetime.now(UTC)))
     return FloorSummaryOut(
@@ -649,8 +648,6 @@ def _waiting(session: SessionDep, tournament: TournamentDep) -> list[dict[str, o
         out.append({"tab": "plan", "discipline": None, "code": "publish"})
     if officiating.unfilled(session, facts.id) > 0:
         out.append({"tab": "plan", "discipline": None, "code": "unfilled"})
-    if officiating.without_main(session, facts.id) > 0:
-        out.append({"tab": "plan", "discipline": None, "code": "without_main"})
     for discipline_id in checkin.waiting(session, facts, datetime.now(UTC)):
         out.append(
             {"tab": "checkin", "discipline": slugs.get(discipline_id), "code": "checkin_open"}

@@ -1,13 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import type {
-  FloorFormat,
-  FloorPiste,
-  FloorSegment,
-  Pin,
-  SegmentPlan,
-  Variant,
-} from "../../floorApi";
+import type { FloorPiste, FloorSegment, Pin, SegmentPlan, Variant } from "../../floorApi";
 import { minutesOf } from "../timeline/model";
 import { segmentOfActivity, segmentsOf } from "../timeline/variantColumns";
 import { LaneResult } from "./LaneResult";
@@ -16,7 +9,7 @@ import { PisteLoad } from "./PisteLoad";
 /** The selected segment's detail on a variant's tab, read only and laid out
  *  as on Kostra (spec floor-plan, A segment's detail): length and window as
  *  entered and as planned, each lane's result with a pin of its
- *  disciplines' k, and the load of its pistes. */
+ *  disciplines' k, and the load of its pistes and, by name, its referees. */
 export function VariantDetail({
   plan,
   segment,
@@ -24,7 +17,6 @@ export function VariantDetail({
   number,
   count,
   pistes,
-  formats,
   names,
   pins,
   homes,
@@ -43,7 +35,6 @@ export function VariantDetail({
   number: number;
   count: number;
   pistes: FloorPiste[];
-  formats: FloorFormat[];
   names: Map<number, string>;
   pins: Pin[];
   homes: Map<string, SegmentPlan[]>;
@@ -134,8 +125,7 @@ export function VariantDetail({
             start={start}
             end={end}
             pistes={pistes}
-            formats={formats}
-            referees={(variant.metrics.referees ?? []).find((r) => r.day === plan.day)}
+            seated={(variant.metrics.seated ?? []).filter((r) => r.segment_id === plan.segment_id)}
           />
         </div>
       )}

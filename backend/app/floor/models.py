@@ -266,6 +266,20 @@ class FloorPlanActivity(Base):
     lane: Mapped[int | None] = mapped_column(Integer)
 
 
+class FloorPlanSeat(Base):
+    """An official the version seats on an activity's place, slot 0 the main
+    place (design add-referee-planning D6)."""
+
+    __tablename__ = "floor_plan_seats"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("floor_plans.id"), index=True)
+    activity_id: Mapped[str] = mapped_column(String(80))
+    slot: Mapped[int] = mapped_column(Integer)
+    official_id: Mapped[int] = mapped_column(ForeignKey("floor_officials.id", ondelete="CASCADE"))
+    reserve: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class FloorPlanSegment(Base):
     """A segment as a version planned it (design add-day-skeleton D6). The
     name and lanes are copied, so a published program holds when the

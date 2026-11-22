@@ -131,4 +131,19 @@ describe("Obsazení", () => {
 
     expect(host?.textContent).toContain(t("floor.officials.rules.fencing"));
   });
+
+  it("states a planned seat given up, with the rule that took it", async () => {
+    const block = data.blocks[0];
+    if (block === undefined) throw new Error("fixture");
+    const lost = { slot: 0, official_id: 9, name: "Jan", rule: "not_qualified" };
+    vi.spyOn(officialsApi, "view").mockResolvedValue({
+      ...data,
+      blocks: [{ ...block, lost: [lost] }],
+    });
+    await mount();
+
+    expect(host?.textContent).toContain(
+      t("floor.officials.lost", { name: "Jan", rule: t("floor.officials.rules.not_qualified") }),
+    );
+  });
 });

@@ -1,10 +1,12 @@
 import { useTranslation } from "react-i18next";
 
 import type { Infeasible } from "../floorApi";
+import { dayLabel } from "../setup/shared";
 
 /** Why there is no variant, in one of four messages that are never merged:
  *  a structure, a pin, a rule, an overrun (spec floor-planner, Explaining an
- *  empty result). An overrun names its segment. */
+ *  empty result). An overrun names its segment; where referees stopped it,
+ *  the place no one could take is named too. */
 export function InfeasibleText({
   infeasible,
   names,
@@ -12,7 +14,7 @@ export function InfeasibleText({
   infeasible: Infeasible;
   names: Map<number, string>;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { reason, subject } = infeasible;
   let text: string;
   if (reason === "structure") {
@@ -42,9 +44,20 @@ export function InfeasibleText({
   } else {
     text = t("floor.plan.infeasible.overrun", { minutes: infeasible.minutes });
   }
+  // where referees stopped the plan: whom it lacked, for what, from when
+  const short = infeasible.short;
+  const lacking =
+    short == null
+      ? null
+      : t(short.main ? "floor.plan.infeasible.shortMain" : "floor.plan.infeasible.shortSide", {
+          discipline: names.get(short.discipline_id) ?? "",
+          day: short.date === null ? "" : dayLabel(short.date, i18n.language),
+          at: short.at,
+        });
   return (
     <p className="floor-missing" role="status">
       {text}
+      {lacking !== null && ` ${lacking}`}
     </p>
   );
 }

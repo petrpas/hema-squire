@@ -29,7 +29,7 @@ class DayEffect:
     one_fewer: int | None
     one_more: int | None
     two_more: int | None
-    limit: Literal["pistes", "officials", "none"]
+    limit: Literal["pistes", "main", "officials", "none"]
 
 
 @dataclass(frozen=True)
@@ -87,6 +87,17 @@ def sensitivity(problem: Problem, plan: Plan) -> Sensitivity:
     two = _last_ends(problem, plan, extra=2)
     # two extra pistes with officials not counted: what pistes alone would give
     unstaffed = _last_ends(replace(problem, officials=()), plan, extra=2)
+    # and with every official free to lead a piste: what the main place costs
+    # (design add-referee-planning D8)
+    unled = (
+        _last_ends(
+            replace(problem, officials=tuple(replace(r, main=True) for r in problem.officials)),
+            plan,
+            extra=2,
+        )
+        if problem.officials
+        else None
+    )
 
     def delta(ends: dict[int, int] | None, day: int) -> int | None:
         return None if ends is None else ends[day] - base[day]
@@ -98,10 +109,14 @@ def sensitivity(problem: Problem, plan: Plan) -> Sensitivity:
         gain = delta(more, day.index)
         second = delta(two, day.index)
         free_second = delta(unstaffed, day.index)
+        led_second = delta(unled, day.index)
         # what stops the piste after the next one from helping: still pistes
-        # where it helps, the officials where only uncounted officials let it
+        # where it helps, the main referees where letting anyone lead helps,
+        # the officials where only uncounted officials let it
         if gain is not None and second is not None and second < gain:
-            limit: Literal["pistes", "officials", "none"] = "pistes"
+            limit: Literal["pistes", "main", "officials", "none"] = "pistes"
+        elif second is not None and led_second is not None and led_second < second:
+            limit = "main"
         elif second is not None and free_second is not None and free_second < second:
             limit = "officials"
         else:

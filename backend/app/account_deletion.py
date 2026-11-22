@@ -748,6 +748,7 @@ COLUMN_HANDLING: dict[str, tuple[str, str]] = {
     "floor_plans.collisions": ("none", "discipline pairs and rounds"),
     "floor_plan_activities.activity_id": ("none", "an activity's id"),
     "floor_plan_activities.kind": ("none", "operational"),
+    "floor_plan_seats.activity_id": ("none", "an activity's id"),
     "floor_plan_segments.name": ("none", "a segment's name, copied into the plan"),
     "floor_plan_segments.lanes": ("none", "lane names, copied into the plan"),
     "floor_plan_segments.bound": ("none", "operational"),
