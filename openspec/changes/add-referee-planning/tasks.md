@@ -37,4 +37,4 @@
 - [x] 5.2 Variant figures: reserve referees called, highest load, fence waves, "hlavní rozhodčí" as the limit; remove the main-referee shortfall stretches from the tab, timeline and figures
 - [x] 5.3 Obsazení: drop the "bez hlavního rozhodčího" mark; state lost planned seats
 - [x] 5.4 `npm run typecheck` and `npm run check` from `frontend/`; `uv run ruff check .` and `uv run basedpyright` from `backend/`; `pytest tests/floor -q --maxfail=3 --tb=short --show-capture=no --hypothesis-profile=dev`
-- [ ] 5.5 Browser check: plan a tournament with five main referees on nine pistes, read the load box and the reserves called
+- [x] 5.5 Browser check: plan a tournament with five main referees on nine pistes, read the load box and the reserves called
