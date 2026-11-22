@@ -159,6 +159,7 @@ class Outcome:
     handovers: tuple[Handover, ...] = ()
     fence_waves: tuple[FenceWave, ...] = ()
     fence_shortage: tuple[tuple[int, int], ...] = ()
+    finals_off: tuple[tuple[int, int], ...] = ()
 
 
 def _overlaps(a_start: int, a_end: int, b_start: int, b_end: int) -> bool:
@@ -273,6 +274,8 @@ class _Floor:
     fence_shortage: list[tuple[int, int]] = field(default_factory=list)
     # the earliest placement refused for want of a referee in this segment
     short: Short | None = None
+    # (discipline, segment) whose finals a lane holds no finals piste for
+    finals_off: set[tuple[int, int]] = field(default_factory=set)
     index: dict[str, Activity] = field(default_factory=dict)
     bouts: dict[int, list[Activity]] = field(default_factory=dict)
 
@@ -350,6 +353,7 @@ class _Floor:
                 or a.day != day
                 or a.discipline != template.discipline
                 or stage_of(a.kind) != stage
+                or a.final != template.final
             ):
                 continue
             if a.end <= start and start - a.end <= pause and (before is None or a.end > before.end):
@@ -421,6 +425,8 @@ class _Floor:
                     slot,
                     self.minutes.get(r.id, 0),
                     r.ordinal,
+                    elsewhere=template.final and template.discipline not in r.finals,
+                    spared=bool(r.finals),
                 ),
             )
             chosen.append(best.id)
@@ -514,7 +520,12 @@ class _Floor:
             best = min(
                 found,
                 key=lambda x: officials.order(
-                    x.backs(discipline), x.main, slot, self.minutes.get(x.id, 0), x.ordinal
+                    x.backs(discipline),
+                    x.main,
+                    slot,
+                    self.minutes.get(x.id, 0),
+                    x.ordinal,
+                    spared=bool(x.finals),
                 ),
             )
             for a in taken:
@@ -670,6 +681,7 @@ def schedule(
     )
     rest = 0 if "rest" in lifted else problem.params.min_rest
     listings = _listings(problem)
+    finals_pistes = {p.id for p in problem.pistes if p.finals}
 
     def pause_of(discipline: int) -> int:
         return by_id[discipline].format.pause
@@ -790,6 +802,14 @@ def schedule(
                         regular += lane_regular
                         reserve += lane_reserve
                 found = regular + reserve
+                # a final waits for a finals piste where its lane holds one
+                # (spec floor-planner, Finals go on finals pistes)
+                if template.final and finals_pistes:
+                    marked = [p for p in found if p in finals_pistes]
+                    if marked:
+                        found = marked
+                    else:
+                        floor.finals_off.add((template.discipline, segment.id))
                 eligible[key] = found
             return found
 
@@ -1014,6 +1034,7 @@ def schedule(
         handovers=tuple(floor.handovers),
         fence_waves=tuple(floor.fence_waves),
         fence_shortage=tuple(floor.fence_shortage),
+        finals_off=tuple(sorted(floor.finals_off)),
     )
 
 

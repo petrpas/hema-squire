@@ -2149,7 +2149,8 @@
       "unknown_piste": "Tato planš už neexistuje.",
       "shared_piste": "Tuto planš už používá jiná dráha úseku.",
       "takes_over": "Disciplína přebírá skupiny a vlastní skupiny nemá.",
-      "in_use": "Planš používá některý úsek; nejdřív ji odeber z kostry."
+      "in_use": "Planš používá některý úsek; nejdřív ji odeber z kostry.",
+      "finals_reserve": "Finálový rozhodčí nemůže být zároveň rezerva."
     },
     "setup": {
       "save": "Uložit",
@@ -2175,7 +2176,9 @@
         "freeNote": "Žádný úsek je nepoužívá, zůstávají volné pro použití na místě: {{names}}.",
         "moveUp": "Posunout výš",
         "remove": "Odebrat planš",
-        "uses": "Použití"
+        "uses": "Použití",
+        "finals": "Finálová",
+        "finalsOf": "{{name}}: finálová planš"
       },
       "formats": {
         "title": "Disciplíny",
@@ -2262,7 +2265,8 @@
         "discipline": "Disciplína",
         "no": "ne",
         "regular": "běžně",
-        "reserve": "rezerva"
+        "reserve": "rezerva",
+        "finals": "finálový"
       }
     },
     "data": {
@@ -2463,7 +2467,10 @@
           "reserveCall": "Záloha {{name}}: {{discipline}}, {{day}} {{start}}–{{end}}",
           "maxLoad": "Nejvytíženější rozhodčí: {{share}} % úseku",
           "fenceWave": "{{name}} šermuje {{discipline}} v {{wave}}. vlně, předtím rozhoduje",
-          "fenceShort": "{{name}}: v disciplíně {{discipline}} nezbývá vlna k šermování, rozhodne los"
+          "fenceShort": "{{name}}: v disciplíně {{discipline}} nezbývá vlna k šermování, rozhodne los",
+          "finalsOff": "Finále {{discipline}} v úseku {{segment}} není na finálové planši.",
+          "finalsRest": "{{name}} · {{discipline}}: {{minutes}} min před finále, pauza {{pause}} min",
+          "finalsFresh": "{{name}} · {{discipline}}: před finále nepíská"
         },
         "refusedSave": "Kostra se neuložila; oprav označená pole."
       },

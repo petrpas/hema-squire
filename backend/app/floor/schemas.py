@@ -193,6 +193,8 @@ class ServesIO(BaseModel):
 
     discipline_id: int
     reserve: bool = False
+    # an official only: the discipline's finals referee, never with reserve
+    finals: bool = False
 
 
 class PisteIn(BaseModel):
@@ -201,6 +203,8 @@ class PisteIn(BaseModel):
     # absent for a piste added in this save
     id: int | None = None
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    # a finals piste, whatever the discipline
+    finals: bool = False
 
 
 class PisteUseOut(BaseModel):
@@ -413,6 +417,21 @@ class FenceShortOut(BaseModel):
     discipline_id: int
 
 
+class FinalsOffOut(BaseModel):
+    discipline_id: int
+    segment_id: int
+    segment: str
+
+
+class FinalsRestOut(BaseModel):
+    official_id: int
+    name: str
+    discipline_id: int
+    # minutes seated before the discipline's final, and the pause before it
+    minutes: int
+    pause: int | None
+
+
 class HandoverOut(BaseModel):
     piste_id: int
     activity_id: str
@@ -447,6 +466,8 @@ class PlanMetricsOut(BaseModel):
     fence_waves: list[FenceWaveOut] = []
     fence_shortage: list[FenceShortOut] = []
     handovers: list[HandoverOut] = []
+    finals_off: list[FinalsOffOut] = []
+    finals_rest: list[FinalsRestOut] = []
 
 
 class ExclusionOut(BaseModel):

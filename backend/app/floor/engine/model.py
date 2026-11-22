@@ -65,6 +65,9 @@ class Piste:
 
     id: int
     ordinal: int
+    # finals go only on a finals piste of their lane (spec floor-planner,
+    # Finals go on finals pistes)
+    finals: bool = False
 
 
 @dataclass(frozen=True)
@@ -129,6 +132,8 @@ class Referee:
     pool: tuple[tuple[int, str], ...] = ()
     # disciplines whose elimination they are out of
     out: frozenset[int] = frozenset()
+    # disciplines they are the finals referee of; also in `serves`
+    finals: frozenset[int] = frozenset()
 
     def qualified(self, discipline: int) -> bool:
         return discipline in self.serves or discipline in self.reserve
@@ -343,6 +348,11 @@ class Metrics:
     staff: tuple[Referees, ...] = ()
     # (official, discipline) a fence wave could not be found for
     fence_shortage: tuple[tuple[int, int], ...] = ()
+    # (discipline, segment) whose finals the lane places off a finals piste
+    finals_off: tuple[tuple[int, int], ...] = ()
+    # (official, discipline, minutes seated before its final, pause before it or
+    # None) for each finals referee
+    finals_rest: tuple[tuple[int, int, int, int | None], ...] = ()
 
 
 @dataclass(frozen=True)

@@ -6121,6 +6121,14 @@ tr.export-line td {
   width: 7.5rem;
 }
 
+.floor-pistes-finals {
+  width: 5.5rem;
+}
+
+.floor-pistes input[type="checkbox"] {
+  width: auto;
+}
+
 /* declared after the hover rule, so a disabled arrow never lights up */
 .row-action:disabled {
   color: var(--hairline);

@@ -27,6 +27,11 @@ MAIN_ON_SIDE = 100_000
 PLANNED_LOST = 10_000
 # a reserve official, used only where no regular one can be
 RESERVE = 1_000_000
+# an official on a finals block who is not that discipline's finals referee
+NOT_FINALS = 300_000
+# how much a finals referee's minutes weigh in the least-loaded choice: they
+# are spared during the day (design add-finals-pistes-referees D4)
+FINALS_SPARE = 2
 MAX_SWAPS = 200
 # every place is a referee's; the role is kept for the stored seat's shape
 Role = str
@@ -47,6 +52,8 @@ class Block:
     stage: Stage = "pool"
     # clubs of the fencers in the block's pools, once the draw is announced
     clubs: frozenset[str] = frozenset()
+    # a block of the final and the third-place bout
+    final: bool = False
 
 
 @dataclass(frozen=True)
@@ -61,6 +68,8 @@ class Official:
     club: str | None = None
     # (day, start, end) the official fences
     blocked: tuple[tuple[int, int, int], ...] = ()
+    # disciplines they are the finals referee of
+    finals: frozenset[int] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -125,6 +134,7 @@ def blocks(
                 needs=needs.get((first.discipline, stage(first)), 0),
                 activities=tuple(a.id for a in current),
                 stage=stage(first),
+                final=first.final,
             )
         )
         current.clear()
@@ -137,6 +147,7 @@ def blocks(
                 and last.piste == activity.piste
                 and last.discipline == activity.discipline
                 and stage(last) == stage(activity)
+                and last.final == activity.final
                 and activity.start - max(a.end for a in current)
                 <= pause.get(activity.discipline, 0)
                 and (planned is None or planned.get(last.id, ()) == planned.get(activity.id, ()))
@@ -178,25 +189,39 @@ def hard_ok(
     return None
 
 
-def order(reserve: bool, main: bool, slot: int, minutes: int, ordinal: int) -> tuple[int, ...]:
+def order(
+    reserve: bool,
+    main: bool,
+    slot: int,
+    minutes: int,
+    ordinal: int,
+    *,
+    elsewhere: bool = False,
+    spared: bool = False,
+) -> tuple[int, ...]:
     """The planner's order among officials who may take a place: a regular
-    before a reserve, on a side place a side referee before a main one, then
-    the least loaded so far, then the order in Setup (design
-    add-referee-planning D3, R5)."""
-    return (int(reserve), int(slot > 0 and main), minutes, ordinal)
+    before a reserve; on a finals block the discipline's finals referee
+    before any other (`elsewhere` is the official who is not); on a side
+    place a side referee before a main one; then the least loaded so far, a
+    finals referee's minutes counting `FINALS_SPARE` times; then the order in
+    Setup (design add-referee-planning D3, design add-finals-pistes-referees D4)."""
+    weight = FINALS_SPARE if spared else 1
+    return (int(reserve), int(elsewhere), int(slot > 0 and main), minutes * weight, ordinal)
 
 
 def _rank(official: Official, block: Block, slot: int) -> int:
-    """The tiers above every soft penalty: reserve last, then a main referee
-    kept off a side place."""
+    """The tiers above every soft penalty: reserve last, then on a finals
+    block anyone but the discipline's finals referee, then a main referee kept
+    off a side place."""
     reserve = RESERVE if block.discipline in official.reserve else 0
+    elsewhere = NOT_FINALS if block.final and block.discipline not in official.finals else 0
     side = MAIN_ON_SIDE if slot > 0 and official.main else 0
-    return reserve + side
+    return reserve + elsewhere + side
 
 
 def _penalty(official: Official, block: Block, taken: Sequence[Block], slot: int = 1) -> int:
     club = CLUB if official.club and official.club in block.clubs else 0
-    load = sum(b.end - b.start for b in taken)
+    load = sum(b.end - b.start for b in taken) * (FINALS_SPARE if official.finals else 1)
     same_day = [b for b in taken if b.day == block.day and b.end <= block.start]
     previous = max(same_day, key=lambda b: b.end, default=None)
     change = PISTE_CHANGE if previous is not None and previous.piste != block.piste else 0
@@ -305,7 +330,8 @@ def _total(
             total += PLANNED_LOST
         if official.club and official.club in block.clubs:
             total += CLUB
-        loads[seat.official] = loads.get(seat.official, 0) + block.end - block.start
+        weight = FINALS_SPARE if official.finals else 1
+        loads[seat.official] = loads.get(seat.official, 0) + (block.end - block.start) * weight
     # an even load: the sum of squares grows with imbalance
     total += sum(minutes * minutes for minutes in loads.values()) // 60
     return total

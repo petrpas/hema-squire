@@ -2097,7 +2097,8 @@
       "unknown_piste": "This piste no longer exists.",
       "shared_piste": "Another lane of the segment already uses this piste.",
       "takes_over": "The discipline takes its pools over and has none of its own.",
-      "in_use": "A segment uses this piste; remove it from the skeleton first."
+      "in_use": "A segment uses this piste; remove it from the skeleton first.",
+      "finals_reserve": "A finals referee cannot also be a reserve."
     },
     "setup": {
       "save": "Save",
@@ -2123,7 +2124,9 @@
         "freeNote": "No segment uses them, so they stay free for use on the spot: {{names}}.",
         "moveUp": "Move up",
         "remove": "Remove the piste",
-        "uses": "Used in"
+        "uses": "Used in",
+        "finals": "Finals",
+        "finalsOf": "{{name}}: finals piste"
       },
       "formats": {
         "title": "Disciplines",
@@ -2210,7 +2213,8 @@
         "discipline": "Discipline",
         "no": "no",
         "regular": "regular",
-        "reserve": "reserve"
+        "reserve": "reserve",
+        "finals": "finals"
       }
     },
     "data": {
@@ -2391,7 +2395,10 @@
           "reserveCall": "Reserve {{name}}: {{discipline}}, {{day}} {{start}}–{{end}}",
           "maxLoad": "Busiest referee: {{share}} % of a segment",
           "fenceWave": "{{name}} fences {{discipline}} in wave {{wave}}, refereeing before it",
-          "fenceShort": "{{name}}: no wave left to fence {{discipline}} in; the draw decides"
+          "fenceShort": "{{name}}: no wave left to fence {{discipline}} in; the draw decides",
+          "finalsOff": "{{discipline}} finals in {{segment}} are not on a finals piste.",
+          "finalsRest": "{{name}} · {{discipline}}: {{minutes}} min before the final, a {{pause}} min pause",
+          "finalsFresh": "{{name}} · {{discipline}}: no refereeing before the final"
         },
         "refusedSave": "The skeleton was not saved; correct the marked fields."
       },

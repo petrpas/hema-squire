@@ -14,7 +14,8 @@ import {
 } from "./shared";
 
 /** The pistes in their display order, each with the segments that use it,
- *  regular or reserve (spec floor-setup, Pistes and their availability).
+ *  regular or reserve, and its finals tick (spec floor-setup, Pistes and their
+ *  availability).
  *  Which piste serves what is the skeleton's to say; a piste no segment
  *  lists stays free for the floor. */
 export function PistesTab({
@@ -67,19 +68,23 @@ export function PistesTab({
       dirty={dirty}
       saving={saving}
       failed={failed}
-      onSave={() => void save(draft.map(({ id, name }) => ({ id, name })))}
+      onSave={() =>
+        void save(draft.map(({ id, name, finals }) => ({ id, name, finals: finals ?? false })))
+      }
     >
       <div className="floor-days-scroll">
         <table className="sheet-table floor-pistes">
           {/* fixed columns; what is left goes to the disciplines */}
           <colgroup>
             <col className="floor-pistes-name" />
+            <col className="floor-pistes-finals" />
             <col />
             <col className="floor-pistes-actions" />
           </colgroup>
           <thead>
             <tr>
               <th scope="col">{t("floor.setup.pistes.name")}</th>
+              <th scope="col">{t("floor.setup.pistes.finals")}</th>
               <th scope="col">{t("floor.setup.pistes.uses")}</th>
               <th scope="col">
                 <span className="visually-hidden">{t("floor.setup.actions")}</span>
@@ -97,6 +102,14 @@ export function PistesTab({
                     onChange={(event) => patch(index, { name: event.target.value })}
                   />
                   <FieldNote text={errorAt(`${index}.name`)} />
+                </td>
+                <td>
+                  <input
+                    type="checkbox"
+                    checked={piste.finals ?? false}
+                    aria-label={t("floor.setup.pistes.finalsOf", { name: piste.name })}
+                    onChange={(event) => patch(index, { finals: event.target.checked })}
+                  />
                 </td>
                 <td className="floor-days-text">
                   {usesText(piste.uses ?? []) || t("floor.setup.pistes.free")}

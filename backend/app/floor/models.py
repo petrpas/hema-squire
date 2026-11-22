@@ -112,6 +112,8 @@ class FloorPiste(Base):
     name: Mapped[str] = mapped_column(String(80))
     # the display order
     ordinal: Mapped[int] = mapped_column(Integer)
+    # a finals piste, whatever the discipline (spec floor-setup, Finals pistes)
+    finals: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class FloorFormat(Base):
@@ -178,6 +180,8 @@ class FloorOfficialDiscipline(Base):
         ForeignKey("disciplines.id", ondelete="CASCADE"), primary_key=True
     )
     reserve: Mapped[bool] = mapped_column(Boolean, default=False)
+    # the discipline's finals referee: regular, and taken first on its finals
+    finals: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class FloorOfficialDay(Base):

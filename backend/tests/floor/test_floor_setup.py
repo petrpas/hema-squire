@@ -52,7 +52,7 @@ def scope(client, headers, **ticks) -> None:
 
 
 def serving(*discipline_ids: int, reserve: bool = False) -> list[dict]:
-    return [{"discipline_id": d, "reserve": reserve} for d in discipline_ids]
+    return [{"discipline_id": d, "reserve": reserve, "finals": False} for d in discipline_ids]
 
 
 def piste_ids(client, headers) -> list[int]:

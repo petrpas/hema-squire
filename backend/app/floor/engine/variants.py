@@ -184,6 +184,10 @@ def _plan(problem: Problem, choices: Sequence[Choice], outcome: Outcome) -> Plan
     )
 
 
+# (official, discipline, minutes before its final, pause before it or None)
+_Rest = tuple[int, int, int, int | None]
+
+
 class _Staffing(TypedDict):
     reserve_places: int
     reserve_calls: tuple[tuple[int, int, int, int, int], ...]
@@ -191,6 +195,8 @@ class _Staffing(TypedDict):
     max_load: int
     staff: tuple[Referees, ...]
     fence_shortage: tuple[tuple[int, int], ...]
+    finals_off: tuple[tuple[int, int], ...]
+    finals_rest: tuple[_Rest, ...]
 
 
 def _staffing(problem: Problem, outcome: Outcome) -> _Staffing:
@@ -237,7 +243,40 @@ def _staffing(problem: Problem, outcome: Outcome) -> _Staffing:
         max_load=load,
         staff=day_counts(problem.officials, problem.days) if problem.officials else (),
         fence_shortage=outcome.fence_shortage,
+        finals_off=outcome.finals_off,
+        finals_rest=_finals_rest(problem, outcome),
     )
+
+
+def _finals_rest(
+    problem: Problem, outcome: Outcome
+) -> tuple[tuple[int, int, int, int | None], ...]:
+    """For each finals referee and discipline: the minutes they sit before
+    its final starts, and the pause between their last seat before it and
+    that start (spec floor-plan, The finals referees' rest)."""
+    by_activity = {a.id: a for a in outcome.activities}
+    starts: dict[int, tuple[int, int]] = {}
+    for a in outcome.activities:
+        if a.final and (a.discipline not in starts or (a.day, a.start) < starts[a.discipline]):
+            starts[a.discipline] = (a.day, a.start)
+    out: list[_Rest] = []
+    for r in problem.officials:
+        for discipline in sorted(r.finals):
+            at = starts.get(discipline)
+            if at is None:
+                continue
+            before = [
+                a
+                for seat in outcome.seats
+                if seat.official == r.id
+                and (a := by_activity.get(seat.activity)) is not None
+                and a.day == at[0]
+                and a.end <= at[1]
+            ]
+            minutes = sum(a.end - a.start for a in before)
+            pause = at[1] - max(a.end for a in before) if before else None
+            out.append((r.id, discipline, minutes, pause))
+    return tuple(out)
 
 
 def _criteria(plan: Plan) -> tuple[int, ...]:
