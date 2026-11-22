@@ -263,3 +263,4 @@ hemasquire_deploy*
 !v1_spec/hema-squire-openspec.zip
 /.remote.env
 /tmp/
+/plan-ui/

@@ -500,7 +500,13 @@ def schedule(
             at, piste = found
             if horizon is not None and at + template.duration > horizon:
                 return False
-            floor.put(_activity(template, piste, day, at), pause_of(template.discipline))
+            lane = next(
+                (i for i, (reg, res) in enumerate(lanes) if piste in reg or piste in res), None
+            )
+            floor.put(
+                _activity(template, piste, day, at, segment.id, lane),
+                pause_of(template.discipline),
+            )
             content_end = max(content_end, at + template.duration)
             del pending[template.id]
             pinned.pop(template.id, None)
@@ -704,7 +710,14 @@ def main_warnings(
     return tuple(out)
 
 
-def _activity(template: Template, piste: int, day: int, start: int) -> Activity:
+def _activity(
+    template: Template,
+    piste: int,
+    day: int,
+    start: int,
+    segment: int | None = None,
+    lane: int | None = None,
+) -> Activity:
     return Activity(
         id=template.id,
         discipline=template.discipline,
@@ -717,4 +730,6 @@ def _activity(template: Template, piste: int, day: int, start: int) -> Activity:
         end=start + template.duration,
         final=template.final,
         size=template.size,
+        segment=segment,
+        lane=lane,
     )

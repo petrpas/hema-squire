@@ -154,6 +154,10 @@ class Activity:
     final: bool = False
     # pools only: participants in it
     size: int = 0
+    # the segment it is placed in, and the index of the lane within it whose
+    # pistes hold it; None for an activity not placed by the schedule
+    segment: int | None = None
+    lane: int | None = None
 
 
 @dataclass(frozen=True)

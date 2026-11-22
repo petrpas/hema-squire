@@ -13,6 +13,7 @@ import {
   type FloorSetup,
   type FloorSummary,
   floorApi,
+  officialsApi,
   planApi,
   poolsApi,
   sheetApi,
@@ -51,7 +52,7 @@ const setup: FloorSetup = {
   scope: { plan_schedule: true, multi_day: false, plan_officials: false },
   days: {
     stored: false,
-    days: [{ date: "2099-12-05", start: "09:00", end: "19:00", segments: [] }],
+    days: [{ date: "2099-12-05", start: "09:00", end: "19:00" }],
   },
   pistes: [],
   formats: [],
@@ -331,5 +332,117 @@ describe("the floor console's tabs", () => {
 
     expect(host?.querySelector("dialog")?.textContent).toContain(t("console.leaveSetup.title"));
     expect(selected()).toBe("floor-tab-setup");
+  });
+
+  it("asks before leaving Plan with the skeleton's draft unsaved", async () => {
+    await open("/organizer/cup/floor/data");
+    vi.spyOn(planApi, "state").mockResolvedValue({
+      working: null,
+      published: null,
+      history: [],
+      diff: [],
+      pins: [],
+      obstacles: [],
+      sensitivity: null,
+      setup_missing: [],
+    });
+    vi.spyOn(planApi, "skeleton").mockResolvedValue({
+      stored: true,
+      days: [
+        {
+          date: "2099-12-05",
+          start: "09:00",
+          end: "19:00",
+          stored: true,
+          segments: [
+            {
+              id: 1,
+              name: "Zahájení",
+              fixed: 30,
+              min: null,
+              max: null,
+              window_start: null,
+              window_end: null,
+              lanes: [],
+            },
+          ],
+        },
+      ],
+    });
+    vi.spyOn(officialsApi, "view").mockRejectedValue(new Error("not under test"));
+    click(railTab("plan"));
+    await settle();
+    const name = host?.querySelector<HTMLInputElement>("input.floor-detail-name");
+    act(() => {
+      if (name) {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        setter?.call(name, "Zahájení turnaje");
+        name.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    });
+
+    click(railTab("data"));
+
+    expect(host?.querySelector("dialog")?.textContent).toContain(t("floor.leavePlan.title"));
+    expect(selected()).toBe("floor-tab-plan");
+  });
+
+  it("saves the skeleton's draft and leaves, from the leave dialog", async () => {
+    await open("/organizer/cup/floor/data");
+    vi.spyOn(planApi, "state").mockResolvedValue({
+      working: null,
+      published: null,
+      history: [],
+      diff: [],
+      pins: [],
+      obstacles: [],
+      sensitivity: null,
+      setup_missing: [],
+    });
+    vi.spyOn(planApi, "skeleton").mockResolvedValue({
+      stored: true,
+      days: [
+        {
+          date: "2099-12-05",
+          start: "09:00",
+          end: "19:00",
+          stored: true,
+          segments: [
+            {
+              id: 1,
+              name: "Zahájení",
+              fixed: 30,
+              min: null,
+              max: null,
+              window_start: null,
+              window_end: null,
+              lanes: [],
+            },
+          ],
+        },
+      ],
+    });
+    const save = vi.spyOn(planApi, "saveSkeleton").mockResolvedValue(undefined);
+    vi.spyOn(officialsApi, "view").mockRejectedValue(new Error("not under test"));
+    click(railTab("plan"));
+    await settle();
+    const name = host?.querySelector<HTMLInputElement>("input.floor-detail-name");
+    act(() => {
+      if (name) {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        setter?.call(name, "Zahájení turnaje");
+        name.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    });
+    click(railTab("data"));
+
+    const leave = [...(host?.querySelectorAll("dialog button") ?? [])].find(
+      (b) => b.textContent === t("floor.leavePlan.save"),
+    );
+    act(() => (leave as HTMLButtonElement | undefined)?.click());
+    await settle();
+
+    expect(save.mock.calls[0]?.[1]?.[0]?.segments[0]?.name).toBe("Zahájení turnaje");
+    expect(selected()).toBe("floor-tab-data");
   });
 });

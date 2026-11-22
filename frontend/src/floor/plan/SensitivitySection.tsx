@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { Sensitivity } from "../floorApi";
-import { minutesBetween } from "./SegmentLines";
+import { minutesBetween } from "./segmentText";
 
 /** Sensitivity of the chosen variant: where a discipline's pools would
  *  change, what one piste more or fewer would do to each day, and the

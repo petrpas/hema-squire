@@ -8,6 +8,7 @@ import {
   officialsApi,
   type PlanState,
   planApi,
+  type Skeleton,
 } from "../floorApi";
 import { ScheduleGrid } from "./ScheduleGrid";
 
@@ -20,6 +21,7 @@ export default function ScheduleTab({ slug }: { slug: string }) {
   const { t, i18n } = useTranslation();
   const [plan, setPlan] = useState<PlanState | null>(null);
   const [setup, setSetup] = useState<FloorSetup | null>(null);
+  const [skeleton, setSkeleton] = useState<Skeleton | null>(null);
   const [showWorking, setShowWorking] = useState(false);
   const [day, setDay] = useState<string | null>(null);
   const [assigned, setAssigned] = useState<Assignments | null>(null);
@@ -27,6 +29,7 @@ export default function ScheduleTab({ slug }: { slug: string }) {
   useEffect(() => {
     planApi.state(slug).then(setPlan, () => setPlan(null));
     floorApi.setup(slug).then(setSetup, () => setSetup(null));
+    planApi.skeleton(slug).then(setSkeleton, () => setSkeleton(null));
     officialsApi.view(slug).then(setAssigned, () => setAssigned(null));
   }, [slug]);
 
@@ -97,6 +100,9 @@ export default function ScheduleTab({ slug }: { slug: string }) {
               }
               changes={showWorking && both ? (plan?.diff ?? []) : []}
               segments={shown.metrics.segments ?? []}
+              lanes={(skeleton?.days.find((d) => d.date === chosenDay)?.segments ?? []).flatMap(
+                (s) => s.lanes,
+              )}
               setup={setup}
               officials={officialNames(assigned, showWorking && both)}
             />

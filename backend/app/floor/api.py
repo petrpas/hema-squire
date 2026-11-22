@@ -27,6 +27,7 @@ from app.floor.engine.model import Result
 from app.floor.models import FloorPin
 from app.floor.roster import FloorDiscipline
 from app.floor.schemas import (
+    AskIn,
     ChooseIn,
     CloseImpactOut,
     DayIO,
@@ -52,6 +53,8 @@ from app.floor.schemas import (
     ReopenPreviewOut,
     RowId,
     ScopeIO,
+    SkeletonDayIO,
+    SkeletonOut,
     TodayOut,
     VariantsOut,
 )
@@ -196,11 +199,13 @@ def floor_summary(
     _floor(tournament)
     missing = setup.setup_missing(session, setup_facts(tournament))
     badges: dict[str, bool] = dict.fromkeys(TABS, False)
-    badges["setup"] = bool(missing)
+    # what the skeleton leaves open is the Plan tab's (design add-plan-workbench D4)
+    badges["setup"] = any(not setup.is_skeleton_code(code) for code in missing)
     published = planning.published(session, tournament.id) is not None
     # a working version waits to be published
     badges["plan"] = (
-        planning.working(session, tournament.id) is not None
+        any(setup.is_skeleton_code(code) for code in missing)
+        or planning.working(session, tournament.id) is not None
         or officiating.unfilled(session, tournament.id) > 0
         or officiating.without_main(session, tournament.id) > 0
     )
@@ -220,6 +225,10 @@ def floor_summary(
 def _context(session: SessionDep, tournament: TournamentDep) -> planning.Context:
     try:
         return planning.build(session, setup_facts(tournament), roster(session, tournament))
+    except planning.SkeletonIncomplete as missing:
+        raise HTTPException(
+            status_code=409, detail={"reason": "skeleton_incomplete", "missing": missing.missing}
+        ) from None
     except planning.SetupIncomplete as missing:
         raise HTTPException(
             status_code=409, detail={"reason": "setup_incomplete", "missing": missing.missing}
@@ -244,6 +253,19 @@ def floor_plan(
     pins = [_pin_out(row) for row in planning.pins(session, facts.id)]
     try:
         context = planning.build(session, facts, roster(session, tournament))
+    except planning.SkeletonIncomplete as missing:
+        # the Plan tab still shows the skeleton, with these named beside its rows
+        return FloorPlanStateOut(
+            working=None,
+            published=None,
+            history=[],
+            diff=[],
+            pins=pins,
+            obstacles=[],
+            sensitivity=None,
+            setup_missing=[],
+            skeleton_missing=missing.missing,
+        )
     except planning.SetupIncomplete as missing:
         return FloorPlanStateOut(
             working=None,
@@ -288,13 +310,44 @@ def _variants_out(context: planning.Context, result: Result) -> VariantsOut:
     )
 
 
-@router.post("/{slug}/floor/plan/variants", response_model=VariantsOut)
-def floor_plan_variants(
+@router.get("/{slug}/floor/plan/skeleton", response_model=SkeletonOut)
+def floor_plan_skeleton(
     tournament: TournamentDep, session: SessionDep, fencer: FencerDep
-) -> VariantsOut:
-    """The planner's variants for the tournament as it stands; nothing stored."""
+) -> SkeletonOut:
+    """Every day's skeleton, the default offered where a day has none (spec
+    floor-day-skeleton; design add-plan-workbench D1)."""
     require_console_access(session, tournament, fencer)
     _floor(tournament)
+    return setup.read_skeleton(session, setup_facts(tournament))
+
+
+@router.put("/{slug}/floor/plan/skeleton", status_code=204)
+def floor_plan_save_skeleton(
+    days: list[SkeletonDayIO], tournament: TournamentDep, session: SessionDep, fencer: FencerDep
+) -> None:
+    require_console_access(session, tournament, fencer)
+    setup.save_skeleton(session, _writable(tournament), days)
+    session.commit()
+
+
+@router.post("/{slug}/floor/plan/variants", response_model=VariantsOut)
+def floor_plan_variants(
+    tournament: TournamentDep,
+    session: SessionDep,
+    fencer: FencerDep,
+    data: AskIn | None = None,
+) -> VariantsOut:
+    """The planner's variants for the tournament as it stands. With a
+    skeleton, it is saved first: a refused save answers 422 and nothing is
+    stored or planned (design add-plan-workbench D2). No variant is
+    stored."""
+    require_console_access(session, tournament, fencer)
+    _floor(tournament)
+    if data is not None and data.skeleton is not None:
+        setup.save_skeleton(session, _writable(tournament), data.skeleton)
+        # saved even where planning then refuses: an incomplete skeleton is
+        # stored, and named beside its rows (409 skeleton_incomplete)
+        session.commit()
     context = _context(session, tournament)
     return _variants_out(context, planning.run(context))
 
@@ -587,7 +640,7 @@ def _waiting(session: SessionDep, tournament: TournamentDep) -> list[dict[str, o
         _, _, target = code.partition(":")
         out.append(
             {
-                "tab": "setup",
+                "tab": "plan" if setup.is_skeleton_code(code) else "setup",
                 "discipline": slugs.get(int(target)) if target.isdigit() else None,
                 "code": code.split(":")[0],
             }

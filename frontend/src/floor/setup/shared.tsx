@@ -4,12 +4,20 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../../api";
 import { floorApi, type SetupSection } from "../floorApi";
 
-/** Field path → error code, as the server's envelope states them
- *  (`{"detail": {"errors": [{field, code}]}}`). Paths are relative to the
- *  section's body: `0.breaks.1`, `2.name`. */
-export type FieldErrors = Record<string, string>;
+/** A field's refusal: its code, and what the server names with it (a
+ *  segment, a piste) as interpolation values. */
+export interface FieldError {
+  code: string;
+  params: Record<string, string>;
+}
 
-function fieldErrors(error: unknown): FieldErrors | null {
+/** Field path → its refusal, as the server's envelope states them
+ *  (`{"detail": {"errors": [{field, code, ...}]}}`). Paths are relative to
+ *  the section's body: `0.breaks.1`, `2.name`. */
+export type FieldErrors = Record<string, FieldError>;
+
+/** The field errors of a 422, or null for any other failure. */
+export function fieldErrors(error: unknown): FieldErrors | null {
   if (!(error instanceof ApiError) || error.status !== 422) return null;
   const detail = error.detail;
   if (typeof detail !== "object" || detail === null || !("errors" in detail)) return null;
@@ -18,7 +26,11 @@ function fieldErrors(error: unknown): FieldErrors | null {
   const out: FieldErrors = {};
   for (const entry of errors) {
     if (typeof entry === "object" && entry !== null && "field" in entry && "code" in entry) {
-      out[String(entry.field)] = String(entry.code);
+      const params: Record<string, string> = {};
+      for (const [key, value] of Object.entries(entry)) {
+        if (key !== "field" && key !== "code" && typeof value === "string") params[key] = value;
+      }
+      out[String(entry.field)] = { code: String(entry.code), params };
     }
   }
   return out;
@@ -64,9 +76,12 @@ export function useSectionSave(
 export function useErrorText(errors: FieldErrors): (path: string) => string | null {
   const { t } = useTranslation();
   return (path: string) => {
-    const code = errors[path];
-    if (code === undefined) return null;
-    return t(`floor.errors.${code}`, { defaultValue: t("floor.errors.invalid") });
+    const found = errors[path];
+    if (found === undefined) return null;
+    const { code, params } = found;
+    // a refusal naming a segment has its own sentence
+    const key = params.segment !== undefined ? `${code}_segment` : code;
+    return t(`floor.errors.${key}`, { ...params, defaultValue: t("floor.errors.invalid") });
   };
 }
 

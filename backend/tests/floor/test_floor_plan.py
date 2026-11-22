@@ -18,6 +18,9 @@ from tests.floor.test_floor_setup import (
     piste_ids,
     pistes_and_default_day,
     put,
+    put_days,
+    put_skeleton,
+    read_skeleton,
     scope,
     segment,
 )
@@ -102,10 +105,9 @@ def test_the_skeleton_set_in_setup_holds(client, auth_headers):
     scope(client, organizer, multi_day=True)
     pistes = piste_ids(client, organizer)
     ok(
-        put(
+        put_days(
             client,
             organizer,
-            "days",
             [
                 {
                     "date": "2099-12-05",
@@ -208,7 +210,7 @@ def test_a_moved_pool_is_stated(client, auth_headers):
         json={
             "kind": "place",
             "target": "LS:pool:1",
-            "value": {"piste": other, "day": "2099-12-05", "start": "10:20"},
+            "value": {"piste": other, "day": "2099-12-05", "start": "10:40"},
         },
         headers=organizer,
     )
@@ -222,7 +224,7 @@ def test_a_moved_pool_is_stated(client, auth_headers):
             "activity": "LS:pool:1",
             "kind": "moved",
             "before": [before["piste_id"], "2099-12-05", before["start"]],
-            "after": [other, "2099-12-05", "10:20"],
+            "after": [other, "2099-12-05", "10:40"],
         }
     ]
 
@@ -266,13 +268,13 @@ def test_the_planner_refuses_an_incomplete_setup(client, auth_headers):
 def test_an_unlisted_item_blocks_publication(client, auth_headers):
     organizer, ids = ready(client, auth_headers)
     choose(client, organizer, variants(client, organizer)["variants"][0]["key"])
-    (stored,) = client.get(f"{BASE}/setup", headers=organizer).json()["days"]["days"]
-    (only,) = stored["segments"]
-    (whole,) = only["lanes"]
+    (stored,) = read_skeleton(client, organizer)["days"]
+    elim = next(s for s in stored["segments"] if s["name"] == "Eliminace a finále")
+    (whole,) = elim["lanes"]
     whole["items"] = [
         i for i in whole["items"] if (i["discipline_id"], i["item"]) != (ids["SB"], "finals")
     ]
-    ok(put(client, organizer, "days", [stored]))
+    ok(put_skeleton(client, organizer, [{"date": stored["date"], "segments": stored["segments"]}]))
 
     refused = publish(client, organizer)
 
@@ -284,11 +286,17 @@ def test_replanning_freezes_a_started_segment(client, auth_headers):
     organizer, _ = ready(client, auth_headers)
     choose(client, organizer, variants(client, organizer)["variants"][0]["key"])
     ok(publish(client, organizer))
-    (published,) = state(client, organizer)["published"]["metrics"]["segments"]
-    # the segment would now start at ten, had it not started
-    (stored,) = client.get(f"{BASE}/setup", headers=organizer).json()["days"]["days"]
-    stored["segments"][0] |= {"window_start": "10:00", "window_end": "19:00"}
-    ok(put(client, organizer, "days", [stored]))
+    published = next(
+        s
+        for s in state(client, organizer)["published"]["metrics"]["segments"]
+        if s["name"] == "Skupiny"
+    )
+    # the segment would now start at eleven, had it not started
+    (stored,) = read_skeleton(client, organizer)["days"]
+    for s in stored["segments"]:
+        if s["name"] == "Skupiny":
+            s |= {"window_start": "11:00", "window_end": "19:00"}
+    ok(put_skeleton(client, organizer, [{"date": stored["date"], "segments": stored["segments"]}]))
 
     def source(session, tid, now):
         return {"LS:pool:1"}
@@ -300,5 +308,97 @@ def test_replanning_freezes_a_started_segment(client, auth_headers):
         progress._sources.remove(source)  # pyright: ignore[reportPrivateUsage]  # the test's own registration, taken back
 
     assert response.status_code == 200, response.text
-    (working,) = state(client, organizer)["working"]["metrics"]["segments"]
-    assert working["start"] == published["start"] == "09:00"
+    working = next(
+        s
+        for s in state(client, organizer)["working"]["metrics"]["segments"]
+        if s["name"] == "Skupiny"
+    )
+    assert working["start"] == published["start"] == "10:30"
+
+
+# ------------------------------------------------------------ asking with the skeleton
+# (spec floor-plan, The skeleton is edited on the Plan tab; design add-plan-workbench D2)
+
+
+def ask(client, headers, skeleton: list[dict]):
+    return client.post(f"{BASE}/plan/variants", json={"skeleton": skeleton}, headers=headers)
+
+
+def as_sent(days: list[dict]) -> list[dict]:
+    return [{"date": d["date"], "segments": d["segments"]} for d in days]
+
+
+def test_asking_saves_the_skeleton_then_plans(client, auth_headers):
+    organizer, _ = ready(client, auth_headers)
+    days = read_skeleton(client, organizer)["days"]
+    pools = next(s for s in days[0]["segments"] if s["name"] == "Skupiny")
+    pools["max"] = 120
+
+    response = ask(client, organizer, as_sent(days))
+
+    assert response.status_code == 200, response.text
+    assert response.json()["variants"]
+    stored = next(
+        s for s in read_skeleton(client, organizer)["days"][0]["segments"] if s["name"] == "Skupiny"
+    )
+    assert stored["max"] == 120
+    for variant in response.json()["variants"]:
+        planned = next(s for s in variant["metrics"]["segments"] if s["name"] == "Skupiny")
+        assert planned["segment_id"] == stored["id"]
+
+
+def test_a_refused_skeleton_stores_and_plans_nothing(client, auth_headers):
+    organizer, _ = ready(client, auth_headers)
+    before = read_skeleton(client, organizer)["days"]
+    days = read_skeleton(client, organizer)["days"]
+    lunch = next(s for s in days[0]["segments"] if s["name"] == "Oběd")
+    lunch |= {"window_start": "18:30", "window_end": "19:30"}
+
+    response = ask(client, organizer, as_sent(days))
+
+    assert response.status_code == 422
+    fields = {(e["field"], e["code"]) for e in response.json()["detail"]["errors"]}
+    assert fields == {("0.segments.3.window_start", "window_outside_day")}
+    assert read_skeleton(client, organizer)["days"] == before
+
+
+def test_an_incomplete_skeleton_is_stored_and_not_planned(client, auth_headers):
+    organizer, ids = ready(client, auth_headers)
+    days = read_skeleton(client, organizer)["days"]
+    elim = next(s for s in days[0]["segments"] if s["name"] == "Eliminace a finále")
+    (whole,) = elim["lanes"]
+    whole["items"] = [i for i in whole["items"] if i["discipline_id"] != ids["SB"]]
+
+    response = ask(client, organizer, as_sent(days))
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["reason"] == "skeleton_incomplete"
+    assert f"item:{ids['SB']}:finals" in response.json()["detail"]["missing"]
+    assert read_skeleton(client, organizer)["stored"] is True
+    # the Plan tab still opens, naming the codes for its rows
+    plan = state(client, organizer)
+    assert plan["setup_missing"] == []
+    assert f"item:{ids['SB']}:elim" in plan["skeleton_missing"]
+    badges = client.get(f"{BASE}/summary", headers=organizer).json()["badges"]
+    assert (badges["setup"], badges["plan"]) == (False, True)
+
+
+def test_an_empty_fencing_segment_takes_no_time(client, auth_headers):
+    organizer, _ = ready(client, auth_headers)
+    pistes = piste_ids(client, organizer)
+    days = read_skeleton(client, organizer)["days"]
+    segments = days[0]["segments"]
+    # a second pools segment with the pistes and nothing ticked
+    segments.insert(3, segment("Skupiny 2", lane(pistes, [])))
+
+    response = ask(client, organizer, as_sent(days))
+
+    assert response.status_code == 200, response.text
+    stored = read_skeleton(client, organizer)["days"][0]["segments"]
+    empty = next(s for s in stored if s["name"] == "Skupiny 2")
+    assert [p["piste_id"] for p in empty["lanes"][0]["pistes"]] == pistes
+    assert empty["lanes"][0]["items"] == []
+    for variant in response.json()["variants"]:
+        planned = next(s for s in variant["metrics"]["segments"] if s["name"] == "Skupiny 2")
+        assert planned["start"] == planned["end"]
+        assert (planned["shortfall"], planned["surplus"]) == (0, 0)

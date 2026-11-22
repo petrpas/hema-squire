@@ -71,6 +71,13 @@ def check_invariants(prob: Problem, outcome: Outcome) -> None:
         on_regular = any(a.piste in ln.pistes for ln in listing)
         on_reserve = any(a.piste in ln.reserve for ln in listing)
         assert on_regular or (on_reserve and (a.piste, key[1]) in reserve), a.id
+        # it names that segment and the lane holding its piste and its item
+        # (design add-plan-workbench D7)
+        assert a.segment == key[1], a.id
+        assert a.lane is not None, a.id
+        named = segments[key].lanes[a.lane]
+        assert a.piste in named.pistes + named.reserve, a.id
+        assert (a.discipline, item_of(a)) in named.items, a.id
         for b in activities[i + 1 :]:
             if a.piste == b.piste:
                 assert not overlapping(a, b), (a.id, b.id)

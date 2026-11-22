@@ -260,6 +260,10 @@ class FloorPlanActivity(Base):
     final: Mapped[bool] = mapped_column(Boolean, default=False)
     # a pool's participants
     size: Mapped[int] = mapped_column(Integer, default=0)
+    # the skeleton segment it was placed in and its lane's index there; NULL
+    # without a schedule and in versions stored before add-plan-workbench D7
+    segment_id: Mapped[int | None] = mapped_column(Integer)
+    lane: Mapped[int | None] = mapped_column(Integer)
 
 
 class FloorPlanSegment(Base):

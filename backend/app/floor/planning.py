@@ -62,6 +62,12 @@ class SetupIncomplete(Exception):
         super().__init__(", ".join(missing))
 
 
+class SkeletonIncomplete(SetupIncomplete):
+    """Setup is complete but the day skeleton is not: the engine is never run
+    on it, and the Plan tab names each code beside its row (design
+    add-plan-workbench D2)."""
+
+
 @dataclass(frozen=True)
 class Context:
     """What the service needs to turn engine output back into the world."""
@@ -171,8 +177,11 @@ def build(
     tid = tournament.id
     zone = ZoneInfo(tournament.timezone)
     missing = setup.setup_missing(session, tournament)
+    own = [code for code in missing if not setup.is_skeleton_code(code)]
+    if own:
+        raise SetupIncomplete(own)
     if missing:
-        raise SetupIncomplete(missing)
+        raise SkeletonIncomplete(missing)
     seen = setup.effective(session, tournament)
     plans_schedule = seen.scope.plan_schedule
     formats = seen.formats
@@ -390,6 +399,8 @@ def _activities(session: Session, plan: FloorPlan | None, context: Context) -> l
                 end=end,
                 final=row.final,
                 size=row.size,
+                segment=row.segment_id,
+                lane=row.lane,
             )
         )
     return out
@@ -455,6 +466,8 @@ def store(
                 ends_at=context.instant(activity.day, activity.end),
                 final=activity.final,
                 size=activity.size,
+                segment_id=activity.segment,
+                lane=activity.lane,
             )
         )
     for planned in chosen.metrics.segments:
@@ -531,6 +544,16 @@ def metrics_json(context: Context, chosen: Plan) -> dict[str, object]:
         "reserve_segments": [
             {"piste_id": piste, "segment_id": segment} for piste, segment in m.reserve_segments
         ],
+        # the referees each day offers, which the plan was fitted to (spec
+        # floor-plan, A segment's row shows its detail, A block in words)
+        "referees": [
+            {
+                "day": context.dates[r.day].isoformat(),
+                "available": r.regular + r.reserve,
+                "main": r.main,
+            }
+            for r in context.problem.officials
+        ],
     }
 
 
@@ -567,9 +590,7 @@ def obstacles(session: Session, tournament: Tournament, plan: FloorPlan) -> list
             found.append(f"format:{discipline.id}")
     # what the skeleton leaves open: an item listed nowhere or out of order
     found += [
-        code
-        for code in setup.setup_missing(session, tournament)
-        if code.split(":")[0] in ("item", "order", "pistes")
+        code for code in setup.setup_missing(session, tournament) if setup.is_skeleton_code(code)
     ]
     for entry in plan.exclusions:
         if int(str(entry["shared"])) > int(str(entry["free_places"])):
@@ -694,6 +715,8 @@ def activity_json(context: Context, a: Activity) -> dict[str, object]:
         "end": clock(a.end),
         "final": a.final,
         "size": a.size,
+        "segment_id": a.segment,
+        "lane": a.lane,
     }
 
 

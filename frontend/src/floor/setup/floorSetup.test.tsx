@@ -50,34 +50,8 @@ function setup(fields: Partial<FloorSetup> = {}): FloorSetup {
     days: {
       stored: true,
       days: [
-        {
-          date: "2099-12-05",
-          start: "09:00",
-          end: "19:00",
-          segments: [
-            {
-              id: 1,
-              name: "Sobota",
-              fixed: null,
-              min: null,
-              max: null,
-              window_start: null,
-              window_end: null,
-              lanes: [
-                {
-                  name: null,
-                  pistes: [{ piste_id: 7, reserve: false }],
-                  items: [
-                    { discipline_id: 1, item: "pools" },
-                    { discipline_id: 1, item: "elim" },
-                    { discipline_id: 1, item: "finals" },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-        { date: "2099-12-06", start: "09:00", end: "19:00", segments: [] },
+        { date: "2099-12-05", start: "09:00", end: "19:00" },
+        { date: "2099-12-06", start: "09:00", end: "19:00" },
       ],
     },
     pistes: [{ id: 7, name: "A", uses: [] }],
@@ -202,49 +176,40 @@ describe("floor Setup's tabs", () => {
 });
 
 describe("the schedule tab", () => {
-  it("adds a segment in the dialog as a draft that saves nothing", async () => {
+  it("holds the frame only: date, od, do", async () => {
+    await mount(setup());
+    click(tab(t("floor.setup.tabs.schedule")));
+
+    const heads = [...(visible()?.querySelectorAll("thead th") ?? [])].map((th) => th.textContent);
+    expect(heads.slice(0, 3)).toEqual([
+      t("floor.setup.days.date"),
+      t("floor.setup.days.start"),
+      t("floor.setup.days.end"),
+    ]);
+    expect(heads).toHaveLength(4);
+    // no field and no dialog for the skeleton
+    expect(visible()?.querySelector(".floor-segment")).toBeNull();
+    expect(buttonIn(visible(), t("floor.setup.edit"))).toBeUndefined();
+  });
+
+  it("marks Rozvrh unsaved after a changed day, and saves nothing by itself", async () => {
     const save = vi.spyOn(floorApi, "save").mockResolvedValue(undefined);
     await mount(setup());
     click(tab(t("floor.setup.tabs.schedule")));
-    const saturday = visible()?.querySelectorAll("tbody tr")[0];
-    click(buttonIn(saturday, t("floor.setup.edit")));
-    const dialog = host?.querySelector("dialog");
-    click(
-      [...(dialog?.querySelectorAll("button") ?? [])].find((b) =>
-        b.textContent?.includes(t("floor.setup.skeleton.add")),
-      ),
-    );
+    const start = visible()?.querySelector<HTMLInputElement>("tbody tr input[type=time]");
+    act(() => {
+      if (start) {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        setter?.call(start, "08:00");
+        start.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    });
 
-    click(buttonIn(host?.querySelector("dialog"), t("floor.setup.done")));
+    click(tab(t("floor.setup.tabs.pistes")));
 
-    const rows = [...(visible()?.querySelectorAll("tbody tr") ?? [])];
-    expect(rows[0]?.textContent).toContain(`Sobota · ${t("floor.setup.skeleton.newSegment")}`);
     expect(tab(t("floor.setup.tabs.schedule"))?.querySelector(".tab-dirty-mark")).not.toBeNull();
     expect(dirty).toBe(true);
     expect(save).not.toHaveBeenCalled();
-  });
-
-  it("offers no pools to tick for a discipline that takes them over", async () => {
-    await mount(
-      setup({
-        formats: [
-          format(1),
-          format(2),
-          format(3, { slot_team_match: 25, points_team_bout: 5, takes_pools_from: 1 }),
-        ],
-      }),
-    );
-    click(tab(t("floor.setup.tabs.schedule")));
-    click(buttonIn(visible()?.querySelectorAll("tbody tr")[0], t("floor.setup.edit")));
-
-    const ticks = [...(host?.querySelectorAll("dialog input[type=checkbox]") ?? [])].map((box) =>
-      box.getAttribute("aria-label"),
-    );
-    const teams = ticks.filter((label) => label?.includes("Longsword Teams"));
-    expect(teams).toHaveLength(2);
-    expect(teams.some((label) => label?.endsWith(t("floor.setup.skeleton.item.pools")))).toBe(
-      false,
-    );
   });
 });
 
