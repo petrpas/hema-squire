@@ -8,85 +8,109 @@ With "Plánovat rozvrh" on, floor Setup's `schedule` tab SHALL hold the tourname
 days as a table. Each row has these columns:
 - a date;
 - a start time (od);
-- an end time (do);
-- the disciplines held that day;
-- the day's breaks (přestávka), zero or more, each with a start and an end.
+- an end time (do), the day's hard ceiling;
+- the day's skeleton (`floor-day-skeleton`), stated as text: the segments' names in
+  order, with each lane's name after its segment's.
 
-**Editing disciplines and breaks.** The disciplines and the breaks SHALL be edited in a
-dialog (`Modal`) opened from the row. The row shows them as text: the disciplines'
-names, and each break as its start and end.
+**Editing the skeleton.** The skeleton SHALL be edited in a dialog (`Modal`) opened
+from the row. It lists the segments in order. Each segment can be moved up or down,
+split into lanes, and removed. A segment or lane edits its items by ticking each
+discipline's Skupiny, Eliminace and Finále, and edits its pistes as "ne", "běžně" or
+"rezerva".
 
-**One day per discipline.** Every discipline SHALL belong to exactly one day. The
-dialog offers every discipline. A discipline already ticked on another day is shown
-with that day's date, and ticking it here moves it.
+**Disciplines held that day.** These are derived from the items the day's skeleton
+lists. They are not edited separately. A discipline MAY be held on more than one day.
 
-**One-day tournaments.** With "Vícedenní turnaj" off, the table has exactly one row and
-offers no "add day". Every discipline belongs to that day. The disciplines cell reads
-"všechny", and the dialog edits only breaks.
+**One-day tournaments.** With "Vícedenní turnaj" off, the table has exactly one row
+and offers no "add day".
 
 **How times are read.** Times are wall-clock times in the tournament's timezone
 (`day-boundaries`).
 
 **What is refused.** The following SHALL be refused:
 - a day whose start is not before its end;
-- a break that does not lie inside its day;
-- two breaks that overlap.
+- whatever `floor-day-skeleton` refuses for the day's skeleton.
 
-**What is incomplete.** With "Vícedenní turnaj" on, a discipline that belongs to no day
-is incomplete.
+**What is incomplete.** What `floor-day-skeleton` names incomplete.
 
 **The default.** A tournament that has stated no day SHALL be offered one day, on the
-tournament's date, from 09:00 to 19:00, with no break. The offer is a default to save,
-not a stored day.
+tournament's date, from 09:00 to 19:00, with the default skeleton
+(`floor-day-skeleton`). The offer is a default to save, not a stored day.
+
+**Days stored before the skeleton.** Each stored day SHALL be given a skeleton once,
+built so that it plans as the day did:
+- **Segments from the day's stretches.** Each stretch of the day between its breaks
+  becomes a segment. It is named "Turnaj", or "Turnaj 1", "Turnaj 2" where there are
+  several. Its window is the stretch's own start and end. A stretch followed by a
+  break is fixed at the stretch's length, because a segment never lengthens for work
+  that may still carry over. The day's last stretch has no minimum, so the day can
+  still end early.
+- **Pistes.** Disciplines served by the same pistes form one lane. Where those groups'
+  pistes are disjoint, the segment is split into one lane per group. Otherwise it is
+  one lane on every piste that served one of the day's disciplines, and a discipline
+  may then use a piste it did not serve before.
+- **Items.** Every item of the day's disciplines is listed in every such segment.
+  - Where the "finals" parameter read "na konci dne", the finals are listed instead in
+    a last segment of the day named "Finále".
+  - Where it read "na konci turnaje", they go in that segment of the last day only.
+- **Breaks.** Each break becomes a segment without items, named "Přestávka", fixed at
+  the break's length, with the break's own window.
+- **Sequence pins.** A day's sequence pin splits each of its stretches into one
+  segment per pinned discipline, in the pinned order.
 
 #### Scenario: A break outside the day is refused
-- **WHEN** the organizer saves a day 09:00–18:00 with a break 18:30–19:00
-- **THEN** the save is refused and the break states why
+- **WHEN** the organizer saves a day 09:00–18:00 whose skeleton has a segment with the window 18:30–19:00
+- **THEN** the save is refused and the segment states why
 
 #### Scenario: The default day
 - **WHEN** a tournament held on 2027-03-06 opens floor Setup for the first time
-- **THEN** one day is offered: 2027-03-06, 09:00–19:00, no breaks
+- **THEN** one day is offered: 2027-03-06, 09:00–19:00, with one segment "Turnaj" holding every item
 
 #### Scenario: Ticking a discipline moves it
-- **WHEN** Sabre Open belongs to Saturday and the organizer ticks it in Sunday's dialog
-- **THEN** Sabre Open belongs to Sunday and no longer to Saturday
+- **WHEN** Sabre's items are ticked in Sunday's skeleton and unticked in Saturday's
+- **THEN** Sabre is held on Sunday and no longer on Saturday
 
 #### Scenario: A discipline without a day is incomplete
-- **WHEN** a two-day tournament has Rapier ticked on neither day
-- **THEN** the Rozvrh tab carries the incomplete marker and names Rapier
+- **WHEN** a two-day tournament lists none of Rapier's items in either day's skeleton
+- **THEN** the Rozvrh tab carries the incomplete marker and names Rapier's items
+
+#### Scenario: A discipline over two days
+- **WHEN** Sabre's pools are listed on Saturday's skeleton and its finals on Sunday's
+- **THEN** both rows state Sabre among their segments, and nothing is refused
+
+#### Scenario: A stored day becomes a skeleton
+- **WHEN** a day 09:00–18:00 with a break 12:00–13:00, served by pistes A–D, existed before this change
+- **THEN** its skeleton reads Turnaj 1 (fixed 3 h, 09:00–12:00), Přestávka (fixed 1 h, 12:00–13:00), Turnaj 2 (13:00–18:00, no minimum), both Turnaj segments holding every item on A–D
 
 ### Requirement: Pistes and their availability
 With "Plánovat rozvrh" on, floor Setup's `pistes` tab SHALL hold the pistes. Each piste
-has:
-- a name;
-- the disciplines it serves, each either **regular** or **reserve**.
+has a name.
 
-**Editing the disciplines.** The disciplines SHALL be edited in a dialog, as a day's
-disciplines are. Each discipline is one of "ne", "běžně" or "rezerva".
+**Where a piste is used.** Which disciplines a piste serves, and when, is decided by the
+segments and lanes that list it (`floor-day-skeleton`). The Planše tab states, beside
+each piste, the segments that use it, as regular or as reserve. A piste has no days and
+no disciplines of its own.
 
-**Days.** A piste has no days of its own. It is available on the days its disciplines
-are held.
-
-**Reserve.** A piste serving a discipline as reserve is planned on for that discipline
-with lower priority (`floor-planner`): only where the discipline's day cannot be planned
-on its regular pistes.
-
-**Free pistes.** A piste that serves no discipline SHALL never be planned on. The Planše
+**Free pistes.** A piste that no segment lists SHALL never be planned on. The Planše
 tab states that it stays free for use on the spot.
+
+**Removing a piste** that a segment lists SHALL be refused, naming the segments.
 
 **Names.** Piste names SHALL be unique within the tournament.
 
 **Order.** The order in which pistes are listed is their display order.
 
-**What is incomplete.** A discipline that no piste serves as regular is incomplete.
-
 #### Scenario: A reserve piste is held back
-- **WHEN** Longsword Open is served by pistes 1–4 as regular and piste 5 as reserve, and its day fits on pistes 1–4
+- **WHEN** a segment lists pistes 1–4 as regular and piste 5 as reserve, and its Longsword Open fits on pistes 1–4
 - **THEN** the plan uses pistes 1–4 for Longsword Open and leaves piste 5 empty
 
 #### Scenario: A free piste is stated
-- **WHEN** piste 6 serves no discipline
+- **WHEN** piste 6 is listed by no segment
 - **THEN** the Planše tab states that piste 6 stays free for use on the spot, and no plan places an activity on it
+
+#### Scenario: Where a piste is used is stated
+- **WHEN** piste E is regular in the lane "Dlouhý meč" of Eliminace and reserve in Eliminace LS
+- **THEN** the Planše tab states both beside piste E
 
 ### Requirement: Every discipline has a format
 Floor Setup's `formats` tab SHALL hold one format per discipline. The format refers to
@@ -203,8 +227,11 @@ Floor Setup's `params` tab SHALL hold these parameters:
 
 | Kind | Parameter | Default |
 |---|---|---|
-| hard rule | finals: "v rámci eliminace", "na konci dne" or "na konci turnaje" | v rámci eliminace |
+| preference | "Rezerva úseku": the slack planned into each segment with fencing, as a percentage of its content | 10 % |
 | estimate constant | minimum rest between a person's activities, minutes | 10 |
+
+**Where finals are placed.** No parameter decides it. The skeleton does, by where each
+discipline's Finále is listed (`floor-day-skeleton`).
 
 **Rules that are not choices.** A rule that is not a choice SHALL NOT be shown as a
 parameter. Pool sizes within a discipline differ by at most one, always
@@ -220,13 +247,15 @@ the `plan` tab. No other step panel offers a field for one.
 **How kinds are labelled.** The kind of each parameter SHALL be stated beside it in
 words: "pravidlo", "preference" or "odhad".
 
+**What is refused.** "Rezerva úseku" SHALL be a whole number from 0 to 100.
+
 #### Scenario: A weight is not edited from a step
 - **WHEN** the organizer is on the `pools` tab
 - **THEN** no field there edits a draw weight, and the weights are read from the `plan` tab's preferences
 
 #### Scenario: Finals default to the elimination's own order
 - **WHEN** the organizer opens Parametry for the first time
-- **THEN** finals read "v rámci eliminace" and the minimum rest reads 10
+- **THEN** "Rezerva úseku" reads 10 % and the minimum rest reads 10, and no finals parameter is offered
 
 ### Requirement: Floor Setup saves as office Setup does
 Floor Setup SHALL follow the office Setup's saving rules (`setup-navigation`):
@@ -243,8 +272,8 @@ draft and saves nothing.
 - **THEN** the console asks for confirmation before leaving
 
 #### Scenario: A dialog does not save
-- **WHEN** the organizer ticks Sabre in Saturday's dialog and closes it
-- **THEN** Saturday's row names Sabre, Rozvrh carries the unsaved marker, and nothing is stored until Rozvrh is saved
+- **WHEN** the organizer adds a segment in Saturday's skeleton dialog and closes it
+- **THEN** Saturday's row names the new segment, Rozvrh carries the unsaved marker, and nothing is stored until Rozvrh is saved
 
 ### Requirement: Floor Setup has its own tabs
 Floor Setup SHALL lay its sections out as small tabs across the top of the work area, as
@@ -330,8 +359,12 @@ own. Its elimination is seeded from the source's closed overall pool ranking
 **What is refused.** The following SHALL be refused:
 - naming a source that itself takes over;
 - a source that another discipline's take-over makes impossible, such as two
-  disciplines naming each other;
-- with the schedule planned, a target whose day is before its source's day.
+  disciplines naming each other.
+
+**Order in the skeleton.** With the schedule planned, a target whose elimination is
+last listed before the first listing of its source's pools SHALL be incomplete
+(`floor-day-skeleton`, The skeleton is validated in floor Setup). A discipline has no
+single day to compare.
 
 **What the format then asks.** A target's format asks for no pool range, no
 pool-bout points and no pause between pools. It states the source in their place.
@@ -343,3 +376,8 @@ pool-bout points and no pause between pools. It states the source in their place
 #### Scenario: Only the same weapon is offered
 - **WHEN** a tournament has Longsword Open, Longsword Women and Sabre Open
 - **THEN** Longsword Women is offered Longsword Open as a source, and Sabre Open is not offered
+
+#### Scenario: A target listed before its source is incomplete
+- **WHEN** Longsword Teams takes over Longsword Open, and its elimination is listed only on Saturday while Longsword Open's pools are listed only on Sunday
+- **THEN** Rozvrh is incomplete and names Longsword Teams' elimination as unable to follow its pools
+

@@ -102,7 +102,19 @@ The segment concerned and the overrun in minutes SHALL be stated.
 - **WHEN** Sabre's pools are listed only in Skupiny and its elimination only in Eliminace SA, with Oběd between them
 - **THEN** every Sabre pool ends within Skupiny, and no Sabre bout starts before Eliminace SA starts
 
-#### Scenario: Finals at the end of the day by the skeleton
+#### Scenario: Finals within the elimination
+- **WHEN** a segment lists two disciplines' elimination and finals together
+- **THEN** each final may start as soon as its semifinals have ended, before the other discipline's elimination ends
+
+#### Scenario: Finals at the end of the tournament
+- **WHEN** Sabre Open's pools and elimination are listed on Saturday, and a closing segment of Sunday lists the finals of Sabre Open and Longsword Open
+- **THEN** Sabre Open's final and third-place bout are placed on Sunday, after every other activity of both days
+
+#### Scenario: A day too short
+- **WHEN** the last segment's activities cannot all end before the day's end, even with its reserve pistes
+- **THEN** the variant is infeasible and states that the segment overruns the day's end, and by how many minutes
+
+#### Scenario: Finals at the end of the day
 - **WHEN** a segment "Finále" closes the day and lists the finals of Sabre and Longsword
 - **THEN** neither final starts before every other activity of the day has ended
 
