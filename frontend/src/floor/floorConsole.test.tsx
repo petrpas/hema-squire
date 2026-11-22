@@ -353,6 +353,7 @@ describe("the floor console's tabs", () => {
     });
     vi.spyOn(planApi, "skeleton").mockResolvedValue({
       stored: true,
+      k: {},
       days: [
         {
           date: "2099-12-05",
@@ -406,6 +407,7 @@ describe("the floor console's tabs", () => {
     });
     vi.spyOn(planApi, "skeleton").mockResolvedValue({
       stored: true,
+      k: {},
       days: [
         {
           date: "2099-12-05",
@@ -447,7 +449,7 @@ describe("the floor console's tabs", () => {
     act(() => (leave as HTMLButtonElement | undefined)?.click());
     await settle();
 
-    expect(save.mock.calls[0]?.[1]?.[0]?.segments[0]?.name).toBe("Zahájení turnaje");
+    expect(save.mock.calls[0]?.[1]?.days[0]?.segments[0]?.name).toBe("Zahájení turnaje");
     expect(selected()).toBe("floor-tab-data");
   });
 });

@@ -177,6 +177,20 @@ class SkeletonOut(BaseModel):
     # False where no day has a stored segment
     stored: bool
     days: list[SkeletonDayOut]
+    # the hand-set k pins, by discipline id: part of Kostra's draft (design
+    # move-pins-to-skeleton D1)
+    k: dict[int, int] = {}
+
+
+class SkeletonIn(BaseModel):
+    """Kostra's draft as it is saved: every day's skeleton and the hand-set
+    k pins, stored together or not at all (design move-pins-to-skeleton D1).
+    `k` lists every such pin; a discipline left out has none."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    days: list[SkeletonDayIO]
+    k: dict[int, int] = {}
 
 
 class AskIn(BaseModel):
@@ -185,7 +199,7 @@ class AskIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    skeleton: list[SkeletonDayIO] | None = None
+    skeleton: SkeletonIn | None = None
 
 
 class ServesIO(BaseModel):

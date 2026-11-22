@@ -10,6 +10,7 @@ import {
   type FloorSegment,
   type FloorSetup,
   floorApi,
+  type Pin,
   type PlanActivity,
   type PlanState,
   planApi,
@@ -74,6 +75,7 @@ function ceremony(id: number, name: string): FloorSegment {
 
 const skeleton: Skeleton = {
   stored: true,
+  k: {},
   days: [
     {
       date: "2099-12-05",
@@ -271,7 +273,7 @@ describe("the Plan tab", () => {
     await ask();
 
     const sent = variants.mock.calls[0]?.[1];
-    expect(sent?.[0]?.segments[1]?.name).toBe("Skupiny LS");
+    expect(sent?.days[0]?.segments[1]?.name).toBe("Skupiny LS");
     // the answer opens on the first variant
     expect(tab(t("floor.plan.variants.number", { number: 1 }))?.getAttribute("aria-selected")).toBe(
       "true",
@@ -289,7 +291,7 @@ describe("the Plan tab", () => {
     act(() => button(t("floor.plan.tabs.save"))?.click());
     await settle();
 
-    expect(save.mock.calls[0]?.[1]?.[0]?.segments[1]?.name).toBe("Skupiny LS");
+    expect(save.mock.calls[0]?.[1]?.days[0]?.segments[1]?.name).toBe("Skupiny LS");
     expect(variants).not.toHaveBeenCalled();
   });
 
@@ -599,6 +601,96 @@ describe("the Plan tab", () => {
     await ask();
 
     expect(host?.textContent).toContain(t("floor.plan.infeasible.pin.k", { name: "Sabre", k: 3 }));
+  });
+
+  // spec floor-plan, Decisions are pinned and unpinned; design move-pins-to-skeleton
+  it("reads where an item is listed in words", async () => {
+    await mount(plan());
+
+    const cells = [...(host?.querySelectorAll(".floor-check-table td") ?? [])].map(
+      (cell) => cell.textContent,
+    );
+    expect(cells).toContain(t("floor.plan.check.segments", { count: 1, numbers: "2" }));
+    expect(cells.some((text) => text?.startsWith("D1"))).toBe(false);
+  });
+
+  it("fixes a pool count in Kostra as part of the draft, saved with the skeleton", async () => {
+    await mount(plan());
+    const save = vi.spyOn(planApi, "saveSkeleton").mockResolvedValue(undefined);
+    const pin = vi.spyOn(planApi, "pin");
+    expect(button(t("floor.plan.tabs.save"))?.disabled).toBe(true);
+
+    const count = host?.querySelector<HTMLSelectElement>(
+      `select[aria-label="${t("floor.plan.check.kLabel", { name: "Longsword" })}"]`,
+    );
+    if (!count) throw new Error("no pool count");
+    act(() => {
+      count.value = "3";
+      count.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(button(t("floor.plan.tabs.save"))?.disabled).toBe(false);
+    act(() => button(t("floor.plan.tabs.save"))?.click());
+    await settle();
+
+    expect(save.mock.calls[0]?.[1]?.k).toEqual({ "1": 3 });
+    expect(pin).not.toHaveBeenCalled();
+  });
+
+  it("offers no pin in a variant's segment detail", async () => {
+    await mount(plan());
+    vi.spyOn(planApi, "variants").mockResolvedValue(two);
+    await ask();
+    select(2);
+
+    expect(detail()).not.toBeNull();
+    expect(detail()?.querySelector("select.floor-pool-count")).toBeNull();
+    expect(detail()?.textContent).not.toContain(t("floor.plan.detail.pinned"));
+  });
+
+  it("lists what a gate fixed on the variant, with no removal and no form", async () => {
+    const gated: Pin = { id: 7, kind: "n", target: "2", value: { n: 12 }, gate: "checkin:2" };
+    await mount(plan({ pins: [gated] }));
+    vi.spyOn(planApi, "variants").mockResolvedValue(two);
+    await ask();
+
+    const box = [...(host?.querySelectorAll("section.rail-card") ?? [])].find(
+      (section) => section.querySelector("h2")?.textContent === t("floor.plan.pins.title"),
+    );
+    expect(box?.textContent).toContain(t("floor.plan.pins.n", { name: "Sabre", n: "12" }));
+    expect(box?.querySelector("button")).toBeNull();
+    expect(box?.querySelector("select")).toBeNull();
+  });
+
+  it("without a schedule, gives each discipline its own pool count row, stored at once", async () => {
+    const noSchedule = { ...setup, scope: { ...setup.scope, plan_schedule: false } };
+    await mount(plan(), noSchedule);
+    vi.spyOn(planApi, "variants").mockResolvedValue(two);
+    const pin = vi.spyOn(planApi, "pin").mockResolvedValue({
+      id: 9,
+      kind: "k",
+      target: "2",
+      value: { k: 2 },
+      gate: null,
+    });
+    await ask();
+
+    const box = [...(host?.querySelectorAll("section.rail-card") ?? [])].find(
+      (section) => section.querySelector("h2")?.textContent === t("floor.plan.pins.title"),
+    );
+    const counts = [...(box?.querySelectorAll<HTMLSelectElement>("select") ?? [])];
+    expect(counts.map((c) => c.getAttribute("aria-label"))).toEqual([
+      t("floor.plan.check.kLabel", { name: "Longsword" }),
+      t("floor.plan.check.kLabel", { name: "Sabre" }),
+    ]);
+    const sabre = counts[1];
+    if (!sabre) throw new Error("no Sabre row");
+    act(() => {
+      sabre.value = "2";
+      sabre.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+
+    expect(pin).toHaveBeenCalledWith("cup", { kind: "k", target: "2", value: { k: 2 } });
   });
 });
 

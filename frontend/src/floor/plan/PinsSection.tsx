@@ -2,12 +2,16 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type FloorSetup, type Pin, planApi } from "../floorApi";
+import { PoolCountSelect } from "./PoolCountSelect";
 
-/** Pinned decisions in the work: what each fixes, each removable in its own
- *  row unless a gate added it (spec floor-plan, Decisions are pinned and
- *  unpinned). The order of a day's work is the skeleton's, not a pin. A gate's pin goes by
- *  reopening its gate. */
-export function PinList({
+/** "Pevná omezení plánovače" in a variant's context box (spec floor-plan,
+ *  The variant's context box; design move-pins-to-skeleton D5). With a
+ *  schedule, a pool count is fixed in Kostra, so the box lists only what
+ *  gates fixed, and is not drawn without any. Without a schedule there is
+ *  no Kostra: a row per discipline with its pool count, stored at once
+ *  (D3), then what gates fixed. A gate's constraint goes only by reopening
+ *  its gate. */
+export function PinsSection({
   slug,
   pins,
   setup,
@@ -20,7 +24,13 @@ export function PinList({
 }) {
   const { t } = useTranslation();
   const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const schedule = setup.scope.plan_schedule;
   const names = new Map(setup.disciplines.map((d) => [String(d.id), d.name]));
+  const gated = pins.filter((pin) => pin.gate !== null);
+  const byHand = pins.filter((pin) => pin.gate === null && pin.kind === "k");
+
+  if (schedule && gated.length === 0) return null;
 
   function describe(pin: Pin): string {
     const name = names.get(pin.target) ?? pin.target;
@@ -29,117 +39,61 @@ export function PinList({
     return t("floor.plan.pins.place", { activity: pin.target, start: String(pin.value.start) });
   }
 
-  async function run(action: () => Promise<unknown>) {
+  async function setK(discipline: number, k: number | null) {
+    setBusy(true);
     setFailed(false);
     try {
-      await action();
-      onChanged();
+      const old = byHand.find((pin) => pin.target === String(discipline));
+      if (old !== undefined) await planApi.unpin(slug, old.id);
+      if (k !== null)
+        await planApi.pin(slug, { kind: "k", target: String(discipline), value: { k } });
     } catch {
       setFailed(true);
+    } finally {
+      setBusy(false);
+      onChanged();
     }
   }
 
   return (
     <section className="rail-card">
       <h2>{t("floor.plan.pins.title")}</h2>
-      {pins.length === 0 ? (
-        <p className="muted">{t("floor.plan.pins.none")}</p>
-      ) : (
+      {!schedule && (
+        <table className="sheet-table floor-pool-counts">
+          <tbody>
+            {setup.disciplines.map((d) => {
+              const pinned = byHand.find((pin) => pin.target === String(d.id))?.value.k;
+              return (
+                <tr key={d.id}>
+                  <th scope="row">{d.name}</th>
+                  <td>
+                    <PoolCountSelect
+                      name={d.name}
+                      value={typeof pinned === "number" ? pinned : null}
+                      disabled={busy}
+                      onChange={(k) => void setK(d.id, k)}
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {gated.length > 0 && (
         <ul className="floor-pins">
-          {pins.map((pin) => (
+          {gated.map((pin) => (
             <li key={pin.id}>
               {describe(pin)}{" "}
-              {pin.gate !== null ? (
-                <span className="muted">
-                  {t("floor.plan.pins.gate", { gate: t(`floor.tabs.${pin.gate.split(":")[0]}`) })}
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => void run(() => planApi.unpin(slug, pin.id))}
-                >
-                  {t("floor.setup.remove")}
-                </button>
-              )}
+              <span className="muted">
+                {t("floor.plan.pins.gate", {
+                  gate: t(`floor.tabs.${(pin.gate ?? "").split(":")[0]}`),
+                })}
+              </span>
             </li>
           ))}
         </ul>
       )}
-      {failed && (
-        <p className="save-bar-error" role="alert">
-          {t("floor.plan.failed")}
-        </p>
-      )}
-    </section>
-  );
-}
-
-/** Pinning a discipline's k: the Plan tab's operation, in its panel. */
-export function PinForm({
-  slug,
-  setup,
-  onChanged,
-}: {
-  slug: string;
-  setup: FloorSetup;
-  onChanged: () => void;
-}) {
-  const { t } = useTranslation();
-  const [discipline, setDiscipline] = useState(String(setup.disciplines[0]?.id ?? ""));
-  const [k, setK] = useState("2");
-  const [failed, setFailed] = useState(false);
-
-  async function run(action: () => Promise<unknown>) {
-    setFailed(false);
-    try {
-      await action();
-      onChanged();
-    } catch {
-      setFailed(true);
-    }
-  }
-
-  return (
-    <section className="rail-card">
-      <h2>{t("floor.plan.pins.add")}</h2>
-      <div className="floor-row floor-rail-form">
-        <label>
-          {t("floor.plan.pins.discipline")}
-          <select value={discipline} onChange={(event) => setDiscipline(event.target.value)}>
-            {setup.disciplines.map((d) => (
-              <option key={d.id} value={String(d.id)}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("floor.plan.pins.pools")}
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            value={k}
-            onChange={(event) => setK(event.target.value)}
-          />
-        </label>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() =>
-            void run(() =>
-              planApi.pin(slug, {
-                kind: "k",
-                target: discipline,
-                value: { k: Number.parseInt(k, 10) },
-              }),
-            )
-          }
-        >
-          {t("floor.plan.pins.add")}
-        </button>
-      </div>
       {failed && (
         <p className="save-bar-error" role="alert">
           {t("floor.plan.failed")}

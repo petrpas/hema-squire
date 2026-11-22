@@ -53,7 +53,7 @@ from app.floor.schemas import (
     ReopenPreviewOut,
     RowId,
     ScopeIO,
-    SkeletonDayIO,
+    SkeletonIn,
     SkeletonOut,
     TodayOut,
     VariantsOut,
@@ -322,10 +322,12 @@ def floor_plan_skeleton(
 
 @router.put("/{slug}/floor/plan/skeleton", status_code=204)
 def floor_plan_save_skeleton(
-    days: list[SkeletonDayIO], tournament: TournamentDep, session: SessionDep, fencer: FencerDep
+    draft: SkeletonIn, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
 ) -> None:
+    """Kostra's draft, the skeleton with the hand-set k pins (design
+    move-pins-to-skeleton D1)."""
     require_console_access(session, tournament, fencer)
-    setup.save_skeleton(session, _writable(tournament), days)
+    setup.save_draft(session, _writable(tournament), draft, fencer.id)
     session.commit()
 
 
@@ -343,7 +345,7 @@ def floor_plan_variants(
     require_console_access(session, tournament, fencer)
     _floor(tournament)
     if data is not None and data.skeleton is not None:
-        setup.save_skeleton(session, _writable(tournament), data.skeleton)
+        setup.save_draft(session, _writable(tournament), data.skeleton, fencer.id)
         # saved even where planning then refuses: an incomplete skeleton is
         # stored, and named beside its rows (409 skeleton_incomplete)
         session.commit()

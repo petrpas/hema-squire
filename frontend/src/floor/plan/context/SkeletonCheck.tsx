@@ -1,13 +1,15 @@
 import { useTranslation } from "react-i18next";
 
-import type { FloorDiscipline, SkeletonDay } from "../../floorApi";
+import type { FloorDiscipline, PinnedK, SkeletonDay } from "../../floorApi";
 import { placeMissing } from "../missing";
+import { PoolCountSelect } from "../PoolCountSelect";
 import { itemsOf } from "../skeleton/skeleton";
 
 /** Kostra's context box (spec floor-plan, Kostra's context box checks the
- *  skeleton): where each item is listed, as day and segment numbers, or
- *  "chybí"; then each refusal of the last ask and each incomplete point,
- *  naming its segment. Nothing beyond these. */
+ *  skeleton): where each item is listed, in words ("úsek 3", "den 1, úsek
+ *  3"), or "chybí", with each discipline's pool count as a fixed planner
+ *  constraint of the draft; then each refusal of the last ask and each
+ *  incomplete point, naming its segment. Nothing beyond these. */
 export function SkeletonCheck({
   days,
   disciplines,
@@ -15,6 +17,8 @@ export function SkeletonCheck({
   errors,
   errorText,
   missing,
+  k,
+  onK,
 }: {
   days: SkeletonDay[];
   disciplines: FloorDiscipline[];
@@ -24,6 +28,9 @@ export function SkeletonCheck({
   errorText: (path: string) => string | null;
   /** what the stored skeleton leaves incomplete */
   missing: string[];
+  /** the draft's pinned pool counts */
+  k: PinnedK;
+  onK: (discipline: number, k: number | null) => void;
 }) {
   const { t } = useTranslation();
   const names = new Map(disciplines.map((d) => [d.id, d.name]));
@@ -44,7 +51,12 @@ export function SkeletonCheck({
           ? [s + 1]
           : [],
       );
-      if (numbers.length > 0) out.push(`D${d + 1} · ${numbers.join(", ")}`);
+      if (numbers.length === 0) continue;
+      const segments = t("floor.plan.check.segments", {
+        count: numbers.length,
+        numbers: numbers.join(", "),
+      });
+      out.push(days.length > 1 ? t("floor.plan.check.day", { day: d + 1, segments }) : segments);
     }
     return out.length > 0 ? out.join("; ") : null;
   }
@@ -75,6 +87,7 @@ export function SkeletonCheck({
                 {t(`floor.plan.workbench.itemName.${item}`)}
               </th>
             ))}
+            <th scope="col">{t("floor.plan.check.k")}</th>
           </tr>
         </thead>
         <tbody>
@@ -98,6 +111,17 @@ export function SkeletonCheck({
                     </td>
                   );
                 })}
+                <td>
+                  {own.includes("pools") ? (
+                    <PoolCountSelect
+                      name={d.name}
+                      value={k[String(d.id)] ?? null}
+                      onChange={(value) => onK(d.id, value)}
+                    />
+                  ) : (
+                    <span className="muted">—</span>
+                  )}
+                </td>
               </tr>
             );
           })}

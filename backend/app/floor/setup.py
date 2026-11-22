@@ -13,7 +13,7 @@ What scope hides stays stored. `effective` is the one view every reader
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date, time
+from datetime import UTC, date, datetime, time
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
@@ -28,6 +28,7 @@ from app.floor.models import (
     FloorOfficial,
     FloorOfficialDay,
     FloorOfficialDiscipline,
+    FloorPin,
     FloorPiste,
     FloorSettings,
 )
@@ -47,6 +48,7 @@ from app.floor.schemas import (
     ServesIO,
     SkeletonDayIO,
     SkeletonDayOut,
+    SkeletonIn,
     SkeletonOut,
 )
 
@@ -280,13 +282,74 @@ def read_skeleton(session: Session, tournament: Tournament) -> SkeletonOut:
                 ),
             )
         )
-    return SkeletonOut(stored=any_stored, days=out)
+    return SkeletonOut(stored=any_stored, days=out, k=_hand_k(session, tournament.id))
 
 
-def save_skeleton(session: Session, tournament: Tournament, days: Sequence[SkeletonDayIO]) -> None:
+def _hand_k_pins(session: Session, tid: int) -> list[FloorPin]:
+    return list(
+        session.scalars(
+            select(FloorPin).where(
+                FloorPin.tournament_id == tid, FloorPin.kind == "k", FloorPin.gate.is_(None)
+            )
+        )
+    )
+
+
+def _hand_k(session: Session, tid: int) -> dict[int, int]:
+    """The k pins the organizer set, by discipline id. A pin whose value is
+    not a whole number is not one the draft can hold, and is left out."""
+    out: dict[int, int] = {}
+    for pin in _hand_k_pins(session, tid):
+        k = pin.value.get("k")
+        if pin.target.isdigit() and isinstance(k, int):
+            out[int(pin.target)] = k
+    return out
+
+
+def save_draft(session: Session, tournament: Tournament, draft: SkeletonIn, by: int) -> None:
+    """Kostra's draft: every day's skeleton and the hand-set k pins, stored
+    together or refused together with every error at its field (spec
+    floor-plan, Decisions are pinned and unpinned; design move-pins-to-skeleton
+    D2). Pins a gate added are never touched."""
+    known = {d.id for d in tournament.disciplines}
+    errors: list[dict] = []
+    for discipline, k in draft.k.items():
+        if discipline not in known:
+            errors.append({"field": f"k.{discipline}", "code": "unknown_discipline"})
+        elif k < 1:
+            errors.append({"field": f"k.{discipline}", "code": "invalid"})
+    # refused together: nothing of the skeleton is written while a k is wrong
+    save_skeleton(session, tournament, draft.days, also=errors)
+    for pin in _hand_k_pins(session, tournament.id):
+        session.delete(pin)
+    session.flush()
+    now = datetime.now(UTC)
+    for discipline, k in sorted(draft.k.items()):
+        session.add(
+            FloorPin(
+                tournament_id=tournament.id,
+                kind="k",
+                target=str(discipline),
+                value={"k": k},
+                gate=None,
+                created_at=now,
+                created_by=by,
+            )
+        )
+    session.flush()
+
+
+def save_skeleton(
+    session: Session,
+    tournament: Tournament,
+    days: Sequence[SkeletonDayIO],
+    *,
+    also: Sequence[dict] = (),
+) -> None:
     """Save the skeletons of the days named, each a day that exists; refused
     with field-level errors, never partially stored. A day not named keeps its
-    skeleton. Before any day is stored, the offered day is stored first."""
+    skeleton. Before any day is stored, the offered day is stored first.
+    `also` are errors found beside the days, refusing the save with them."""
     known = _day_ids(session, tournament)
     frames = {day.date: day for day in _stored_days(session, tournament.id)}
     pistes = set(_piste_ids(session, tournament.id))
@@ -307,6 +370,7 @@ def save_skeleton(session: Session, tournament: Tournament, days: Sequence[Skele
         errors += skeleton.errors(
             str(i), _clock(frame.start), _clock(frame.end), day.segments, pistes, takes, own
         )
+    errors += also
     if errors:
         raise FieldValidationError(errors)
     named = {known[day.date] for day in days}
