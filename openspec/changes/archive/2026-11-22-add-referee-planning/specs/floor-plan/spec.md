@@ -25,7 +25,7 @@ the organizer reads the same places in both.
   piste staffed by name and led by a main referee, they say nothing the names do not
   (owner, 2026-11-22).
 
-#### Scenario: No aggregate referee rows
+#### Scenario: The referees' load
 - **WHEN** the organizer opens Skupiny's detail with officials planned
 - **THEN** it shows the pistes' load and the load by referee, and no rows for the referees or the main referees as a whole
 
@@ -82,7 +82,7 @@ Where referees limit the plan, the Plan tab SHALL show it without a click (owner
 Each variant's metrics carry, per day, the referees available and the main referees
 among them.
 
-#### Scenario: Main referees are the limit
+#### Scenario: Main referees short
 - **WHEN** a variant runs five pistes in Skupiny on a day with nine pistes and five main referees
 - **THEN** its figures state that the main referees limit the day
 

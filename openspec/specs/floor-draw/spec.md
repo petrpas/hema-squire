@@ -17,13 +17,16 @@ The floor SHALL draw a discipline's pools with the pool alchemy solver adopted f
   nationality, across pools, normalised by the number of foreign nationalities. The most
   frequent nationality counts as domestic.
 - **Wave constraint.** A fencer the planner's exclusion sets keep out of a wave SHALL
-  NOT be placed in it.
+  NOT be placed in it. A fencer who is an official SHALL be placed in the wave the
+  published plan gives them to fence in (`floor-planner`, The plan hands exclusion sets
+  and collision lists to the draw).
 
 **What the draw reads:**
 - the number of pools from the published plan, and their waves where a schedule is
   planned;
 - the waves that run in parallel with other disciplines from the planner's exclusion
   sets, where a schedule is planned;
+- the wave each fencing official fences in, where a schedule and officials are planned;
 - the club and nationality weights from the `plan` tab's preferences (`floor-plan`).
 
 **Without a schedule.** With "Plánovat rozvrh" off there are no waves and no exclusion
@@ -42,6 +45,10 @@ no draw.
 #### Scenario: A dual-discipline fencer avoids the parallel wave
 - **WHEN** a Longsword fencer also fences Sabre, and Longsword's second wave runs parallel to Sabre
 - **THEN** that fencer is drawn into Longsword's first wave
+
+#### Scenario: A fencing referee is drawn into their wave
+- **WHEN** the published plan gives Jan Novák Longsword's last wave to fence in, because he referees the waves before it
+- **THEN** the draw places Jan Novák in a last-wave Longsword pool
 
 #### Scenario: A draw without a schedule
 - **WHEN** "Plánovat rozvrh" is off and Longsword Open's draw is made
@@ -100,3 +107,4 @@ call list). It is refused while any of the discipline's bouts has a result.
 #### Scenario: The draw needs a closed check-in
 - **WHEN** the organizer tries to announce Rapier's draw while Rapier's check-in is open
 - **THEN** the announcement is refused, and links to check-in
+
