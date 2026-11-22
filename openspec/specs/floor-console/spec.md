@@ -89,9 +89,11 @@ state that it is not available yet, in one line. It SHALL NOT be hidden.
 ### Requirement: A badge means something here is waiting for you
 A floor tab SHALL carry a badge when it holds something that waits on the organizer.
 
-Each tab's waiting conditions are defined by the capability that owns the tab. This
-change defines Setup's: a discipline without a format, or no day or no piste stated.
-Floor Setup's waiting conditions are what `floor-setup` names incomplete.
+Each tab's waiting conditions are defined by the capability that owns the tab.
+- **Setup's.** A discipline without a format, a broken take-over, or no day stated.
+  Floor Setup's waiting conditions are what `floor-setup` names incomplete.
+- **Plan's, among others.** What the day skeleton leaves incomplete
+  (`floor-day-skeleton`, The skeleton is validated where it is saved).
 
 **What a badge is.** A badge SHALL be a static mark drawn with the design-system tokens.
 It is never animated and never a count that ticks (`design-system`, A live figure is text,
@@ -103,6 +105,10 @@ another unbadged tab by colour.
 #### Scenario: Missing setup is badged
 - **WHEN** a discipline has no format
 - **THEN** the `setup` tab carries a badge, and the setup section for that discipline names what is missing
+
+#### Scenario: An incomplete skeleton badges Plan
+- **WHEN** every discipline has a format, a day is stated, and Sabre's finals are listed in no segment
+- **THEN** the `plan` tab carries a badge and the `setup` tab does not
 
 ### Requirement: The tabs are a rail of icons on the left
 The floor console SHALL keep the office console's top bar across the full width. That
@@ -149,7 +155,6 @@ whole, or on the selected discipline, and the parameters of the operation the ta
 | Tab | Its operations panel |
 |---|---|
 | `data` | adding an entrant, or a team on a team discipline; the selected discipline's ratings refresh with its state line; the line saying the discipline's check-in is closed; the link to the office console's Import phase, where the tournament is kept by the organizer |
-| `plan` | the plan's preferences; asking for variants; re-planning; the publish gate with its obstacles; adding a pin; with officials planned, re-running the assignment and printing the rozpisy and piste sheets |
 | `checkin` | the selected discipline's counts and its close or reopen gate, or every discipline's under "Všichni" |
 | `pools` | drawing, redrawing and announcing the draw; the call list; closing or reopening the pools; the piste screens' links |
 | `bracket` | confirming the bracket; printing; reopening |
@@ -167,6 +172,16 @@ office's fencer table:
 
 Search and the discipline strip stay at the head of the work.
 
+**Plan's operations stand at the head of its tab row.** `plan` SHALL show no operations
+panel, so its timeline takes the full width (owner, 2026-11-22). The actions the panel
+would hold stand in its work instead (`floor-plan`, The Plan tab's work is a row of tabs
+over one day's timeline):
+- at the head of the tab row: the plan's preferences; asking for variants and
+  re-planning; the shown variant's choose-or-publish button with its obstacles;
+- in the variant's context box: the pins and adding a pin;
+- at the head of the "Obsazení" section, with officials planned: re-running the
+  assignment and printing the rozpisy and piste sheets.
+
 **A tab with nothing to act on.** A tab whose content offers no tab-level action SHALL
 show no operations panel, never an empty one. Its work SHALL take the full width. This
 holds for `today` and `schedule`. `setup` saves through its own tabs (`floor-setup`) and
@@ -178,12 +193,12 @@ discipline whose check-in is still open. The panel keeps its place, so the work 
 not shift as states change.
 
 #### Scenario: The publish gate stands beside the variants
-- **WHEN** the organizer opens `plan` on a wide screen
-- **THEN** the variants and the working version's difference fill the work, and the publish gate stands in the panel titled "Operace · Plán"
+- **WHEN** the organizer opens `plan` on a wide screen with variants asked for
+- **THEN** no operations panel is drawn, the timeline takes the full width, and "Navrhnout znovu" and the shown variant's button, which publishes on the working version's tab, stand at the head of the tab row
 
 #### Scenario: A row keeps its action
 - **WHEN** the organizer opens `plan` with three variants
-- **THEN** each variant offers its own "Vybrat" in the work, and the panel offers no choice of variant
+- **THEN** each variant's tab offers its own "Zvolit jako pracovní" at the head of the tab row while it is shown, and no panel offers a choice of variant
 
 #### Scenario: The ratings refresh stands in Data's panel
 - **WHEN** the organizer opens `data` at Sabre with Sabre's check-in open
