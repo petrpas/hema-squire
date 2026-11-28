@@ -711,7 +711,9 @@ Re-uploading a corrected file SHALL preserve the Import log's corrections for ro
 - **THEN** the entry appears in the fencer list's log and not in the Import log
 
 ### Requirement: Manual entry of a fencer
-The organizer MAY add a fencer to the fencer list by hand, without a file and without the fencer registering. The action SHALL be offered on the Fencers tab and nowhere else, and SHALL open a dialog rather than an editable blank row — a row is entered whole or not at all.
+The organizer MAY add a fencer to the fencer list by hand, without a file and without the fencer registering. The action SHALL be offered on the Fencers tab and nowhere else, and SHALL open a dialog rather than an editable blank row — a row is entered whole or not at all. A team is entered by hand from the Teams tab, in a dialog of its own (`team-disciplines`, **A team entered by hand**).
+
+Where the tournament offers a team discipline and no individual one, the Fencers tab SHALL NOT offer the entry, since there is nothing a fencer could be entered into alone. On an automatic tournament it SHALL say in its place that the fencers of a team tournament are its teams' members, added through the rosters on the Teams tab, where a team is entered, and the words SHALL lead to that tab. On a manual tournament it SHALL say nothing there, since a team cannot be entered by hand there either.
 
 **What an entry becomes depends on the tournament's mode.** On an **automatic** tournament it SHALL become a registration at once, as `registration` fixes under **A registration entered by hand**: placed against capacity, carrying a variable symbol, and sent nothing. On a **manual** tournament it SHALL be a source record, as follows in the rest of this requirement.
 
@@ -738,6 +740,14 @@ The entry SHALL be offered whenever the tournament is published, including after
 #### Scenario: Fencer entered at the door
 - **WHEN** the organizer enters a fencer by hand on the Fencers tab
 - **THEN** one new row joins the fencer list, carrying a fixed number of its own, in the chronological place its registration moment gives it
+
+#### Scenario: A team tournament's Fencers tab points to Teams
+- **WHEN** the organizer opens the Fencers tab of an automatic tournament whose only discipline is a team discipline
+- **THEN** no manual entry is offered there, and the panel says that the fencers are the teams' members, added through the rosters on the Teams tab, leading to it
+
+#### Scenario: A manual team tournament's Fencers tab offers nothing
+- **WHEN** the organizer opens the Fencers tab of a manual tournament offering a team discipline and no individual one
+- **THEN** no manual entry is offered and nothing is said in its place
 
 #### Scenario: Manual entry absent from Import
 - **WHEN** the organizer enters a fencer by hand while an imported batch is present
@@ -772,9 +782,11 @@ The entry SHALL be offered whenever the tournament is published, including after
 - **THEN** no action to issue registrations is offered there
 
 ### Requirement: Manual entry fields follow the tournament's structure
-The manual entry dialog SHALL offer the tournament's own structure rather than a generic fencer form. Disciplines SHALL be offered as the tournament's own offered individual disciplines, by their names; items to borrow SHALL be offered as the items the tournament lends, by their names; the afterparty SHALL be offered only where the tournament holds one. A choice the tournament does not offer SHALL NOT be presented.
+The manual entry dialog SHALL offer the tournament's own structure rather than a generic fencer form. Disciplines SHALL be offered as the tournament's own offered individual disciplines, by their names. A choice the tournament does not offer SHALL NOT be presented.
 
-Team disciplines SHALL NOT be offered in the dialog. A team is entered through the tournament's team handling, not by naming a team discipline on a fencer's row.
+**Items follow what the entry becomes.** On an automatic tournament, where the entry is a registration, the items SHALL be offered as the registration form offers them (`registration`): every item the tournament offers, under the form's own sections, each with its price, a quantity up to the item's maximum, and its option where it declares one. An item's capacity SHALL be stated as the form states it, and SHALL NOT limit the entry, since the organizer's own entry is not refused by a full item (`item-capacity`, **The organizer's own entry is not refused**). On a manual tournament, where the entry is a source row, items to borrow SHALL be offered as the items the tournament lends, by their names, and the afterparty SHALL be offered only where the tournament holds one, since a row states nothing more.
+
+Team disciplines SHALL NOT be offered in the dialog. A team is entered from the Teams tab (`team-disciplines`, **A team entered by hand**), not by naming a team discipline on a fencer's row.
 
 Where at least two individual disciplines are chosen, the dialog SHALL offer the participation condition as the registration form does (`registration`, **Participation condition**), as one tick, unticked by default. It SHALL be offered on an automatic tournament only: a manual tournament queues nobody, so the condition would have nothing to govern.
 
@@ -785,11 +797,19 @@ The dialog SHALL additionally take the fencer's name, nationality, club, HEMA Ra
 - **THEN** the three individual disciplines are offered and the team discipline is not
 
 #### Scenario: Rentals named as the tournament names them
-- **WHEN** a tournament lends a mask and a longsword under those names
+- **WHEN** a manual tournament lends a mask and a longsword under those names
 - **THEN** those are the items the dialog offers to borrow, and no others
 
+#### Scenario: Items as the form offers them
+- **WHEN** an automatic tournament offers a sabre to borrow up to four pieces and a T-shirt with a size, and the organizer opens the dialog
+- **THEN** both are offered under the form's sections, the sabre with a quantity up to four and the T-shirt with its size
+
+#### Scenario: A full item is stated, not closed
+- **WHEN** an item of an automatic tournament has no free piece left
+- **THEN** the dialog states it is sold out and still lets the organizer take it
+
 #### Scenario: No afterparty, no question
-- **WHEN** a tournament holds no afterparty
+- **WHEN** a manual tournament holds no afterparty
 - **THEN** the dialog asks nothing about one
 
 #### Scenario: Backdated entry
@@ -803,7 +823,7 @@ The dialog SHALL additionally take the fencer's name, nationality, club, HEMA Ra
 ### Requirement: Strict validation of a manual entry
 A manual entry SHALL be accepted whole or refused whole. The system SHALL NOT repair, guess at, or silently drop any value the organizer supplied.
 
-A name SHALL be required and SHALL NOT be blank. At least one discipline SHALL be required. A discipline SHALL be one the tournament offers as individual; an item to borrow SHALL be one the tournament lends; a HEMA Ratings id SHALL be a whole number; an e-mail SHALL have the shape of an e-mail address; a registration moment SHALL be a readable moment. Nationality, club, e-mail, HEMA Ratings id and note SHALL be optional and, when left empty, SHALL be recorded as absent rather than as an empty value.
+A name SHALL be required and SHALL NOT be blank. At least one individual discipline or one team SHALL be required, as the registration form requires one or the other: a registration may consist of teams alone (`team-disciplines`, **A team is entered by one registered fencer**). Items alone SHALL NOT suffice on a tournament, as they do not on the form. A discipline SHALL be one the tournament offers as individual. A team SHALL name a discipline the tournament offers as team and SHALL carry a name that is not blank; on a manual tournament an entry carrying a team SHALL be refused. On an automatic tournament an item SHALL be one the tournament offers, in a quantity within its maximum, with its option answered where it declares one and absent where it does not, and items named the manual way SHALL be refused; on a manual tournament items in the form's shape SHALL be refused, and an item to borrow SHALL be one the tournament lends; a HEMA Ratings id SHALL be a whole number; an e-mail SHALL have the shape of an e-mail address; a registration moment SHALL be a readable moment. Nationality, club, e-mail, HEMA Ratings id and note SHALL be optional and, when left empty, SHALL be recorded as absent rather than as an empty value.
 
 A refusal SHALL name the field it refuses and why, SHALL keep everything else the organizer has typed, and SHALL add no row. A refusal SHALL be shown against the field itself, not only as a summary.
 
@@ -816,6 +836,22 @@ An entry duplicating a fencer already on the list SHALL NOT be refused for that 
 #### Scenario: No discipline refused
 - **WHEN** the organizer submits without choosing a discipline
 - **THEN** the entry is refused and says a discipline is required
+
+#### Scenario: A team alone suffices
+- **WHEN** an entry names one team and no individual discipline
+- **THEN** the entry is accepted
+
+#### Scenario: A team posted to a manual tournament refused
+- **WHEN** an entry carrying a team is posted to a manual tournament directly
+- **THEN** it is refused with a reason naming teams, and nothing is added
+
+#### Scenario: An unanswered option refused
+- **WHEN** the organizer of an automatic tournament takes a T-shirt that declares a size and gives none
+- **THEN** the entry is refused, saying which item needs its option, and nothing is added
+
+#### Scenario: Items in the wrong shape refused
+- **WHEN** an entry naming a rental the manual way is posted to an automatic tournament directly
+- **THEN** it is refused, and nothing is added
 
 #### Scenario: Non-numeric HEMA Ratings id refused
 - **WHEN** the organizer types a profile URL into the HEMA Ratings id field
@@ -846,15 +882,23 @@ visible route available (`tournament-publication`).
 - **THEN** it is refused with a reason naming publication, and the tournament holds no manual row
 
 ### Requirement: Where the two source actions live
-The Import tab's operation panel SHALL carry both actions that concern a file: uploading one and clearing what has been imported. The Fencers tab's panel SHALL carry the manual entry action. Neither tab SHALL carry the other's action, each panel holding only the operation its own phase performs.
+The Import tab's operation panel SHALL carry both actions that concern a file: uploading one and clearing what has been imported. The Fencers tab's panel SHALL carry the manual entry action, except where the tournament offers a team discipline and no individual one (**Manual entry of a fencer**). On an automatic tournament the Teams tab's panel SHALL carry the entry of a team (`team-disciplines`, **A team entered by hand**). Import SHALL NOT carry either entry, and neither the Fencers tab nor the Teams tab SHALL carry a file's action: each panel holds only the operations its own phase performs.
 
 #### Scenario: Clear belongs to Import
 - **WHEN** the organizer opens the Import tab
 - **THEN** the upload and the clear action are both offered in its panel
 
 #### Scenario: Fencers offers entry, not clearing
-- **WHEN** the organizer opens the Fencers tab
+- **WHEN** the organizer opens the Fencers tab of a tournament offering an individual discipline
 - **THEN** manual entry is offered and no clear action is
+
+#### Scenario: Teams offers the entry of a team
+- **WHEN** the organizer opens the Teams tab of a published automatic tournament
+- **THEN** its panel offers entering a team by hand, and no file action
+
+#### Scenario: No team entry on a manual tournament's Teams tab
+- **WHEN** the organizer opens the Teams tab of a manual tournament
+- **THEN** no entry is offered there
 
 ### Requirement: The ledger idiom
 Every console phase in which a machine proposes and an organizer ratifies SHALL
