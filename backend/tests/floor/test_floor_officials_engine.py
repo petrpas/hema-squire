@@ -237,3 +237,43 @@ def test_no_hard_constraint_is_ever_broken_and_the_result_is_deterministic(spans
         ]
         rule = hard_ok(by_id[seat.official], by_key[seat.block], seat.role, others, seat.slot)
         assert rule is None
+
+
+def test_with_rotation_a_pool_is_a_block():
+    one = activity("LS:pool:1", 2, 600, 645)
+    five = activity("LS:pool:5", 2, 650, 695)
+    # the plan kept the same referee on both: nobody was free to take over
+    planned = {"LS:pool:1": (1,), "LS:pool:5": (1,)}
+
+    found = blocks([one, five], {1: 5}, {(1, "pool"): 1}, planned, rotate=True)
+
+    assert [b.activities for b in found] == [("LS:pool:1",), ("LS:pool:5",)]
+
+
+def test_the_assignment_keeps_the_rotation_the_plan_made():
+    # Adam (1) leads piste 2 and Eva (2) piste 3; the plan rotated them for the
+    # next wave. Left to itself the assignment would put each back on their
+    # own piste to save a piste change; the planned seats keep the rotation.
+    planned = {"p1": (1,), "p0": (2,), "p2": (2,), "p3": (1,)}
+    found = blocks(
+        [
+            activity("p1", 2, 600, 645),
+            activity("p0", 3, 600, 645),
+            activity("p2", 2, 650, 695),
+            activity("p3", 3, 650, 695),
+        ],
+        {1: 5},
+        {(1, "pool"): 1},
+        planned,
+        rotate=True,
+    )
+    start = {(b.key, 0): planned[b.activities[0]][0] for b in found}
+
+    alone = assign(found, [official(1), official(2)], [])
+    result = assign(found, [official(1), official(2)], [], start)
+
+    assert {s.block: s.official for s in alone.seats}["2:p2"] == 1
+    assert {s.block: s.official for s in result.seats} == {
+        b.key: planned[b.activities[0]][0] for b in found
+    }
+    assert result.lost == ()

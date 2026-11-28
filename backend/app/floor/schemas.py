@@ -284,6 +284,9 @@ class ParamsIO(BaseModel):
     # "Rezerva úseku": the slack planned into each segment with items, percent
     slack_percent: Annotated[int, Field(ge=0, le=100)] = 10
     min_rest_minutes: Annotated[int, Field(ge=0, le=240)] = 10
+    # "Střídat rozhodčí ve skupinách": each pool staffed anew, the referee free
+    # the longest first; read only with "Plánovat rozhodčí" on
+    rotate_referees: bool = False
 
 
 class PreferencesIO(BaseModel):

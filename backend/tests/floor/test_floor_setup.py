@@ -2,9 +2,11 @@
 
 from sqlalchemy import select
 
+from app.floor import setup as floor_setup
+from app.floor.adapters.office import setup_facts
 from app.floor.models import FloorFormat
 from app.models import Discipline
-from tests.floor.test_floor_roster import db_session
+from tests.floor.test_floor_roster import db_session, tournament
 from tests.test_entrants import register, setup_team_tournament, setup_tournament
 
 BASE = "/api/tournaments/cup/floor"
@@ -834,12 +836,44 @@ def test_a_new_link_to_nobody_is_refused(client, auth_headers):
 # ------------------------------------------------------------ parameters
 
 
+def test_rotation_is_kept_while_the_officials_are_off(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+    scope(client, organizer, plan_officials=True)
+    ok(put(client, organizer, "params", {"rotate_referees": True}))
+    assert read(client, organizer)["params"]["rotate_referees"] is True
+
+    scope(client, organizer, plan_officials=False)
+    scope(client, organizer, plan_officials=True)
+
+    assert read(client, organizer)["params"]["rotate_referees"] is True
+
+
+def test_the_planner_reads_rotation_only_with_the_officials(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+    scope(client, organizer, plan_officials=True)
+    ok(put(client, organizer, "params", {"rotate_referees": True}))
+
+    def rotates() -> bool:
+        session = db_session()
+        return floor_setup.effective(session, setup_facts(tournament(session))).rotate
+
+    assert rotates() is True
+    scope(client, organizer, plan_officials=False)
+    assert rotates() is False
+
+
 def test_parameters_read_their_defaults_and_refuse_unknown_keys(client, auth_headers):
     organizer = auth_headers()
     setup_tournament(client, organizer)
 
     stored = read(client, organizer)
-    assert stored["params"] == {"slack_percent": 10, "min_rest_minutes": 10}
+    assert stored["params"] == {
+        "slack_percent": 10,
+        "min_rest_minutes": 10,
+        "rotate_referees": False,
+    }
     assert stored["preferences"] == {
         "pool_size": "larger",
         "club_weight": 10,

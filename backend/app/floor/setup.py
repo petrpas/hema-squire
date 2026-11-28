@@ -877,6 +877,9 @@ class Effective:
     )
     # official id → the disciplines they are the finals referee of
     finals: Mapping[int, frozenset[int]] = field(default_factory=dict)
+    # referees rotate in pools: the parameter, read only with "Plánovat
+    # rozhodčí" on (spec floor-setup, Rotation is shown with the officials)
+    rotate: bool = False
 
 
 def _split(serves: Sequence[ServesIO]) -> tuple[frozenset[int], frozenset[int]]:
@@ -938,6 +941,7 @@ def effective(session: Session, tournament: Tournament) -> Effective:
         held=skeleton.held(segments),
         officials=tuple(officials),
         finals=finals,
+        rotate=scope.plan_officials and read_params(session, tid).rotate_referees,
     )
 
 

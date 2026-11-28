@@ -47,7 +47,7 @@ const setup: FloorSetup = {
   ],
   formats: [],
   officials: [],
-  params: { slack_percent: 10, min_rest_minutes: 10 },
+  params: { slack_percent: 10, min_rest_minutes: 10, rotate_referees: false },
   preferences: { pool_size: "larger", club_weight: 10, nationality_weight: 3 },
 };
 

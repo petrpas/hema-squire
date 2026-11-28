@@ -110,6 +110,9 @@ class Params:
     min_rest: int = 10
     # "Rezerva úseku": slack planned into each segment with items, percent
     slack: int = 10
+    # "Střídat rozhodčí ve skupinách": every pool is a block of its own,
+    # staffed by the officials free the longest (design add-referee-rotation)
+    rotate: bool = False
 
 
 @dataclass(frozen=True)

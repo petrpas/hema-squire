@@ -57,7 +57,7 @@ function setup(fields: Partial<FloorSetup> = {}): FloorSetup {
     pistes: [{ id: 7, name: "A" }],
     formats: [format(1), format(2), format(3, { slot_team_match: 25, points_team_bout: 5 })],
     officials: [],
-    params: { slack_percent: 10, min_rest_minutes: 10 },
+    params: { slack_percent: 10, min_rest_minutes: 10, rotate_referees: false },
     preferences: { pool_size: "larger", club_weight: 10, nationality_weight: 3 },
     ...fields,
   };
@@ -440,10 +440,36 @@ describe("the parameters tab", () => {
     click(tab(t("floor.setup.tabs.params")));
 
     const lines = [...(visible()?.querySelectorAll(".floor-param-explained") ?? [])];
-    const rest = lines[lines.length - 1]?.textContent ?? "";
+    const rest = lines[1]?.textContent ?? "";
     // pools to elimination, two disciplines, the finals, and half between rounds
     for (const part of ["skupinami a eliminací", "dvěma disciplínami", "před finále", "polovinu"]) {
       expect(rest).toContain(part);
     }
+  });
+});
+
+describe("rotating referees", () => {
+  const scoped = (plan_officials: boolean) =>
+    setup({
+      scope: { plan_schedule: true, multi_day: true, plan_officials, fencing_referees: false },
+    });
+
+  it("is not offered without the officials", async () => {
+    await mount(scoped(false));
+    click(tab(t("floor.setup.tabs.params")));
+
+    expect(visible()?.querySelector("#floor-param-rotate")).toBeNull();
+    expect(visible()?.textContent).not.toContain(t("floor.setup.params.rotate_referees"));
+  });
+
+  it("is a preference, off, with a line saying what it does", async () => {
+    await mount(scoped(true));
+    click(tab(t("floor.setup.tabs.params")));
+
+    const tick = visible()?.querySelector<HTMLInputElement>("#floor-param-rotate");
+    expect(tick?.checked).toBe(false);
+    const row = tick?.closest("tr");
+    expect(row?.textContent).toContain(t("floor.setup.params.kind.preference"));
+    expect(row?.nextElementSibling?.textContent).toBe(t("floor.setup.params.rotate_refereesHint"));
   });
 });

@@ -2195,7 +2195,9 @@
         },
         "slack_percent": "Segment slack (percent)",
         "slack_percentHint": "A segment's time reserve above the expected length of all its bouts.",
-        "min_rest_minutesHint": "The least time a fencer gets between pools and elimination, between two disciplines and before the finals. Between elimination rounds they get half of it."
+        "min_rest_minutesHint": "The least time a fencer gets between pools and elimination, between two disciplines and before the finals. Between elimination rounds they get half of it.",
+        "rotate_referees": "Rotate referees in pools",
+        "rotate_refereesHint": "After each pool, the free referee who has rested longest takes the piste."
       },
       "tabs": {
         "label": "Setup parts",

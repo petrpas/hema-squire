@@ -5929,6 +5929,11 @@ tr.export-line td {
   width: 5rem;
 }
 
+/* the rotation tick is the stamp's colour, never the browser's blue */
+.floor-params input[type="checkbox"] {
+  accent-color: var(--stamp);
+}
+
 /* a parameter and the line explaining it read as one entry: no rule between
    them, the line tight under its field */
 .floor-params tr:has(+ .floor-param-explained) > * {

@@ -2247,7 +2247,9 @@
         },
         "slack_percent": "Rezerva úseku (procenta)",
         "slack_percentHint": "Časová rezerva úseku nad očekávanou dobu všech jeho zápasů.",
-        "min_rest_minutesHint": "Nejkratší doba, kterou šermíř dostane mezi skupinami a eliminací, mezi dvěma disciplínami a před finále. Mezi koly eliminace dostane polovinu."
+        "min_rest_minutesHint": "Nejkratší doba, kterou šermíř dostane mezi skupinami a eliminací, mezi dvěma disciplínami a před finále. Mezi koly eliminace dostane polovinu.",
+        "rotate_referees": "Střídat rozhodčí ve skupinách",
+        "rotate_refereesHint": "Po každé skupině nastoupí na planš volný rozhodčí, který nejdéle odpočívá."
       },
       "tabs": {
         "label": "Části nastavení",

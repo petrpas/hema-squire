@@ -142,6 +142,9 @@ export interface FloorParams {
   /** "Rezerva úseku": slack planned into each segment with items, percent */
   slack_percent: number;
   min_rest_minutes: number;
+  /** "Střídat rozhodčí ve skupinách": each pool staffed anew, read only with
+   *  "Plánovat rozhodčí" on */
+  rotate_referees: boolean;
 }
 
 /** The plan's preferences, edited on the `plan` tab (spec floor-plan). */

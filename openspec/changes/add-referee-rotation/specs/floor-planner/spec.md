@@ -94,7 +94,19 @@ places, items 3 and 4 above are replaced by:
 
 Items 1, 2 and 5 and every hard rule hold as they are. Where no other official may take
 a place, the one who has just finished on that piste takes it. A pool SHALL NOT wait for
-a fresher official. The changeover lies within the format's pause between pools, and
+a fresher official.
+
+**Who sits again keeps the piste** (owner decision 2026-11-28). Take two pools that
+start at the same minute. One of their places may be held by an official whose last
+seat was on another piste, while the official who held that place in the pool just
+before it on its piste sits in the other pool. Then the two SHALL swap places, as long
+as:
+- every hard rule holds;
+- the swap calls no reserve referee that was not called;
+- no main referee takes a side place they did not hold before.
+
+Both pools start together, so nobody's rest changes. An official on the piste of their
+last seat is never moved. The changeover lies within the format's pause between pools, and
 the plan adds no time for it (owner decision 2026-11-28). The elimination and the finals
 do not rotate: their blocks and their order are as above, with rotation on or off.
 
@@ -183,6 +195,10 @@ one is seated and referees cap nothing.
 #### Scenario: The freshest is taken
 - **WHEN** "Střídat rozhodčí ve skupinách" is on, a pool's side place is free at 11:00, and Adam, a side referee, has been free since 10:40 and Zdeněk, also a side referee, since 10:10, with Adam seated 60 minutes so far and Zdeněk 120
 - **THEN** Zdeněk takes the place
+
+#### Scenario: Who sits again keeps the piste
+- **WHEN** "Střídat rozhodčí ve skupinách" is on, PP referees pool 1 on piste A and KH pool 2 on piste B, and both sit again in pools 3 on A and 4 on B, which start at the same minute
+- **THEN** PP referees pool 3 on A and KH pool 4 on B, never the other way round
 
 #### Scenario: The elimination does not rotate
 - **WHEN** "Střídat rozhodčí ve skupinách" is on, and Sabre's elimination runs on piste 3 from 14:00 to 15:30 with no gap longer than its pause

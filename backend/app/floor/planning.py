@@ -280,6 +280,7 @@ def build(
         prefer_larger_pools=preferences.pool_size == "larger",
         min_rest=stored.min_rest_minutes,
         slack=stored.slack_percent,
+        rotate=seen.rotate,
     )
 
     frozen: tuple[Activity, ...] = ()
@@ -405,7 +406,8 @@ def _sitting(
     pause = {d: f.pause_between_pools for d, f in seen.formats.items()}
     planned = planned_of(session, plan)
     members = {
-        b.key: b.activities for b in seating.blocks(activities, pause, need, planned or None)
+        b.key: b.activities
+        for b in seating.blocks(activities, pause, need, planned or None, rotate=seen.rotate)
     }
     out: list[PlannedSeat] = []
     for row in session.scalars(

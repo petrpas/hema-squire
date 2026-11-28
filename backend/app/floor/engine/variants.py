@@ -213,7 +213,11 @@ def _staffing(problem: Problem, outcome: Outcome) -> _Staffing:
     reserve_of = {r.id: r for r in problem.officials}
     calls: set[tuple[int, int, int, int, int]] = set()
     for block in blocks(
-        outcome.activities, pause, needs(problem), {k: tuple(v) for k, v in planned.items()}
+        outcome.activities,
+        pause,
+        needs(problem),
+        {k: tuple(v) for k, v in planned.items()},
+        rotate=problem.params.rotate,
     ):
         first = planned.get(block.activities[0], [])
         for official in first:

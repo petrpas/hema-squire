@@ -12,16 +12,18 @@ import {
 } from "./shared";
 
 /** Setup's parameters, each with its kind in words and a line under it
- *  saying what it does: the slack planned into
- *  each segment and the minimum rest (spec floor-setup, Parameters have a
- *  default and one editor). Where finals go is the skeleton's; the pool-size
- *  preference and the draw weights are the plan's. */
+ *  saying what it does: the slack planned into each segment, the minimum
+ *  rest and, with officials planned, rotating referees in pools (spec
+ *  floor-setup, Parameters have a default and one editor). Hidden, the
+ *  rotation keeps its stored value. Where finals go is the skeleton's; the
+ *  pool-size preference and the draw weights are the plan's. */
 export function ParamsTab({
   slug,
   onSaved,
   onDirty,
   params,
-}: SectionProps & { params: FloorParams }) {
+  officials,
+}: SectionProps & { params: FloorParams; officials: boolean }) {
   const { t } = useTranslation();
   const [draft, setDraft, dirty] = useDraft(params, "params", onDirty);
   const { errors, failed, saving, save } = useSectionSave(slug, "params", onSaved);
@@ -81,6 +83,29 @@ export function ParamsTab({
             <td className="muted">{t("floor.setup.params.kind.estimate")}</td>
           </tr>
           <Explained text={t("floor.setup.params.min_rest_minutesHint")} />
+          {officials && (
+            <>
+              <tr>
+                <th scope="row">
+                  <label htmlFor="floor-param-rotate">
+                    {t("floor.setup.params.rotate_referees")}
+                  </label>
+                </th>
+                <td>
+                  <input
+                    id="floor-param-rotate"
+                    type="checkbox"
+                    checked={draft.rotate_referees}
+                    onChange={(event) =>
+                      setDraft({ ...draft, rotate_referees: event.target.checked })
+                    }
+                  />
+                </td>
+                <td className="muted">{t("floor.setup.params.kind.preference")}</td>
+              </tr>
+              <Explained text={t("floor.setup.params.rotate_refereesHint")} />
+            </>
+          )}
         </tbody>
       </table>
     </SectionCard>

@@ -7,7 +7,7 @@ from dataclasses import replace
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app.floor.engine.model import Activity, FenceWave, Plan, Problem, Referee
+from app.floor.engine.model import Activity, FenceWave, Params, Plan, Problem, Referee
 from app.floor.engine.officials import blocks
 from app.floor.engine.schedule import needs, waves
 from app.floor.engine.sensitivity import sensitivity
@@ -179,8 +179,11 @@ def test_a_short_names_the_place_in_the_overrun():
     fencer=st.booleans(),
     pool_refs=st.integers(1, 2),
     lead_one=st.booleans(),
+    rotate=st.booleans(),
 )
-def test_every_seat_keeps_every_hard_rule(sizes, count, mains, pistes, fencer, pool_refs, lead_one):
+def test_every_seat_keeps_every_hard_rule(
+    sizes, count, mains, pistes, fencer, pool_refs, lead_one, rotate
+):
     disciplines = tuple(
         discipline(i + 1, n, format=fmt(referees=(pool_refs, 1))) for i, n in enumerate(sizes)
     )
@@ -191,7 +194,12 @@ def test_every_seat_keeps_every_hard_rule(sizes, count, mains, pistes, fencer, p
         referees = (replace(first, main=frozenset({1})), *rest)
     if fencer:
         referees = fencing(referees, 1)
-    prob = problem(*disciplines, days=(day(0, "08:00", "23:59"),), piste_count=pistes)
+    prob = problem(
+        *disciplines,
+        days=(day(0, "08:00", "23:59"),),
+        piste_count=pistes,
+        params=Params(rotate=rotate),
+    )
     prob = replace(prob, officials=referees)
 
     found = plan(prob)
@@ -220,12 +228,24 @@ def test_every_seat_keeps_every_hard_rule(sizes, count, mains, pistes, fencer, p
                 for a in variant.activities:
                     if r.id in people.get(a.id, ()):
                         assert not any(overlapping(a, b) for b in bouts)
-        # the planned blocks are the published ones, split only at a handover
+        # nor anything over the pools of the wave they fence in
+        for wave in variant.fence_waves:
+            wave_of = waves(variant.activities, wave.discipline)
+            fenced = [a for a in variant.activities if wave_of.get(a.id) == wave.wave]
+            for a in variant.activities:
+                if wave.official in people.get(a.id, ()):
+                    assert not any(overlapping(a, f) for f in fenced)
+        # the planned blocks are the published ones: split only at a handover,
+        # or at every pool where pools rotate, never across a change of seats
         pause = {d.id: d.format.pause for d in disciplines}
         need = needs(prob)
-        cut = blocks(variant.activities, pause, need, people)
+        cut = blocks(variant.activities, pause, need, people, rotate=rotate)
         whole = blocks(variant.activities, pause, need)
-        assert len(cut) - len(whole) <= len(variant.handovers)
+        if rotate:
+            assert all(len(b.activities) == 1 for b in cut if b.stage == "pool")
+            assert not variant.handovers
+        else:
+            assert len(cut) - len(whole) <= len(variant.handovers)
         for b in cut:
             assert len({people.get(x, ()) for x in b.activities}) == 1
 
