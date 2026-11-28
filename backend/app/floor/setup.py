@@ -11,7 +11,7 @@ What scope hides stays stored. `effective` is the one view every reader
 (badges, planner, officials) takes, with what scope hides left out.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time
 
@@ -246,7 +246,9 @@ def _write_days(session: Session, tournament: Tournament, days: Sequence[DayIO])
 # (spec floor-day-skeleton; edited on the Plan tab, design add-plan-workbench D1)
 
 
-def read_skeleton(session: Session, tournament: Tournament) -> SkeletonOut:
+def read_skeleton(
+    session: Session, tournament: Tournament, headcount: Callable[[], int] = lambda: 0
+) -> SkeletonOut:
     """Every day's skeleton, the default offered to a day without one (design
     add-plan-workbench D3). Items are ticked in a default only where no day
     has a stored segment, and then on the first day only. Before any day is
@@ -265,6 +267,8 @@ def read_skeleton(session: Session, tournament: Tournament) -> SkeletonOut:
     out: list[SkeletonDayOut] = []
     for index, (when, start, end, day_id) in enumerate(frames):
         own = segments.get(day_id, ()) if day_id is not None else ()
+        # only the day whose items are ticked has anyone to count
+        ticked = not any_stored and index == 0
         out.append(
             SkeletonDayOut(
                 date=when,
@@ -276,9 +280,10 @@ def read_skeleton(session: Session, tournament: Tournament) -> SkeletonOut:
                 else skeleton.default_day(
                     pistes,
                     disciplines,
-                    with_items=not any_stored and index == 0,
+                    with_items=ticked,
                     day_start=start,
                     day_end=end,
+                    headcount=headcount() if ticked else 0,
                 ),
             )
         )
@@ -510,7 +515,7 @@ def _default_format(discipline: FloorDiscipline) -> FormatIn:
         referees_pool=1,
         referees_elim=1,
         slot_pool_bout=4,
-        slot_elim_bout=6,
+        slot_elim_bout=7,
         pause_between_pools=10,
         slot_team_match=25 if team else None,
         # starting values (owner decision 2026-11-17); a team's are stated

@@ -127,7 +127,8 @@ def day(when: str = "2099-12-05", start: str = "09:00", end: str = "19:00", **re
 
 
 SEVEN = [
-    ("Kontrola zbraní a registrace", 60, None, None),
+    # the fixtures field at most 40 persons (spec floor-day-skeleton, Weapon check)
+    ("Kontrola zbraní a registrace", 45, None, None),
     ("Zahájení turnaje", 30, None, None),
     ("Skupiny", None, None, None),
     ("Oběd", 60, "11:00", "16:00"),
@@ -579,6 +580,23 @@ def test_the_advancing_count_is_always_stated(client, auth_headers):
     row = session.scalars(select(FloorFormat).where(FloorFormat.discipline_id == ids["LS"])).one()
     # NULL is "all", and it is what the saved format states
     assert row.advance is None
+
+
+def test_a_new_formats_elimination_bout_is_seven_minutes(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+    ids = discipline_ids(client, organizer)
+
+    unsaved = {f["discipline_id"]: f for f in read(client, organizer)["formats"]}[ids["LS"]]
+    assert unsaved["stored"] is False
+    assert (unsaved["slot_elim_bout"], unsaved["slot_pool_bout"]) == (7, 4)
+    assert unsaved["pause_between_pools"] == 10
+
+    # a format saved at 6 keeps it: the default is a never-saved format's only
+    ok(put(client, organizer, "formats", [fmt(ids["LS"], slot_elim_bout=6)]))
+
+    saved = {f["discipline_id"]: f for f in read(client, organizer)["formats"]}[ids["LS"]]
+    assert (saved["stored"], saved["slot_elim_bout"]) == (True, 6)
 
 
 def test_referees_differ_by_stage(client, auth_headers):

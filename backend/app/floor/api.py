@@ -317,7 +317,15 @@ def floor_plan_skeleton(
     floor-day-skeleton; design add-plan-workbench D1)."""
     require_console_access(session, tournament, fencer)
     _floor(tournament)
-    return setup.read_skeleton(session, setup_facts(tournament))
+    facts = setup_facts(tournament)
+
+    def headcount() -> int:
+        # who fences the day offered with every discipline's items: counted
+        # only where no day has a stored skeleton
+        everyone = roster(session, tournament)
+        return len(people.fencing_persons(session, tournament.id, everyone, facts.disciplines))
+
+    return setup.read_skeleton(session, facts, headcount)
 
 
 @router.put("/{slug}/floor/plan/skeleton", status_code=204)

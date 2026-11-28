@@ -35,6 +35,11 @@ ITEMS: tuple[SkeletonItem, ...] = ("pools", "elim", "finals")
 # the default skeleton's lunch (spec floor-day-skeleton)
 LUNCH_WINDOW = ("11:00", "16:00")
 LUNCH_MINUTES = 60
+# weapon check: at most CHECK_HEADCOUNT persons that day get CHECK_SMALL
+# minutes, more get CHECK_LARGE (owner decision 2026-11-28)
+CHECK_HEADCOUNT = 40
+CHECK_SMALL = 45
+CHECK_LARGE = 60
 
 
 @dataclass(frozen=True)
@@ -177,6 +182,12 @@ def to_io(segment: SegmentView) -> SegmentIO:
     )
 
 
+def check_minutes(headcount: int) -> int:
+    """ "Kontrola zbraní a registrace" by the day's headcount (spec
+    floor-day-skeleton, Weapon check by headcount)."""
+    return CHECK_LARGE if headcount > CHECK_HEADCOUNT else CHECK_SMALL
+
+
 def default_day(
     pistes: Sequence[int],
     disciplines: Sequence[tuple[int, int | None]],
@@ -184,13 +195,14 @@ def default_day(
     with_items: bool,
     day_start: str,
     day_end: str,
+    headcount: int = 0,
 ) -> list[SegmentIO]:
     """The seven segments offered to a day without a stored skeleton (spec
     floor-day-skeleton, A day's default skeleton follows its frame). Every
     piste is regular in both fencing segments; `with_items` ticks every
-    discipline's items in them. Names are Czech literals, the organizer's to
-    rename. Oběd's window is kept inside the day, and left out where the day
-    leaves it no hour."""
+    discipline's items in them, and `headcount` is how many persons fence in
+    those. Names are Czech literals, the organizer's to rename. Oběd's window
+    is kept inside the day, and left out where the day leaves it no hour."""
 
     def fencing(name: str, wanted: tuple[SkeletonItem, ...]) -> SegmentIO:
         listed = [
@@ -222,7 +234,7 @@ def default_day(
         else SegmentIO(name="Oběd", fixed=LUNCH_MINUTES)
     )
     return [
-        SegmentIO(name="Kontrola zbraní a registrace", fixed=60),
+        SegmentIO(name="Kontrola zbraní a registrace", fixed=check_minutes(headcount)),
         SegmentIO(name="Zahájení turnaje", fixed=30),
         fencing("Skupiny", ("pools",)),
         lunch,

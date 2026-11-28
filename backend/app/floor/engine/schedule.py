@@ -71,9 +71,23 @@ class Template:
         return "finals" if self.final else "elim"
 
 
-def templates(discipline: DisciplineFacts, k: int) -> list[Template]:
+def round_gap(rest: int, final: bool) -> int:
+    """The least time before a later elimination round starts after the one
+    before it: the full minimum rest before the finals, half of it, rounded
+    up to a whole minute, before any other round (spec floor-planner, Rest;
+    owner decision 2026-11-28)."""
+    return rest if final else (rest + 1) // 2
+
+
+def _gaps_ahead(rounds: int, index: int, rest: int) -> int:
+    """The gaps still to come after round `index` of `rounds`."""
+    return sum(round_gap(rest, final=later == rounds) for later in range(index + 1, rounds + 1))
+
+
+def templates(discipline: DisciplineFacts, k: int, rest: int = 0) -> list[Template]:
     """A discipline's pools and elimination bouts for k pools. A discipline
-    that takes over has no pools (k = 0)."""
+    that takes over has no pools (k = 0). Tails count the gaps between
+    rounds (design tune-floor-timing D3)."""
     fmt = discipline.format
     key = discipline.key
     out: list[Template] = []
@@ -81,7 +95,7 @@ def templates(discipline: DisciplineFacts, k: int) -> list[Template]:
     bout = (fmt.slot_team_match or fmt.slot_elim_bout) if team else fmt.slot_elim_bout
     shape = bracket(advancing(discipline.n_bracket, None if team else fmt.advance))
     rounds = len(shape.rounds)
-    elimination = rounds * bout
+    elimination = rounds * bout + _gaps_ahead(rounds, 1, rest)
     sizes = pool_sizes(discipline.n_pool, k) if k > 0 and discipline.takes_from is None else ()
     for number, size in enumerate(sizes, start=1):
         duration = pool_bouts(size) * fmt.slot_pool_bout
@@ -111,7 +125,7 @@ def templates(discipline: DisciplineFacts, k: int) -> list[Template]:
                     duration=bout,
                     final=last,
                     size=0,
-                    tail=(rounds - index + 1) * bout,
+                    tail=(rounds - index + 1) * bout + _gaps_ahead(rounds, index, rest),
                 )
             )
         if last and fmt.third_place and shape.size >= 4:
@@ -708,7 +722,7 @@ def schedule(
 
     pending: dict[str, Template] = {}
     for discipline_id, choice in chosen.items():
-        for template in templates(by_id[discipline_id], choice.k):
+        for template in templates(by_id[discipline_id], choice.k, rest):
             pending[template.id] = template
 
     # what has started stays where it stands, with who sits on it
@@ -769,7 +783,7 @@ def schedule(
                 and a.day == day
             ]
             if earlier:
-                ready = max(ready, max(earlier))
+                ready = max(ready, max(earlier) + round_gap(rest, template.final))
         return ready
 
     def priority(t: Template) -> tuple[bool, int, int, int, str]:
