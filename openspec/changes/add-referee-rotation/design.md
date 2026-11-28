@@ -93,6 +93,21 @@ its minimum rest line, plus the rotation row and line. `tune-floor-timing` is th
 implemented and archived first. Archiving this change first would restore the old
 minimum rest line.
 
+**D9. Who sits again keeps the piste.** After all placements, `keep_pistes` takes the
+pools in order of start (owner, 2026-11-28: "prohodit PP a KH, když stejně začínají v
+tentýž čas"). A pool's place may be held by an official whose last seat was elsewhere,
+while the holder of that place in the pool just before it on the same piste sits in a
+pool starting at the same minute. Then the two swap, if:
+- `may_sit` holds for both: day, qualification, main place, free over the new span,
+  not fencing, and not over a fence wave the plan gave them;
+- the swap calls no reserve and puts no main referee on a side place it did not before.
+
+Two rules make one pass enough. A referee on the piste of their last seat is never
+moved. Each swap puts one referee home for good. *Alternative:* swap pools that merely
+overlap. Tried on a copy of the owner's database, it moved a rest from one referee to
+another: a pool starting 30 minutes later counted as the same wave. Starting at the same
+minute is the owner's "tentýž čas", and it changes nobody's rest.
+
 ## Risks / Trade-offs
 
 - [More piste changes per referee] → The point of the parameter. The assignment's

@@ -162,7 +162,15 @@ export default function FloorSetupTab({
           />,
         )}
         {panel("pistes", <PistesTab key={`pistes-${version}`} {...common} pistes={setup.pistes} />)}
-        {panel("params", <ParamsTab key={`params-${version}`} {...common} params={setup.params} />)}
+        {panel(
+          "params",
+          <ParamsTab
+            key={`params-${version}`}
+            {...common}
+            params={setup.params}
+            officials={scope.plan_officials}
+          />,
+        )}
       </div>
     </div>
   );

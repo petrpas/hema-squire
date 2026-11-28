@@ -108,11 +108,15 @@ def blocks(
     pause: dict[int, int],
     needs: dict[tuple[int, Stage], int],
     planned: Mapping[str, tuple[int | None, ...]] | None = None,
+    *,
+    rotate: bool = False,
 ) -> list[Block]:
     """One piste's consecutive activities of one discipline and one stage, a
     gap of at most the discipline's pause between pools between them. Where
     the plan seated officials, a run also splits where they change: at a
-    planned handover (spec floor-officials, Officials are assigned to blocks)."""
+    planned handover (spec floor-officials, Officials are assigned to blocks).
+    With `rotate`, every pool is a block of its own (design
+    add-referee-rotation D5)."""
     out: list[Block] = []
     ordered = sorted(activities, key=lambda a: (a.day, a.piste, a.start, a.id))
     current: list[Activity] = []
@@ -152,6 +156,7 @@ def blocks(
                 and activity.start - max(a.end for a in current)
                 <= pause.get(activity.discipline, 0)
                 and (planned is None or planned.get(last.id, ()) == planned.get(activity.id, ()))
+                and not (rotate and stage(activity) == "pool")
             )
             if not same:
                 flush()
@@ -201,15 +206,25 @@ def order(
     *,
     elsewhere: bool = False,
     spared: bool = False,
+    fresh: int = 0,
 ) -> tuple[int, ...]:
     """The planner's order among officials who may take a place: a regular
     before a reserve; on a finals block the discipline's finals referee
     before any other (`elsewhere` is the official who is not); on a side
-    place a side referee before a main one; then the least loaded so far, a
+    place a side referee before a main one; then, where pools rotate, the
+    one free the longest (`fresh`, minutes); then the least loaded so far, a
     finals referee's minutes counting `FINALS_SPARE` times; then the order in
-    Setup (design add-referee-planning D3, design add-finals-pistes-referees D4)."""
+    Setup (design add-referee-planning D3, design add-finals-pistes-referees
+    D4, design add-referee-rotation D2)."""
     weight = FINALS_SPARE if spared else 1
-    return (int(reserve), int(elsewhere), int(slot > 0 and main), minutes * weight, ordinal)
+    return (
+        int(reserve),
+        int(elsewhere),
+        int(slot > 0 and main),
+        -fresh,
+        minutes * weight,
+        ordinal,
+    )
 
 
 def _rank(official: Official, block: Block, slot: int) -> int:

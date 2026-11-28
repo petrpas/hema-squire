@@ -295,6 +295,8 @@ class _Floor:
 
     def __post_init__(self) -> None:
         self.refs = sorted(self.problem.officials, key=lambda r: (r.ordinal, r.id))
+        # every pool its own block, staffed by those free the longest
+        self.rotate = self.problem.params.rotate
         # who an activity keeps off: a discipline's bouts its fencers not yet
         # out, a drawn pool its fencers
         self.fence_bout: dict[int, list[Referee]] = {}
@@ -339,6 +341,14 @@ class _Floor:
             d == day and _overlaps(s, e, start, end)
             for d, s, e in self.held.get(official, {}).values()
         )
+
+    def _fresh(self, official: int, day: int, start: int) -> int:
+        """Minutes since the official's last seat that day ended, at `start`;
+        one not yet seated that day counts as free the longest (design
+        add-referee-rotation D1). Read from the seats held, so a trial
+        placement's restore takes it back too."""
+        ends = [e for d, _, e in self.held.get(official, {}).values() if d == day and e <= start]
+        return start - max(ends) if ends else _OPEN
 
     def _fencing(self, r: Referee, day: int, start: int, end: int) -> bool:
         """Whether the official fences at some moment of the span."""
@@ -395,7 +405,9 @@ class _Floor:
         need = self.need.get((template.discipline, stage_of(template.kind)), 0)
         if not self.capped or need == 0:
             return (), (day, start, end)
-        before, after = self._neighbours(piste, template, day, start)
+        # with rotation a pool joins no block: it is staffed anew
+        rotating = self.rotate and template.kind == "pool"
+        before, after = (None, None) if rotating else self._neighbours(piste, template, day, start)
         span = (day, before.end if before else start, after.start if after else end)
         if before is not None and after is not None:
             if self.seats.get(before.id) != self.seats.get(after.id):
@@ -441,6 +453,7 @@ class _Floor:
                     r.ordinal,
                     elsewhere=template.final and template.discipline not in r.finals,
                     spared=bool(r.finals),
+                    fresh=self._fresh(r.id, day, start) if rotating else 0,
                 ),
             )
             chosen.append(best.id)
@@ -486,6 +499,8 @@ class _Floor:
         spans: list[tuple[int, int, int]],
         relievers: list[Referee],
     ) -> bool:
+        if self.rotate:
+            return self._relieve_pools(r, spans, relievers)
         over = [
             self.index[activity]
             for activity, (day, start, end) in self.held.get(r.id, {}).items()
@@ -549,6 +564,177 @@ class _Floor:
                 self._seat(best.id, a.id, held[a.id])
             self.handovers.append(Handover(piste, first.id, slot, r.id, best.id))
         return True
+
+    def _relieve_pools(
+        self, r: Referee, spans: list[tuple[int, int, int]], relievers: list[Referee]
+    ) -> bool:
+        """With rotation every pool is its own block: the official is relieved
+        of each pool overlapping the fence wave, in any discipline, each
+        staffed again by the same order. A seat on an elimination or finals
+        block there rules the wave out. Nothing is handed over midway (design
+        add-referee-rotation D4)."""
+        over = sorted(
+            (
+                self.index[activity]
+                for activity, (day, start, end) in self.held.get(r.id, {}).items()
+                if activity in self.index
+                and any(d == day and _overlaps(s, e, start, end) for d, s, e in spans)
+            ),
+            key=lambda a: (a.day, a.start, a.piste),
+        )
+        if any(a.kind != "pool" for a in over):
+            return False
+        for a in over:
+            slot = self.seats[a.id].index(r.id)
+            span = self.held[r.id][a.id]
+            self._unseat(r.id, a.id)
+            found = [
+                x
+                for x in relievers
+                if a.day in x.days
+                and x.qualified(a.discipline)
+                and (slot > 0 or x.leads(a.discipline))
+                and x.id not in self.seats.get(a.id, ())
+                and self._free(x.id, *span)
+                and not self._fencing(x, a.day, a.start, a.end)
+            ]
+            if not found:
+                return False
+            best = min(
+                found,
+                key=lambda x: officials.order(
+                    x.backs(a.discipline),
+                    x.leads(a.discipline),
+                    slot,
+                    self.minutes.get(x.id, 0),
+                    x.ordinal,
+                    spared=bool(x.finals),
+                    fresh=self._fresh(x.id, a.day, a.start),
+                ),
+            )
+            here = list(self.seats[a.id])
+            here[slot] = best.id
+            self.seats[a.id] = tuple(here)
+            self._seat(best.id, a.id, span)
+        return True
+
+    def keep_pistes(self) -> None:
+        """With rotation, a referee who sits again in the next wave keeps the
+        piste they just left (owner, 2026-11-28). Pools are taken in order of
+        start; where a pool's place is held by someone whose last seat was
+        elsewhere, while the referee of that place in the pool just before it
+        on the same piste sits in a pool starting at the same minute, the two
+        swap, if every hard rule holds and the swap calls no reserve and puts
+        no main referee on a side place it did not before. Both pools start
+        together, so nobody's rest changes. A referee on the piste of their
+        last seat is never moved, so one pass ends it (design
+        add-referee-rotation D9)."""
+        by_id = {r.id: r for r in self.refs}
+        fenced: dict[int, list[tuple[int, int, int]]] = {}
+        for wave in self.fence_waves:
+            pools = [a for a in self.placed if a.discipline == wave.discipline and a.kind == "pool"]
+            numbered = waves(pools, wave.discipline)
+            fenced.setdefault(wave.official, []).extend(
+                (a.day, a.start, a.end) for a in pools if numbered[a.id] == wave.wave
+            )
+        pools = sorted(
+            (a for a in self.placed if a.kind == "pool" and a.id in self.seats),
+            key=lambda a: (a.day, a.start, a.piste, a.id),
+        )
+
+        def last_seat(official: int, day: int, before: int) -> Activity | None:
+            ends = [
+                (span[2], activity)
+                for activity, span in self.held.get(official, {}).items()
+                if span[0] == day and span[2] <= before and activity in self.index
+            ]
+            return self.index[max(ends)[1]] if ends else None
+
+        def home(official: int, pool: Activity) -> bool:
+            seat = last_seat(official, pool.day, pool.start)
+            return seat is not None and seat.piste == pool.piste
+
+        def cost(official: int, pool: Activity, slot: int) -> tuple[int, int]:
+            r = by_id[official]
+            return (int(r.backs(pool.discipline)), int(slot > 0 and r.leads(pool.discipline)))
+
+        def may_sit(official: int, pool: Activity, slot: int, leaving: str) -> bool:
+            r = by_id[official]
+            span = (pool.day, pool.start, pool.end)
+            return (
+                pool.day in r.days
+                and r.qualified(pool.discipline)
+                and (slot > 0 or r.leads(pool.discipline))
+                and official not in self.seats[pool.id]
+                and not any(
+                    d == pool.day and _overlaps(s, e, pool.start, pool.end)
+                    for activity, (d, s, e) in self.held.get(official, {}).items()
+                    if activity != leaving
+                )
+                and not self._fencing(r, *span)
+                and not any(
+                    d == pool.day and _overlaps(s, e, pool.start, pool.end)
+                    for d, s, e in fenced.get(official, ())
+                )
+            )
+
+        for pool in pools:
+            before = max(
+                (
+                    a
+                    for a in self.placed
+                    if a.piste == pool.piste and a.day == pool.day and a.end <= pool.start
+                ),
+                key=lambda a: a.end,
+                default=None,
+            )
+            if before is None or before.kind != "pool" or before.id not in self.seats:
+                continue
+            for slot, holder in enumerate(self.seats[pool.id]):
+                if slot >= len(self.seats[before.id]):
+                    break
+                keeper = self.seats[before.id][slot]
+                if keeper == holder or home(holder, pool):
+                    continue
+                seat = last_seat(keeper, pool.day, pool.start)
+                if seat is None or seat.id != before.id:
+                    continue
+                other = next(
+                    (
+                        a
+                        for a in pools
+                        if a is not pool
+                        and a.day == pool.day
+                        and a.start == pool.start
+                        and keeper in self.seats[a.id]
+                    ),
+                    None,
+                )
+                if other is None:
+                    continue
+                there = self.seats[other.id].index(keeper)
+                if not (
+                    may_sit(keeper, pool, slot, other.id) and may_sit(holder, other, there, pool.id)
+                ):
+                    continue
+                was = tuple(
+                    map(sum, zip(cost(holder, pool, slot), cost(keeper, other, there), strict=True))
+                )
+                now = tuple(
+                    map(sum, zip(cost(keeper, pool, slot), cost(holder, other, there), strict=True))
+                )
+                if now > was:
+                    continue
+                self._unseat(holder, pool.id)
+                self._unseat(keeper, other.id)
+                here = list(self.seats[pool.id])
+                here[slot] = keeper
+                self.seats[pool.id] = tuple(here)
+                away = list(self.seats[other.id])
+                away[there] = holder
+                self.seats[other.id] = tuple(away)
+                self._seat(keeper, pool.id, (pool.day, pool.start, pool.end))
+                self._seat(holder, other.id, (other.day, other.start, other.end))
 
     # -------------------------------------------------- pistes
 
@@ -1039,6 +1225,8 @@ def schedule(
             return Outcome(tuple(floor.placed), Overrun(last.day, segment_id, 0, "order"))
         return Outcome(tuple(floor.placed), Overrun(0, 0, 0, "order"))
 
+    if floor.rotate and floor.capped:
+        floor.keep_pistes()
     placed = tuple(sorted(floor.placed, key=lambda a: (a.day, a.start, a.piste, a.id)))
     return Outcome(
         placed,

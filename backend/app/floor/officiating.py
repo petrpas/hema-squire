@@ -66,7 +66,7 @@ def inputs(session: Session, tournament: Tournament, roster: Roster) -> Inputs |
         needs[(d, "elim")] = f.referees_elim
     pause = {d: f.pause_between_pools for d, f in seen.formats.items()}
     seats = planning.planned_of(session, plan)
-    raw_blocks = engine.blocks(activities, pause, needs, seats or None)
+    raw_blocks = engine.blocks(activities, pause, needs, seats or None, rotate=seen.rotate)
     starting = {
         (b.key, slot): official
         for b in raw_blocks
