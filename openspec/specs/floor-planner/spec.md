@@ -24,7 +24,10 @@ A `Problem` has four parts, as the owner document names them:
   - with "Plánovat rozhodčí" on, the officials by name (Referees are seated while
     activities are placed). Otherwise officials are not counted.
 - **Decisions:** each one free or pinned.
-- **Preferences:** the pool-size preference.
+- **Preferences:**
+  - the pool-size preference;
+  - with "Plánovat rozhodčí" on, whether referees rotate in pools ("Střídat rozhodčí
+    ve skupinách", `floor-setup`). Otherwise it is off.
 - **Constants:**
   - the lengths;
   - the pause between pools;
@@ -401,6 +404,33 @@ stage; its first place is the main place.
    seated on any day, rather than the first free official in order;
 5. the official's order in Setup.
 
+**Rotation in pools.** With "Střídat rozhodčí ve skupinách" on, every pool SHALL be a
+block of its own (`floor-officials`), and the planner staffs each pool anew. For a pool's
+places, items 3 and 4 above are replaced by:
+3. the official free the longest: the longest time since the end of their last seat that
+   day, on any piste and in any discipline. An official not yet seated that day counts
+   as free the longest;
+4. among equals, the least loaded, as above, a finals referee's minutes still counting
+   double.
+
+Items 1, 2 and 5 and every hard rule hold as they are. Where no other official may take
+a place, the one who has just finished on that piste takes it. A pool SHALL NOT wait for
+a fresher official.
+
+**Who sits again keeps the piste** (owner decision 2026-11-28). Take two pools that
+start at the same minute. One of their places may be held by an official whose last
+seat was on another piste, while the official who held that place in the pool just
+before it on its piste sits in the other pool. Then the two SHALL swap places, as long
+as:
+- every hard rule holds;
+- the swap calls no reserve referee that was not called;
+- no main referee takes a side place they did not hold before.
+
+Both pools start together, so nobody's rest changes. An official on the piste of their
+last seat is never moved. The changeover lies within the format's pause between pools, and
+the plan adds no time for it (owner decision 2026-11-28). The elimination and the finals
+do not rotate: their blocks and their order are as above, with rotation on or off.
+
 Club conflicts are not judged by the planner, which plans before the draw.
 
 **Referees who fence.** These apply only with "Šermující rozhodčí" on (`floor-setup`).
@@ -422,7 +452,13 @@ Club conflicts are not judged by the planner, which plans before the draw.
   over, and rules that wave out.
 
   A discipline with one pool wave hands over the whole block, so the official
-  referees none of its pools. Where an official fences two disciplines whose pools
+  referees none of its pools.
+
+  **With rotation in pools,** every pool is its own block, so nothing is handed over
+  midway. The official is relieved of each pool overlapping their fence wave, in any
+  discipline, and that pool is staffed again by the same order and hard rules. Only a
+  place on an elimination or finals block overlapping the fence wave rules that wave
+  out. Where an official fences two disciplines whose pools
   overlap, they count among the persons the two disciplines share, and the exclusion
   sets apply.
 - **Pools, after the draw.** They are kept off while their own pool runs.
@@ -464,6 +500,34 @@ one is seated and referees cap nothing.
 #### Scenario: Main in one discipline only
 - **WHEN** Sabre's pool block needs one referee, and the only free Sabre referee is Eva, who is "hlavní" for Longsword and "vedlejší" for Sabre
 - **THEN** Eva does not take the block's main place, and the variant states the main place as short
+
+#### Scenario: Pools rotate through the free referees
+- **WHEN** "Střídat rozhodčí ve skupinách" is on, Longsword runs three waves of equal pools on pistes 1–4, each pool needs one referee, and six regular Longsword main referees A–F, in that order in Setup, are available all day
+- **THEN** the first wave is staffed by A, B, C and D, the second by E, F, A and B, and the third by C, D, E and F
+
+#### Scenario: Nobody to spare, nobody rotates
+- **WHEN** "Střídat rozhodčí ve skupinách" is on, four pistes run pools, and exactly four referees serve the discipline that day
+- **THEN** each referee takes the next pool on their piste, and no pool starts later than it would with rotation off
+
+#### Scenario: A changeover costs no time
+- **WHEN** "Střídat rozhodčí ve skupinách" is on, Jan's pool on piste 2 ends at 10:30, the pause between pools is 10 minutes, and Eva, free since 9:00, takes the next pool on piste 2
+- **THEN** that pool starts at 10:40, as it would with Jan
+
+#### Scenario: The freshest is taken
+- **WHEN** "Střídat rozhodčí ve skupinách" is on, a pool's side place is free at 11:00, and Adam, a side referee, has been free since 10:40 and Zdeněk, also a side referee, since 10:10, with Adam seated 60 minutes so far and Zdeněk 120
+- **THEN** Zdeněk takes the place
+
+#### Scenario: Who sits again keeps the piste
+- **WHEN** "Střídat rozhodčí ve skupinách" is on, PP referees pool 1 on piste A and KH pool 2 on piste B, and both sit again in pools 3 on A and 4 on B, which start at the same minute
+- **THEN** PP referees pool 3 on A and KH pool 4 on B, never the other way round
+
+#### Scenario: The elimination does not rotate
+- **WHEN** "Střídat rozhodčí ve skupinách" is on, and Sabre's elimination runs on piste 3 from 14:00 to 15:30 with no gap longer than its pause
+- **THEN** piste 3's Sabre elimination is one block with the same referees throughout
+
+#### Scenario: A fencing referee is relieved pool by pool
+- **WHEN** "Střídat rozhodčí ve skupinách" and "Šermující rozhodčí" are on, Jan Novák fences Longsword, and Longsword runs three pool waves
+- **THEN** the plan states that Jan Novák fences in a Longsword wave, no pool overlapping that wave is staffed by Jan Novák, and each of those pools is staffed by the same order
 
 ### Requirement: Finals go on finals pistes
 Where the segment or lane that lists a final or a third-place bout holds a finals piste
