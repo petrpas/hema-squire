@@ -291,8 +291,19 @@ planned with its slack).
 - **Rest.**
   - A discipline's elimination starts no earlier than the minimum rest after the last
     pool it seeds from.
+  - Each later round of an elimination starts no earlier than half the minimum rest
+    after the round before it has ended. Half is rounded up to a whole minute, so a rest
+    of 10 gives 5 and a rest of 15 gives 8.
+  - The final and the third-place bout start no earlier than the full minimum rest after
+    the last round before them has ended (owner decision 2026-11-28: organizers plan the
+    elimination longer than its bouts, and the finals get their own pause).
   - Where two disciplines share persons and one is placed after the other, the gap
     between them is at least the minimum rest.
+
+  These gaps are all part of the minimum rest. No other parameter sets them. Where an
+  empty result is explained by lifting the rest rule (Variants are the non-dominated
+  plans, ordered by preference), the gaps between rounds and before the finals are
+  lifted with it.
 - **Officials.** With "Plánovat rozhodčí" on, every placement SHALL be staffed by name
   (Referees are seated while activities are placed). A placement whose places cannot
   all be filled is refused, as one with no free piste is, and the planner tries the
@@ -315,7 +326,23 @@ sobota od 13:40".
 
 #### Scenario: Finals within the elimination
 - **WHEN** a segment lists two disciplines' elimination and finals together
-- **THEN** each final may start as soon as its semifinals have ended, before the other discipline's elimination ends
+- **THEN** each final may start the minimum rest after its semifinals have ended, before the other discipline's elimination ends
+
+#### Scenario: Half the rest between rounds
+- **WHEN** the minimum rest is 10, and the last bout of Sabre's round of 16 ends at 14:20
+- **THEN** no Sabre quarter-final starts before 14:25
+
+#### Scenario: The full rest before the finals
+- **WHEN** the minimum rest is 10, and Sabre's second semifinal ends at 15:00
+- **THEN** neither Sabre's final nor its third-place bout starts before 15:10
+
+#### Scenario: Half an odd rest rounds up
+- **WHEN** the minimum rest is 15
+- **THEN** each later round of an elimination starts no earlier than 8 minutes after the round before it has ended
+
+#### Scenario: A bracket of 64 on four pistes
+- **WHEN** a segment holds only Sabre's elimination and finals on four regular pistes, none of them a finals piste, "Plánovat rozhodčí" is off, 64 advance, the third-place bout is fought, an elimination bout is 7 minutes, the minimum rest is 10, and Sabre's pools ended more than 10 minutes before the segment starts
+- **THEN** the segment's content is 149 minutes: 17 waves of bouts at 7 minutes, four gaps of 5 minutes between rounds, and 10 minutes before the finals
 
 #### Scenario: Finals at the end of the tournament
 - **WHEN** Sabre Open's pools and elimination are listed on Saturday, and a closing segment of Sunday lists the finals of Sabre Open and Longsword Open
