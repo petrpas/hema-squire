@@ -95,7 +95,10 @@ def check_invariants(prob: Problem, outcome: Outcome) -> None:
                 assert bout.start >= max(same_day_pools) + rest, bout.id
             earlier = [a.end for a in mine if a.round == bout.round - 1 and a.day == bout.day]
             if bout.round > 1 and earlier:
-                assert bout.start >= max(earlier), bout.id
+                # half the rest, rounded up, before a later round; all of it
+                # before the finals (owner decision 2026-11-28)
+                gap = rest if bout.final else -(-rest // 2)
+                assert bout.start >= max(earlier) + gap, bout.id
 
 
 def k_of(n: int, lo: int = 4, hi: int = 7) -> int | None:
@@ -490,7 +493,9 @@ def test_a_reserve_piste_is_held_back_when_regular_ones_suffice():
 
 
 def test_a_reserve_piste_is_used_when_the_segment_needs_it():
-    prob = problem(discipline(1, 40), days=(day(0, "09:00", "12:30"),), piste_count=5, reserve=2)
+    # three regular pistes overrun 13:15 by 54 minutes; the two reserve ones
+    # end it 20 minutes early, elimination gaps included
+    prob = problem(discipline(1, 40), days=(day(0, "09:00", "13:15"),), piste_count=5, reserve=2)
 
     outcome = schedule(prob, [Choice(1, 6)])
 

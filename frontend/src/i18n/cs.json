@@ -2247,7 +2247,7 @@
         },
         "slack_percent": "Rezerva úseku (procenta)",
         "slack_percentHint": "Časová rezerva úseku nad očekávanou dobu všech jeho zápasů.",
-        "min_rest_minutesHint": "Nejkratší doba, kterou šermíř dostane mezi koncem své skupiny nebo zápasu a začátkem dalšího."
+        "min_rest_minutesHint": "Nejkratší doba, kterou šermíř dostane mezi skupinami a eliminací, mezi dvěma disciplínami a před finále. Mezi koly eliminace dostane polovinu."
       },
       "tabs": {
         "label": "Části nastavení",

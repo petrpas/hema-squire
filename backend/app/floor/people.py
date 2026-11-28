@@ -7,6 +7,7 @@ closes and from its snapshot after. No consumer cares where a person came
 from; this is also the seam a second roster adapter will use.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -154,6 +155,20 @@ def live(session: Session, tid: int, roster: Roster, discipline: FloorDiscipline
             )
         )
     return out
+
+
+def fencing_persons(
+    session: Session, tid: int, roster: Roster, disciplines: Iterable[FloorDiscipline]
+) -> set[str]:
+    """The persons who fence in the disciplines, each once however many they
+    enter: an individual discipline's entrants and a team discipline's
+    members, read as the planner reads N (spec floor-day-skeleton, Weapon
+    check by headcount; design tune-floor-timing D6)."""
+    found: set[str] = set()
+    for discipline in disciplines:
+        for entrant in entrants(session, tid, roster, discipline):
+            found.update(entrant.members if entrant.kind == "team" else (entrant.key,))
+    return found
 
 
 def present(

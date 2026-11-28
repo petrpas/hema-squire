@@ -313,7 +313,8 @@ def test_replanning_freezes_a_started_segment(client, auth_headers):
         for s in state(client, organizer)["working"]["metrics"]["segments"]
         if s["name"] == "Skupiny"
     )
-    assert working["start"] == published["start"] == "10:30"
+    # the default's 45 minutes of weapon check and 30 of opening from 09:00
+    assert working["start"] == published["start"] == "10:15"
 
 
 # ------------------------------------------------------------ asking with the skeleton

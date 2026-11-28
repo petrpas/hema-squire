@@ -2195,7 +2195,7 @@
         },
         "slack_percent": "Segment slack (percent)",
         "slack_percentHint": "A segment's time reserve above the expected length of all its bouts.",
-        "min_rest_minutesHint": "The least time a fencer gets between the end of their pool or bout and the start of the next."
+        "min_rest_minutesHint": "The least time a fencer gets between pools and elimination, between two disciplines and before the finals. Between elimination rounds they get half of it."
       },
       "tabs": {
         "label": "Setup parts",

@@ -433,3 +433,17 @@ describe("the pistes tab", () => {
     expect(visible()?.querySelector("thead .help-hint")).not.toBeNull();
   });
 });
+
+describe("the parameters tab", () => {
+  it("says where the minimum rest applies", async () => {
+    await mount(setup());
+    click(tab(t("floor.setup.tabs.params")));
+
+    const lines = [...(visible()?.querySelectorAll(".floor-param-explained") ?? [])];
+    const rest = lines[lines.length - 1]?.textContent ?? "";
+    // pools to elimination, two disciplines, the finals, and half between rounds
+    for (const part of ["skupinami a eliminací", "dvěma disciplínami", "před finále", "polovinu"]) {
+      expect(rest).toContain(part);
+    }
+  });
+});
