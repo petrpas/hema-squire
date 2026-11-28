@@ -406,10 +406,20 @@ def test_one_payment_is_held_to_the_price_ceiling(client, auth_headers, mailbox)
     rid = registration_by_vs(vs).id
 
     assert record(client, organizer, rid, amount="10000.00").status_code == 201
-    for amount, currency in (("10000.01", "CZK"), ("1000.01", "EUR"), ("92233720368547758", "CZK")):
+    # the last two are past the precision whole cents are counted in: refused
+    # for their size, never answered 500 (found by the API contract test)
+    for amount, currency in (
+        ("10000.01", "CZK"),
+        ("1000.01", "EUR"),
+        ("92233720368547758", "CZK"),
+        ("1e26", "CZK"),
+    ):
         refused = record(client, organizer, rid, amount=amount, currency=currency)
         assert refused.status_code == 422
         assert refused.json()["detail"] == "amount_too_large"
+    refused = record(client, organizer, rid, amount="-1e26")
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == "amount_not_positive"
 
 
 # ------------------------------------------------- when a statement follows

@@ -1180,13 +1180,18 @@ def record_manual_payment(
     # typed in, exactly as it is not revived by one being ingested
     if registration.state is not RegistrationState.RESERVED:
         raise HTTPException(status_code=409, detail="registration_not_live")
-    amount_cents = int((data.amount * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-    if amount_cents <= 0:
+    # Both bounds are asked of the amount before it becomes whole cents, as
+    # the cents rounded half up would answer them: a figure past the decimal
+    # context's precision cannot be quantized at all, and answered 500 instead
+    # of the refusal (found by the API contract test).
+    hundredths = data.amount * 100
+    if hundredths < Decimal("0.5"):
         raise HTTPException(status_code=422, detail="amount_not_positive")
     # one payment is held to the ceiling one price is (owner decision
     # 2026-11-17): 10 000 CZK, 1 000 EUR
-    if amount_cents > constraints.MONEY_MAX[str(data.currency)] * 100:
+    if hundredths >= constraints.MONEY_MAX[str(data.currency)] * 100 + Decimal("0.5"):
         raise HTTPException(status_code=422, detail="amount_too_large")
+    amount_cents = int(hundredths.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
     payment = ManualPayment(
         tournament_id=tournament.id,
