@@ -161,7 +161,8 @@ the discipline by the discipline's id (`floor-roster`), never by its slug.
 - **Lengths in minutes**, asked only with "Plánovat rozvrh" on. The organizer may change
   them, and their defaults are starting values:
   - a pool bout, default 4;
-  - an elimination bout, default 6;
+  - an elimination bout, default 7 (owner decision 2026-11-28; it was 6). The default
+    is a format's that was never saved, and a saved format keeps its length;
   - "Pauza mezi skupinami", the pause a piste keeps after each pool, default 10.
 
   A team discipline also states a team match, default 25.
@@ -191,6 +192,14 @@ offers no other choice.
 #### Scenario: The advancing count is always stated
 - **WHEN** the organizer opens a discipline's format that was never saved
 - **THEN** the advancing count reads "všichni", the third-place bout reads yes, and both are saved with the format
+
+#### Scenario: A new format's elimination bout
+- **WHEN** the organizer opens a discipline's format that was never saved, with "Plánovat rozvrh" on
+- **THEN** the elimination bout reads 7 minutes, the pool bout 4 and "Pauza mezi skupinami" 10
+
+#### Scenario: A saved format keeps its length
+- **WHEN** a discipline's format was saved with an elimination bout of 6 minutes
+- **THEN** it still reads 6, and the planner plans its elimination bouts at 6 minutes
 
 #### Scenario: Referees differ by stage
 - **WHEN** "Plánovat rozhodčí" is on, and for Sabre the organizer states 0 side referees for pools and 1 side referee for the elimination
@@ -305,7 +314,10 @@ Floor Setup's `params` tab SHALL hold these parameters:
 **Each parameter is explained.** Under each parameter, the tab SHALL show one line in
 plain words saying what it does to the plan:
 - **"Rezerva úseku":** "Časová rezerva úseku nad očekávanou dobu všech jeho zápasů."
-- **The minimum rest:** the least time a fencer gets between two of their activities.
+- **The minimum rest:** "Nejkratší doba, kterou šermíř dostane mezi skupinami a
+  eliminací, mezi dvěma disciplínami a před finále. Mezi koly eliminace dostane
+  polovinu." It states each place the planner applies it (`floor-planner`), and no
+  other.
 
 **Where finals are placed.** No parameter decides it. The skeleton does, by where each
 discipline's Finále is listed (`floor-day-skeleton`).
@@ -337,6 +349,10 @@ words: "pravidlo", "preference" or "odhad".
 #### Scenario: Each parameter says what it does
 - **WHEN** the organizer opens Parametry
 - **THEN** a line under "Rezerva úseku" and a line under the minimum rest each say in words what the parameter does
+
+#### Scenario: The minimum rest says where it applies
+- **WHEN** the organizer reads the line under the minimum rest
+- **THEN** it says that a fencer gets it between pools and elimination, between two disciplines and before the finals, and half of it between elimination rounds
 
 ### Requirement: Floor Setup saves as office Setup does
 Floor Setup SHALL follow the office Setup's saving rules (`setup-navigation`):
