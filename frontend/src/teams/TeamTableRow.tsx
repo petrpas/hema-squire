@@ -6,6 +6,7 @@ import type { ConsoleTeam, ConsoleTeamDiscipline } from "../api";
 import NoteMarker from "../NoteMarker";
 import PaidStamp from "../PaidStamp";
 import ConsoleRosterEditor from "./ConsoleRosterEditor";
+import { enteredBy } from "./enteredBy";
 import RosterLog from "./RosterLog";
 
 /** The teams table's width, which an unfolded roster spans. */
@@ -57,7 +58,7 @@ export default function TeamTableRow({
           <strong>{team.name}</strong>
           {team.below_minimum && <PaidStamp id={team.id} label={t("teams.belowMinimum")} />}
         </td>
-        <td>{team.entering_fencer}</td>
+        <td>{enteredBy(team)}</td>
         <td>{team.entering_email ?? ""}</td>
         <td>
           {team.items.join(", ")}

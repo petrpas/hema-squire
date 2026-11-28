@@ -1421,6 +1421,14 @@ class ManualEntryIn(BaseModel):
     # absent means now, read in the tournament's own zone by the router
     registered_at: datetime.datetime | None = None
     disciplines: list[str] = []
+    # the teams the entry names, as the registration form names them: a team
+    # discipline and a name, the roster filled afterwards (design
+    # add-hand-entered-teams D2); an `id` is ignored, as on a submission
+    teams: list[TeamEntryIn] = []
+    # the items in the registration form's shape, on an automatic tournament,
+    # where the entry is a registration (design add-hand-entered-teams D2)
+    extras: list[ExtraSelectionIn] = []
+    # the items as a source row states them, on a manual tournament
     weapon_rentals: list[str] = []
     afterparty: bool = False
     notes: ManualEntryNotesStr | None = None
@@ -1465,6 +1473,9 @@ class ManualEntryOut(BaseModel):
 
     row_id: int | None = None
     registration_id: int | None = None
+    # the teams the entry created, in entry order, so the console can save
+    # their members as its own roster edit (design add-hand-entered-teams D8)
+    team_ids: list[int] = []
 
 
 class RegistrationEntryOut(BaseModel):
@@ -2272,6 +2283,11 @@ class ConsoleTeamOut(BaseModel):
     # the organizer writes to the address Squire writes to; None for a row
     # imported without one
     entering_email: str | None = None
+    # whether cancelling the team writes to its entrant — not on a manual
+    # tournament, not on a seat entered by hand, not without an address — so the
+    # confirmation states a letter exactly where one goes (design
+    # add-hand-entered-teams D6)
+    entrant_written_to: bool
     # the extra items the entering registration bought, each as "name (option)
     # xN": items belong to the registration, not to one of its teams
     items: list[str] = []

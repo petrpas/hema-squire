@@ -13,14 +13,15 @@ the source row it does not have (design manual-entry-registers D2).
 """
 
 import datetime
+from collections.abc import Sequence
 
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import issuing, placement, pricing, rownumbers
-from app.availability import queued_on_entry
+from app import placement, pricing, rownumbers
+from app.availability import queued_on_entry, teams_waitlisted_on_entry
 from app.models import (
     Discipline,
     Fencer,
@@ -29,7 +30,8 @@ from app.models import (
     RegistrationState,
     Tournament,
 )
-from app.routers.registrations import next_vs
+from app.routers.registrations import enter_extras, next_vs
+from app.schemas import ExtraSelectionIn
 
 
 def _fencer(session: Session, tournament: Tournament, name: str, email: str | None, **fields):
@@ -87,16 +89,24 @@ def register(
     email: str | None,
     registered_at: datetime.datetime,
     disciplines: list[Discipline],
-    weapon_rentals: list[str],
-    afterparty: bool,
     notes: str | None,
     condition: set[str] | None = None,
+    teams: Sequence[tuple[Discipline, placement.NamedTeam]] = (),
+    extras: Sequence[ExtraSelectionIn] = (),
 ) -> Registration:
     """Create the registration for one hand entry, placed, priced and numbered,
     and commit it. Sends nothing: the organizer who entered the fencer is the
-    one in contact with them."""
+    one in contact with them.
+
+    Its teams are created and placed by the step a submission's teams are, each
+    with an empty roster and nobody recorded as its captain: the person entered
+    is the one who registered, as a submitting fencer is. Its items are held as
+    a submission's, by quantity, and a full item does not refuse it: the
+    organizer's own entry counts against capacity and may exceed it (design
+    add-hand-entered-teams D1, D2, D3; spec item-capacity)."""
     now = datetime.datetime.now(datetime.UTC)
     queued = queued_on_entry(session, tournament, disciplines, now)
+    team_waitlisted = teams_waitlisted_on_entry(session, tournament, teams, now)
     condition = condition or set()
     fencer = _fencer(
         session,
@@ -121,8 +131,10 @@ def register(
             # no source row, which is what names the cause *entered by hand*
             clocks_dormant=True,
             expires_at=None,
-            weapon_rentals=weapon_rentals,
-            afterparty=afterparty,
+            # the items are held by quantity below, as a submission's are; the
+            # older by-name fields are a source row's shape
+            weapon_rentals=[],
+            afterparty=False,
             aftersparring=False,
             notes=notes,
         )
@@ -135,6 +147,8 @@ def register(
                 )
             )
         placement.place(registration.entries, queued)
+        placement.enter_teams(registration, teams, team_waitlisted, registered_at)
+        enter_extras(registration, extras)
         session.add(registration)
         try:
             session.flush()
@@ -150,11 +164,6 @@ def register(
     else:  # pragma: no cover - the loop always breaks or raises
         raise RuntimeError("vs allocation exhausted its retries")
 
-    issuing.select_extras(
-        tournament,
-        registration,
-        {"weapon_rentals": weapon_rentals, "afterparty": afterparty},
-    )
     pricing.reprice(registration, tournament)
     # it enters the tournament's table here and takes its fixed number
     rownumbers.allocate(session, tournament, [f"reg:{registration.id}"])

@@ -1794,19 +1794,47 @@
     "title": "Manual entry",
     "hint": "A fencer who registered on paper, by mail, or at the door.",
     "open": "Add a fencer…",
+    "teamHint": "A team that registered on paper, by mail, or at the door: its members, its items and who registered it.",
+    "openTeam": "Add a team…",
+    "teamTournament": {
+      "lead": "On a team tournament only the teams' members fence. Add them to a roster on the ",
+      "link": "Teams tab",
+      "tail": ", where a new team is entered too."
+    },
     "email": "E-mail",
     "submit": "add to the list",
     "refusal": {
       "no_disciplines": "choose at least one discipline.",
+      "discipline_not_team_kind": "that discipline is not a team discipline.",
+      "teams_not_offered": "teams are not entered by hand on a manual tournament.",
       "unknown_disciplines": "that discipline is not one this tournament offers.",
-      "team_discipline_not_individual": "a team discipline is entered through the teams tab, not here.",
+      "team_discipline_not_individual": "a team discipline is entered on the Teams tab, not here.",
       "unknown_rentals": "that item is not one this tournament lends.",
       "failed": "the entry was not accepted.",
       "already_registered": "this address belongs to {{name}}, who is already registered here (VS {{vs}}).",
       "condition_needs_two_disciplines": "a condition needs at least two disciplines.",
-      "condition_not_offered": "a condition can be entered on an automatic tournament only."
+      "condition_not_offered": "a condition can be entered on an automatic tournament only.",
+      "unknown_extras": "that item is not one this tournament offers.",
+      "extras_over_limit": "the item does not allow that quantity.",
+      "option_required": "an item is missing its option.",
+      "option_not_a_choice": "that is not one of the item's options.",
+      "option_not_accepted": "the item takes no option.",
+      "items_by_name_not_offered": "on an automatic tournament items are entered by quantity.",
+      "items_by_quantity_not_offered": "on a manual tournament items are entered by name."
     },
     "registersHint": "On an automatic tournament this creates a registration at once, at the tournament's price and placed by capacity — a full discipline queues it. Nothing is mailed to the fencer: you are the one in contact with them."
+  },
+  "teamEntry": {
+    "title": "Add a team",
+    "registersHint": "This creates a registration at once, at the tournament's price and placed by capacity — a full discipline waitlists the team. Nothing is mailed to anyone: you are the one in contact with the team.",
+    "discipline": "Discipline",
+    "name": "Team name",
+    "members": "Members",
+    "registrant": "Registered by",
+    "registrantHint": "The contact of whoever registered the team. They are not put on the roster. Without a name, the registration is held under the team's name.",
+    "submit": "add the team",
+    "memberNameRequired": "every roster member needs a name.",
+    "rosterNotSaved": "The team is entered, but its roster could not be saved. Fill it in on the team's row."
   },
   "operation": {
     "kind": {

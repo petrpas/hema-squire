@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { LapsedTeam } from "../api";
 import { dayIn } from "../momentText";
 import { formatMoney } from "../money";
+import { enteredBy } from "./enteredBy";
 
 /** Why a team is gone and since when, with what its registration still holds:
  *  the cell standing where a live row states its money. */
@@ -85,7 +86,7 @@ function LapsedTeamRow({
       <tr className="muted">
         <td className="col-gutter" />
         <td>{team.name}</td>
-        <td>{team.entering_fencer}</td>
+        <td>{enteredBy(team)}</td>
         {layout === "teams" && <td>{team.entering_email ?? ""}</td>}
         {layout === "teams" && <td />}
         <td className={layout === "teams" ? "col-center" : "col-number"}>

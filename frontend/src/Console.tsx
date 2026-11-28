@@ -1120,12 +1120,17 @@ export default function Console({
       )}
       {panel}
 
-      <ManualEditsRail
-        entries={phaseEdits}
-        rows={rows}
-        timezone={detail?.timezone ?? null}
-        onUndo={(ruleIds) => void undoEdit(ruleIds)}
-      />
+      {/* no sheet edit is ever filed against Teams, whose rosters keep their
+          own log beside them, so a log there would say "no edits" for good
+          (design add-hand-entered-teams D5) */}
+      {phase !== "teams" && (
+        <ManualEditsRail
+          entries={phaseEdits}
+          rows={rows}
+          timezone={detail?.timezone ?? null}
+          onUndo={(ruleIds) => void undoEdit(ruleIds)}
+        />
+      )}
     </aside>
   );
 
@@ -1194,10 +1199,16 @@ export default function Console({
              reachable, still in its place, and still at its own address */
             <AwaitsPublication />
           ) : phase === "teams" ? (
+            /* the teams table, and beside it on an automatic tournament the
+             rail entering a team by hand (spec team-disciplines, A team
+             entered by hand) */
             <TeamsPanel
               slug={tournament.slug}
               automatic={(detail ?? tournament).registrations_kept_by === "squire"}
               timezone={detail?.timezone ?? null}
+              detail={detail}
+              renderRail={renderRail}
+              onEntered={refresh}
             />
           ) : phase === "queue" ? (
             /* a band of discipline rosters with the two arrows that change who

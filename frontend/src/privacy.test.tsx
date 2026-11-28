@@ -76,6 +76,8 @@ describe("the organizer data terms", () => {
     feature_payments: true,
     feature_teams: false,
     feature_extras: false,
+    disciplines: [],
+    extra_items: [],
   } as unknown as TournamentDetail;
   const account = (id: number, due: boolean) =>
     ({ id, display_name: "O", organized_count: 1, organizer_terms_due: due }) as Account;

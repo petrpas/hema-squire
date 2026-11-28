@@ -24,7 +24,7 @@ from app.models import (
     Team,
     Tournament,
 )
-from tests.conftest import import_statement
+from tests.conftest import import_statement, set_features
 from tests.test_demotion import (
     CollectingMailer,
     admit,
@@ -289,3 +289,218 @@ def test_an_issued_registration_is_still_told_of_a_surcharge():
         mailer, tournament, fencer, registration, despite_dormancy=True
     )
     assert len(mailer.sent) == 1
+
+
+def team_cup(client, organizer, *, slots=1):
+    """A published cup holding a team discipline of `slots` teams at 3000."""
+    make_cup(client, organizer, capacities={"LS": 5})
+    response = client.post(
+        "/api/tournaments/cup/disciplines",
+        json={
+            "slug": "LS-T",
+            "weapon": "LS",
+            "kind": "team",
+            "team_min": 2,
+            "team_max": 4,
+            "capacity": slots,
+            "fee": 3000,
+        },
+        headers=organizer,
+    )
+    assert response.status_code == 201, response.text
+
+
+def team_places(registration: Registration) -> dict[str, bool]:
+    """Each team by name, and whether it waits."""
+    return {team.name: team.waitlisted for team in registration.teams}
+
+
+def test_a_team_entered_by_hand_is_a_silent_registration(client, auth_headers, mailbox):
+    """A team alone makes a registration, seated, at the team fee, with a VS, an
+    empty roster and no letter (spec registration, A team entered by hand)."""
+    organizer = auth_headers()
+    team_cup(client, organizer)
+    mailbox.sent.clear()
+
+    registration = entered(
+        enter(client, organizer, disciplines=(), teams=[{"slug": "LS-T", "name": "Brno B"}])
+    )
+
+    assert team_places(registration) == {"Brno B": False}
+    assert registration.teams[0].members == []
+    assert registration.entries == []
+    assert registration.total_amount == 3000
+    assert registration.vs is not None
+    # dormant by origin with no source row: the state every letter and the
+    # composition reminder skip (test_team_disciplines,
+    # test_composition_reminder_skips_a_registration_squire_does_not_write_to)
+    assert registration.clocks_dormant
+    assert registration.source_row_id is None
+    assert mailbox.sent == []
+
+
+def test_a_team_entered_into_a_full_discipline_waits_uncharged(client, auth_headers, mailbox):
+    organizer = auth_headers()
+    team_cup(client, organizer, slots=1)
+    enter(
+        client,
+        organizer,
+        disciplines=(),
+        email="a@example.com",
+        name="A",
+        teams=[{"slug": "LS-T", "name": "First"}],
+    )
+    mailbox.sent.clear()
+
+    registration = entered(
+        enter(client, organizer, disciplines=(), teams=[{"slug": "LS-T", "name": "Late"}])
+    )
+
+    assert team_places(registration) == {"Late": True}
+    assert registration.total_amount == 0
+    assert mailbox.sent == []
+
+
+def test_the_team_named_first_takes_the_one_free_place(client, auth_headers, mailbox):
+    organizer = auth_headers()
+    team_cup(client, organizer, slots=1)
+
+    registration = entered(
+        enter(
+            client,
+            organizer,
+            teams=[{"slug": "LS-T", "name": "First"}, {"slug": "LS-T", "name": "Second"}],
+        )
+    )
+
+    assert team_places(registration) == {"First": False, "Second": True}
+    # the fencer's own LS seat and one team fee; the waiting team is not billed
+    assert registration.total_amount == 1000 + 3000
+
+
+def test_a_team_entered_after_settlement_waits(client, auth_headers, mailbox):
+    organizer = auth_headers()
+    team_cup(client, organizer, slots=4)
+    settle(client, organizer)
+
+    registration = entered(
+        enter(client, organizer, disciplines=(), teams=[{"slug": "LS-T", "name": "Brno B"}])
+    )
+
+    assert team_places(registration) == {"Brno B": True}
+    assert registration.total_amount == 0
+
+
+def test_nothing_entered_is_refused(client, auth_headers, mailbox):
+    organizer = auth_headers()
+    team_cup(client, organizer)
+
+    response = enter(client, organizer, disciplines=())
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "nothing_selected"
+    assert db_session().scalars(select(Registration)).all() == []
+
+
+def test_a_team_naming_an_individual_discipline_is_refused(client, auth_headers, mailbox):
+    organizer = auth_headers()
+    team_cup(client, organizer)
+
+    response = enter(client, organizer, disciplines=(), teams=[{"slug": "LS", "name": "Brno B"}])
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == {"discipline_not_team_kind": ["LS"]}
+    assert db_session().scalars(select(Registration)).all() == []
+
+
+def test_a_team_posted_to_a_manual_tournament_is_refused(client, auth_headers):
+    """A manual row carries no teams (spec etl-console, Strict validation of a
+    manual entry)."""
+    organizer = auth_headers()
+    team_cup(client, organizer)
+    session = db_session()
+    tournament = session.scalar(select(Tournament).where(Tournament.slug == "cup"))
+    tournament.registrations_kept_by = RegistrationsKeptBy.ORGANIZER
+    session.commit()
+
+    response = enter(client, organizer, teams=[{"slug": "LS-T", "name": "Brno B"}])
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "teams_not_offered"
+    assert db_session().scalars(select(ManualRow)).all() == []
+
+
+def add_item(client, organizer, name, category, *, max_qty=1, price=100, **fields) -> int:
+    """An item of the cup's, with whatever option it declares; its id."""
+    set_features(client, organizer, "cup", feature_extras=True)
+    response = client.post(
+        "/api/tournaments/cup/extra-items",
+        json={"name": name, "category": category, "price": price, "max_qty": max_qty, **fields},
+        headers=organizer,
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def test_a_team_entered_by_hand_holds_its_items_by_quantity(client, auth_headers, mailbox):
+    """Four sabres, as the form would hold them, priced with the team fee; and
+    the team's id comes back so the console can save its members (design
+    add-hand-entered-teams D2, D8)."""
+    organizer = auth_headers()
+    team_cup(client, organizer)
+    sabre = add_item(client, organizer, "Sabre", "rental", max_qty=4)
+
+    response = enter(
+        client,
+        organizer,
+        disciplines=(),
+        teams=[{"slug": "LS-T", "name": "Brno B"}],
+        extras=[{"extra_item_id": sabre, "qty": 4}],
+    )
+    registration = entered(response)
+
+    assert [(e.item.name, e.qty) for e in registration.extra_selections] == [("Sabre", 4)]
+    assert registration.total_amount == 3000 + 4 * 100
+    assert response.json()["team_ids"] == [registration.teams[0].id]
+
+
+def test_an_unanswered_option_is_refused(client, auth_headers, mailbox):
+    organizer = auth_headers()
+    make_cup(client, organizer, capacities={"LS": 5})
+    shirt = add_item(client, organizer, "T-shirt", "merch", option_label="size")
+
+    response = enter(client, organizer, extras=[{"extra_item_id": shirt, "qty": 1}])
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == {"option_required": [shirt]}
+    assert db_session().scalars(select(Registration)).all() == []
+
+
+def test_items_by_name_are_refused_where_the_entry_is_a_registration(client, auth_headers, mailbox):
+    """One shape per mode, so nothing posted is silently dropped (design
+    add-hand-entered-teams D2)."""
+    organizer = auth_headers()
+    make_cup(client, organizer, capacities={"LS": 5})
+    add_item(client, organizer, "longsword", "rental")
+
+    response = enter(client, organizer, weapon_rentals=["longsword"])
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "items_by_name_not_offered"
+    assert db_session().scalars(select(Registration)).all() == []
+
+
+def test_items_by_quantity_are_refused_where_the_entry_is_a_row(client, auth_headers):
+    organizer = auth_headers()
+    make_cup(client, organizer, capacities={"LS": 5})
+    sabre = add_item(client, organizer, "Sabre", "rental")
+    session = db_session()
+    tournament = session.scalar(select(Tournament).where(Tournament.slug == "cup"))
+    tournament.registrations_kept_by = RegistrationsKeptBy.ORGANIZER
+    session.commit()
+
+    response = enter(client, organizer, extras=[{"extra_item_id": sabre, "qty": 1}])
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "items_by_quantity_not_offered"
+    assert db_session().scalars(select(ManualRow)).all() == []

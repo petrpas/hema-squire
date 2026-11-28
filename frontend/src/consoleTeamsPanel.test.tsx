@@ -2,7 +2,13 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, type ConsoleTeam, type ConsoleTeamDiscipline, type LapsedTeam } from "./api";
+import {
+  api,
+  type ConsoleTeam,
+  type ConsoleTeamDiscipline,
+  type LapsedTeam,
+  type TournamentDetail,
+} from "./api";
 import i18n from "./i18n";
 import TeamsPanel from "./TeamsPanel";
 
@@ -20,6 +26,7 @@ function team(overrides: Partial<ConsoleTeam> = {}): ConsoleTeam {
     name: "Wolves",
     entering_fencer: "F1",
     entering_email: "f1@example.org",
+    entrant_written_to: true,
     items: [],
     items_shared_with: [],
     paid: false,
@@ -65,12 +72,31 @@ let host: HTMLElement | null = null;
 async function openPanel(
   disciplines: ConsoleTeamDiscipline[],
   automatic = true,
+  withRail = false,
 ): Promise<HTMLElement> {
   vi.spyOn(api, "consoleTeams").mockResolvedValue(disciplines as never);
+  // what the entry dialog is built from; the table reads nothing of it
+  const tournament: Partial<TournamentDetail> = {
+    slug: "cup",
+    timezone: "Europe/Prague",
+    registrations_kept_by: automatic ? "squire" : "organizer",
+    disciplines: [],
+    extra_items: [],
+  };
   host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  act(() => root.render(<TeamsPanel slug="cup" automatic={automatic} timezone="Europe/Prague" />));
+  act(() =>
+    root.render(
+      <TeamsPanel
+        slug="cup"
+        automatic={automatic}
+        timezone="Europe/Prague"
+        detail={tournament as TournamentDetail}
+        renderRail={withRail ? (panel) => <aside className="rail">{panel}</aside> : undefined}
+      />,
+    ),
+  );
   await act(async () => {
     await Promise.resolve();
     await Promise.resolve();
@@ -156,6 +182,20 @@ describe("the organizer's teams view", () => {
 
     // the roster is not printed under every row
     expect(page.textContent).not.toContain("Bound Person");
+  });
+
+  it("draws a dash where who registered the team is the team's own name", async () => {
+    const page = await openPanel([
+      discipline([
+        team(),
+        team({ id: 6, name: "Brno B", entering_fencer: "Brno B", entering_email: null }),
+      ]),
+    ]);
+
+    const registrants = [...page.querySelectorAll("tbody tr:first-child td:nth-child(3)")].map(
+      (td) => td.textContent,
+    );
+    expect(registrants).toEqual(["F1", "—"]);
   });
 
   it("states what the entering registration bought, and whom it is shared with", async () => {
@@ -289,7 +329,8 @@ describe("the organizer's teams view", () => {
   });
 
   it("promises the entrant no letter on a manual tournament", async () => {
-    const page = await openPanel([discipline([team()])], false);
+    // the server's rule: a manual tournament writes to nobody
+    const page = await openPanel([discipline([team({ entrant_written_to: false })])], false);
     const button = [...page.querySelectorAll<HTMLButtonElement>("tbody tr button")].find(
       (candidate) => candidate.title === i18n.t("teams.cancel.action"),
     );
@@ -297,6 +338,36 @@ describe("the organizer's teams view", () => {
 
     expect(document.body.textContent).toContain(i18n.t("teams.cancel.irreversible"));
     expect(document.body.textContent).not.toContain(i18n.t("teams.cancel.mail"));
+  });
+
+  it("promises no letter for a team entered by hand on an automatic tournament", async () => {
+    // the server's rule: a seat the organizer entered by hand is written to by
+    // nobody, whatever the tournament's mode (design add-hand-entered-teams D6)
+    const page = await openPanel([discipline([team({ entrant_written_to: false })])], true);
+    const button = [...page.querySelectorAll<HTMLButtonElement>("tbody tr button")].find(
+      (candidate) => candidate.title === i18n.t("teams.cancel.action"),
+    );
+    await act(async () => button?.click());
+
+    expect(document.body.textContent).toContain(i18n.t("teams.cancel.irreversible"));
+    expect(document.body.textContent).not.toContain(i18n.t("teams.cancel.mail"));
+  });
+
+  it("offers entering a team by hand beside the table on an automatic tournament", async () => {
+    const page = await openPanel([discipline([team()])], true, true);
+
+    const rail = page.querySelector("aside.rail");
+    expect(rail?.textContent).toContain(i18n.t("manualEntry.openTeam"));
+    await click(page, i18n.t("manualEntry.openTeam"));
+    // a dialog shaped as a team, not the Fencers tab's
+    expect(document.querySelector(".modal h2")?.textContent).toBe(i18n.t("teamEntry.title"));
+  });
+
+  it("draws no rail and offers no entry on a manual tournament", async () => {
+    const page = await openPanel([discipline([team({ entrant_written_to: false })])], false, true);
+
+    expect(page.querySelector("aside.rail")).toBeNull();
+    expect(page.textContent).not.toContain(i18n.t("manualEntry.openTeam"));
   });
 
   it("saves a roster through the console's own route and keeps the log beside it", async () => {

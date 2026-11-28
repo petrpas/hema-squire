@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, type ConsoleTeam, type ConsoleTeamDiscipline } from "./api";
+import { api, type ConsoleTeam, type ConsoleTeamDiscipline, type TournamentDetail } from "./api";
 import PhaseSummary from "./PhaseSummary";
 import CancelTeamDialog from "./teams/CancelTeamDialog";
 import TeamDisciplineTabs from "./teams/TeamDisciplineTabs";
+import TeamEntryPanel from "./teams/TeamEntryPanel";
 import TeamsTable, { type TeamEntry } from "./teams/TeamsTable";
 
 /** The Teams phase: the tournament's team entries as one table, carrying the
@@ -18,18 +19,31 @@ import TeamsTable, { type TeamEntry } from "./teams/TeamsTable";
  *
  *  Admission from the waitlist is not here. It moves money and opens a payment
  *  window, and the phase that does that is the Queue, which a waitlisted row
- *  says. */
+ *  says.
+ *
+ *  On an automatic tournament the rail beside the table enters a team by hand,
+ *  through the Fencers tab's own dialog (spec team-disciplines, A team entered
+ *  by hand). */
 export default function TeamsPanel({
   slug,
   automatic,
   timezone,
+  detail = null,
+  renderRail,
+  onEntered,
 }: {
   slug: string;
   /** The tournament's zone, in which the day a team lapsed is read. */
   timezone: string | null;
-  /** Whether the tournament is automatic, which decides whether cancelling a
-   *  team writes to its entrant. */
+  /** Whether the tournament is automatic, which decides whether a team can be
+   *  entered by hand here at all. */
   automatic: boolean;
+  /** The tournament's structure, which the entry dialog is built from. */
+  detail?: TournamentDetail | null;
+  /** The console's rail, drawn beside the table with this phase's card in it. */
+  renderRail?: (panel: ReactNode) => ReactNode;
+  /** Told once a team is entered, so the rest of the console reads it too. */
+  onEntered?: () => void;
 }) {
   const { t } = useTranslation();
   const [disciplines, setDisciplines] = useState<ConsoleTeamDiscipline[] | null>(null);
@@ -87,51 +101,67 @@ export default function TeamsPanel({
     shown === null ? [] : shown.teams.map((team) => ({ discipline: shown, team }));
 
   return (
-    <main className="sheet-area">
-      <div className="sheet-header">
-        <h1>{t("teams.title")}</h1>
-        {/* a team short of its own minimum is the view's outstanding work: it
+    <>
+      <main className="sheet-area">
+        <div className="sheet-header">
+          <h1>{t("teams.title")}</h1>
+          {/* a team short of its own minimum is the view's outstanding work: it
             is entered, and it cannot compete as it stands */}
-        <PhaseSummary
-          text={t("console.summary.belowMinimum", {
-            count: allTeams.filter((team) => team.below_minimum).length,
-          })}
-          onRefresh={() => setReload((n) => n + 1)}
-        />
-      </div>
-      {shown !== null && disciplines.length > 1 && (
-        <TeamDisciplineTabs disciplines={disciplines} active={shown.slug} onSelect={setChosen} />
-      )}
-      <div className="sheet-scroll">
-        {disciplines.length === 0 ? (
-          <p className="sheet-empty">{t("teams.empty")}</p>
-        ) : entries.length === 0 && (shown?.lapsed.length ?? 0) === 0 ? (
-          <p className="sheet-empty">{t("teams.noneEntered")}</p>
-        ) : (
-          <TeamsTable
-            slug={slug}
-            entries={entries}
-            lapsed={shown?.lapsed ?? []}
-            timezone={timezone}
-            onSaved={replaceTeam}
-            onCancel={setCancelling}
+          <PhaseSummary
+            text={t("console.summary.belowMinimum", {
+              count: allTeams.filter((team) => team.below_minimum).length,
+            })}
+            onRefresh={() => setReload((n) => n + 1)}
+          />
+        </div>
+        {shown !== null && disciplines.length > 1 && (
+          <TeamDisciplineTabs disciplines={disciplines} active={shown.slug} onSelect={setChosen} />
+        )}
+        <div className="sheet-scroll">
+          {disciplines.length === 0 ? (
+            <p className="sheet-empty">{t("teams.empty")}</p>
+          ) : entries.length === 0 && (shown?.lapsed.length ?? 0) === 0 ? (
+            <p className="sheet-empty">{t("teams.noneEntered")}</p>
+          ) : (
+            <TeamsTable
+              slug={slug}
+              entries={entries}
+              lapsed={shown?.lapsed ?? []}
+              timezone={timezone}
+              onSaved={replaceTeam}
+              onCancel={setCancelling}
+            />
+          )}
+        </div>
+
+        {cancelling !== null && (
+          <CancelTeamDialog
+            team={cancelling.team}
+            discipline={cancelling.discipline}
+            onConfirm={async () => {
+              await api.cancelTeam(slug, cancelling.team.id);
+              setCancelling(null);
+              dropTeam(cancelling.discipline.slug, cancelling.team.id);
+            }}
+            onClose={() => setCancelling(null)}
           />
         )}
-      </div>
+      </main>
 
-      {cancelling !== null && (
-        <CancelTeamDialog
-          team={cancelling.team}
-          discipline={cancelling.discipline}
-          automatic={automatic}
-          onConfirm={async () => {
-            await api.cancelTeam(slug, cancelling.team.id);
-            setCancelling(null);
-            dropTeam(cancelling.discipline.slug, cancelling.team.id);
-          }}
-          onClose={() => setCancelling(null)}
-        />
-      )}
-    </main>
+      {/* a manual tournament enters no team by hand, and the phase keeps no
+        rail there, as it never had one (design add-hand-entered-teams D5) */}
+      {automatic &&
+        renderRail?.(
+          <TeamEntryPanel
+            detail={detail}
+            slug={slug}
+            discipline={shown?.slug}
+            onEntered={() => {
+              setReload((n) => n + 1);
+              onEntered?.();
+            }}
+          />,
+        )}
+    </>
   );
 }

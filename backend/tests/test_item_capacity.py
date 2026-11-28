@@ -261,20 +261,26 @@ def test_a_late_payment_does_not_reinstate_into_a_filled_item(client, auth_heade
 
 
 def test_hand_entry_counts_and_may_overrun(client, auth_headers):
+    """The organizer's own entry is not refused by a full item; it counts, by
+    the quantity it names, and may exceed the capacity (spec item-capacity)."""
     organizer = auth_headers()
     setup_tournament(client, organizer)
-    item = add_item(client, organizer, 1, category="rental", name="longsword")
+    item = add_item(client, organizer, 1, category="rental", name="longsword", max_qty=4)
     publish(client, organizer, "cup")
     register(client, auth_headers(email="f@example.com", name="F"), item)
 
     response = client.post(
         "/api/tournaments/cup/manual-rows",
-        json={"name": "Door Fencer", "disciplines": ["LS"], "weapon_rentals": ["longsword"]},
+        json={
+            "name": "Door Fencer",
+            "disciplines": ["LS"],
+            "extras": [{"extra_item_id": item["id"], "qty": 3}],
+        },
         headers=organizer,
     )
 
     assert response.status_code == 201, response.text
-    assert places(client)[0]["taken"] == 2
+    assert places(client)[0]["taken"] == 4
 
 
 def restored_capacities(client, organizer, document) -> list:

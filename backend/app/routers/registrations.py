@@ -36,7 +36,7 @@ from app.availability import (
     taken_seats,
     taken_team_slots,
     team_queue_length,
-    team_waitlist_flags,
+    teams_waitlisted_on_entry,
 )
 from app.fieldtypes import RowId
 from app.mail import Mailer
@@ -76,6 +76,7 @@ from app.schemas import (
     DiscountBreakdownOut,
     DiscountEffect,
     EntrantsOut,
+    ExtraSelectionIn,
     HeldCodePreviewIn,
     ItemAvailabilityOut,
     OrganizerCancelIn,
@@ -357,22 +358,47 @@ def _resolve_selection(tournament: Tournament, data) -> tuple[list, list[tuple]]
     if invalid_rentals:
         raise HTTPException(status_code=422, detail={"unknown_weapons": invalid_rentals})
 
-    extras_by_id = {item.id: item for item in tournament.extra_items}
-    unknown_extras = [e.extra_item_id for e in data.extras if e.extra_item_id not in extras_by_id]
-    if unknown_extras:
-        raise HTTPException(status_code=422, detail={"unknown_extras": unknown_extras})
-    over_limit = [
-        e.extra_item_id for e in data.extras if e.qty > extras_by_id[e.extra_item_id].max_qty
-    ]
-    if over_limit:
-        raise HTTPException(status_code=422, detail={"extras_over_limit": over_limit})
-
+    extras = resolve_extras(tournament, data.extras)
     selected = [by_slug[c] for c in data.disciplines]
-    extras = [(extras_by_id[e.extra_item_id], e.qty) for e in data.extras]
     return selected, extras
 
 
-def _require_something(
+def resolve_extras(
+    tournament: Tournament, selections: Sequence[ExtraSelectionIn]
+) -> list[tuple[ExtraItem, int]]:
+    """The items a selection names, each with its quantity: an item the
+    tournament offers, in a quantity within its maximum. Shared by every road
+    that takes items in the form's shape — the submission, its preview, and the
+    organizer's hand entry (design add-hand-entered-teams D2)."""
+    extras_by_id = {item.id: item for item in tournament.extra_items}
+    unknown_extras = [e.extra_item_id for e in selections if e.extra_item_id not in extras_by_id]
+    if unknown_extras:
+        raise HTTPException(status_code=422, detail={"unknown_extras": unknown_extras})
+    over_limit = [
+        e.extra_item_id for e in selections if e.qty > extras_by_id[e.extra_item_id].max_qty
+    ]
+    if over_limit:
+        raise HTTPException(status_code=422, detail={"extras_over_limit": over_limit})
+    return [(extras_by_id[e.extra_item_id], e.qty) for e in selections]
+
+
+def enter_extras(registration: Registration, selections: Sequence[ExtraSelectionIn]) -> None:
+    """Hold a new registration's items as the form named them, each answer
+    trimmed and an empty one absent. The submission and the hand entry both
+    call this, so an item entered at the console is held exactly as a
+    submitted one (design add-hand-entered-teams D2)."""
+    for selection in selections:
+        value = (selection.option_value or "").strip()
+        registration.extra_selections.append(
+            RegistrationExtra(
+                extra_item_id=selection.extra_item_id,
+                qty=selection.qty,
+                option_value=value or None,
+            )
+        )
+
+
+def require_something(
     selected: list[Discipline], teams: Sequence[object], extras: list, items_suffice: bool
 ) -> None:
     """A registration must carry something: a discipline or a team (a team-only
@@ -383,12 +409,12 @@ def _require_something(
 
 
 class _TeamEntry(Protocol):
-    """What `_resolve_teams` reads off a team entry, and all it reads."""
+    """What `resolve_teams` reads off a team entry, and all it reads."""
 
     slug: str
 
 
-def _resolve_teams[Entry: _TeamEntry](
+def resolve_teams[Entry: _TeamEntry](
     tournament: Tournament, entries: Sequence[Entry]
 ) -> list[tuple[Discipline, Entry]]:
     """Validate team entries (RegisterIn/PricePreviewIn's `teams`) against the
@@ -406,7 +432,7 @@ def _resolve_teams[Entry: _TeamEntry](
     return [(by_slug[e.slug], e) for e in entries]
 
 
-def _validate_options(selections, extras_by_id: dict[int, ExtraItem]) -> None:
+def validate_options(selections, extras_by_id: dict[int, ExtraItem]) -> None:
     """An item that declares an option must be answered, and one that declares
     none must not be. A half-filled t-shirt row is a support ticket, so the
     answer is required at submit time rather than defaulted.
@@ -482,7 +508,7 @@ def _priced_preview(
     data: PricePreviewIn, tournament: Tournament, at: date, code: DiscountCode | None
 ) -> PricePreviewOut:
     selected, extras = _resolve_selection(tournament, data)
-    team_entries = _resolve_teams(tournament, data.teams)
+    team_entries = resolve_teams(tournament, data.teams)
     team_disciplines = [d for d, _ in team_entries]
     totals = pricing.selection_totals(
         tournament,
@@ -591,9 +617,9 @@ def create_registration(
         raise HTTPException(status_code=409, detail="already_registered")
 
     selected, extras = _resolve_selection(tournament, data)
-    _require_something(selected, data.teams, extras, tournament.is_event)
-    team_entries = _resolve_teams(tournament, data.teams)
-    _validate_options(data.extras, {item.id: item for item in tournament.extra_items})
+    require_something(selected, data.teams, extras, tournament.is_event)
+    team_entries = resolve_teams(tournament, data.teams)
+    validate_options(data.extras, {item.id: item for item in tournament.extra_items})
     # refused here while nothing is written, so that a fencer never gets a total
     # higher than the one they submitted for; `claim` below is what holds under
     # a race
@@ -614,9 +640,11 @@ def create_registration(
     # and the fencer is told per discipline what was seated and what was queued.
     # Once seating has settled capacity stops deciding anything and every
     # placement joins the queue, free seats or not (spec: "Registration after
-    # seating has settled").
-    settled = setup.seating_has_settled(tournament, _now())
+    # seating has settled"). Teams are placed by the same rule, in entry
+    # order, never rejecting the submission (spec: "Team entered into a full
+    # team discipline").
     full = queued_on_entry(session, tournament, selected, _now())
+    team_waitlisted = teams_waitlisted_on_entry(session, tournament, team_entries, _now())
 
     # `next_vs` durably commits its own counter bump, so a rollback below
     # (retrying after a `Registration.vs` collision) cannot also undo the
@@ -700,36 +728,13 @@ def create_registration(
                 )
             )
         placement.place(registration.entries, full)
-        for selection in data.extras:
-            value = (selection.option_value or "").strip()
-            registration.extra_selections.append(
-                RegistrationExtra(
-                    extra_item_id=selection.extra_item_id,
-                    qty=selection.qty,
-                    option_value=value or None,
-                )
-            )
+        enter_extras(registration, data.extras)
         # every team entry is fresh on an initial registration — a team's `id`
         # (if the client sent one) is meaningless here and ignored (design
-        # team-disciplines 4.2); waitlisting is decided per team, in entry
-        # order, never rejecting the submission (spec: "Team entered into a
-        # full team discipline")
-        team_flags = (
-            [True] * len(team_entries) if settled else team_waitlist_flags(session, team_entries)
+        # team-disciplines 4.2)
+        placement.enter_teams(
+            registration, team_entries, team_waitlisted, registration.registered_at
         )
-        for (discipline, team_in), waitlisted in zip(team_entries, team_flags, strict=True):
-            registration.teams.append(
-                Team(
-                    tournament_id=tournament.id,
-                    discipline=discipline,
-                    name=team_in.name,
-                    waitlisted=waitlisted,
-                    # entered now: its entry and its waitlist moment are one
-                    # instant, which is how a later demotion is told apart
-                    created_at=registration.registered_at,
-                    waitlisted_since=registration.registered_at,
-                )
-            )
         try:
             session.flush()
             break
@@ -896,9 +901,9 @@ def amend_registration(
         raise HTTPException(status_code=409, detail="amend_not_allowed")
 
     selected, extras = _resolve_selection(tournament, data)
-    _require_something(selected, data.teams, extras, tournament.is_event or registration.items_only)
-    team_entries = _resolve_teams(tournament, data.teams)
-    _validate_options(data.extras, {item.id: item for item in tournament.extra_items})
+    require_something(selected, data.teams, extras, tournament.is_event or registration.items_only)
+    team_entries = resolve_teams(tournament, data.teams)
+    validate_options(data.extras, {item.id: item for item in tournament.extra_items})
     added_code = _code_to_add(session, tournament, registration, data.discount_code)
     sold_out = sold_out_items(
         session,

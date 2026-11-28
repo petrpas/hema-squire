@@ -1462,6 +1462,19 @@ def send_substitution(mailer: Mailer, tournament: Tournament, prepared: Prepared
     )
 
 
+def team_cancellation_writes(tournament: Tournament, registration: Registration) -> bool:
+    """Whether cancelling one of this registration's teams writes to its entrant:
+    not where the organizer writes instead — a manual tournament, a seat entered
+    by hand — and not where there is no address to write to.
+
+    Asked by the send and by the console's statement of it alike, so the
+    confirmation says a letter goes out exactly where one does (design
+    add-hand-entered-teams D6)."""
+    if _organizer_writes_instead(tournament, registration):
+        return False
+    return bool(recipient(registration, registration.fencer))
+
+
 def send_team_cancelled(
     mailer: Mailer,
     tournament: Tournament,
@@ -1484,7 +1497,7 @@ def send_team_cancelled(
     the one in contact, and a seat with no address has nowhere to be sent.
     Returns whether a message went out, which is what the console is told.
     """
-    if _organizer_writes_instead(tournament, registration):
+    if not team_cancellation_writes(tournament, registration):
         return False
     to = recipient(registration, registration.fencer)
     if not to:

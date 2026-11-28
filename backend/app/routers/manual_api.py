@@ -11,20 +11,39 @@ from fastapi import APIRouter, HTTPException
 
 from app import handentry, manualrows, setup
 from app.auth import require_console_access, require_published
-from app.models import DisciplineKind, ExtraCategory, RegistrationsKeptBy, Tournament
+from app.models import (
+    Discipline,
+    DisciplineKind,
+    ExtraCategory,
+    RegistrationsKeptBy,
+    Tournament,
+)
+from app.routers.registrations import (
+    require_something,
+    resolve_extras,
+    resolve_teams,
+    validate_options,
+)
 from app.routers.tournaments import FencerDep, SessionDep, TournamentDep
-from app.schemas import ManualEntryIn, ManualEntryOut
+from app.schemas import ManualEntryIn, ManualEntryOut, TeamEntryIn
 
 router = APIRouter(prefix="/api/tournaments/{slug}", tags=["manual"])
 
 
-def _resolve_manual_entry(tournament: Tournament, data: ManualEntryIn) -> None:
+def _resolve_manual_entry(
+    tournament: Tournament, data: ManualEntryIn
+) -> list[tuple[Discipline, TeamEntryIn]]:
     """The entry's fit with the tournament's own structure — the sibling of
     `registrations._resolve_selection`, refusing the same way.
 
-    A team discipline is entered through the tournament's team handling, never
-    by naming it on a fencer's row, so it is refused here as it is there.
+    A team discipline is entered as a team, never by naming it on a fencer's
+    row, so it is refused among the disciplines as it is there. The checks on
+    teams, items, options and an empty entry are the registration's own (design
+    add-hand-entered-teams D2). Each mode takes items in one shape: the form's
+    where the entry is a registration, a row's names where it is a source row,
+    so nothing posted is silently dropped.
     """
+    registers = enters_registration(tournament)
     by_slug = {d.slug: d for d in tournament.disciplines}
     unknown = [slug for slug in data.disciplines if slug not in by_slug]
     if unknown:
@@ -34,15 +53,29 @@ def _resolve_manual_entry(tournament: Tournament, data: ManualEntryIn) -> None:
     ]
     if wrong_kind:
         raise HTTPException(status_code=422, detail={"team_discipline_not_individual": wrong_kind})
-    if not data.disciplines:
-        # a row that enters nobody into anything states nothing; the organizer
-        # typed it to record a competitor
-        raise HTTPException(status_code=422, detail="no_disciplines")
+    if data.teams and not registers:
+        # a manual row carries no teams, so a team posted to a manual
+        # tournament has nowhere to be kept (spec etl-console, Strict validation
+        # of a manual entry)
+        raise HTTPException(status_code=422, detail="teams_not_offered")
+    if registers and (data.weapon_rentals or data.afterparty):
+        # a registration holds items by quantity, as the form names them
+        raise HTTPException(status_code=422, detail="items_by_name_not_offered")
+    if data.extras and not registers:
+        # a source row states its rentals by name and its afterparty as a yes
+        raise HTTPException(status_code=422, detail="items_by_quantity_not_offered")
+    team_entries = resolve_teams(tournament, data.teams)
+    extras = resolve_extras(tournament, data.extras)
+    # a row that enters nobody into anything states nothing; the organizer
+    # typed it to record a competitor, and items alone do not make one
+    require_something([by_slug[slug] for slug in data.disciplines], data.teams, extras, False)
+    validate_options(data.extras, {item.id: item for item in tournament.extra_items})
 
     lent = {item.name for item in tournament.extra_items if item.category == ExtraCategory.RENTAL}
     unknown_rentals = [name for name in data.weapon_rentals if name not in lent]
     if unknown_rentals:
         raise HTTPException(status_code=422, detail={"unknown_rentals": unknown_rentals})
+    return team_entries
 
 
 def enters_registration(tournament: Tournament) -> bool:
@@ -66,7 +99,7 @@ def create_manual_row(
     next payment intake (design manual-entry-registers D1)."""
     require_console_access(session, tournament, fencer)
     require_published(tournament)
-    _resolve_manual_entry(tournament, data)
+    team_entries = _resolve_manual_entry(tournament, data)
     # the moment the organizer states, or now read in the tournament's own zone
     # — the frame every moment in the table is read in (design D5)
     zone = setup.zone_for(tournament)
@@ -96,12 +129,14 @@ def create_manual_row(
                 else registered_at.replace(tzinfo=zone)
             ).astimezone(datetime.UTC),
             disciplines=[by_slug[slug] for slug in disciplines],
-            weapon_rentals=rentals,
-            afterparty=data.afterparty,
+            teams=team_entries,
+            extras=data.extras,
             notes=data.notes,
             condition=set(data.condition),
         )
-        return ManualEntryOut(registration_id=registration.id)
+        return ManualEntryOut(
+            registration_id=registration.id, team_ids=[team.id for team in registration.teams]
+        )
     row = manualrows.create(
         session,
         tournament,

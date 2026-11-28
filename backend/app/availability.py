@@ -272,6 +272,27 @@ def queued_on_entry(
     return full_disciplines(session, disciplines)
 
 
+def teams_waitlisted_on_entry(
+    session: Session,
+    tournament: Tournament,
+    team_entries: Sequence[tuple[Discipline, object]],
+    now: datetime,
+) -> list[bool]:
+    """Whether each of a new registration's teams is waitlisted rather than
+    seated, in entry order: every one once seating has settled, otherwise each
+    one its discipline has no team place left for (spec registration,
+    Registration after seating has settled; team-disciplines, Team capacity and
+    the team waitlist).
+
+    The team half of `queued_on_entry`, asked by the same two roads — the
+    fencer's own submission and an organizer's hand entry — so a team entered
+    at the console is placed exactly as a submitted one is (design
+    add-hand-entered-teams D1)."""
+    if seating_has_settled(tournament, now):
+        return [True] * len(team_entries)
+    return team_waitlist_flags(session, team_entries)
+
+
 def _require_kind(discipline: Discipline, kind: DisciplineKind) -> None:
     """These counts are per-kind: a team discipline's capacity is consumed by
     teams and an individual's by registrations, and the queries below are not

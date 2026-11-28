@@ -1,5 +1,4 @@
-import { IconX } from "@tabler/icons-react";
-import { Fragment, type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
@@ -12,28 +11,29 @@ import {
   type Discount,
   type DiscountBreakdown,
   type DiscountCondition,
-  type ExtraItem,
   type GuestIdentity,
   type ItemAvailability,
   type RegistrationDetail,
   type FencerTournament as TournamentDetailData,
 } from "./api";
 import { MeterTrack } from "./CapacityMeter";
-import { FIELD_CONSTRAINTS } from "./constraints";
+import ChecklistRow from "./ChecklistRow";
 import DetailFacts from "./DetailFacts";
 import { DiscountCodeField, DiscountCodeLine } from "./DiscountCodeField";
 import DotJoined from "./DotJoined";
-import { groupGoods, isAction } from "./extraItems";
+import { isAction } from "./extraItems";
 import GuestIdentityLine from "./GuestIdentityLine";
 import InlineProse from "./InlineProse";
+import ItemSections, { extrasPayload, unansweredItem } from "./ItemSections";
 import { useManageKey } from "./manageKey";
 import { formatMoneyWithEur } from "./money";
-import { parseInteger } from "./numeric";
 import { registrationClosesOn, registrationStatus } from "./openingMoment";
 import PrivacyNotice from "./PrivacyNotice";
 import Prose from "./Prose";
 import { entrants } from "./routes";
+import ScheduleLines from "./ScheduleLines";
 import { StatusBlock } from "./StatusBlock";
+import TeamEntries, { type TeamDraft } from "./TeamEntries";
 import { CoverPhoto, CoverPlate, coverPhoto, coverTint } from "./TournamentCover";
 
 export const LEGACY_WEAPONS: Record<string, string> = {
@@ -162,22 +162,6 @@ export function InfoHeader({
       </div>
     </section>
   );
-}
-
-/** Optional when/where/remark line shared by discipline and action rows. The
- * caller decides how it's set off (the tournament face wraps it in a
- * `.detail-extra` line; the registration form's checklist already has its
- * own indented detail block, so it renders this plain). */
-export function ScheduleLines({
-  when,
-  where,
-  remark,
-}: {
-  when?: string | null;
-  where?: string | null;
-  remark?: string | null;
-}) {
-  return <DotJoined parts={[when, where, remark]} />;
 }
 
 /** A discipline's count, as a link to its roster where the page offers one. */
@@ -385,94 +369,6 @@ export function DiscountList({
   );
 }
 
-/** One checkbox row of the registration checklist: name, price, and whatever
- *  detail lines and controls the row carries. */
-export function ChecklistRow({
-  name,
-  price,
-  checked,
-  onToggle,
-  disabled = false,
-  children,
-}: {
-  name: string;
-  price: string;
-  checked: boolean;
-  onToggle: () => void;
-  disabled?: boolean;
-  children?: React.ReactNode;
-}) {
-  return (
-    <label className="checklist-row">
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={onToggle} />
-      <span className="checklist-name">{name}</span>
-      <span className="checklist-price">{price}</span>
-      {children && <span className="checklist-detail">{children}</span>}
-    </label>
-  );
-}
-
-/** The quantity and option controls a selected purchasable row reveals. */
-export function ItemControls({
-  item,
-  qty,
-  maxQty = item.max_qty,
-  optionValue,
-  onQty,
-  onOption,
-}: {
-  item: ExtraItem;
-  qty: number;
-  maxQty?: number;
-  optionValue: string;
-  onQty: (qty: number) => void;
-  onOption: (value: string) => void;
-}) {
-  const { t } = useTranslation();
-  // an item with neither a quantity nor an option has nothing to reveal, and
-  // an empty block would still grow the row by its margin when ticked
-  if (item.max_qty <= 1 && !item.option_label) return null;
-  return (
-    <span className="checklist-controls">
-      {item.max_qty > 1 && (
-        <span className="checklist-control">
-          {t("form.quantity")}
-          <input
-            type="text"
-            inputMode="numeric"
-            value={qty}
-            onChange={(event) => {
-              const result = parseInteger(event.target.value);
-              if (result.ok) onQty(Math.max(1, Math.min(maxQty, result.value)));
-            }}
-          />
-        </span>
-      )}
-      {item.option_label && (
-        <span className="checklist-control">
-          {item.option_label}
-          {item.option_choices.length > 0 ? (
-            <select value={optionValue} onChange={(event) => onOption(event.target.value)}>
-              <option value="">{t("form.chooseOption")}</option>
-              {item.option_choices.map((choice) => (
-                <option key={choice} value={choice}>
-                  {choice}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              value={optionValue}
-              maxLength={FIELD_CONSTRAINTS["ExtraSelectionIn.option_value"]?.maxLength}
-              onChange={(event) => onOption(event.target.value)}
-            />
-          )}
-        </span>
-      )}
-    </span>
-  );
-}
-
 /** How `RegistrationForm` behaves: creating a fresh registration, amending an
  *  existing one, or previewed from the console — explorable but unable to
  *  submit, so "no interaction creates a registration" is a type-level fact. */
@@ -527,10 +423,9 @@ export function RegistrationForm({
   // each priced separately (spec: "Team section rendered"). `id` present
   // means an already-entered team whose roster is kept on amendment; absent
   // means a freshly added one (design team-disciplines 4.3)
-  const [teams, setTeams] = useState<{ id?: number; slug: string; name: string }[]>(() =>
+  const [teams, setTeams] = useState<TeamDraft[]>(() =>
     (initial?.teams ?? []).map((team) => ({ id: team.id, slug: team.slug, name: team.name })),
   );
-  const [newTeamName, setNewTeamName] = useState<Record<string, string>>({});
   const [extraQty, setExtraQty] = useState<Record<number, number>>(() => {
     const map: Record<number, number> = {};
     for (const extra of initial?.extras ?? []) map[extra.extra_item_id] = extra.qty;
@@ -628,17 +523,8 @@ export function RegistrationForm({
     return Object.entries(legacyQty).flatMap(([code, qty]) => Array(qty).fill(code));
   }
 
-  function extrasPayload() {
-    return Object.entries(extraQty)
-      .filter(([, qty]) => qty > 0)
-      .map(([id, qty]) => {
-        const value = (extraOption[Number(id)] ?? "").trim();
-        return {
-          extra_item_id: Number(id),
-          qty,
-          ...(value === "" ? {} : { option_value: value }),
-        };
-      });
+  function extras() {
+    return extrasPayload(extraQty, extraOption);
   }
 
   // The two helpers the effect calls are rebuilt on every render, so listing
@@ -659,7 +545,7 @@ export function RegistrationForm({
         disciplines: [...disciplines],
         weapon_rentals: weaponRentals(),
         afterparty,
-        extras: extrasPayload(),
+        extras: extras(),
         teams: teams.map((team) => ({ slug: team.slug })),
       };
       const typed = codeToApply === null ? {} : { discount_code: codeToApply };
@@ -694,17 +580,6 @@ export function RegistrationForm({
     // save (a fencer's never does mid-form), and a saved price change must
     // reach the running total, not just the per-row price.
   }, [disciplines, teams, extraQty, legacyQty, afterparty, detail, codeToApply]);
-
-  function addTeam(slug: string) {
-    const name = (newTeamName[slug] ?? "").trim();
-    if (!name) return;
-    setTeams((prev) => [...prev, { slug, name }]);
-    setNewTeamName((prev) => ({ ...prev, [slug]: "" }));
-  }
-
-  function removeTeam(index: number) {
-    setTeams((prev) => prev.filter((_, i) => i !== index));
-  }
 
   // An amendment that moves the registration into the queue says so before it
   // is sent, and one that would move money there says it will be refused. The
@@ -762,14 +637,6 @@ export function RegistrationForm({
     });
   }
 
-  function toggleItem(item: ExtraItem) {
-    setExtraQty((prev) => ({ ...prev, [item.id]: (prev[item.id] ?? 0) > 0 ? 0 : 1 }));
-  }
-
-  // sections follow the item categories, so membership is data: the actions
-  // gather into the one optional programme, the goods head a section each
-  const programmeItems = detail.extra_items.filter(isAction);
-  const goods = groupGoods(detail.extra_items);
   const individualDisciplines = detail.disciplines.filter((d) => d.kind === "individual");
   const teamDisciplines = detail.disciplines.filter((d) => d.kind === "team");
   // A team-only tournament has nothing to tick under "Turnaj"; its teams
@@ -778,47 +645,7 @@ export function RegistrationForm({
 
   /** Rows whose option is declared but unanswered block submission — every
    *  extra item is a candidate, wherever on the form it renders. */
-  const unanswered = detail.extra_items
-    .filter((item) => (extraQty[item.id] ?? 0) > 0 && item.option_label)
-    .find((item) => (extraOption[item.id] ?? "").trim() === "");
-
-  function itemRow(item: ExtraItem) {
-    const qty = extraQty[item.id] ?? 0;
-    const places = itemPlaces.find((place) => place.id === item.id);
-    // what this registration holds counts as taken, and amending keeps it, so
-    // it is room for this form as `freePlaces` has it for a discipline
-    const held = initial?.extras.find((extra) => extra.extra_item_id === item.id)?.qty ?? 0;
-    const free = places ? places.free + held : null;
-    const soldOut = free !== null && free <= 0;
-    return (
-      <ChecklistRow
-        key={item.id}
-        name={item.name}
-        price={formatMoneyWithEur(item.price, item.price_eur, detail)}
-        checked={qty > 0}
-        onToggle={() => toggleItem(item)}
-        disabled={soldOut && qty === 0}
-      >
-        <ScheduleLines when={item.schedule_when} where={item.schedule_where} remark={item.remark} />
-        {places &&
-          (soldOut ? (
-            <span>{t("form.soldOut")}</span>
-          ) : (
-            <span>{t("form.freePlaces", { free, capacity: places.capacity })}</span>
-          ))}
-        {qty > 0 && (
-          <ItemControls
-            item={item}
-            qty={qty}
-            maxQty={free === null ? item.max_qty : Math.min(item.max_qty, free)}
-            optionValue={extraOption[item.id] ?? ""}
-            onQty={(next) => setExtraQty({ ...extraQty, [item.id]: next })}
-            onOption={(value) => setExtraOption({ ...extraOption, [item.id]: value })}
-          />
-        )}
-      </ChecklistRow>
-    );
-  }
+  const unanswered = unansweredItem(detail.extra_items, extraQty, extraOption);
 
   async function submit() {
     if (mode.kind === "preview") return;
@@ -845,7 +672,7 @@ export function RegistrationForm({
         aftersparring: false,
         accommodation: null,
         notes: notes.trim() === "" ? null : notes,
-        extras: extrasPayload(),
+        extras: extras(),
         ...(codeToApply !== null && appliedCode !== null ? { discount_code: codeToApply } : {}),
         teams: teams.map((team) => ({
           ...(team.id ? { id: team.id } : {}),
@@ -978,58 +805,12 @@ export function RegistrationForm({
           <h3 className="register-section">
             {t(teamsOnly ? "form.sections.teamTournament" : "form.sections.teams")}
           </h3>
-          <div className="checklist">
-            {teamDisciplines.map((d) => {
-              const fee = d.fee === null ? "—" : formatMoneyWithEur(d.fee, d.fee_eur, detail);
-              return (
-                <div key={d.slug} className="team-discipline-block">
-                  <div className="detail-row">
-                    <strong>{d.name}</strong>
-                    <DotJoined
-                      parts={[
-                        d.fee === null ? "—" : t("form.teams.perTeamFee", { amount: fee }),
-                        t("form.teams.rosterBounds", { min: d.team_min, max: d.team_max }),
-                      ]}
-                    />
-                  </div>
-                  {teams.map((team, index) =>
-                    team.slug === d.slug ? (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: a read-only list rebuilt from props; position is the only identity these rows have
-                      <div key={index} className="checklist-row team-row">
-                        <span className="checklist-name">{team.name}</span>
-                        <span className="checklist-price">{fee}</span>
-                        <button
-                          type="button"
-                          className="row-action"
-                          title={t("actions.delete")}
-                          onClick={() => removeTeam(index)}
-                        >
-                          <IconX size={16} stroke={1.5} />
-                        </button>
-                      </div>
-                    ) : null,
-                  )}
-                  <div className="team-add-row">
-                    <input
-                      value={newTeamName[d.slug] ?? ""}
-                      placeholder={t("form.teams.namePlaceholder")}
-                      onChange={(event) =>
-                        setNewTeamName((prev) => ({ ...prev, [d.slug]: event.target.value }))
-                      }
-                    />
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={!(newTeamName[d.slug] ?? "").trim()}
-                      onClick={() => addTeam(d.slug)}
-                    >
-                      {t("form.teams.add")}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <TeamEntries
+            disciplines={teamDisciplines}
+            teams={teams}
+            onChange={setTeams}
+            money={detail}
+          />
           {detail.team_composition_deadline && (
             <p className="rail-hint">
               {t("form.teams.deadlineNote", {
@@ -1040,19 +821,18 @@ export function RegistrationForm({
         </>
       )}
 
-      {programmeItems.length > 0 && (
-        <>
-          <h3 className="register-section">{t("form.sections.programme")}</h3>
-          <div className="checklist">{programmeItems.map(itemRow)}</div>
-        </>
-      )}
-
-      {goods.map((group) => (
-        <Fragment key={group.category}>
-          <h3 className="register-section">{t(`form.sections.goods.${group.category}`)}</h3>
-          <div className="checklist">{group.items.map(itemRow)}</div>
-        </Fragment>
-      ))}
+      <ItemSections
+        items={detail.extra_items}
+        places={itemPlaces}
+        qty={extraQty}
+        option={extraOption}
+        onQty={(id, qty) => setExtraQty({ ...extraQty, [id]: qty })}
+        onOption={(id, value) => setExtraOption({ ...extraOption, [id]: value })}
+        held={Object.fromEntries(
+          (initial?.extras ?? []).map((extra) => [extra.extra_item_id, extra.qty]),
+        )}
+        money={detail}
+      />
 
       <DiscountList detail={detail} breakdown={discounts} />
 

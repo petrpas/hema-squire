@@ -2483,6 +2483,44 @@ def test_a_registration_squire_sends_nothing_to_is_not_written_to(client, auth_h
     assert mailer.sent == []
 
 
+@pytest.mark.parametrize("road", ["submitted", "entered_by_hand"])
+def test_the_console_states_a_letter_exactly_where_the_cancel_sends_one(client, auth_headers, road):
+    """The teams view says whether cancelling writes to the entrant by the same
+    rule the send obeys, so the confirmation cannot promise a letter a hand
+    entry never gets (spec team-disciplines, Cancelling one team; design
+    add-hand-entered-teams D6)."""
+    organizer = auth_headers()
+    setup_team_tournament(client, organizer, capacity=5)
+    with_teams_phase(client, organizer)
+    if road == "submitted":
+        fencer = auth_headers(email="f1@example.com", name="Entrant")
+        register_team(client, fencer, name="Wolves")
+    else:
+        response = client.post(
+            "/api/tournaments/cup/manual-rows",
+            json={
+                "name": "Door Entrant",
+                "email": "door@example.com",
+                "teams": [{"slug": "LS", "name": "Wolves"}],
+            },
+            headers=organizer,
+        )
+        assert response.status_code == 201, response.text
+    [row] = client.get("/api/tournaments/cup/teams", headers=organizer).json()[0]["teams"]
+
+    mailer = mailbox_fixture()
+    try:
+        response = cancel_team(client, organizer, row["id"])
+        assert response.status_code == 200, response.text
+    finally:
+        app.dependency_overrides.pop(get_mailer, None)
+
+    written_to = road == "submitted"
+    assert row["entrant_written_to"] is written_to
+    assert response.json()["notified"] is written_to
+    assert bool(mailer.sent) is written_to
+
+
 def test_a_manual_tournaments_team_cancel_writes_to_nobody(client, auth_headers):
     """A manual tournament is sent nothing, and its hand entry is a source row
     like any imported one, which the hand-entry rule alone would miss (spec

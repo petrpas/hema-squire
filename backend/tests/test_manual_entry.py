@@ -243,13 +243,14 @@ def test_blank_name_is_refused(client, auth_headers):
 
 
 def test_a_discipline_is_required(client, auth_headers):
-    """4.4 — a row that enters nobody into anything is refused."""
+    """4.4 — a row that enters nobody into anything is refused, with the
+    registration form's own reason (design add-hand-entered-teams D2)."""
     organizer = auth_headers()
     setup(client, organizer)
 
     response = enter(client, organizer, disciplines=[])
     assert response.status_code == 422
-    assert response.json()["detail"] == "no_disciplines"
+    assert response.json()["detail"] == "nothing_selected"
     assert sheet_rows(client, organizer) == []
 
 

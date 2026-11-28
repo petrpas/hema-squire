@@ -1434,6 +1434,9 @@ def _console_team_out(
         name=team.name,
         entering_fencer=team.registration.fencer.display_name,
         entering_email=emails.recipient(team.registration, team.registration.fencer),
+        entrant_written_to=emails.team_cancellation_writes(
+            team.registration.tournament, team.registration
+        ),
         items=[_item_label(selection) for selection in team.registration.extra_selections],
         items_shared_with=[
             other.name

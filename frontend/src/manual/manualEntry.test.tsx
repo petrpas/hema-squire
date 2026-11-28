@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, api, type Discipline, type ExtraItem, type TournamentDetail } from "../api";
@@ -16,8 +17,22 @@ import { nowInZone } from "./nowInZone";
 const t = i18n.getFixedT(i18n.language);
 
 function discipline(slug: string, name: string, kind: "individual" | "team"): Discipline {
-  return { slug, name, kind, ordinal: 0, weapon: "LS", gender: "", material: "" } as Discipline;
+  return {
+    slug,
+    name,
+    kind,
+    ordinal: 0,
+    weapon: "LS",
+    gender: "",
+    material: "",
+    fee: 2000,
+    fee_eur: null,
+    team_min: kind === "team" ? 2 : null,
+    team_max: kind === "team" ? 4 : null,
+  } as Discipline;
 }
+
+const TEAM = discipline("TEAM", "Team longsword", "team");
 
 function item(id: number, name: string, category: string): ExtraItem {
   return { id, name, category, price: 100, max_qty: 1 } as ExtraItem;
@@ -83,6 +98,14 @@ function buttonNamed(text: string) {
   ) as HTMLButtonElement | undefined;
 }
 
+function itemRow(name: string, use: (row: HTMLElement) => void) {
+  const row = [...(host?.querySelectorAll<HTMLElement>("label.checklist-row") ?? [])].find(
+    (candidate) => candidate.querySelector(".checklist-name")?.textContent === name,
+  );
+  if (row === undefined) throw new Error(`no item row named ${name}`);
+  use(row);
+}
+
 function click(button: HTMLButtonElement | undefined) {
   act(() => void button?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 }
@@ -104,14 +127,12 @@ afterEach(() => {
 });
 
 describe("the dialog's fields", () => {
-  it("offers the tournament's individual disciplines and not its team ones", () => {
+  it("offers a manual tournament's individual disciplines and not its team ones", () => {
     mount(
       <ManualEntryDialog
         detail={detail({
-          disciplines: [
-            discipline("LS", "Longsword", "individual"),
-            discipline("TEAM", "Team longsword", "team"),
-          ],
+          registrations_kept_by: "organizer",
+          disciplines: [discipline("LS", "Longsword", "individual"), TEAM],
         })}
         slug="cup"
         onEntered={() => {}}
@@ -169,6 +190,125 @@ describe("the dialog's fields", () => {
 
     const moment = field(t("column.registered_at")) as HTMLInputElement;
     expect(moment.value).toBe(nowInZone("Pacific/Auckland"));
+  });
+});
+
+describe("the items of an automatic tournament", () => {
+  const sabre = { ...item(7, "Sabre", "rental"), max_qty: 4 } as ExtraItem;
+  const shirt = {
+    ...item(8, "T-shirt", "merch"),
+    option_label: "Size",
+    option_choices: ["M", "L"],
+  } as ExtraItem;
+
+  function automatic(extra_items: ExtraItem[]) {
+    return detail({
+      registrations_kept_by: "squire",
+      disciplines: [discipline("LS", "Longsword", "individual"), TEAM],
+      extra_items,
+    });
+  }
+
+  it("offers no team, which is entered from the Teams tab", () => {
+    vi.spyOn(api, "itemAvailability").mockResolvedValue([]);
+    mount(
+      <ManualEntryDialog
+        detail={automatic([])}
+        slug="cup"
+        onEntered={() => {}}
+        onClose={() => {}}
+      />,
+    );
+
+    expect(host?.textContent).not.toContain("Team longsword");
+    expect(host?.textContent).not.toContain(t("form.teams.add"));
+  });
+
+  it("sends the items as the form does, by quantity and option", async () => {
+    vi.spyOn(api, "itemAvailability").mockResolvedValue([]);
+    const create = vi.spyOn(api, "createManualRow").mockResolvedValue({} as never);
+    mount(
+      <ManualEntryDialog
+        detail={automatic([sabre, shirt])}
+        slug="cup"
+        onEntered={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    await settle();
+
+    type(field(t("column.name")), "Jan Novák");
+    check("Longsword");
+    itemRow("Sabre", (row) => click(row.querySelector("input[type=checkbox]") as never));
+    itemRow("Sabre", (row) => type(row.querySelector("input[inputmode=numeric]") as never, "3"));
+    itemRow("T-shirt", (row) => click(row.querySelector("input[type=checkbox]") as never));
+    itemRow("T-shirt", (row) => {
+      const select = row.querySelector("select") as HTMLSelectElement;
+      act(() => {
+        select.value = "L";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    });
+    click(buttonNamed(t("manualEntry.submit")));
+    await settle();
+
+    expect(create).toHaveBeenCalledWith(
+      "cup",
+      expect.objectContaining({
+        disciplines: ["LS"],
+        extras: [
+          { extra_item_id: 7, qty: 3 },
+          { extra_item_id: 8, qty: 1, option_value: "L" },
+        ],
+        weapon_rentals: [],
+        afterparty: false,
+      }),
+    );
+  });
+
+  it("states a sold-out item and still lets the organizer take it", async () => {
+    vi.spyOn(api, "itemAvailability").mockResolvedValue([
+      { id: 7, capacity: 2, taken: 2, free: 0 },
+    ] as never);
+    mount(
+      <ManualEntryDialog
+        detail={automatic([sabre])}
+        slug="cup"
+        onEntered={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    await settle();
+
+    itemRow("Sabre", (row) => {
+      expect(row.textContent).toContain(t("form.soldOut"));
+      expect((row.querySelector("input[type=checkbox]") as HTMLInputElement).disabled).toBe(false);
+    });
+  });
+
+  it("stops on an option left unanswered, as the form does", async () => {
+    vi.spyOn(api, "itemAvailability").mockResolvedValue([]);
+    const create = vi.spyOn(api, "createManualRow");
+    mount(
+      <ManualEntryDialog
+        detail={automatic([shirt])}
+        slug="cup"
+        onEntered={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    await settle();
+
+    type(field(t("column.name")), "Jan Novák");
+    check("Longsword");
+    itemRow("T-shirt", (row) => click(row.querySelector("input[type=checkbox]") as never));
+    click(buttonNamed(t("manualEntry.submit")));
+    await settle();
+
+    expect(create).not.toHaveBeenCalled();
+    expect(host?.textContent).toContain(
+      t("form.optionRequired", { label: "Size", item: "T-shirt" }),
+    );
   });
 });
 
@@ -263,6 +403,36 @@ describe("the panel", () => {
     host?.remove();
     mount(<ManualEntryPanel detail={detail()} slug="cup" onEntered={() => {}} />);
     expect(buttonNamed(t("manualEntry.open"))?.disabled).toBe(false);
+  });
+
+  it("points a team tournament's fencers to the rosters on the Teams tab", () => {
+    mount(
+      <MemoryRouter>
+        <ManualEntryPanel
+          detail={detail({ registrations_kept_by: "squire", disciplines: [TEAM] })}
+          slug="cup"
+          onEntered={() => {}}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(buttonNamed(t("manualEntry.open"))).toBeUndefined();
+    expect(host?.textContent).toContain(t("manualEntry.teamTournament.lead"));
+    const link = host?.querySelector("a");
+    expect(link?.textContent).toBe(t("manualEntry.teamTournament.link"));
+    expect(link?.getAttribute("href")).toBe("/organizer/cup/console/teams");
+  });
+
+  it("draws nothing on a manual team tournament, where no team is entered by hand", () => {
+    mount(
+      <ManualEntryPanel
+        detail={detail({ registrations_kept_by: "organizer", disciplines: [TEAM] })}
+        slug="cup"
+        onEntered={() => {}}
+      />,
+    );
+
+    expect(host?.textContent).toBe("");
   });
 
   it("opens the dialog on the action", () => {

@@ -1846,19 +1846,47 @@
     "title": "Ruční zadání",
     "hint": "Šermíř, který se přihlásil papírově, poštou nebo na místě.",
     "open": "Přidat šermíře…",
+    "teamHint": "Tým přihlášený papírově, poštou nebo na místě: jeho členové, položky a kdo ho přihlásil.",
+    "openTeam": "Přidat tým…",
+    "teamTournament": {
+      "lead": "Na týmovém turnaji šermují jen členové týmů. Přidáš je do soupisky na ",
+      "link": "kartě Týmy",
+      "tail": ", kde se zadává i nový tým."
+    },
     "email": "E-mail",
     "submit": "přidat do seznamu",
     "refusal": {
       "no_disciplines": "vyberte alespoň jednu disciplínu.",
+      "discipline_not_team_kind": "tato disciplína není týmová.",
+      "teams_not_offered": "na manuálním turnaji se týmy ručně nezadávají.",
       "unknown_disciplines": "tuto disciplínu turnaj nenabízí.",
-      "team_discipline_not_individual": "týmová disciplína se zadává na kartě týmů, ne zde.",
+      "team_discipline_not_individual": "týmová disciplína se zadává na kartě Týmy, ne zde.",
       "unknown_rentals": "tuto věc turnaj nepůjčuje.",
       "failed": "zadání nebylo přijato.",
       "already_registered": "tato adresa patří šermíři {{name}}, který už je na turnaji registrovaný (VS {{vs}}).",
       "condition_needs_two_disciplines": "podmínka potřebuje aspoň dvě disciplíny.",
-      "condition_not_offered": "podmínku lze zadat jen na automatickém turnaji."
+      "condition_not_offered": "podmínku lze zadat jen na automatickém turnaji.",
+      "unknown_extras": "tuto položku turnaj nenabízí.",
+      "extras_over_limit": "takové množství položka nepřipouští.",
+      "option_required": "u položky chybí volba.",
+      "option_not_a_choice": "tuto volbu položka nenabízí.",
+      "option_not_accepted": "položka žádnou volbu nemá.",
+      "items_by_name_not_offered": "na automatickém turnaji se položky zadávají po kusech.",
+      "items_by_quantity_not_offered": "na manuálním turnaji se položky zadávají jménem."
     },
     "registersHint": "Na automatickém turnaji vznikne rovnou registrace za cenu turnaje, umístěná podle kapacity — co je plné, jde do fronty. Šermíři se nic neposílá: v kontaktu s ním jsi ty."
+  },
+  "teamEntry": {
+    "title": "Přidat tým",
+    "registersHint": "Vznikne rovnou registrace za cenu turnaje, umístěná podle kapacity — co je plné, čeká na čekací listině. Nikomu se nic neposílá: v kontaktu s týmem jsi ty.",
+    "discipline": "Disciplína",
+    "name": "Název týmu",
+    "members": "Členové",
+    "registrant": "Přihlásil/a",
+    "registrantHint": "Kontakt na toho, kdo tým přihlásil. Do soupisky se nepřidává. Bez jména se registrace vede pod názvem týmu.",
+    "submit": "přidat tým",
+    "memberNameRequired": "každý člen soupisky potřebuje jméno.",
+    "rosterNotSaved": "Tým je zadaný, ale jeho soupisku se nepodařilo uložit. Doplň ji u řádku týmu."
   },
   "operation": {
     "kind": {

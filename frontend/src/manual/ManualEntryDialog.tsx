@@ -1,17 +1,28 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, type ManualEntryIn, type TournamentDetail } from "../api";
+import { api, type ItemAvailability, type ManualEntryIn, type TournamentDetail } from "../api";
 import FieldError, { invalidProps } from "../FieldError";
+import ItemSections, { extrasPayload, unansweredItem } from "../ItemSections";
 import Modal from "../Modal";
 import { parseInteger } from "../numeric";
 import { useFieldValidation } from "../useFieldValidation";
-import { apiErrors, checkNumeric, checkString } from "../validation";
+import { apiErrors, checkString } from "../validation";
+import EntryChoices from "./EntryChoices";
+import IdentityFields from "./IdentityFields";
+import { type Identity, identityChecks } from "./identity";
 import { nowInZone } from "./nowInZone";
+import { refusalText } from "./refusalText";
 
 /** A fencer entered by hand, from the tournament's own structure: its offered
- *  individual disciplines, the items it lends, the afterparty where it holds
- *  one. A choice the tournament does not offer is never presented (spec
- *  etl-console, Manual entry fields follow the tournament's structure).
+ *  individual disciplines and its items. A choice the tournament does not
+ *  offer is never presented (spec etl-console, Manual entry fields follow the
+ *  tournament's structure). A team is entered from the Teams tab, in a dialog
+ *  of its own (design add-hand-entered-teams D4).
+ *
+ *  The items follow what the entry becomes: on an automatic tournament a
+ *  registration, taking them as the registration form offers them, by
+ *  quantity and option; on a manual one a source row, stating rentals by name
+ *  and the afterparty as a yes (design add-hand-entered-teams D7).
  *
  *  Acceptance is the server's to decide: the checks here only spare a round
  *  trip for what the client can see, and a refusal the client could not
@@ -30,58 +41,72 @@ export default function ManualEntryDialog({
 }) {
   const { t } = useTranslation();
   const { errors, touch, clearIfValid, validateAll, applyApiErrors } = useFieldValidation();
-  const [name, setName] = useState("");
-  const [nationality, setNationality] = useState("");
-  const [club, setClub] = useState("");
-  const [hrId, setHrId] = useState("");
-  const [email, setEmail] = useState("");
-  const [registeredAt, setRegisteredAt] = useState(() => nowInZone(detail.timezone));
+  const [identity, setIdentity] = useState<Identity>(() => ({
+    name: "",
+    nationality: "",
+    club: "",
+    hrId: "",
+    email: "",
+    registeredAt: nowInZone(detail.timezone),
+  }));
   const [disciplines, setDisciplines] = useState<string[]>([]);
   // the participation condition, offered as the registration form offers it:
   // only where an entry is placed, which is an automatic tournament
   const [together, setTogether] = useState(false);
+  const [itemQty, setItemQty] = useState<Record<number, number>>({});
+  const [itemOption, setItemOption] = useState<Record<number, string>>({});
+  const [places, setPlaces] = useState<ItemAvailability[]>([]);
   const [rentals, setRentals] = useState<string[]>([]);
   const [afterparty, setAfterparty] = useState(false);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
 
-  // a team is entered through the tournament's team handling, never by naming
-  // a team discipline on a fencer's row
+  const automatic = detail.registrations_kept_by === "squire";
+  // a team discipline is entered as a team, from the Teams tab
   const offered = detail.disciplines.filter((discipline) => discipline.kind === "individual");
-  const offersCondition = detail.registrations_kept_by === "squire" && disciplines.length >= 2;
-  const lent = detail.extra_items.filter((item) => item.category === "rental");
-  const holdsAfterparty = detail.extra_items.some((item) => item.category === "afterparty");
+  const offersCondition = automatic && disciplines.length >= 2;
+  // a source row states only what it borrows by name and whether it comes to
+  // the afterparty; a registration takes every item, as the form does
+  const lent = automatic ? [] : detail.extra_items.filter((item) => item.category === "rental");
+  const holdsAfterparty =
+    !automatic && detail.extra_items.some((item) => item.category === "afterparty");
 
-  const checkName = () => checkString("name", "ManualEntryIn.name", name, { required: true });
-  const checkClub = () => checkString("club", "ManualEntryIn.club", club);
-  const checkNationality = () =>
-    checkString("nationality", "ManualEntryIn.nationality", nationality);
+  useEffect(() => {
+    if (!automatic || detail.extra_items.length === 0) return;
+    api.itemAvailability(slug).then(setPlaces, () => setPlaces([]));
+  }, [automatic, detail.extra_items.length, slug]);
+
   const checkNotes = () => checkString("notes", "ManualEntryIn.notes", notes, { multiline: true });
-  const checkHrId = () => checkNumeric("hr_id", "ManualEntryIn.hr_id", hrId);
-
-  function toggle(list: string[], value: string, set: (next: string[]) => void) {
-    set(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
-  }
 
   async function submit() {
     setRefusal(null);
-    const invalid = validateAll([checkName, checkClub, checkNationality, checkNotes, checkHrId]);
+    const invalid = validateAll([...Object.values(identityChecks(identity)), checkNotes]);
     if (invalid > 0) return;
     if (disciplines.length === 0) {
       setRefusal(t("manualEntry.refusal.no_disciplines"));
       return;
     }
-    const parsedHrId = hrId.trim() === "" ? null : parseInteger(hrId);
+    const unanswered = automatic
+      ? unansweredItem(detail.extra_items, itemQty, itemOption)
+      : undefined;
+    if (unanswered) {
+      setRefusal(
+        t("form.optionRequired", { label: unanswered.option_label, item: unanswered.name }),
+      );
+      return;
+    }
+    const parsedHrId = identity.hrId.trim() === "" ? null : parseInteger(identity.hrId);
     const entry: ManualEntryIn = {
-      name: name.trim(),
-      nationality: nationality.trim() || null,
-      club: club.trim() || null,
+      name: identity.name.trim(),
+      nationality: identity.nationality.trim() || null,
+      club: identity.club.trim() || null,
       hr_id: parsedHrId?.ok ? parsedHrId.value : null,
-      email: email.trim() || null,
-      registered_at: registeredAt || null,
+      email: identity.email.trim() || null,
+      registered_at: identity.registeredAt || null,
       disciplines,
       condition: offersCondition && together ? disciplines : [],
+      extras: automatic ? extrasPayload(itemQty, itemOption) : [],
       weapon_rentals: rentals,
       afterparty,
       notes: notes.trim() || null,
@@ -106,138 +131,42 @@ export default function ManualEntryDialog({
     <Modal onClose={onClose}>
       <div className="modal">
         <h2>{t("manualEntry.title")}</h2>
-        {detail.registrations_kept_by === "squire" && (
-          <p className="rail-hint">{t("manualEntry.registersHint")}</p>
-        )}
+        {automatic && <p className="rail-hint">{t("manualEntry.registersHint")}</p>}
         <div className="form-fields">
-          <label className="form-field">
-            <span>{t("column.name")}</span>
-            <input
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-                clearIfValid("name", checkName);
-              }}
-              onBlur={() => touch("name", checkName)}
-              {...invalidProps("name", errors.name)}
+          <IdentityFields
+            identity={identity}
+            onChange={(patch) => setIdentity((prev) => ({ ...prev, ...patch }))}
+            errors={errors}
+            touch={touch}
+            clearIfValid={clearIfValid}
+          />
+
+          <EntryChoices
+            offered={offered}
+            disciplines={disciplines}
+            onDisciplines={setDisciplines}
+            offersCondition={offersCondition}
+            together={together}
+            onTogether={setTogether}
+            lent={lent}
+            rentals={rentals}
+            onRentals={setRentals}
+            holdsAfterparty={holdsAfterparty}
+            afterparty={afterparty}
+            onAfterparty={setAfterparty}
+          />
+
+          {automatic && (
+            <ItemSections
+              items={detail.extra_items}
+              places={places}
+              qty={itemQty}
+              option={itemOption}
+              onQty={(id, qty) => setItemQty((prev) => ({ ...prev, [id]: qty }))}
+              onOption={(id, value) => setItemOption((prev) => ({ ...prev, [id]: value }))}
+              money={detail}
+              overrun
             />
-            <FieldError field="name" error={errors.name} />
-          </label>
-
-          <label className="form-field">
-            <span>{t("column.nationality")}</span>
-            <input
-              value={nationality}
-              onChange={(event) => {
-                setNationality(event.target.value);
-                clearIfValid("nationality", checkNationality);
-              }}
-              onBlur={() => touch("nationality", checkNationality)}
-              {...invalidProps("nationality", errors.nationality)}
-            />
-            <FieldError field="nationality" error={errors.nationality} />
-          </label>
-
-          <label className="form-field">
-            <span>{t("column.club")}</span>
-            <input
-              value={club}
-              onChange={(event) => {
-                setClub(event.target.value);
-                clearIfValid("club", checkClub);
-              }}
-              onBlur={() => touch("club", checkClub)}
-              {...invalidProps("club", errors.club)}
-            />
-            <FieldError field="club" error={errors.club} />
-          </label>
-
-          <label className="form-field">
-            <span>{t("column.hr_id")}</span>
-            <input
-              value={hrId}
-              onChange={(event) => {
-                setHrId(event.target.value);
-                clearIfValid("hr_id", checkHrId);
-              }}
-              onBlur={() => touch("hr_id", checkHrId)}
-              {...invalidProps("hr_id", errors.hr_id)}
-            />
-            <FieldError field="hr_id" error={errors.hr_id} />
-          </label>
-
-          <label className="form-field">
-            <span>{t("manualEntry.email")}</span>
-            <input
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              {...invalidProps("email", errors.email)}
-            />
-            <FieldError field="email" error={errors.email} />
-          </label>
-
-          <label className="form-field">
-            <span>{t("column.registered_at")}</span>
-            {/* the tournament's own clock, so a form received last week is
-                entered with the moment it was received */}
-            <input
-              type="datetime-local"
-              value={registeredAt}
-              onChange={(event) => setRegisteredAt(event.target.value)}
-              {...invalidProps("registered_at", errors.registered_at)}
-            />
-            <FieldError field="registered_at" error={errors.registered_at} />
-          </label>
-
-          <fieldset className="form-field">
-            <legend>{t("column.disciplines")}</legend>
-            {offered.map((discipline) => (
-              <label key={discipline.slug} className="checkbox-chip">
-                <input
-                  type="checkbox"
-                  checked={disciplines.includes(discipline.slug)}
-                  onChange={() => toggle(disciplines, discipline.slug, setDisciplines)}
-                />
-                <span>{discipline.name}</span>
-              </label>
-            ))}
-          </fieldset>
-          {offersCondition && (
-            <label className="checkbox-chip">
-              <input
-                type="checkbox"
-                checked={together}
-                onChange={(event) => setTogether(event.target.checked)}
-              />
-              <span>{t("form.condition.label")}</span>
-            </label>
-          )}
-
-          {lent.length > 0 && (
-            <fieldset className="form-field">
-              <legend>{t("column.weapon_rentals")}</legend>
-              {lent.map((item) => (
-                <label key={item.id} className="checkbox-chip">
-                  <input
-                    type="checkbox"
-                    checked={rentals.includes(item.name)}
-                    onChange={() => toggle(rentals, item.name, setRentals)}
-                  />
-                  <span>{item.name}</span>
-                </label>
-              ))}
-            </fieldset>
-          )}
-
-          {holdsAfterparty && (
-            <label className="checkbox-chip">
-              <input
-                type="checkbox"
-                checked={afterparty}
-                onChange={(event) => setAfterparty(event.target.checked)}
-              />
-              <span>{t("column.afterparty")}</span>
-            </label>
           )}
 
           <label className="form-field">
@@ -269,31 +198,4 @@ export default function ManualEntryDialog({
       </div>
     </Modal>
   );
-}
-
-/** The server's own refusals, in the organizer's words. A detail this does not
- *  know is reported as a plain refusal rather than as its own wire text. */
-function refusalText(
-  t: (key: string, params?: Record<string, unknown>) => string,
-  error: unknown,
-): string {
-  const detail = (error as { detail?: unknown })?.detail;
-  if (typeof detail === "string") {
-    return t(`manualEntry.refusal.${detail}`);
-  }
-  if (detail && typeof detail === "object") {
-    const [reason] = Object.keys(detail as Record<string, unknown>);
-    // the one refusal that names somebody: the fencer this address already
-    // belongs to, registered here, so the organizer can find them
-    if (reason === "already_registered") {
-      const holder = (detail as { already_registered: { name: string; vs: number | null } })
-        .already_registered;
-      return t("manualEntry.refusal.already_registered", {
-        name: holder.name,
-        vs: holder.vs ?? "—",
-      });
-    }
-    if (reason) return t(`manualEntry.refusal.${reason}`);
-  }
-  return t("manualEntry.refusal.failed");
 }

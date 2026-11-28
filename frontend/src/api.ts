@@ -1347,6 +1347,9 @@ export interface ConsoleTeam {
   /** Where mail about the entering registration goes; null for a row imported
    *  without an address. */
   entering_email: string | null;
+  /** Whether cancelling the team writes to its entrant: not on a manual
+   *  tournament, a seat entered by hand, or one without an address. */
+  entrant_written_to: boolean;
   /** What the entering registration bought, as "name (option) xN". Items
    *  belong to the registration, not to one of its teams. */
   items: string[];
@@ -2573,6 +2576,12 @@ export interface ManualEntryIn {
    *  read in the tournament's own zone by the server. */
   registered_at?: string | null;
   disciplines: string[];
+  /** The teams the entry names, as the registration form names them; offered
+   *  on an automatic tournament only (design add-hand-entered-teams D2). */
+  teams?: TeamEntryPayload[];
+  /** The items in the registration form's shape, on an automatic tournament;
+   *  a manual one states rentals by name and the afterparty as a yes. */
+  extras?: ExtraSelectionPayload[];
   weapon_rentals: string[];
   afterparty: boolean;
   notes?: string | null;
@@ -2585,6 +2594,9 @@ export interface ManualEntryIn {
 export interface ManualEntryOut {
   row_id: number | null;
   registration_id: number | null;
+  /** The teams the entry created, in entry order, whose members the console
+   *  then saves as its own roster edit (design add-hand-entered-teams D8). */
+  team_ids: number[];
 }
 
 export interface SubstituteIn {
