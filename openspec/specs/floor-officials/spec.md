@@ -15,6 +15,12 @@ a pool-wave boundary (`floor-planner`, Referees are seated while activities are
 placed), the block SHALL be two blocks at that boundary. Every official is a referee.
 No other role is assigned (owner decision 2026-11-17).
 
+**Rotation in pools.** With "Střídat rozhodčí ve skupinách" on (`floor-setup`), each pool
+SHALL be a block of its own, however closely the next pool follows it on the piste.
+Elimination and finals blocks are as above. The assignment starts from the planned
+seats as it does with rotation off (The assignment starts from the plan), so each pool
+keeps the referees the plan rotated onto it wherever no hard rule has changed.
+
 #### Scenario: A wave is one block
 - **WHEN** Longsword pools 1 and 5 run back to back on piste 2 in the same wave
 - **THEN** they form one block, and the same referees are assigned to both
@@ -26,6 +32,10 @@ No other role is assigned (owner decision 2026-11-17).
 #### Scenario: A planned handover splits the block
 - **WHEN** the published plan hands Jan Novák's place on piste 2 to Eva at Longsword's third wave
 - **THEN** piste 2's Longsword pools are two blocks, the first two waves and the third, and each is assigned on its own
+
+#### Scenario: With rotation, a pool is a block
+- **WHEN** "Střídat rozhodčí ve skupinách" is on, and Longsword pools 1 and 5 run back to back on piste 2
+- **THEN** they are two blocks, each assigned on its own, and each keeps the referees the published plan seated on it
 
 ### Requirement: Hard constraints are never broken
 An assignment SHALL NOT place an official:

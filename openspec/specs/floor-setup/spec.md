@@ -310,6 +310,15 @@ Floor Setup's `params` tab SHALL hold these parameters:
 |---|---|---|
 | preference | "Rezerva úseku": the slack planned into each segment with fencing, as a percentage of its content | 10 % |
 | estimate constant | minimum rest between a person's activities, minutes | 10 |
+| preference | "Střídat rozhodčí ve skupinách": each pool staffed anew from the free referees, the one free the longest first | ne |
+
+**Rotation is shown with the officials.** "Střídat rozhodčí ve skupinách" SHALL be shown
+only with "Plánovat rozhodčí" on (Scope decides what is planned). Otherwise it is hidden,
+its stored value is kept, and the planner reads none of it. It is on or off and never refused
+(owner decision 2026-11-28: a parameter, not a scope choice). On, each pool is staffed
+anew from the free referees (`floor-planner`, Referees are seated while activities are
+placed), and the elimination does not rotate. Off, a piste keeps its referees through its
+run of pools.
 
 **Each parameter is explained.** Under each parameter, the tab SHALL show one line in
 plain words saying what it does to the plan:
@@ -318,6 +327,8 @@ plain words saying what it does to the plan:
   eliminací, mezi dvěma disciplínami a před finále. Mezi koly eliminace dostane
   polovinu." It states each place the planner applies it (`floor-planner`), and no
   other.
+- **"Střídat rozhodčí ve skupinách":** "Po každé skupině nastoupí na planš volný
+  rozhodčí, který nejdéle odpočívá."
 
 **Where finals are placed.** No parameter decides it. The skeleton does, by where each
 discipline's Finále is listed (`floor-day-skeleton`).
@@ -353,6 +364,14 @@ words: "pravidlo", "preference" or "odhad".
 #### Scenario: The minimum rest says where it applies
 - **WHEN** the organizer reads the line under the minimum rest
 - **THEN** it says that a fencer gets it between pools and elimination, between two disciplines and before the finals, and half of it between elimination rounds
+
+#### Scenario: Rotation starts off
+- **WHEN** "Plánovat rozhodčí" is on and the organizer opens Parametry for the first time
+- **THEN** "Střídat rozhodčí ve skupinách" reads off, is labelled "preference", and a line under it says in words what it does
+
+#### Scenario: Rotation is not offered without officials
+- **WHEN** "Střídat rozhodčí ve skupinách" was saved on, and the organizer turns "Plánovat rozhodčí" off and opens Parametry
+- **THEN** no rotation parameter is shown, and when "Plánovat rozhodčí" is turned on again it reads on
 
 ### Requirement: Floor Setup saves as office Setup does
 Floor Setup SHALL follow the office Setup's saving rules (`setup-navigation`):
