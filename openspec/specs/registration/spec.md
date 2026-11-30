@@ -218,7 +218,7 @@ The seating deadline SHALL NOT be expressed as a payment window on individual re
 
 A registration holding no substitute placement SHALL expire on a lapsed payment window exactly as it does today.
 
-**Both clocks SHALL be dormant while the tournament's payments feature is off**, and dormancy SHALL reach every lifecycle pass alike, as fixed by **One dormancy predicate governs the lifecycle passes**. Such a registration SHALL be seated on the same capacity terms as any other, SHALL carry no due date, SHALL open no payment window, SHALL never expire for non-payment, and **SHALL NOT be demoted to the substitute queue when the seating deadline passes**. A seat given without asking for money SHALL NOT be lost for money not paid. Its total SHALL still be computed and presented, as a statement of what the tournament costs rather than a demand, and it SHALL be presented to the fencer as confirmed rather than as awaiting payment. No payment mode SHALL apply to it: the mode describes how money is collected, and no money is being collected.
+**Both clocks SHALL be dormant while the tournament's payments feature is off**, and dormancy SHALL reach every lifecycle pass alike, as fixed by **One dormancy predicate governs the lifecycle passes**. Such a registration SHALL be seated on the same capacity terms as any other, SHALL carry no due date, SHALL open no payment window, SHALL never expire for non-payment, and **SHALL NOT be demoted to the substitute queue when the seating deadline passes**. A seat given without asking for money SHALL NOT be lost for money not paid. Its total SHALL still be computed and presented, as a statement of what the tournament costs rather than a demand, and it SHALL be presented to the fencer as registered rather than as awaiting payment, and as paid only once the organizer marks it settled (`fencer-home`). No payment mode SHALL apply to it: the mode describes how money is collected, and no money is being collected.
 
 Dormancy SHALL suspend the demotion, never the closing of seating. A tournament whose registrations are all dormant SHALL still settle its seating on its deadline and SHALL still place subsequent registrations in the queue rather than in seats, because seats are finite whether or not they were paid for; settlement SHALL simply find no registration to move.
 
@@ -262,7 +262,7 @@ An expired reservation SHALL NOT bar the fencer from the tournament. A fencer wh
 
 #### Scenario: Payments-off registration is seated outright
 - **WHEN** a fencer registers for a tournament whose payments feature is off
-- **THEN** the registration is seated with no due date and no payment window, its total is shown as information, and it is presented as confirmed
+- **THEN** the registration is seated with no due date and no payment window, its total is shown as information, and it is presented as registered
 
 #### Scenario: Payments-off registration never expires
 - **WHEN** the scheduler runs against a payments-off tournament long after any configured payment window would have closed

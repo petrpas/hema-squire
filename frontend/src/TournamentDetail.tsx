@@ -62,12 +62,15 @@ export function RegistrationStateTag({
     registration.entries.every((e) => e.is_substitute) &&
     registration.teams.every((team) => team.waitlisted);
   // A reservation on a payments-off tournament is not awaiting anything: no
-  // money was asked for and no window is running, so it reads as confirmed
-  // rather than as reserved (spec: fencer-home).
+  // money was asked for and no window is running, so it does not read as
+  // reserved. Nor does it read as paid — the organizer takes the money and
+  // says so by ticking it, which reaches this page as `paid`; until then it
+  // reads as registered, a claim about the place and none about money
+  // (spec: fencer-home).
   const state = queued
     ? "substitute"
     : registration.state === "reserved" && !detail.feature_payments
-      ? "paid"
+      ? "registered"
       : registration.state;
   const label = t(`registration.state.${state}`);
   // the stamp's id only fixes its tilt, and a registration on an

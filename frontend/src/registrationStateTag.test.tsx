@@ -6,14 +6,15 @@ import type { FencerTournament, RegistrationDetail } from "./api";
 import i18n from "./i18n";
 import { RegistrationStateTag } from "./TournamentDetail";
 
-// A payments-off tournament reads a reservation as confirmed; one waiting
-// entirely in the queue holds a place nowhere and must not (spec fencer-home,
-// "A payments-off registration presents no money to settle").
+// A payments-off tournament reads a reservation as registered, and as paid
+// only once the organizer has ticked it; one waiting entirely in the queue
+// holds a place nowhere and reads as substitute (spec fencer-home, "A
+// payments-off registration presents no money to settle").
 
-function tag(substitutes: boolean[], featurePayments: boolean): string {
+function tag(substitutes: boolean[], featurePayments: boolean, state = "reserved"): string {
   void i18n.changeLanguage("cs");
   const registration = {
-    state: "reserved",
+    state,
     vs: null,
     registered_at: "2026-10-01T10:00:00Z",
     entries: substitutes.map((is_substitute, index) => ({
@@ -39,7 +40,13 @@ describe("the registration state tag", () => {
     expect(tag([true, true], true)).toContain("Náhradník");
   });
 
-  it("still reads a payments-off registration holding a seat as confirmed", () => {
-    expect(tag([false, true], false)).toContain("Zaplaceno");
+  it("reads a payments-off registration holding a seat as registered, not paid", () => {
+    const html = tag([false, true], false);
+    expect(html).toContain("Přihlášeno");
+    expect(html).not.toContain("Zaplaceno");
+  });
+
+  it("reads a payments-off registration the organizer ticked as paid", () => {
+    expect(tag([false, true], false, "paid")).toContain("Zaplaceno");
   });
 });

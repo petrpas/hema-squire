@@ -1405,6 +1405,7 @@
     "state": {
       "reserved": "Rezervace",
       "paid": "Zaplaceno",
+      "registered": "Přihlášeno",
       "substitute": "Náhradník",
       "expired": "Rezervace vypršela",
       "cancelled": "Zrušeno"

@@ -1374,6 +1374,7 @@
     "state": {
       "reserved": "Reserved",
       "paid": "Paid",
+      "registered": "Registered",
       "substitute": "Substitute",
       "expired": "Reservation expired",
       "cancelled": "Cancelled"
