@@ -29,10 +29,12 @@ for them.
   - the tournament's name, subtitle, date and city
   - the registration window as dates
   - each discipline's capacity (fencers, or teams for a team discipline), or,
-    for an event, each capped program item's capacity
+    for an event, each capped program item's capacity, one row each: the name
+    at the left and the capacity at the right as a link to its roster
   - an image of its cover, drawn as the app's card draws it, with the logo at
     the centre at its own aspect ratio (added after the first deploy, when the
-    logo sat at the card's side as a thumbnail)
+    logo sat at the card's side as a thumbnail). Without a logo a chosen photo
+    shows alone, and with neither there is no image.
   - a neutral "Open event" button
 
   It never states fill, seats left, queue length, or whether registration is

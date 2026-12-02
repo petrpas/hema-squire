@@ -44,8 +44,8 @@ Discord keeps a card as it was crawled when the link was posted, and may reuse a
 - the tournament's name, its subtitle where it has one, its date and its city
 - its registration window, as dates (Requirement: The card is English and its dates Central European)
 - the capacities its disciplines or program items offer (Requirement: The card lists capacities, not fill)
-- an image of its cover (Requirement: The card's image is the tournament's cover)
-- one link to the tournament
+- an image of its cover, where it has a logo or a chosen cover photo (Requirement: The card's image is the tournament's cover)
+- a link to the tournament, and beside each listed discipline or item a link to its roster, labelled with its capacity
 
 The card SHALL be a function of the tournament's settings, and of the clock only in that an opening already past is left out. That omission cannot age: an opening that has passed stays passed. The card SHALL never be a function of the tournament's registrations. It SHALL NOT state any of the following:
 
@@ -58,7 +58,7 @@ The card SHALL be a function of the tournament's settings, and of the clock only
 - the venue address
 - the description
 
-The link SHALL read "Open event" and SHALL NOT read "Register" or any other word that is true only while registration is open.
+The link to the tournament SHALL read "Open event" and SHALL NOT read "Register" or any other word that is true only while registration is open. A roster's link SHALL read its capacity and nothing else.
 
 #### Scenario: Registrations do not change the card
 - **WHEN** a tournament's card is taken, then forty fencers register and its longsword discipline fills with three queued, then the card is taken again
@@ -70,12 +70,14 @@ The link SHALL read "Open event" and SHALL NOT read "Register" or any other word
 
 #### Scenario: The link is neutral
 - **WHEN** any tournament's card is built
-- **THEN** its one link reads "Open event" and leads to the tournament's detail address
+- **THEN** its link to the tournament reads "Open event" and leads to the tournament's detail address
 
 ### Requirement: The card lists capacities, not fill
 A tournament's card SHALL list its disciplines in their order, each with its name and capacity. The capacity SHALL be counted in fencers for an individual discipline and in teams for a team discipline. It SHALL NOT list the tournament's items.
 
 An event's card (spec `discipline-less-events`) SHALL instead list each seminar or other program item that has a capacity, in the order the items were offered, each with its name and capacity counted in places. These are the items the event's list entry meters (spec `public-browsing`). An uncapped item, an afterparty and goods SHALL NOT be listed. An event with no capped program item SHALL list nothing.
+
+Each listed discipline or item SHALL be one row: its name at the left and, at the row's right edge, its capacity as a link to its roster on the public detail (`/t/{slug}/entrants/{discipline}`, `/t/{slug}/entrants/events/{item}`). The row SHALL be a section whose accessory is that link, since Discord sets a section's accessory at its right edge and no spacing in its proportional text could (owner, 2026-12-02). The tournament's date and city stay one line, `6.2.2027 · Praha`.
 
 A count of one SHALL take the singular ("1 team"), and every other count the plural.
 
@@ -86,6 +88,10 @@ A count of one SHALL take the singular ("1 team"), and every other count the plu
 #### Scenario: A tournament's items stay off its card
 - **WHEN** a tournament with one discipline also offers a capped seminar and a rental
 - **THEN** its card lists the discipline and neither item
+
+#### Scenario: A row is the name left, the capacity linked right
+- **WHEN** a tournament offers "Sabre Open" with capacity 24
+- **THEN** its card has a row whose text reads "Sabre Open" and whose link, at the row's right, reads "24 fencers" and leads to that discipline's roster
 
 #### Scenario: An event lists capped program items
 - **WHEN** an event offers a seminar of capacity 20, an uncapped workshop and an afterparty of capacity 50
@@ -139,15 +145,19 @@ The closing date SHALL be resolved as the public list resolves it: the closing d
 - **THEN** the card's own words are English and the tournament's name is as the organizer wrote it
 
 ### Requirement: The Discord card fits Discord's limits
-The card SHALL be given to Discord as a component embed placed inline in the answer's `<head>`, in a `<script id="discord:component-embed" type="application/json">` element. Its payload SHALL hold one Container at the top level and SHALL use no more than 40 components. Its one button SHALL be of the link style, and no component SHALL carry an emoji.
+The card SHALL be given to Discord as a component embed placed inline in the answer's `<head>`, in a `<script id="discord:component-embed" type="application/json">` element. Its payload SHALL hold one Container at the top level and SHALL use no more than 40 components. Every button SHALL be of the link style, and no component SHALL carry an emoji.
 
-The payload SHALL NOT exceed 3000 bytes in UTF-8, escape sequences counted at full length. Non-ASCII characters SHALL therefore be written as themselves rather than as `\u` escapes. When the payload would exceed the budget, lines SHALL be dropped from the end of the discipline or item list until it fits, and the last line SHALL then state how many were dropped, for example `and 3 more`. The name, the date, the city, the window and the link SHALL never be dropped.
+The payload SHALL NOT exceed 3000 bytes in UTF-8, escape sequences counted at full length. Non-ASCII characters SHALL therefore be written as themselves rather than as `\u` escapes. When the payload would exceed 3000 bytes or 40 components, rows SHALL be dropped from the end of the list until it fits both, and a line after the last row SHALL then state how many were dropped, for example `and 3 more`. Each row costs three components, so a list stops at about eleven rows however short its names. The name, the date, the city, the window and the link SHALL never be dropped.
 
-The card's image SHALL lead it, as a gallery of one above the heading, given as an absolute address on the application's public origin. The card SHALL carry no thumbnail: Discord places a thumbnail at the heading's side, never at its centre.
+Where the card has an image, it SHALL lead the card as a gallery of one above the heading, given as an absolute address on the application's public origin. The card SHALL carry no thumbnail: Discord places a thumbnail at the heading's side, never at its centre.
 
 #### Scenario: A long list is cut, not the essentials
 - **WHEN** a tournament has so many disciplines with long names that listing them all would exceed 3000 bytes
-- **THEN** the payload is at most 3000 bytes, still carries the name, date, city, window and link, and its last listed line states how many disciplines were left out
+- **THEN** the payload is at most 3000 bytes, still carries the name, date, city, window and link, and its line after the last row states how many disciplines were left out
+
+#### Scenario: Short names stop at forty components
+- **WHEN** a tournament with a logo has twenty disciplines named `D0` to `D19`
+- **THEN** the card lists eleven rows, then `and 9 more`, and holds at most 40 components
 
 #### Scenario: Diacritics cost their UTF-8 bytes
 - **WHEN** a tournament is named "Šermířský turnaj Žďár"
@@ -158,14 +168,16 @@ The card's image SHALL lead it, as a gallery of one above the heading, given as 
 - **THEN** the card's first component is a gallery holding the cover image, and the card carries no thumbnail
 
 ### Requirement: The card's image is the tournament's cover
-Every public tournament's card SHALL carry one image, rendered by the application at 1200 × 630 and served at `/api/tournaments/{slug}/preview.png`, or at `preview.jpg` as a JPEG where the ground is a photo, which as a PNG would weigh about a megabyte some messengers refuse. Only the name the card gives SHALL answer. A draft, a cancelled tournament and an unknown slug SHALL be answered 404, the same answer for all three.
+A public tournament with a logo, or with a cover photo chosen as its cover ground, SHALL have one image, rendered by the application at 1200 × 630 and served at `/api/tournaments/{slug}/preview.png`, or at `preview.jpg` as a JPEG where the ground is a photo, which as a PNG would weigh about a megabyte some messengers refuse. Only the name the card gives SHALL answer. A tournament with neither a logo nor a chosen photo SHALL have no image: its card SHALL carry no gallery, its answer no `og:image`, and both image addresses SHALL answer 404. A flat pastel rectangle would say nothing (owner, 2026-12-02). A draft, a cancelled tournament and an unknown slug SHALL be answered 404, the same answer for all three.
 
 The image SHALL draw the cover the application's own card wears (spec `fencer-home`), at its centre:
 
 - **Ground.** The cover photo, cropped to fill, where the organizer chose the photo as the cover ground. Otherwise the cover's tint: the tint the organizer chose, else the one the logo's hue band gives (warm wears yellow), else the one derived from the slug, exactly as the card derives it. A cover photo that is stored but not chosen SHALL NOT appear.
-- **Plate.** With a logo, the logo on the plate ground, scaled to fit and keeping its own aspect ratio. A wide logo stays wide and a tall one tall, and neither is cropped to a square. Without a logo, a square plate shows the monogram, the organizer's short code or else the one derived from the name, in the tint's ink and the display face.
+- **Plate.** With a logo, the logo on the plate ground, scaled to fit and keeping its own aspect ratio. A wide logo stays wide and a tall one tall, and neither is cropped to a square. Without a logo there SHALL be no plate: no monogram stands in for it, and a chosen photo shows alone.
 
-Every color SHALL be read from `tokens.css`, from its day skin, and no other color SHALL be used. The image SHALL carry no text but the monogram, and nothing that states registration's state.
+The card SHALL name the image with a version drawn from everything it is drawn from — the logo, the chosen photo, the ground's color, its sizes and the drawing itself — as `?v=` on its address. Discord keeps an image by its address, so a cover that changed under an unchanged address would show the old one on a fresh card. Nothing that is not drawn, the tournament's name included, SHALL change the version.
+
+Every color SHALL be read from `tokens.css`, from its day skin, and no other color SHALL be used. The image SHALL carry no text and nothing that states registration's state.
 
 #### Scenario: A wide logo stays wide
 - **WHEN** a tournament's logo is 400 × 100 pixels
@@ -179,9 +191,17 @@ Every color SHALL be read from `tokens.css`, from its day skin, and no other col
 - **WHEN** a tournament's organizer chose its cover photo as the cover ground
 - **THEN** the image is `preview.jpg`, its ground is that photo cropped to fill 1200 × 630, with the plate at its centre
 
-#### Scenario: No logo shows the monogram
-- **WHEN** a tournament named "Memoriál v Praze" has no logo and no short code
-- **THEN** the image's plate is square and shows "MP" in its tint's ink
+#### Scenario: No logo, a chosen photo stands alone
+- **WHEN** a tournament has no logo and its organizer chose its cover photo as the cover ground
+- **THEN** the image is that photo alone, with no plate and no monogram
+
+#### Scenario: Neither logo nor chosen photo, no image
+- **WHEN** a tournament has no logo and wears a tint as its cover ground
+- **THEN** its card carries no gallery, its answer no `og:image`, and its `preview.png` answers 404
+
+#### Scenario: A new logo is a new address
+- **WHEN** an organizer replaces a tournament's logo and its link is crawled again
+- **THEN** the card names its image at an address it has not named before
 
 #### Scenario: A draft has no image
 - **WHEN** the image of a draft tournament is requested
@@ -199,15 +219,15 @@ The answer SHALL also carry Open Graph tags for crawlers that do not read Discor
 
 - `og:title`: the tournament's name
 - `og:description`: the subtitle where set, then the date, the city and the window line, from the same text the card uses
-- `og:image`: the card's image, `preview.png` or `preview.jpg` (Requirement: The card's image is the tournament's cover)
-- `og:image:width` and `og:image:height`: 1200 and 630
+- `og:image`: the card's image, `preview.png` or `preview.jpg`, where it has one (Requirement: The card's image is the tournament's cover)
+- `og:image:width` and `og:image:height`: 1200 and 630, with the image
 - `og:url`: the tournament's detail address
 - `og:type`: `website`
 - `og:site_name`: the application's name
-- `twitter:card`: `summary_large_image`
+- `twitter:card`: `summary_large_image` with an image, `summary` without
 
 These SHALL state nothing the card does not.
 
 #### Scenario: WhatsApp reads the tags
-- **WHEN** WhatsApp's crawler asks for a tournament dated 6.9.2028 in Brno, opening registration on 15.7.2028, a date still ahead
+- **WHEN** WhatsApp's crawler asks for a tournament with a logo, dated 6.9.2028 in Brno, opening registration on 15.7.2028, a date still ahead
 - **THEN** the answer's `og:title` is the tournament's name, its `og:description` holds `6.9.2028`, `Brno` and the window line, and its `og:image` is the absolute address of its `preview.png`

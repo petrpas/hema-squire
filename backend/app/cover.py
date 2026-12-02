@@ -2,24 +2,26 @@
 (spec link-previews, The card's image is the tournament's cover; design
 add-link-previews D10, D13).
 
-Three of its rules are the frontend's, ported here because the image is drawn
+Two of its rules are the frontend's, ported here because the image is drawn
 on the server. They are kept as close to the TypeScript as Python allows, and
 tests pin them to input/output pairs computed by the TypeScript:
 
 - `slug_hash` is `slugHash` (frontend/src/slugHash.ts)
 - `cover_tint` and `cover_photo` are `coverTint` and `coverPhoto`
   (frontend/src/TournamentCover.tsx)
-- `monogram` is `monogram` (frontend/src/monogram.ts)
 
 A change to one side is a change to both.
+
+Unlike the card, the image draws no monogram. A tournament with no logo shows
+its chosen photo alone, and one with neither has no image at all, since a flat
+pastel rectangle would say nothing (owner, 2026-12-02).
 """
 
+import hashlib
 import io
-import unicodedata
-from pathlib import Path
 from typing import Literal
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageOps
 
 from app import palette
 from app.logo_tint import CoverTint
@@ -30,22 +32,22 @@ WIDTH, HEIGHT = 1200, 630
 PLATE = round(HEIGHT * 84 / 150)
 # a wide logo may take this much of the width; a tall one is held by PLATE
 LOGO_MAX_WIDTH = 720
-# the monogram's size on the card's plate: 26 px on 84
-MONOGRAM_SIZE = round(PLATE * 26 / 84)
-FONT = Path(__file__).parent / "fonts" / "IBMPlexSerif-Medium.ttf"
+JPEG_QUALITY = 85
+# Bump when the drawing changes in a way the inputs below do not show: a new
+# layout under the same logo must be a new address too (image_version).
+RENDER_VERSION = 1
 
 ImageFormat = Literal["png", "jpg"]
 
 _SLUG_TINTS: tuple[CoverTint, ...] = ("blue", "green", "yellow")
-# each tint's ground and ink, as the cover's CSS pairs them (index.css,
+# each tint's ground, as the cover's CSS names it (index.css,
 # .home-card-cover[data-tint])
-TINT_TOKENS: dict[CoverTint, tuple[str, str]] = {
-    "blue": ("--file-blue", "--file-blue-ink"),
-    "green": ("--seal-green", "--seal-green-ink"),
-    "yellow": ("--form-yellow", "--form-yellow-ink"),
-    "red": ("--ledger-red", "--ledger-red-ink"),
+TINT_TOKENS: dict[CoverTint, str] = {
+    "blue": "--file-blue",
+    "green": "--seal-green",
+    "yellow": "--form-yellow",
+    "red": "--ledger-red",
 }
-_FUNCTION_WORDS = frozenset({"a", "i", "v", "ve", "na", "z", "ze", "do", "of", "the", "and"})
 
 
 def slug_hash(s: str) -> int:
@@ -63,8 +65,7 @@ def slug_hash(s: str) -> int:
 
 def cover_tint(tournament: Tournament) -> CoverTint:
     """`coverTint`: the tint the organizer chose; else the logo's hue band,
-    warm wearing yellow; else one chosen from the slug. Under a photo the tint
-    still colors the monogram."""
+    warm wearing yellow; else one chosen from the slug."""
     ground = tournament.cover_tint
     if ground is not None and ground != "photo":
         return ground
@@ -82,37 +83,39 @@ def cover_photo(tournament: Tournament) -> bool:
     return tournament.cover_tint == "photo" and tournament.has_cover_photo
 
 
-def _separates(c: str) -> bool:
-    # `[\s\p{P}\p{S}]`: whitespace, punctuation, symbols
-    return c.isspace() or unicodedata.category(c)[0] in "PS"
+def has_image(tournament: Tournament) -> bool:
+    """Whether the card carries an image: a logo to centre, or a chosen photo
+    to show. With neither there is nothing worth a picture."""
+    return tournament.has_logo or cover_photo(tournament)
 
 
-def _numeric(token: str) -> bool:
-    # `^\p{N}+$`
-    return all(unicodedata.category(c)[0] == "N" for c in token)
+def image_version(tournament: Tournament) -> str:
+    """A short fingerprint of everything the image is drawn from: the logo, the
+    chosen photo, the ground's color, the sizes and the drawing itself.
 
-
-def monogram(display_name: str) -> str:
-    """`monogram`: the initials of the first two meaningful words, uppercased,
-    diacritics kept; never empty, never longer than three characters."""
-    tokens: list[str] = []
-    current = ""
-    for c in display_name:
-        if _separates(c):
-            tokens.append(current)
-            current = ""
-        else:
-            current += c
-    tokens.append(current)
-    tokens = [t for t in tokens if t != "" and not _numeric(t)]
-    tokens = [t for t in tokens if t.lower() not in _FUNCTION_WORDS]
-    if len(tokens) >= 2:
-        result = tokens[0][:1] + tokens[1][:1]
-    elif tokens:
-        result = tokens[0][:2]
+    Discord keeps an image by its address, so a cover that changed under the
+    same address would show the old one on a fresh card. The card names the
+    image with this as `?v=`, and any change to what is drawn is a new
+    address (spec link-previews). Reads the stored images, not a render."""
+    digest = hashlib.sha256()
+    for part in (
+        RENDER_VERSION,
+        WIDTH,
+        HEIGHT,
+        PLATE,
+        LOGO_MAX_WIDTH,
+        JPEG_QUALITY,
+        image_format(tournament),
+        palette.color("--plate"),
+    ):
+        digest.update(repr(part).encode())
+    if cover_photo(tournament):
+        digest.update(b"photo:" + (tournament.cover_photo_bytes or b""))
     else:
-        result = "".join(c for c in display_name if not c.isspace())[:2]
-    return result.upper()[:3] or "?"
+        digest.update(b"tint:" + repr(palette.color(TINT_TOKENS[cover_tint(tournament)])).encode())
+    if tournament.has_logo:
+        digest.update(b"logo:" + (tournament.logo_bytes or b""))
+    return digest.hexdigest()[:12]
 
 
 def image_format(tournament: Tournament) -> ImageFormat:
@@ -122,12 +125,12 @@ def image_format(tournament: Tournament) -> ImageFormat:
     return "jpg" if cover_photo(tournament) else "png"
 
 
-def _ground(tournament: Tournament, tint: CoverTint) -> Image.Image:
+def _ground(tournament: Tournament) -> Image.Image:
     photo = tournament.cover_photo_bytes if cover_photo(tournament) else None
     if photo is not None:
         with Image.open(io.BytesIO(photo)) as image:
             return ImageOps.fit(image.convert("RGB"), (WIDTH, HEIGHT), Image.Resampling.LANCZOS)
-    return Image.new("RGB", (WIDTH, HEIGHT), palette.color(TINT_TOKENS[tint][0]))
+    return Image.new("RGB", (WIDTH, HEIGHT), palette.color(TINT_TOKENS[cover_tint(tournament)]))
 
 
 def _logo_plate(logo_bytes: bytes) -> Image.Image:
@@ -143,32 +146,18 @@ def _logo_plate(logo_bytes: bytes) -> Image.Image:
     return plate.convert("RGB")
 
 
-def _monogram_plate(tournament: Tournament, tint: CoverTint) -> Image.Image:
-    plate = Image.new("RGB", (PLATE, PLATE), palette.color("--paper"))
-    text = tournament.short_code or monogram(tournament.display_name)
-    font = ImageFont.truetype(str(FONT), MONOGRAM_SIZE)
-    ImageDraw.Draw(plate).text(
-        (PLATE / 2, PLATE / 2),
-        text,
-        fill=palette.color(TINT_TOKENS[tint][1]),
-        font=font,
-        anchor="mm",
-    )
-    return plate
-
-
 def render(tournament: Tournament) -> bytes:
-    """The cover as an image: its ground, and at its centre the plate with
-    the logo or the monogram. No other text, and nothing of registration's
-    state. Encoded as `image_format` says."""
-    tint = cover_tint(tournament)
-    canvas = _ground(tournament, tint)
+    """The cover as an image: its ground, and the logo's plate at its centre
+    where there is a logo. No text, and nothing of registration's state.
+    Encoded as `image_format` says. Asked only where `has_image` holds."""
+    canvas = _ground(tournament)
     logo = tournament.logo_bytes if tournament.has_logo else None
-    plate = _logo_plate(logo) if logo is not None else _monogram_plate(tournament, tint)
-    canvas.paste(plate, ((WIDTH - plate.width) // 2, (HEIGHT - plate.height) // 2))
+    if logo is not None:
+        plate = _logo_plate(logo)
+        canvas.paste(plate, ((WIDTH - plate.width) // 2, (HEIGHT - plate.height) // 2))
     buffer = io.BytesIO()
     if image_format(tournament) == "jpg":
-        canvas.save(buffer, format="JPEG", quality=85, optimize=True)
+        canvas.save(buffer, format="JPEG", quality=JPEG_QUALITY, optimize=True)
     else:
         canvas.save(buffer, format="PNG", optimize=True)
     return buffer.getvalue()

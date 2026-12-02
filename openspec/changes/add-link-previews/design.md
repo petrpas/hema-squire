@@ -67,8 +67,8 @@ the Discord card and decided:
 - Posting to Discord: webhooks, a live editable card, Scheduled Events.
 - A feed (Atom/RSS) of tournaments.
 - Previews for non-tournament paths (`/`, `/profile`) or a site-wide OG card.
-- Text in the image beyond the monogram. The card states the facts, and the
-  image is only the cover.
+- Any text in the image, a monogram included. The card states the facts, and
+  the image is only the cover.
 - Any figure that changes with registrations.
 
 ## Decisions
@@ -154,14 +154,27 @@ Text Display    ## <name>
                 <date> · <city>
                 Registration from … to …    (opening left out once past)
 Separator
-Text Display    <discipline> · <capacity> <unit>   one line each
-                … and N more                       (only if cut)
+Section ×n      Text Display <discipline>          one row each
+                accessory: Button style 5 "<capacity> <unit>" → its roster
+Text Display    and N more                         (only if cut)
 Action Row      Button style 5 "Open event" → /t/{slug}
 ```
 
-There is no Section and no Thumbnail. Discord puts a Section's accessory at
-the heading's side, and the first deploy showed the logo there. The logo now
-sits at the centre of the generated image instead (D10).
+There is no Thumbnail. Discord puts a Section's accessory at the heading's
+side, and the first deploy showed the logo there. The logo now sits at the
+centre of the generated image instead (D10).
+
+The same right-edge placement is what the capacity rows use. The owner wanted
+each discipline's name at the left and its capacity at the right, like the
+app's own two-column facts. Discord's text is proportional and the card's
+width is Discord's, so spaces can align nothing. Of the ways the owner was
+shown (a fixed-width code block, the capacity as a link, text drawn into the
+image, or leaving `·`), they chose the link. Each row is a Section: the name
+as its Text Display, and the capacity as a style-5 Button accessory leading to
+that discipline's roster (`/t/{slug}/entrants/{discipline.slug}`, or
+`/events/{item.id}` on an event). Every discipline and every listed program
+item has a roster, so no link lands on a missing tab. Date and city stay one
+line.
 
 ### D5. Dates and zone from the tournament's own clock
 
@@ -184,8 +197,10 @@ Serialization is `json.dumps(…, ensure_ascii=False, separators=(",", ":"))`,
 measured as UTF-8. Python's default `ensure_ascii=True` would make every Czech
 letter a 6-byte `\u` escape, and Discord counts those at full length.
 
-When the payload is over 3000 bytes, the builder drops the last list line,
-then adds or updates the `and N more` line, and measures again. The heading
+When the payload is over 3000 bytes or 40 components, the builder drops the
+last row, adds or updates the `and N more` line, and measures again. A row is a
+Section, its Text Display and its Button, three components, so the component
+ceiling stops a list at about eleven rows before the bytes would. The heading
 block, the window and the button are never touched. If the heading block alone
 were over budget, the name is cut to fit. That cannot happen in practice:
 `display_name` is at most 200 characters, about 800 bytes in the worst case.
@@ -252,19 +267,32 @@ logo's edges kept clean. Only the name the card gives answers.
   720 × 352 with its aspect ratio kept, and composited onto a `--plate` box of
   exactly its own size. This differs from the card on purpose: the card crops
   the logo to a square (`object-fit: cover`), but the owner wants a wide logo
-  to stay wide here. Without a logo, a 352 px square `--paper` plate carries
-  the monogram in the tint's ink at 0.31 of the plate (26 / 84 on the card), in
-  the display face.
+  to stay wide here.
+- **No logo.** There is no plate. A chosen photo shows alone, and with no
+  photo either there is no image: no gallery, no `og:image`, and both image
+  addresses answer 404 (`cover.has_image`). The first version drew the card's
+  monogram on a square plate, in IBM Plex Serif bundled with the backend. The
+  owner had it removed (2026-12-02), and the font and the `monogram` port went
+  with it.
 - **Rendering cost.** A crawler asks for the image once per crawl, so the image
   is rendered on demand and never stored.
+- **Versioned address.** Discord keeps an image by its address, and the first
+  rounds of this change showed a stale cover on a fresh card. The card names
+  the image `preview.png?v=<12 hex>`, a SHA-256 over what is drawn: the logo's
+  bytes, the chosen photo's bytes or the tint's color, `--plate`, the sizes,
+  the JPEG quality and `RENDER_VERSION`. `RENDER_VERSION` is bumped by hand
+  when the drawing changes in a way the inputs do not show. The version reads
+  the stored images and never renders. The endpoint ignores the query, so an
+  old address still answers with the current cover.
 
 ### D11. Colors come from tokens.css, read at run time
 
 The backend reads the custom properties of the first `:root` block (the day
 skin) of `frontend/src/tokens.css` and resolves `var()` references, so
 `--plate: var(--paper-raised)` yields a hex. The tints map as the cover CSS
-maps them: blue → `--file-blue` / `--file-blue-ink`, green → `--seal-green`,
-yellow → `--form-yellow`, red → `--ledger-red`. No hex is written in Python.
+maps them: blue → `--file-blue`, green → `--seal-green`, yellow →
+`--form-yellow`, red → `--ledger-red`, and the plate → `--plate`. No hex is
+written in Python.
 
 The backend image does not carry the frontend, so `deploy/Dockerfile` copies
 that one file to the same relative place (`/frontend/src/tokens.css`, which
@@ -272,21 +300,13 @@ that one file to the same relative place (`/frontend/src/tokens.css`, which
 token the image needs resolves, so a renamed token fails CI rather than a
 crawl.
 
-### D12. The display face ships with the backend
+### D12. Two small rules ported, pinned by vectors
 
-The monogram is set in IBM Plex Serif Medium, which is `--font-display` at
-`--weight-display` 500 in the day skin. The frontend loads it from Google Fonts,
-and the backend has no copy. `IBMPlexSerif-Medium.ttf` (IBM, SIL OFL 1.1) and
-its licence are added under `backend/app/fonts/`, the same way
-`backend/app/typst/fonts/` carries GFS Neohellenic.
-
-### D13. Three small rules ported, pinned by vectors
-
-`coverTint`, `slugHash` and `monogram` exist in TypeScript. The image needs
-them in Python, so they are ported as `app/cover.py`. Each Python test
-pins input/output pairs computed by the TypeScript functions, so the two
-sides cannot drift apart unnoticed. These include a slug whose hash overflows
-32 bits, and the cases "Memoriál v Praze" → MP and a numbers-only name.
+`coverTint` (with `coverPhoto`) and `slugHash` exist in TypeScript. The image
+needs them in Python, so they are ported as `app/cover.py`. Each Python test
+pins input/output pairs computed by the TypeScript functions, so the two sides
+cannot drift apart unnoticed. The pairs include a slug whose hash overflows
+32 bits.
 
 ## Risks / Trade-offs
 
@@ -310,12 +330,16 @@ sides cannot drift apart unnoticed. These include a slug whose hash overflows
   get the SPA from Caddy.
 
 - [The cover rules exist twice, in TypeScript and in Python] → Test vectors
-  computed from the TypeScript pin the Python (D13). A change made to the
+  computed from the TypeScript pin the Python (D12). A change made to the
   TypeScript alone is caught only when the vectors are regenerated, so the
   port's docstring names its TypeScript sources.
-- [Discord caches an image by its URL] → A logo changed after a link was
-  posted may show the old cover for a while. This is accepted: the image
-  shows settings, which change rarely.
+- [Discord caches an image by its URL] → The image address carries a version
+  of what is drawn (D10), so a fresh card always names the current cover. A
+  card already posted keeps its own, as Discord stores it with the message.
+- [Discord caches the card itself for an undocumented time] → Nothing on the
+  server controls it. A link pasted again within that time shows the cached
+  card. For testing, any query (`/t/x?v=2`) is a new address to Discord and
+  still routes to the card.
 - [tokens.css moves or is renamed] → The image build fails at start-up, and a
   test catches it first (D11).
 

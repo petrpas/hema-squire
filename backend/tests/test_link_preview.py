@@ -9,9 +9,11 @@ import re
 from datetime import UTC, date, datetime, time, timedelta
 
 from app.config import settings
+from app.cover import image_version
 from app.linkpreview import (
     PAYLOAD_BUDGET,
-    capacity_lines,
+    CapacityRow,
+    capacity_rows,
     card_document,
     component_embed,
     window_line,
@@ -54,7 +56,8 @@ def cup(disciplines: list[tuple[str, DisciplineKind, int]] | None = None, **fiel
     if disciplines is None:
         disciplines = [("Longsword", DisciplineKind.INDIVIDUAL, 48)]
     tournament.disciplines = [
-        Discipline(name=name, kind=kind, capacity=capacity) for name, kind, capacity in disciplines
+        Discipline(name=name, slug=name.lower().replace(" ", "-"), kind=kind, capacity=capacity)
+        for name, kind, capacity in disciplines
     ]
     for field, value in fields.items():
         setattr(tournament, field, value)
@@ -200,16 +203,36 @@ def test_individual_and_team_capacities():
             ("Sabre teams", DisciplineKind.TEAM, 1),
         ]
     )
-    assert capacity_lines(tournament, []) == [
-        "Longsword · 48 fencers",
-        "Longsword teams · 8 teams",
-        "Sabre teams · 1 team",
+    rosters = f"{settings.public_base_url}/t/brno-open-2028/entrants"
+    assert capacity_rows(tournament, []) == [
+        CapacityRow("Longsword", "48 fencers", f"{rosters}/longsword"),
+        CapacityRow("Longsword teams", "8 teams", f"{rosters}/longsword-teams"),
+        CapacityRow("Sabre teams", "1 team", f"{rosters}/sabre-teams"),
+    ]
+
+
+def test_a_row_is_the_name_left_and_its_capacity_linked_right():
+    """Discord sets a section's accessory at its right edge: the name in the
+    section's text, the capacity as a link to the roster beside it."""
+    tournament = cup([("Sabre Open", DisciplineKind.INDIVIDUAL, 24)])
+    sections = [c for c in payload(tournament)["component"]["components"] if c["type"] == 9]
+    assert sections == [
+        {
+            "type": 9,
+            "components": [{"type": 10, "content": "Sabre Open"}],
+            "accessory": {
+                "type": 2,
+                "style": 5,
+                "label": "24 fencers",
+                "url": f"{settings.public_base_url}/t/brno-open-2028/entrants/sabre-open",
+            },
+        }
     ]
 
 
 def test_a_tournaments_items_stay_off_its_card():
     seminar = ExtraItem(name="Seminar", category=ExtraCategory.SEMINAR, capacity=20)
-    assert capacity_lines(cup(), [seminar]) == ["Longsword · 48 fencers"]
+    assert [row.name for row in capacity_rows(cup(), [seminar])] == ["Longsword"]
 
 
 # ------------------------------------------------------------------ Discord limits
@@ -230,22 +253,19 @@ def test_the_payload_meets_discords_structure():
     assert len(components) <= 40
     assert {c["type"] for c in components} <= ALLOWED_TYPES
     assert [c for c in components if c["type"] == 17] == [container]
-    assert container["components"][0] == {
-        "type": 12,
-        "items": [
-            {
-                "media": {
-                    "url": f"{settings.public_base_url}/api/tournaments/brno-open-2028/preview.png"
-                }
-            }
-        ],
-    }
-    assert not {9, 11} & {c["type"] for c in components}, "no section, no thumbnail"
+    gallery = container["components"][0]
+    assert gallery["type"] == 12
+    assert [item["media"]["url"] for item in gallery["items"]] == [
+        f"{settings.public_base_url}/api/tournaments/brno-open-2028/preview.png"
+        f"?v={image_version(tournament)}"
+    ]
+    assert 11 not in {c["type"] for c in components}, "no thumbnail"
     buttons = [c for c in components if c["type"] == 2]
-    assert len(buttons) == 1
-    assert set(buttons[0]) <= BUTTON_KEYS
-    assert buttons[0]["style"] == 5
-    assert buttons[0]["url"] == f"{settings.public_base_url}/t/brno-open-2028"
+    # one per discipline, at its row's right, and the link to the event
+    assert len(buttons) == 3
+    assert all(set(button) <= BUTTON_KEYS and button["style"] == 5 for button in buttons)
+    assert buttons[-1]["label"] == "Open event"
+    assert buttons[-1]["url"] == f"{settings.public_base_url}/t/brno-open-2028"
     assert "emoji" not in json.dumps(document)
 
 
@@ -265,22 +285,38 @@ def test_a_long_list_is_cut_and_the_essentials_kept():
     )
     text = component_embed(tournament, [], NOW)
     assert len(text.encode()) <= PAYLOAD_BUDGET
-    heading, listing = texts(tournament)
+    container = json.loads(text)["component"]
+    assert len(list(walk(container))) <= 40
+    heading = container["components"][0]["content"]
     assert heading == (
         "## Brno Open 2028\n6.9.2028 · Brno\nRegistration from 15.7.2028 at 18:30 CEST to 21.8.2028"
     )
-    lines = listing.split("\n")
-    *shown, last = lines
+    shown = [c for c in container["components"] if c["type"] == 9]
     assert shown, "some disciplines still fit"
-    assert last == f"and {40 - len(shown)} more"
+    more = container["components"][-2]
+    assert more == {"type": 10, "content": f"and {40 - len(shown)} more"}
     assert "Open event" in text
+
+
+def test_a_long_list_is_cut_at_the_component_ceiling_too():
+    """Three components a row: short names that fit the bytes still stop at
+    Discord's forty components."""
+    tournament = cup(
+        [(f"D{i}", DisciplineKind.INDIVIDUAL, 8) for i in range(20)],
+        logo_mime="image/png",
+    )
+    container = payload(tournament)["component"]
+    assert len(list(walk(container))) <= 40
+    shown = [c for c in container["components"] if c["type"] == 9]
+    assert len(shown) == 11
+    assert container["components"][-2] == {"type": 10, "content": "and 9 more"}
 
 
 def test_the_image_leads_and_nothing_sits_at_the_side():
     tournament = cup(logo_mime="image/png", cover_photo_mime="image/jpeg", cover_tint="photo")
     first, *rest = payload(tournament)["component"]["components"]
     assert first["type"] == 12
-    assert first["items"][0]["media"]["url"].endswith("/brno-open-2028/preview.jpg")
+    assert "/brno-open-2028/preview.jpg?v=" in first["items"][0]["media"]["url"]
     assert all(c["type"] != 11 for component in rest for c in walk(component))
 
 
@@ -296,8 +332,8 @@ def test_markup_in_a_name_stays_literal():
     # no raw "<" at all, whatever the markdown escaping did: the script element
     # cannot be ended from inside its payload
     assert "<" not in embedded
-    # the gallery leads; the heading follows it
-    heading = json.loads(embedded)["component"]["components"][1]["content"]
+    # no logo, no image: the heading leads
+    heading = json.loads(embedded)["component"]["components"][0]["content"]
     first_line = heading.split("\n")[0]
     assert "**" not in first_line.replace("\\*", "")
     assert unescape(first_line) == f"## {name}"
@@ -309,6 +345,7 @@ def test_markup_in_a_name_stays_literal():
 
 def test_open_graph_carries_the_cards_facts():
     tournament = cup(
+        logo_mime="image/png",
         subtitle="Season opener",
         registration_opens=date(2028, 7, 15),
         registration_closes=date(2028, 8, 21),
@@ -319,16 +356,30 @@ def test_open_graph_carries_the_cards_facts():
         "Season opener · 6.9.2028 · Brno · Registration from 15.7.2028 to 21.8.2028"
     )
     base = f"{settings.public_base_url}"
-    assert meta(document, "og:image") == f"{base}/api/tournaments/brno-open-2028/preview.png"
+    assert meta(document, "og:image") == (
+        f"{base}/api/tournaments/brno-open-2028/preview.png?v={image_version(tournament)}"
+    )
     assert (meta(document, "og:image:width"), meta(document, "og:image:height")) == ("1200", "630")
     assert meta(document, "og:url") == f"{base}/t/brno-open-2028"
     assert meta(document, "twitter:card") == "summary_large_image"
 
 
+def test_no_logo_and_no_chosen_photo_no_image():
+    tournament = cup(cover_photo_mime="image/jpeg", cover_tint="blue")
+    components = payload(tournament)["component"]["components"]
+    assert components[0]["type"] == 10, "the heading leads"
+    assert all(c["type"] != 12 for c in components)
+    document = card_document(tournament, [], NOW)
+    assert meta(document, "og:image") is None
+    assert meta(document, "twitter:card") == "summary"
+
+
 def test_a_chosen_photo_is_served_as_jpeg():
-    document = card_document(cup(cover_photo_mime="image/jpeg", cover_tint="photo"), [], NOW)
+    tournament = cup(cover_photo_mime="image/jpeg", cover_tint="photo")
+    document = card_document(tournament, [], NOW)
     assert meta(document, "og:image") == (
         f"{settings.public_base_url}/api/tournaments/brno-open-2028/preview.jpg"
+        f"?v={image_version(tournament)}"
     )
 
 
@@ -429,9 +480,17 @@ def test_an_event_lists_its_capped_program_items(client, auth_headers):
 
     document = preview(client).text
     embedded = document.split('type="application/json">', 1)[1].split("</script>", 1)[0]
-    listing = [
-        c["content"]
-        for c in walk(json.loads(embedded)["component"])
-        if c["type"] == 10 and not c["content"].startswith("## ")
+    rows = [
+        (c["components"][0]["content"], c["accessory"]["label"], c["accessory"]["url"])
+        for c in json.loads(embedded)["component"]["components"]
+        if c["type"] == 9
     ]
-    assert listing == ["Seminář · 20 places"]
+    seminar = rows[0][2].rsplit("/", 1)[1]
+    assert rows == [
+        (
+            "Seminář",
+            "20 places",
+            f"{settings.public_base_url}/t/cup/entrants/events/{seminar}",
+        )
+    ]
+    assert seminar.isdigit()

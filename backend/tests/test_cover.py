@@ -1,11 +1,12 @@
 """The card's cover image (spec link-previews, The card's image is the
-tournament's cover): the ground the app's card wears, the logo at the centre at
-its own aspect ratio or the monogram in its place, colors from tokens.css only,
-and nothing for a tournament the public may not see.
+tournament's cover): the ground the app's card wears and the logo at its
+centre at its own aspect ratio; a chosen photo alone where there is no logo,
+no image at all with neither; colors from tokens.css only; and nothing for a
+tournament the public may not see.
 
 The vectors below were computed by the TypeScript the port follows
-(frontend/src/slugHash.ts, monogram.ts, TournamentCover.tsx). Regenerate them
-there when those rules change."""
+(frontend/src/slugHash.ts, TournamentCover.tsx). Regenerate them there when
+those rules change."""
 
 import io
 from datetime import date, timedelta
@@ -21,8 +22,9 @@ from app.cover import (
     WIDTH,
     cover_photo,
     cover_tint,
+    has_image,
     image_format,
-    monogram,
+    image_version,
     render,
     slug_hash,
 )
@@ -82,27 +84,6 @@ def test_slug_hash_matches_the_frontend(slug, expected):
 
 
 @pytest.mark.parametrize(
-    ("name", "expected"),
-    [
-        ("Memoriál v Praze", "MP"),
-        ("TTT 2027", "TT"),
-        ("Brno Open 2028", "BO"),
-        ("2027", "20"),
-        ("Of the Sword", "SW"),
-        ("Šermířský turnaj Žďár", "ŠT"),
-        ("  ", "?"),
-        ("Ďáblova liga", "ĎL"),
-        ("a-b", "B"),
-        ("Řád", "ŘÁ"),
-        ("ß cup", "SSC"),
-        ("Turnaj #1 – Praha", "TP"),
-    ],
-)
-def test_monogram_matches_the_frontend(name, expected):
-    assert monogram(name) == expected
-
-
-@pytest.mark.parametrize(
     ("slug", "ground", "band", "expected"),
     [
         ("cup", None, None, "green"),
@@ -127,18 +108,63 @@ def test_a_photo_is_the_ground_only_where_chosen():
 
 
 def test_every_color_the_image_needs_is_in_tokens_css():
-    for ground, ink in TINT_TOKENS.values():
+    for ground in TINT_TOKENS.values():
         palette.color(ground)
-        palette.color(ink)
     palette.color("--plate")
-    palette.color("--paper")
+
+
+# ------------------------------------------------------------------ the address
+
+
+def test_the_version_follows_what_is_drawn():
+    """Discord keeps an image by its address: whatever changes the drawing
+    changes the address, and nothing else does."""
+    other_logo = png(Image.new("RGBA", (64, 64), (200, 30, 30, 255)))
+    base = subject(logo_mime="image/png", logo_bytes=LOGO, cover_tint="blue")
+    same = subject(
+        logo_mime="image/png", logo_bytes=LOGO, cover_tint="blue", display_name="Renamed"
+    )
+    assert image_version(base) == image_version(same), "the name is not drawn"
+    assert image_version(base) != image_version(
+        subject(logo_mime="image/png", logo_bytes=other_logo, cover_tint="blue")
+    )
+    assert image_version(base) != image_version(
+        subject(logo_mime="image/png", logo_bytes=LOGO, cover_tint="green")
+    )
+    assert image_version(base) != image_version(
+        subject(
+            logo_mime="image/png",
+            logo_bytes=LOGO,
+            cover_tint="photo",
+            cover_photo_mime="image/jpeg",
+            cover_photo_bytes=b"a photo",
+        )
+    )
+
+
+def test_a_new_drawing_is_a_new_address(monkeypatch):
+    tournament = subject(logo_mime="image/png", logo_bytes=LOGO)
+    before = image_version(tournament)
+    monkeypatch.setattr("app.cover.RENDER_VERSION", 2)
+    assert image_version(tournament) != before
 
 
 # ------------------------------------------------------------------ the image
 
 
+LOGO = png(Image.new("RGBA", (64, 64), (30, 30, 60, 255)))
+
+
 def test_the_image_is_open_graphs_size():
-    assert drawn(subject()).size == (WIDTH, HEIGHT) == (1200, 630)
+    assert drawn(subject(logo_mime="image/png", logo_bytes=LOGO)).size == (WIDTH, HEIGHT)
+    assert (WIDTH, HEIGHT) == (1200, 630)
+
+
+def test_with_neither_logo_nor_chosen_photo_there_is_no_image():
+    assert not has_image(subject())
+    assert not has_image(subject(cover_photo_mime="image/jpeg", cover_tint="blue"))
+    assert has_image(subject(logo_mime="image/png"))
+    assert has_image(subject(cover_photo_mime="image/jpeg", cover_tint="photo"))
 
 
 def test_a_wide_logo_stays_wide():
@@ -168,12 +194,13 @@ def test_a_stored_photo_not_chosen_stays_out():
     tournament = subject(
         cover_photo_mime="image/jpeg", cover_photo_bytes=buffer.getvalue(), cover_tint="green"
     )
+    assert not has_image(tournament), "the unchosen photo is no reason for an image"
+    tournament.logo_mime, tournament.logo_bytes = "image/png", LOGO
     assert image_format(tournament) == "png"
-    image = drawn(tournament)
-    assert image.getpixel((0, 0)) == palette.color("--seal-green")
+    assert drawn(tournament).getpixel((0, 0)) == palette.color("--seal-green")
 
 
-def test_a_chosen_photo_is_the_ground():
+def test_a_chosen_photo_without_a_logo_stands_alone():
     photo = Image.new("RGB", (1600, 1000), (10, 120, 200))
     buffer = io.BytesIO()
     photo.save(buffer, format="JPEG")
@@ -184,24 +211,14 @@ def test_a_chosen_photo_is_the_ground():
     with Image.open(io.BytesIO(render(tournament))) as image:
         assert image.format == "JPEG"
         assert image.size == (1200, 630)
-        corner = image.convert("RGB").getpixel((5, 5))
-    assert isinstance(corner, tuple)
-    # the photo's blue, give or take JPEG
-    assert all(abs(a - b) <= 6 for a, b in zip(corner, (10, 120, 200), strict=True))
-
-
-def test_no_logo_shows_the_monogram_on_a_square_plate():
-    image = drawn(subject(slug="memorial-v-praze", display_name="Memoriál v Praze"))
-    tint = cover_tint(subject(slug="memorial-v-praze"))
-    ground, ink = TINT_TOKENS[tint]
-    box = plate_box(image, palette.color(ground))
-    assert box is not None
-    left, top, right, bottom = box
-    assert (right - left, bottom - top) == (PLATE, PLATE)
-    plate = image.crop(box)
-    colors = plate.getcolors(maxcolors=PLATE * PLATE)
-    assert colors is not None
-    assert palette.color(ink) in {color for _count, color in colors}
+        rgb = image.convert("RGB")
+        corner = rgb.getpixel((5, 5))
+        centre = rgb.getpixel((WIDTH // 2, HEIGHT // 2))
+    # the photo's blue, give or take JPEG, at the corner and where a plate
+    # would stand: no logo, no plate, no monogram
+    for pixel in (corner, centre):
+        assert isinstance(pixel, tuple)
+        assert all(abs(a - b) <= 6 for a, b in zip(pixel, (10, 120, 200), strict=True))
 
 
 # ------------------------------------------------------------------ through the endpoint
@@ -228,8 +245,17 @@ def make_cup(client, organizer, *, publish_it=True):
 
 
 def test_a_public_tournaments_image_is_served(client, auth_headers):
-    make_cup(client, auth_headers())
-    response = client.get("/api/tournaments/cup/preview.png")
+    organizer = auth_headers()
+    make_cup(client, organizer)
+    # no logo and no chosen photo: nothing to show
+    assert client.get("/api/tournaments/cup/preview.png").status_code == 404
+    uploaded = client.post(
+        "/api/tournaments/cup/logo",
+        files={"file": ("logo.png", LOGO, "image/png")},
+        headers=organizer,
+    )
+    assert uploaded.status_code == 200, uploaded.text
+    response = client.get("/api/tournaments/cup/preview.png?v=anything")
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/png"
     with Image.open(io.BytesIO(response.content)) as image:

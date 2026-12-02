@@ -52,3 +52,6 @@
   - the past opening is left out and the subtitle line appears
   - the existing card tests hold with an explicit `now`
 - [x] 5.8 Run `ruff`, `basedpyright` and the scoped pytest, render sample covers for the owner to look at, then commit and push.
+- [x] 5.9 Remove the monogram from the image (owner, 2026-12-02). Without a logo, a chosen photo shows alone, and with neither there is no image: no gallery, no `og:image`, `twitter:card` is `summary`, and the image address answers 404. The bundled font and the `monogram` port go too, and the tests follow.
+- [x] 5.10 Lay each capacity out as a row, name left and capacity right (owner, 2026-12-02): a Section per discipline or item, with the capacity as a style-5 link to its roster. Cut the list at 40 components as well as 3000 bytes. Tests: the row's shape and URL, the eleven-row ceiling, and the event's roster link.
+- [x] 5.11 Version the image address by what it shows (`?v=` over the logo, the chosen photo or the tint's color, sizes and `RENDER_VERSION`), so Discord's per-address image cache never serves a stale cover on a fresh card. Tests: the version follows the logo, tint, photo and render version, and ignores the name.

@@ -59,12 +59,16 @@ def tournament_preview(slug: str, session: SessionDep) -> HTMLResponse:
 
 @router.get("/{slug}/preview.{image_format}")
 def tournament_preview_image(slug: str, image_format: str, session: SessionDep) -> Response:
-    """The card's image: the tournament's cover with its logo or monogram at
-    the centre (app.cover). Only the name the card gives exists — `.jpg` over
-    a photo, `.png` otherwise — and nothing at all for a tournament the public
-    may not see."""
+    """The card's image: the tournament's cover with its logo at the centre
+    (app.cover). Only the name the card gives exists — `.jpg` over a photo,
+    `.png` otherwise — and nothing at all for a tournament with neither a logo
+    nor a chosen photo, or one the public may not see."""
     tournament = _public(session, slug)
-    if tournament is None or image_format != cover.image_format(tournament):
+    if (
+        tournament is None
+        or not cover.has_image(tournament)
+        or image_format != cover.image_format(tournament)
+    ):
         return Response(status_code=404)
     return Response(
         cover.render(tournament), media_type=_MEDIA_TYPES[cover.image_format(tournament)]

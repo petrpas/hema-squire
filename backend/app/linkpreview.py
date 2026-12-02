@@ -22,6 +22,8 @@ import datetime
 import html
 import json
 from collections.abc import Sequence
+from dataclasses import dataclass
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from app import cover, setup
@@ -39,10 +41,22 @@ APP_NAME = "HEMA Squire"
 # length (design D6)
 PAYLOAD_BUDGET = 3000
 
-# component types (Discord message components)
-# No section and no thumbnail: Discord sets a section's thumbnail at the
-# heading's side, and the logo belongs at the centre of the cover image.
-_ACTION_ROW, _BUTTON, _TEXT, _GALLERY, _SEPARATOR, _CONTAINER = (1, 2, 10, 12, 14, 17)
+# Discord's ceiling on components in one embed, the container included
+COMPONENT_BUDGET = 40
+
+# component types (Discord message components). No thumbnail: Discord sets a
+# section's thumbnail at the heading's side, and the logo belongs at the centre
+# of the cover image. A section carries each capacity row instead, its name at
+# the left and its link at the right (owner, 2026-12-02).
+_ACTION_ROW, _BUTTON, _SECTION, _TEXT, _GALLERY, _SEPARATOR, _CONTAINER = (
+    1,
+    2,
+    9,
+    10,
+    12,
+    14,
+    17,
+)
 _LINK_STYLE = 5
 
 # What a draft, a cancelled tournament and an unknown slug are all answered
@@ -101,19 +115,35 @@ def _count(unit: str, count: int) -> str:
     return t(key, LOCALE, count=count)
 
 
-def capacity_lines(tournament: Tournament, program_items: Sequence[ExtraItem]) -> list[str]:
-    """One line per discipline, or on an event per capped program item, with
-    what it offers — never what is taken (spec link-previews). `program_items`
-    is `list_counts.metered_program_items` for an event and ignored for a
-    tournament, whose card lists its disciplines only."""
+@dataclass(frozen=True)
+class CapacityRow:
+    """One row of the card's list: a discipline or program item as the
+    organizer named it, what it offers, and the roster its link leads to."""
+
+    name: str
+    capacity: str
+    roster: str
+
+
+def capacity_rows(tournament: Tournament, program_items: Sequence[ExtraItem]) -> list[CapacityRow]:
+    """One row per discipline, or on an event per capped program item, with
+    what it offers — never what is taken (spec link-previews) — and the
+    address of its roster, where its link leads (frontend routes `entrants`,
+    `entrantsEvent`). `program_items` is `list_counts.metered_program_items`
+    for an event and ignored for a tournament, whose card lists its
+    disciplines only."""
+    rosters = f"{settings.public_base_url}/t/{tournament.slug}/entrants"
     if not tournament.is_event:
         return [
-            f"{discord_text(d.name)} · "
-            + _count("team" if d.kind is DisciplineKind.TEAM else "fencer", d.capacity)
+            CapacityRow(
+                d.name,
+                _count("team" if d.kind is DisciplineKind.TEAM else "fencer", d.capacity),
+                f"{rosters}/{quote(d.slug, safe='')}",
+            )
             for d in tournament.disciplines
         ]
     return [
-        f"{discord_text(item.name)} · {_count('place', item.capacity)}"
+        CapacityRow(item.name, _count("place", item.capacity), f"{rosters}/events/{item.id}")
         for item in program_items
         if item.capacity is not None
     ]
@@ -128,39 +158,69 @@ def discord_text(text: str) -> str:
 
 def image_url(tournament: Tournament) -> str:
     """The cover image's address: `preview.png`, or `preview.jpg` over a photo
-    (app.cover.image_format)."""
+    (app.cover.image_format), versioned by what it shows so that Discord,
+    which keeps an image by its address, fetches a changed cover afresh."""
     name = f"preview.{cover.image_format(tournament)}"
-    return f"{settings.public_base_url}/api/tournaments/{tournament.slug}/{name}"
+    version = cover.image_version(tournament)
+    return f"{settings.public_base_url}/api/tournaments/{tournament.slug}/{name}?v={version}"
+
+
+def _link(label: str, url: str) -> dict[str, object]:
+    return {"type": _BUTTON, "style": _LINK_STYLE, "label": label, "url": url}
 
 
 def _payload(
     tournament: Tournament,
     name: str,
     facts: Sequence[str],
-    lines: Sequence[str],
+    rows: Sequence[CapacityRow],
+    more: int,
 ) -> dict[str, object]:
     heading_text = "\n".join([f"## {discord_text(name)}", *facts])
-    components: list[dict[str, object]] = [
-        {"type": _GALLERY, "items": [{"media": {"url": image_url(tournament)}}]},
-        {"type": _TEXT, "content": heading_text},
-    ]
-    if lines:
+    components: list[dict[str, object]] = []
+    # the cover leads where there is one worth showing (app.cover.has_image)
+    if cover.has_image(tournament):
+        components.append({"type": _GALLERY, "items": [{"media": {"url": image_url(tournament)}}]})
+    components.append({"type": _TEXT, "content": heading_text})
+    if rows or more:
         components.append({"type": _SEPARATOR})
-        components.append({"type": _TEXT, "content": "\n".join(lines)})
+    # the name at the left, the capacity at the right as a link to the roster:
+    # Discord sets a section's accessory at its right edge, which no spacing
+    # in its proportional text could do
+    components.extend(
+        {
+            "type": _SECTION,
+            "components": [{"type": _TEXT, "content": discord_text(row.name)}],
+            "accessory": _link(row.capacity, row.roster),
+        }
+        for row in rows
+    )
+    if more:
+        components.append(
+            {"type": _TEXT, "content": t("link_preview.and_more", LOCALE, count=more)}
+        )
     components.append(
         {
             "type": _ACTION_ROW,
             "components": [
-                {
-                    "type": _BUTTON,
-                    "style": _LINK_STYLE,
-                    "label": t("link_preview.open_event", LOCALE),
-                    "url": tournament_link(tournament),
-                }
+                _link(t("link_preview.open_event", LOCALE), tournament_link(tournament))
             ],
         }
     )
     return {"component": {"type": _CONTAINER, "components": components}}
+
+
+def _component_count(component: dict[str, object]) -> int:
+    """Every component in the tree, accessories included, as Discord counts
+    them against COMPONENT_BUDGET. Gallery items and media are not components."""
+    children = component.get("components")
+    accessory = component.get("accessory")
+    count = 1
+    if isinstance(children, list):
+        count += sum(_component_count(child) for child in children if isinstance(child, dict))
+    if isinstance(accessory, dict):
+        count += _component_count(accessory)
+    return count
 
 
 def _serialize(payload: dict[str, object]) -> str:
@@ -188,29 +248,31 @@ def _facts(tournament: Tournament, now: datetime.datetime, *, markdown: bool) ->
 def component_embed(
     tournament: Tournament, program_items: Sequence[ExtraItem], now: datetime.datetime
 ) -> str:
-    """The Discord card's payload, serialized, at most PAYLOAD_BUDGET bytes.
+    """The Discord card's payload, serialized: at most PAYLOAD_BUDGET bytes and
+    COMPONENT_BUDGET components.
 
-    Over budget, list lines go from the end and the last line states how many
-    went; the name, subtitle, date, city, window and link are never dropped.
-    Only a name
-    long enough to fill the budget alone is cut, which the field's 200
-    characters cannot reach — the branch makes the function total (D6)."""
+    Over either, rows go from the end and a last line states how many went;
+    the name, subtitle, date, city, window and link are never dropped. Each
+    row costs three components, so a long list is cut at about eleven rows
+    even when its bytes would fit. Only a name long enough to fill the budget
+    alone is cut, which the field's 200 characters cannot reach — the branch
+    makes the function total (D6)."""
     facts = _facts(tournament, now, markdown=True)
-    all_lines = capacity_lines(tournament, program_items)
+    all_rows = capacity_rows(tournament, program_items)
     name = tournament.display_name
-    kept = len(all_lines)
+    kept = len(all_rows)
     while True:
-        lines = all_lines[:kept]
-        if kept < len(all_lines):
-            lines = [*lines, t("link_preview.and_more", LOCALE, count=len(all_lines) - kept)]
-        text = _serialize(_payload(tournament, name, facts, lines))
-        if len(text.encode()) <= PAYLOAD_BUDGET:
+        payload = _payload(tournament, name, facts, all_rows[:kept], len(all_rows) - kept)
+        text = _serialize(payload)
+        component = payload["component"]
+        fits = len(text.encode()) <= PAYLOAD_BUDGET
+        if fits and isinstance(component, dict) and _component_count(component) <= COMPONENT_BUDGET:
             return text
         if kept > 0:
             kept -= 1
-        elif all_lines:
+        elif all_rows:
             # even "and N more" alone does not fit: drop the list entirely
-            all_lines = []
+            all_rows = []
         elif len(name) > 1:
             name = name[: max(len(name) - 50, 1)]
         else:
@@ -231,11 +293,16 @@ def card_document(
         ("property", "og:url", detail),
         ("property", "og:type", "website"),
         ("property", "og:site_name", APP_NAME),
-        ("property", "og:image", image_url(tournament)),
-        ("property", "og:image:width", str(cover.WIDTH)),
-        ("property", "og:image:height", str(cover.HEIGHT)),
-        ("name", "twitter:card", "summary_large_image"),
     ]
+    if cover.has_image(tournament):
+        meta += [
+            ("property", "og:image", image_url(tournament)),
+            ("property", "og:image:width", str(cover.WIDTH)),
+            ("property", "og:image:height", str(cover.HEIGHT)),
+            ("name", "twitter:card", "summary_large_image"),
+        ]
+    else:
+        meta.append(("name", "twitter:card", "summary"))
     tags = "\n".join(
         f'<meta {attr}="{key}" content="{html.escape(value, quote=True)}">'
         for attr, key, value in meta
