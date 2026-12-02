@@ -298,5 +298,18 @@
       "enteredBy": "entered by {name}",
       "members": "{members}/{min}–{max} members"
     }
+  },
+  "link_preview": {
+    "registration_from_at_to": "Registration from {opens} at {time} {zone} to {closes}",
+    "registration_from_to": "Registration from {opens} to {closes}",
+    "registration_to": "Registration to {closes}",
+    "fencer": "{count} fencer",
+    "fencers": "{count} fencers",
+    "team": "{count} team",
+    "teams": "{count} teams",
+    "place": "{count} place",
+    "places": "{count} places",
+    "and_more": "and {count} more",
+    "open_tournament": "Open tournament"
   }
 }

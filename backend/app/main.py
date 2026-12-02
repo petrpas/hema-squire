@@ -27,6 +27,7 @@ from app.routers import (
     guests,
     hr_api,
     import_api,
+    link_preview,
     manual_api,
     payments,
     registrations,
@@ -223,6 +224,7 @@ def create_app() -> FastAPI:
     app.include_router(hr_api.router)
     app.include_router(hr_api.ratings_router)
     app.include_router(taxonomy_api.router)
+    app.include_router(link_preview.router)
     _describe_real_validation_errors(app)
     return app
 

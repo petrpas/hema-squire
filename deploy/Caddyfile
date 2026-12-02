@@ -27,6 +27,31 @@ www.{$SITE_ADDRESS:localhost} {
 		}
 	}
 
+	# Link previews (spec link-previews). No preview crawler runs JavaScript,
+	# so the SPA shell below tells Discord, WhatsApp and the rest nothing about
+	# a tournament. Those crawlers, and only those, are sent to the backend's
+	# card for the tournament the path names; every visitor keeps the static
+	# shell, and the backend never serves it (add-deployment Decision 4).
+	#
+	# The list is a list on purpose: a crawler missing from it gets the shell,
+	# which is what every crawler got before, so an absent entry costs that
+	# app its preview and nothing else.
+	#
+	# This is a handle of its own rather than one nested in the fallback below:
+	# inside that block try_files would have rewritten /t/... to /index.html
+	# before a nested matcher looked at the path.
+	@preview {
+		path_regexp slug ^/t/([^/]+)
+		header_regexp User-Agent (?i)(Discordbot|facebookexternalhit|Facebot|WhatsApp|TelegramBot|Slackbot|Twitterbot|LinkedInBot)
+	}
+	handle @preview {
+		rewrite * /api/tournaments/{re.slug.1}/preview
+		reverse_proxy app:8000 {
+			# overwritten, not appended, for the reason given on /api/* above
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
 	handle {
 		root * /srv
 		# client-side routing: unknown paths fall back to the SPA shell

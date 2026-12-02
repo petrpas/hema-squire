@@ -266,6 +266,22 @@ class ProgramMeter:
     capacity: int
 
 
+def metered_program_items(session: Session, event_ids: Sequence[int]) -> Sequence[ExtraItem]:
+    """The items an event's card meters: each publicly rostered item that has a
+    capacity, in the order the items were offered. The one place that choice is
+    spelled — the list's meters and the link preview's capacity lines (spec
+    link-previews) both read it here. Capacities only; nothing is counted."""
+    return session.scalars(
+        select(ExtraItem)
+        .where(
+            ExtraItem.tournament_id.in_(event_ids),
+            ExtraItem.category.in_(PUBLIC_EVENT_CATEGORIES),
+            ExtraItem.capacity.is_not(None),
+        )
+        .order_by(ExtraItem.id)
+    ).all()
+
+
 def program_meters(
     session: Session,
     tournaments: Sequence[Tournament],
@@ -285,15 +301,7 @@ def program_meters(
     meters: dict[int, list[ProgramMeter]] = {event_id: [] for event_id in event_ids}
     if not event_ids:
         return meters
-    items = session.scalars(
-        select(ExtraItem)
-        .where(
-            ExtraItem.tournament_id.in_(event_ids),
-            ExtraItem.category.in_(PUBLIC_EVENT_CATEGORIES),
-            ExtraItem.capacity.is_not(None),
-        )
-        .order_by(ExtraItem.id)
-    ).all()
+    items = metered_program_items(session, event_ids)
     if not items:
         return meters
     holders: dict[int, set[int]] = {item.id: set() for item in items}
