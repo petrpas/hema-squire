@@ -1,11 +1,12 @@
 """The card a link-preview crawler is answered with (spec link-previews): built
-from the tournament's settings alone, English, dates written `15.7.2028`,
-capacities and never fill, inside Discord's limits, organizer text kept as
-text, and nothing at all for a tournament the public may not see."""
+from the tournament's settings and never its registrations, English, dates
+written `15.7.2028` with an opening already past left out, capacities and
+never fill, the cover image leading it, inside Discord's limits, organizer text
+kept as text, and nothing at all for a tournament the public may not see."""
 
 import json
 import re
-from datetime import date, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from app.config import settings
 from app.linkpreview import (
@@ -26,6 +27,9 @@ from app.models import (
 from tests.conftest import publish, set_features, today_utc
 
 ALLOWED_TYPES = {1, 2, 9, 10, 11, 12, 14, 17}
+# the moment every card in these tests is built at: fixed, so no window line
+# expires with the calendar
+NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
 BUTTON_KEYS = {"type", "style", "label", "url"}
 
 
@@ -41,7 +45,11 @@ def cup(disciplines: list[tuple[str, DisciplineKind, int]] | None = None, **fiel
         registration_opens_time=None,
         registration_closes=None,
         logo_mime=None,
+        logo_tint=None,
         cover_photo_mime=None,
+        cover_tint=None,
+        subtitle=None,
+        short_code=None,
     )
     if disciplines is None:
         disciplines = [("Longsword", DisciplineKind.INDIVIDUAL, 48)]
@@ -54,7 +62,7 @@ def cup(disciplines: list[tuple[str, DisciplineKind, int]] | None = None, **fiel
 
 
 def payload(tournament: Tournament, items: list[ExtraItem] | None = None) -> dict:
-    return json.loads(component_embed(tournament, items or []))
+    return json.loads(component_embed(tournament, items or [], NOW))
 
 
 def walk(component: dict):
@@ -87,7 +95,7 @@ def test_opening_with_an_hour_in_summer():
         registration_opens_time=time(18, 30),
         registration_closes=date(2028, 8, 21),
     )
-    assert window_line(tournament) == "Registration from 15.7.2028 at 18:30 CEST to 21.8.2028"
+    assert window_line(tournament, NOW) == "Registration from 15.7.2028 at 18:30 CEST to 21.8.2028"
 
 
 def test_opening_with_an_hour_in_winter():
@@ -96,17 +104,50 @@ def test_opening_with_an_hour_in_winter():
         registration_opens_time=time(18, 30),
         registration_closes=date(2028, 8, 21),
     )
-    assert window_line(tournament) == "Registration from 15.1.2028 at 18:30 CET to 21.8.2028"
+    assert window_line(tournament, NOW) == "Registration from 15.1.2028 at 18:30 CET to 21.8.2028"
 
 
 def test_no_closing_date_closes_on_the_tournament_day():
     tournament = cup(registration_opens=date(2028, 7, 15))
-    assert window_line(tournament) == "Registration from 15.7.2028 to 6.9.2028"
+    assert window_line(tournament, NOW) == "Registration from 15.7.2028 to 6.9.2028"
 
 
 def test_no_opening_date_states_the_close_alone():
     tournament = cup(registration_closes=date(2028, 8, 21))
-    assert window_line(tournament) == "Registration to 21.8.2028"
+    assert window_line(tournament, NOW) == "Registration to 21.8.2028"
+
+
+def test_an_opening_already_past_is_left_out():
+    tournament = cup(
+        registration_opens=date(2026, 11, 11),
+        registration_opens_time=time(11, 11),
+        registration_closes=date(2027, 1, 31),
+    )
+    assert window_line(tournament, NOW) == "Registration to 31.1.2027"
+    # the same tournament crawled before its opening still names it
+    before = datetime(2026, 11, 1, tzinfo=UTC)
+    assert window_line(tournament, before) == (
+        "Registration from 11.11.2026 at 11:11 CET to 31.1.2027"
+    )
+
+
+def test_an_opening_at_this_very_moment_is_past():
+    tournament = cup(registration_opens=date(2026, 12, 2), registration_opens_time=time(13, 0))
+    # 13:00 in Prague in December is 12:00 UTC, which is NOW
+    assert window_line(tournament, NOW) == "Registration to 6.9.2028"
+
+
+def test_the_subtitle_stands_under_the_name():
+    tournament = cup(
+        display_name="TTT 2027",
+        subtitle="Team tournament of the season",
+        date=date(2027, 2, 6),
+        city="Praha",
+        registration_closes=date(2027, 1, 31),
+    )
+    assert texts(tournament)[0] == (
+        "## TTT 2027\nTeam tournament of the season\n6.2.2027 · Praha\nRegistration to 31.1.2027"
+    )
 
 
 def test_a_manual_tournament_has_no_window():
@@ -114,7 +155,7 @@ def test_a_manual_tournament_has_no_window():
         registrations_kept_by=RegistrationsKeptBy.ORGANIZER,
         registration_closes=date(2028, 8, 21),
     )
-    assert window_line(tournament) is None
+    assert window_line(tournament, NOW) is None
     assert not any("Registration" in text for text in texts(tournament))
 
 
@@ -128,17 +169,17 @@ def test_a_czech_tournament_reads_english():
     assert heading.startswith("## Brněnský turnaj\n")
     assert "Registration to 21.8.2028" in heading
     assert payload(tournament)["component"]["components"][-1]["components"][0]["label"] == (
-        "Open tournament"
+        "Open event"
     )
 
 
 def test_the_close_passing_changes_nothing_but_its_date():
     """No state: a card taken before the close and one taken after differ only
     in the date the organizer set, never by "open" or "closed"."""
-    before = today_utc() + timedelta(days=1)
-    after = today_utc() - timedelta(days=1)
-    ahead = component_embed(cup(display_name="Brno Cup", registration_closes=before), [])
-    behind = component_embed(cup(display_name="Brno Cup", registration_closes=after), [])
+    before = NOW.date() + timedelta(days=1)
+    after = NOW.date() - timedelta(days=1)
+    ahead = component_embed(cup(display_name="Brno Cup", registration_closes=before), [], NOW)
+    behind = component_embed(cup(display_name="Brno Cup", registration_closes=after), [], NOW)
     as_written = f"{before.day}.{before.month}.{before.year}"
     assert ahead.replace(as_written, "X") == behind.replace(
         f"{after.day}.{after.month}.{after.year}", "X"
@@ -189,6 +230,17 @@ def test_the_payload_meets_discords_structure():
     assert len(components) <= 40
     assert {c["type"] for c in components} <= ALLOWED_TYPES
     assert [c for c in components if c["type"] == 17] == [container]
+    assert container["components"][0] == {
+        "type": 12,
+        "items": [
+            {
+                "media": {
+                    "url": f"{settings.public_base_url}/api/tournaments/brno-open-2028/preview.png"
+                }
+            }
+        ],
+    }
+    assert not {9, 11} & {c["type"] for c in components}, "no section, no thumbnail"
     buttons = [c for c in components if c["type"] == 2]
     assert len(buttons) == 1
     assert set(buttons[0]) <= BUTTON_KEYS
@@ -198,7 +250,7 @@ def test_the_payload_meets_discords_structure():
 
 
 def test_diacritics_cost_their_utf8_bytes():
-    text = component_embed(cup(display_name="Šermířský turnaj Žďár"), [])
+    text = component_embed(cup(display_name="Šermířský turnaj Žďár"), [], NOW)
     assert "Šermířský turnaj Žďár" in text
     assert "\\u" not in text
 
@@ -211,7 +263,7 @@ def test_a_long_list_is_cut_and_the_essentials_kept():
         registration_opens_time=time(18, 30),
         registration_closes=date(2028, 8, 21),
     )
-    text = component_embed(tournament, [])
+    text = component_embed(tournament, [], NOW)
     assert len(text.encode()) <= PAYLOAD_BUDGET
     heading, listing = texts(tournament)
     assert heading == (
@@ -221,15 +273,15 @@ def test_a_long_list_is_cut_and_the_essentials_kept():
     *shown, last = lines
     assert shown, "some disciplines still fit"
     assert last == f"and {40 - len(shown)} more"
-    assert "Open tournament" in text
+    assert "Open event" in text
 
 
-def test_no_logo_no_thumbnail():
-    tournament = cup(cover_photo_mime="image/jpeg")
-    types = [c["type"] for c in walk(payload(tournament)["component"])]
-    assert 12 in types
-    assert 11 not in types
-    assert 9 not in types
+def test_the_image_leads_and_nothing_sits_at_the_side():
+    tournament = cup(logo_mime="image/png", cover_photo_mime="image/jpeg", cover_tint="photo")
+    first, *rest = payload(tournament)["component"]["components"]
+    assert first["type"] == 12
+    assert first["items"][0]["media"]["url"].endswith("/brno-open-2028/preview.jpg")
+    assert all(c["type"] != 11 for component in rest for c in walk(component))
 
 
 # ------------------------------------------------------------------ escaping
@@ -237,14 +289,15 @@ def test_no_logo_no_thumbnail():
 
 def test_markup_in_a_name_stays_literal():
     name = "**Brno** </script><b>Open</b>"
-    document = card_document(cup(display_name=name), [])
+    document = card_document(cup(display_name=name), [], NOW)
     assert document.count('<script id="discord:component-embed"') == 1
     assert document.count("</script>") == 1
     embedded = document.split('type="application/json">', 1)[1].split("</script>", 1)[0]
     # no raw "<" at all, whatever the markdown escaping did: the script element
     # cannot be ended from inside its payload
     assert "<" not in embedded
-    heading = json.loads(embedded)["component"]["components"][0]["content"]
+    # the gallery leads; the heading follows it
+    heading = json.loads(embedded)["component"]["components"][1]["content"]
     first_line = heading.split("\n")[0]
     assert "**" not in first_line.replace("\\*", "")
     assert unescape(first_line) == f"## {name}"
@@ -256,32 +309,34 @@ def test_markup_in_a_name_stays_literal():
 
 def test_open_graph_carries_the_cards_facts():
     tournament = cup(
-        cover_photo_mime="image/jpeg",
-        logo_mime="image/png",
+        subtitle="Season opener",
         registration_opens=date(2028, 7, 15),
         registration_closes=date(2028, 8, 21),
     )
-    document = card_document(tournament, [])
+    document = card_document(tournament, [], NOW)
     assert meta(document, "og:title") == "Brno Open 2028"
     assert meta(document, "og:description") == (
-        "6.9.2028 · Brno · Registration from 15.7.2028 to 21.8.2028"
+        "Season opener · 6.9.2028 · Brno · Registration from 15.7.2028 to 21.8.2028"
     )
     base = f"{settings.public_base_url}"
-    assert meta(document, "og:image") == f"{base}/api/tournaments/brno-open-2028/cover-photo"
+    assert meta(document, "og:image") == f"{base}/api/tournaments/brno-open-2028/preview.png"
+    assert (meta(document, "og:image:width"), meta(document, "og:image:height")) == ("1200", "630")
     assert meta(document, "og:url") == f"{base}/t/brno-open-2028"
     assert meta(document, "twitter:card") == "summary_large_image"
 
 
-def test_logo_stands_in_for_a_missing_cover():
-    document = card_document(cup(logo_mime="image/png"), [])
+def test_a_chosen_photo_is_served_as_jpeg():
+    document = card_document(cup(cover_photo_mime="image/jpeg", cover_tint="photo"), [], NOW)
     assert meta(document, "og:image") == (
-        f"{settings.public_base_url}/api/tournaments/brno-open-2028/logo"
+        f"{settings.public_base_url}/api/tournaments/brno-open-2028/preview.jpg"
     )
-    assert meta(document, "twitter:card") == "summary"
 
 
-def test_no_image_no_image_tag():
-    assert meta(card_document(cup(), []), "og:image") is None
+def test_organizer_text_in_open_graph_is_not_markdown_escaped():
+    document = card_document(cup(subtitle="Long-sword (open)", city="Frýdek-Místek"), [], NOW)
+    description = meta(document, "og:description")
+    assert description is not None
+    assert description.startswith("Long-sword (open) · 6.9.2028 · Frýdek-Místek")
 
 
 # ------------------------------------------------------------------ through the endpoint

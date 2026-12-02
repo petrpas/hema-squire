@@ -6,10 +6,10 @@
 ## 2. Card builder
 
 - [x] 2.1 Extract the program-item selection (`ExtraItem.category in PUBLIC_EVENT_CATEGORIES`, capacity not null, offered order) from `list_counts.program_meters` into one shared function or predicate, and make `program_meters` use it with behaviour unchanged (design D4).
-- [x] 2.2 Add the `link_preview.*` keys to `app/locales/en.json` (design D9): window lines, singular/plural units for fencers, teams and places, `and_more`, `open_tournament`.
+- [x] 2.2 Add the `link_preview.*` keys to `app/locales/en.json` (design D9): window lines, singular/plural units for fencers, teams and places, `and_more`, `open_event`.
 - [x] 2.3 Create `app/linkpreview.py` with the date and window formatting (design D5): `d.m.yyyy` with no spaces or leading zeros, the hour with the zone abbreviation at the opening instant, the closing date from `setup.registration_closes_on`, and no line for an organizer-kept tournament.
 - [x] 2.4 Add Discord-markdown escaping and HTML escaping helpers, and write the JSON with `\u003c` for `<` (design D3, D7).
-- [x] 2.5 Build the component payload (design D4): an optional Media Gallery for the cover, a Section with a logo Thumbnail (or a plain Text Display without a logo), a Separator, the capacity lines (disciplines for a tournament, capped program items for an event), and an Action Row with one style-5 "Open tournament" button to `/t/{slug}` on `settings.public_base_url`.
+- [x] 2.5 Build the component payload (design D4): an optional Media Gallery for the cover, a Section with a logo Thumbnail (or a plain Text Display without a logo), a Separator, the capacity lines (disciplines for a tournament, capped program items for an event), and an Action Row with one style-5 "Open event" button to `/t/{slug}` on `settings.public_base_url`.
 - [x] 2.6 Enforce the 3000-byte budget (design D6). Serialize with `ensure_ascii=False` and compact separators, measure as UTF-8, and drop list lines from the end with an `and N more` line until the payload fits.
 - [x] 2.7 Build the Open Graph and Twitter tags from the same text (spec: Open Graph tags give every other crawler a plain preview), and assemble the HTML document. Add the fixed 404 document for anything not public as a module constant (design D8).
 
@@ -33,3 +33,22 @@
   - the OG tags fall back from cover to logo, with the matching `twitter:card`
 - [x] 4.2 Run `uv run ruff check .`, `uv run basedpyright` and `pytest tests/test_link_preview.py tests/test_list_aggregates.py -q --maxfail=3 --tb=short --show-capture=no` from `backend/`.
 - [ ] 4.3 After deploy: curl a published tournament with the Discordbot User-Agent and with a browser User-Agent, paste its link into a private Discord channel, and check it in Discord's Embed Debugger (https://discord.com/developers/embeds). Paste it into WhatsApp to see the OG fallback.
+
+## 5. The cover image, the subtitle and a past opening (owner, after the first deploy)
+
+- [x] 5.1 Add `IBMPlexSerif-Medium.ttf` and its OFL licence under `backend/app/fonts/` (design D12).
+- [x] 5.2 Add `app/palette.py`, which reads the day `:root` block of `frontend/src/tokens.css` and resolves `var()`. Copy that file into the backend image at `/frontend/src/tokens.css` in `deploy/Dockerfile` (design D11).
+- [x] 5.3 Add `app/cover.py`, porting `slugHash`, `coverTint`, `coverPhoto` and `monogram` with a docstring naming the TypeScript sources. Pin it with vectors computed by the TypeScript (design D13).
+- [x] 5.4 Render the cover PNG at 1200 × 630 (design D10): the chosen photo cropped to fill, else the tint; the logo on a `--plate` box of its own aspect ratio, fitted within 720 × 352; without a logo, a 352 px `--paper` plate with the monogram in the tint's ink.
+- [x] 5.5 Add `GET /api/tournaments/{slug}/preview.{png|jpg}` behind the card's publication line: JPEG over a chosen photo, PNG otherwise, and only the name the card gives answers.
+- [x] 5.6 In the card, replace the cover gallery and logo thumbnail with one gallery of the cover image, add the subtitle line, and leave out an opening already past (builder takes `now`). Point `og:image` at the cover image with its width and height, put the subtitle first in `og:description`, and always use `summary_large_image`.
+- [x] 5.7 Tests:
+  - the image is 1200 × 630
+  - a 400 × 100 logo gives a 4:1 plate
+  - a stored but unchosen photo stays out, and a chosen photo is the ground
+  - no logo gives the monogram plate
+  - a draft's image is 404
+  - every needed token resolves
+  - the past opening is left out and the subtitle line appears
+  - the existing card tests hold with an explicit `now`
+- [x] 5.8 Run `ruff`, `basedpyright` and the scoped pytest, render sample covers for the owner to look at, then commit and push.

@@ -1,14 +1,18 @@
 """The link preview a crawler is answered with on a tournament's public address
-(spec link-previews). Caddy rewrites `/t/{slug}…` here for known preview
-crawlers only; a visitor never reaches it (deploy/Caddyfile)."""
+(spec link-previews), and the cover image its card shows. Caddy rewrites
+`/t/{slug}…` here for known preview crawlers only; a visitor never reaches the
+card (deploy/Caddyfile). The image is fetched by the crawler from the address
+the card names."""
 
+from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app import cover
 from app.db import get_session
 from app.linkpreview import NOT_FOUND_DOCUMENT, card_document
 from app.list_counts import metered_program_items
@@ -17,26 +21,51 @@ from app.routers.tournaments import require_public
 
 router = APIRouter(prefix="/api/tournaments", tags=["link-previews"])
 
+SessionDep = Annotated[Session, Depends(get_session)]
 
-@router.get("/{slug}/preview", response_class=HTMLResponse)
-def tournament_preview(
-    slug: str, session: Annotated[Session, Depends(get_session)]
-) -> HTMLResponse:
-    """The tournament's card, or, for an unknown slug, a draft and a cancelled
-    tournament alike, one fixed document naming nothing. Not the JSON
-    not-found the other public reads give: a crawler reads this as a page, and
-    all three must be indistinguishable (design D8)."""
+_MEDIA_TYPES: dict[cover.ImageFormat, str] = {"png": "image/png", "jpg": "image/jpeg"}
+
+
+def _public(session: Session, slug: str) -> Tournament | None:
+    """The tournament, where the public may see it; None for an unknown slug,
+    a draft and a cancelled tournament alike."""
     tournament = session.scalar(
         select(Tournament)
         .where(Tournament.slug == slug)
         .options(selectinload(Tournament.disciplines))
     )
     if tournament is None:
-        return HTMLResponse(NOT_FOUND_DOCUMENT, status_code=404)
+        return None
     try:
         # the public detail's own line, read where it is spelled
         require_public(tournament)
     except HTTPException:
+        return None
+    return tournament
+
+
+@router.get("/{slug}/preview", response_class=HTMLResponse)
+def tournament_preview(slug: str, session: SessionDep) -> HTMLResponse:
+    """The tournament's card, or, for an unknown slug, a draft and a cancelled
+    tournament alike, one fixed document naming nothing. Not the JSON
+    not-found the other public reads give: a crawler reads this as a page, and
+    all three must be indistinguishable (design D8)."""
+    tournament = _public(session, slug)
+    if tournament is None:
         return HTMLResponse(NOT_FOUND_DOCUMENT, status_code=404)
     items = metered_program_items(session, [tournament.id]) if tournament.is_event else []
-    return HTMLResponse(card_document(tournament, items))
+    return HTMLResponse(card_document(tournament, items, datetime.now(UTC)))
+
+
+@router.get("/{slug}/preview.{image_format}")
+def tournament_preview_image(slug: str, image_format: str, session: SessionDep) -> Response:
+    """The card's image: the tournament's cover with its logo or monogram at
+    the centre (app.cover). Only the name the card gives exists — `.jpg` over
+    a photo, `.png` otherwise — and nothing at all for a tournament the public
+    may not see."""
+    tournament = _public(session, slug)
+    if tournament is None or image_format != cover.image_format(tournament):
+        return Response(status_code=404)
+    return Response(
+        cover.render(tournament), media_type=_MEDIA_TYPES[cover.image_format(tournament)]
+    )

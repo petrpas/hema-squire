@@ -23,6 +23,11 @@ WORKDIR /app
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev
 COPY backend/ ./
+# Link-preview covers are drawn in the application's own colors, read from the
+# frontend's tokens.css rather than copied into Python (app/palette.py). This
+# one file, not the frontend: it lands where app/ finds it in the repository,
+# two levels up and into frontend/src.
+COPY frontend/src/tokens.css /frontend/src/tokens.css
 ENV PATH="/app/.venv/bin:$PATH" \
     HEMA_SQUIRE_DATABASE_URL="sqlite:////data/hema_squire.sqlite" \
     HEMA_SQUIRE_EMAIL_OUTBOX_DIR="/data/outbox"

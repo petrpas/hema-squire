@@ -8,11 +8,12 @@ component embed — a card laid out from message components — inline in the
 head (design add-link-previews D3).
 
 Discord keeps a card as it was crawled, and a card is read weeks later. So the
-card states only what the tournament's settings state — its name, date, city,
-registration window as dates, capacities, logo and cover — and never anything
-its registrations would change: no fill, no seats left, no "open" or "full".
-The builder never reads a registration; that is the invariant, held by
-construction (D4).
+card states only what the tournament's settings state — its name, subtitle,
+date, city, registration window as dates, capacities, and an image of its cover
+(app.cover) — and never anything its registrations would change: no fill, no
+seats left, no "open" or "full". The builder never reads a registration; that
+is the invariant, held by construction (D4). The clock enters once, as an
+explicit `now`, to leave out an opening already past.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ import json
 from collections.abc import Sequence
 from zoneinfo import ZoneInfo
 
-from app import setup
+from app import cover, setup
 from app.config import settings
 from app.emails import tournament_link
 from app.i18n import t
@@ -39,16 +40,9 @@ APP_NAME = "HEMA Squire"
 PAYLOAD_BUDGET = 3000
 
 # component types (Discord message components)
-_ACTION_ROW, _BUTTON, _SECTION, _TEXT, _THUMBNAIL, _GALLERY, _SEPARATOR, _CONTAINER = (
-    1,
-    2,
-    9,
-    10,
-    11,
-    12,
-    14,
-    17,
-)
+# No section and no thumbnail: Discord sets a section's thumbnail at the
+# heading's side, and the logo belongs at the centre of the cover image.
+_ACTION_ROW, _BUTTON, _TEXT, _GALLERY, _SEPARATOR, _CONTAINER = (1, 2, 10, 12, 14, 17)
 _LINK_STYLE = 5
 
 # What a draft, a cancelled tournament and an unknown slug are all answered
@@ -72,18 +66,22 @@ def card_date(day: datetime.date) -> str:
     return f"{day.day}.{day.month}.{day.year}"
 
 
-def window_line(tournament: Tournament) -> str | None:
+def window_line(tournament: Tournament, now: datetime.datetime) -> str | None:
     """The registration window as dates, or None where Squire keeps no window
     for this tournament. Never its state: a card that said "open" would still
-    say so after the close (spec link-previews)."""
+    say so after the close (spec link-previews).
+
+    An opening already past at `now` is left out, since once registration has
+    opened only its end is news (owner, 2026-12-02). That cannot age either: an
+    opening that has passed stays passed."""
     if tournament.registrations_kept_by is RegistrationsKeptBy.ORGANIZER:
         return None
     closes = card_date(setup.registration_closes_on(tournament))
-    if tournament.registration_opens is None:
+    opens_at = setup.registration_opens_at(tournament)
+    if tournament.registration_opens is None or opens_at is None or opens_at <= now:
         return t("link_preview.registration_to", LOCALE, closes=closes)
     opens = card_date(tournament.registration_opens)
-    opens_at = setup.registration_opens_at(tournament)
-    if tournament.registration_opens_time is None or opens_at is None:
+    if tournament.registration_opens_time is None:
         return t("link_preview.registration_from_to", LOCALE, opens=opens, closes=closes)
     # the hour the organizer named and the zone in force at that instant,
     # CEST in summer and CET in winter, as the detail page writes it
@@ -128,8 +126,11 @@ def discord_text(text: str) -> str:
     return "".join(f"\\{c}" if c in _DISCORD_MARKDOWN else c for c in text)
 
 
-def _image_url(tournament: Tournament, kind: str) -> str:
-    return f"{settings.public_base_url}/api/tournaments/{tournament.slug}/{kind}"
+def image_url(tournament: Tournament) -> str:
+    """The cover image's address: `preview.png`, or `preview.jpg` over a photo
+    (app.cover.image_format)."""
+    name = f"preview.{cover.image_format(tournament)}"
+    return f"{settings.public_base_url}/api/tournaments/{tournament.slug}/{name}"
 
 
 def _payload(
@@ -139,24 +140,10 @@ def _payload(
     lines: Sequence[str],
 ) -> dict[str, object]:
     heading_text = "\n".join([f"## {discord_text(name)}", *facts])
-    heading: dict[str, object] = {"type": _TEXT, "content": heading_text}
-    components: list[dict[str, object]] = []
-    if tournament.has_cover_photo:
-        components.append(
-            {"type": _GALLERY, "items": [{"media": {"url": _image_url(tournament, "cover-photo")}}]}
-        )
-    if tournament.has_logo:
-        # a section needs an accessory, so without a logo the heading stands
-        # as a plain text display
-        components.append(
-            {
-                "type": _SECTION,
-                "components": [heading],
-                "accessory": {"type": _THUMBNAIL, "media": {"url": _image_url(tournament, "logo")}},
-            }
-        )
-    else:
-        components.append(heading)
+    components: list[dict[str, object]] = [
+        {"type": _GALLERY, "items": [{"media": {"url": image_url(tournament)}}]},
+        {"type": _TEXT, "content": heading_text},
+    ]
     if lines:
         components.append({"type": _SEPARATOR})
         components.append({"type": _TEXT, "content": "\n".join(lines)})
@@ -167,7 +154,7 @@ def _payload(
                 {
                     "type": _BUTTON,
                     "style": _LINK_STYLE,
-                    "label": t("link_preview.open_tournament", LOCALE),
+                    "label": t("link_preview.open_event", LOCALE),
                     "url": tournament_link(tournament),
                 }
             ],
@@ -183,23 +170,32 @@ def _serialize(payload: dict[str, object]) -> str:
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 
 
-def _facts(tournament: Tournament) -> list[str]:
-    """The heading's lines under the name: date and city, then the window."""
+def _facts(tournament: Tournament, now: datetime.datetime, *, markdown: bool) -> list[str]:
+    """The lines under the name: the subtitle where set, date and city, then
+    the window. Escaped for Discord's markdown where `markdown` says so."""
+    text = discord_text if markdown else str
+    lines = [text(tournament.subtitle)] if tournament.subtitle else []
     where = card_date(tournament.date)
     if tournament.city:
-        where = f"{where} · {discord_text(tournament.city)}"
-    window = window_line(tournament)
-    return [where] if window is None else [where, window]
+        where = f"{where} · {text(tournament.city)}"
+    lines.append(where)
+    window = window_line(tournament, now)
+    if window is not None:
+        lines.append(window)
+    return lines
 
 
-def component_embed(tournament: Tournament, program_items: Sequence[ExtraItem]) -> str:
+def component_embed(
+    tournament: Tournament, program_items: Sequence[ExtraItem], now: datetime.datetime
+) -> str:
     """The Discord card's payload, serialized, at most PAYLOAD_BUDGET bytes.
 
     Over budget, list lines go from the end and the last line states how many
-    went; the name, date, city, window and link are never dropped. Only a name
+    went; the name, subtitle, date, city, window and link are never dropped.
+    Only a name
     long enough to fill the budget alone is cut, which the field's 200
     characters cannot reach — the branch makes the function total (D6)."""
-    facts = _facts(tournament)
+    facts = _facts(tournament, now, markdown=True)
     all_lines = capacity_lines(tournament, program_items)
     name = tournament.display_name
     kept = len(all_lines)
@@ -222,41 +218,24 @@ def component_embed(tournament: Tournament, program_items: Sequence[ExtraItem]) 
             return text
 
 
-def _og_description(tournament: Tournament) -> str:
-    where = card_date(tournament.date)
-    if tournament.city:
-        where = f"{where} · {tournament.city}"
-    window = window_line(tournament)
-    return where if window is None else f"{where} · {window}"
-
-
-def card_document(tournament: Tournament, program_items: Sequence[ExtraItem]) -> str:
+def card_document(
+    tournament: Tournament, program_items: Sequence[ExtraItem], now: datetime.datetime
+) -> str:
     """The whole answer for a public tournament: Open Graph tags carrying the
     card's facts for every crawler, and Discord's component embed. Nothing
     here is read from a registration."""
     detail = tournament_link(tournament)
-    # the cover where there is one, else the logo, else no image tag
-    image: str | None = None
-    if tournament.has_cover_photo:
-        image = _image_url(tournament, "cover-photo")
-    elif tournament.has_logo:
-        image = _image_url(tournament, "logo")
     meta = [
         ("property", "og:title", tournament.display_name),
-        ("property", "og:description", _og_description(tournament)),
+        ("property", "og:description", " · ".join(_facts(tournament, now, markdown=False))),
         ("property", "og:url", detail),
         ("property", "og:type", "website"),
         ("property", "og:site_name", APP_NAME),
+        ("property", "og:image", image_url(tournament)),
+        ("property", "og:image:width", str(cover.WIDTH)),
+        ("property", "og:image:height", str(cover.HEIGHT)),
+        ("name", "twitter:card", "summary_large_image"),
     ]
-    if image is not None:
-        meta.append(("property", "og:image", image))
-    meta.append(
-        (
-            "name",
-            "twitter:card",
-            "summary_large_image" if tournament.has_cover_photo else "summary",
-        )
-    )
     tags = "\n".join(
         f'<meta {attr}="{key}" content="{html.escape(value, quote=True)}">'
         for attr, key, value in meta
@@ -266,7 +245,7 @@ def card_document(tournament: Tournament, program_items: Sequence[ExtraItem]) ->
         '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         f"<title>{name}</title>\n{tags}\n"
         '<script id="discord:component-embed" type="application/json">'
-        f"{component_embed(tournament, program_items)}</script>\n"
+        f"{component_embed(tournament, program_items, now)}</script>\n"
         f'</head>\n<body><p><a href="{html.escape(detail, quote=True)}">{name}</a></p></body>\n'
         "</html>\n"
     )

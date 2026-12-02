@@ -41,14 +41,23 @@ In short:
 - the card always in English
 - only facts that do not age: capacity, not fill; window dates, not state
 - dates such as `15.7.2028`, with the zone after the hour
-- a neutral "Open tournament" link
+- a neutral "Open event" link
 - no copy-announcement button
+
+After the first deploy (2026-12-02) the owner saw the logo sit at the side of
+the Discord card and decided:
+
+- a generated cover image with the logo at its centre, in place of the
+  thumbnail, keeping the logo's own aspect ratio
+- an opening already past is left out of the window line
+- the tournament's subtitle under its name
 
 ## Goals / Non-Goals
 
 **Goals:**
 - A tournament address pasted into Discord unfolds into a card with the name,
-  date, city, registration window, capacities, logo and cover.
+  subtitle, date, city, registration window, capacities and an image of its
+  cover with the logo at the centre.
 - Other messengers get the same facts through Open Graph.
 - Human visitors, the SPA and `index.html` are untouched. The backend image
   stays free of the frontend build, and Caddy stays a stock binary.
@@ -58,8 +67,8 @@ In short:
 - Posting to Discord: webhooks, a live editable card, Scheduled Events.
 - A feed (Atom/RSS) of tournaments.
 - Previews for non-tournament paths (`/`, `/profile`) or a site-wide OG card.
-- A generated preview image. The organizer's logo and cover are used as they
-  are.
+- Text in the image beyond the monogram. The card states the facts, and the
+  image is only the cover.
 - Any figure that changes with registrations.
 
 ## Decisions
@@ -104,7 +113,7 @@ segment. The card and `og:url` name `/t/{slug}` on `settings.public_base_url`.
 
 This means a pasted roster link opens the tournament rather than the roster.
 Passing the original path through for this one link was not worth the extra
-plumbing: Discord's button label would say "Open tournament" either way.
+plumbing: Discord's button label would say "Open event" either way.
 
 The endpoint lives in its own small router (`routers/link_preview.py`).
 `tournaments.py` is already past 2000 lines.
@@ -123,10 +132,12 @@ contain `<`.
 
 ### D4. The card is built from settings only
 
-The builder is a pure function: `Tournament → (status, html)`. It reads the
-tournament, its disciplines, its items and its zone. It never reads
+The builder is a pure function of the tournament and an explicit `now`. It
+reads the tournament, its disciplines, its items and its zone, and uses `now`
+for one thing only: leaving out an opening already past. It never reads
 registrations, so the spec's invariant (registrations do not change the card)
-holds by construction, and a test pins it.
+holds by construction, and a test pins it. Passing `now` in rather than reading
+the clock keeps the window tests free of dates that expire.
 
 For events, the item selection `list_counts.program_meters` applies (public
 event categories, capacity not null, offered order) is extracted into one
@@ -137,20 +148,20 @@ count.
 Layout inside the one Container:
 
 ```
-Media Gallery   cover photo                 (only with a cover)
-Section         Text Display:               (Text Display alone without a logo)
-                  ## <name>
-                  <date> · <city>
-                  Registration from … to …
-                accessory: Thumbnail <logo>
+Media Gallery   preview.png                 (always: the cover, logo at centre)
+Text Display    ## <name>
+                <subtitle>                  (only where set)
+                <date> · <city>
+                Registration from … to …    (opening left out once past)
 Separator
 Text Display    <discipline> · <capacity> <unit>   one line each
                 … and N more                       (only if cut)
-Action Row      Button style 5 "Open tournament" → /t/{slug}
+Action Row      Button style 5 "Open event" → /t/{slug}
 ```
 
-A Section requires an accessory, so without a logo the heading block is a
-plain Text Display.
+There is no Section and no Thumbnail. Discord puts a Section's accessory at
+the heading's side, and the first deploy showed the logo there. The logo now
+sits at the centre of the generated image instead (D10).
 
 ### D5. Dates and zone from the tournament's own clock
 
@@ -161,6 +172,8 @@ plain Text Display.
   from `astimezone(ZoneInfo(tournament.timezone)).strftime("%Z")`, which gives
   `CEST` or `CET` at that instant. This matches what `zoneAbbreviation` shows on
   the detail page.
+- An opening whose instant (`setup.registration_opens_at`) is at or before
+  `now` is left out, and the line falls back to `Registration to …`.
 - The closing date is `setup.registration_closes_on`, the same resolution the
   public list uses.
 - A tournament with `registrations_kept_by = ORGANIZER` has no window line.
@@ -210,11 +223,70 @@ The card's own words live in `app/locales/en.json` under `link_preview.*`:
 - `teams` / `team`
 - `places` / `place`
 - `and_more`
-- `open_tournament`
+- `open_event`
 
 The builder asks the catalog for locale `en` explicitly. The catalog's default
 locale is Czech, and the card is English by decision. Only `en.json` gets
 these keys. A Czech entry would be dead text.
+
+### D10. The image is the app's cover, drawn by Pillow
+
+`GET /api/tournaments/{slug}/preview.png` renders the cover on request with
+Pillow, which the logo upload already uses. It applies the same publication
+line as the card and answers an empty 404 for anything not public. The image
+is 1200 × 630, the size Open Graph recommends, and it appears in both the
+Discord gallery and `og:image`.
+
+Over a photo the image is a JPEG at quality 85, `preview.jpg`. As a PNG it
+would weigh about a megabyte, and WhatsApp is known to drop large preview
+images. Over a flat tint it is a PNG, `preview.png`, a few kilobytes with the
+logo's edges kept clean. Only the name the card gives answers.
+
+- **Ground.** The photo applies only where `cover_tint == "photo"` and a photo
+  is stored, which is `coverPhoto()` in `TournamentCover.tsx`. The photo is
+  scaled to cover the canvas and centre-cropped. Otherwise the ground is the
+  tint `coverTint()` gives: the organizer's choice, else the logo's hue band
+  (warm → yellow), else `SLUG_TINTS[slugHash(slug) % 3]`.
+- **Plate.** The plate is about 56 % of the cover's height, the proportion of
+  the 84 px plate on the card's 150 px band. A logo is scaled to fit within
+  720 × 352 with its aspect ratio kept, and composited onto a `--plate` box of
+  exactly its own size. This differs from the card on purpose: the card crops
+  the logo to a square (`object-fit: cover`), but the owner wants a wide logo
+  to stay wide here. Without a logo, a 352 px square `--paper` plate carries
+  the monogram in the tint's ink at 0.31 of the plate (26 / 84 on the card), in
+  the display face.
+- **Rendering cost.** A crawler asks for the image once per crawl, so the image
+  is rendered on demand and never stored.
+
+### D11. Colors come from tokens.css, read at run time
+
+The backend reads the custom properties of the first `:root` block (the day
+skin) of `frontend/src/tokens.css` and resolves `var()` references, so
+`--plate: var(--paper-raised)` yields a hex. The tints map as the cover CSS
+maps them: blue → `--file-blue` / `--file-blue-ink`, green → `--seal-green`,
+yellow → `--form-yellow`, red → `--ledger-red`. No hex is written in Python.
+
+The backend image does not carry the frontend, so `deploy/Dockerfile` copies
+that one file to the same relative place (`/frontend/src/tokens.css`, which
+`app/` reaches as `../../frontend/src/tokens.css`). A test asserts that every
+token the image needs resolves, so a renamed token fails CI rather than a
+crawl.
+
+### D12. The display face ships with the backend
+
+The monogram is set in IBM Plex Serif Medium, which is `--font-display` at
+`--weight-display` 500 in the day skin. The frontend loads it from Google Fonts,
+and the backend has no copy. `IBMPlexSerif-Medium.ttf` (IBM, SIL OFL 1.1) and
+its licence are added under `backend/app/fonts/`, the same way
+`backend/app/typst/fonts/` carries GFS Neohellenic.
+
+### D13. Three small rules ported, pinned by vectors
+
+`coverTint`, `slugHash` and `monogram` exist in TypeScript. The image needs
+them in Python, so they are ported as `app/cover.py`. Each Python test
+pins input/output pairs computed by the TypeScript functions, so the two
+sides cannot drift apart unnoticed. These include a slug whose hash overflows
+32 bits, and the cases "Memoriál v Praze" → MP and a numbers-only name.
 
 ## Risks / Trade-offs
 
@@ -236,9 +308,16 @@ these keys. A Czech entry would be dead text.
   and it is why the card states only settings, which change rarely.
 - [The backend is down] → Crawlers get a 502 and no card. Human visitors still
   get the SPA from Caddy.
-- [`/logo` answers for a draft's slug too, as it always has] → This change does
-  not widen it, because a draft's card is never built. It is noted here because
-  the preview makes the logo URL more visible.
+
+- [The cover rules exist twice, in TypeScript and in Python] → Test vectors
+  computed from the TypeScript pin the Python (D13). A change made to the
+  TypeScript alone is caught only when the vectors are regenerated, so the
+  port's docstring names its TypeScript sources.
+- [Discord caches an image by its URL] → A logo changed after a link was
+  posted may show the old cover for a while. This is accepted: the image
+  shows settings, which change rarely.
+- [tokens.css moves or is renamed] → The image build fails at start-up, and a
+  test catches it first (D11).
 
 ## Migration Plan
 

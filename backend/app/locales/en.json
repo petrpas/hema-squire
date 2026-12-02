@@ -310,6 +310,6 @@
     "place": "{count} place",
     "places": "{count} places",
     "and_more": "and {count} more",
-    "open_tournament": "Open tournament"
+    "open_event": "Open event"
   }
 }

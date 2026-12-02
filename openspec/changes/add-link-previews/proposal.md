@@ -26,19 +26,23 @@ for them.
 - **The card states only facts that do not age.** Discord keeps a card as it
   was crawled when the link was posted, and may reuse an earlier crawl, so
   the card can be read weeks later. It shows:
-  - the tournament's name, date and city
+  - the tournament's name, subtitle, date and city
   - the registration window as dates
   - each discipline's capacity (fencers, or teams for a team discipline), or,
     for an event, each capped program item's capacity
-  - the logo and cover photo
-  - a neutral "Open tournament" button
+  - an image of its cover, drawn as the app's card draws it, with the logo at
+    the centre at its own aspect ratio (added after the first deploy, when the
+    logo sat at the card's side as a thumbnail)
+  - a neutral "Open event" button
 
   It never states fill, seats left, queue length, or whether registration is
   open, full or closed.
 - **The card is always English and uses Central European dates.** It follows
   the rule that a visitor without an account reads English. The window line
   reads `Registration from 15.7.2028 at 18:30 CEST to 21.8.2028`, with the
-  zone after the hour as the detail page has it. Missing parts are left out.
+  zone after the hour as the detail page has it. Missing parts are left out,
+  and so is an opening already past, since once registration has opened only
+  its end is news.
   A tournament whose registration the organizer keeps gets no window line.
 - **Publication stays the only line.** A draft, a cancelled tournament and an
   unknown slug all get the same generic answer, which names no tournament.
