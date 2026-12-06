@@ -14,6 +14,7 @@ from app import (
     discount_codes,
     emails,
     entrants,
+    exclusivity,
     ledger,
     managekey,
     matching,
@@ -620,6 +621,9 @@ def create_registration(
     require_something(selected, data.teams, extras, tournament.is_event)
     team_entries = resolve_teams(tournament, data.teams)
     validate_options(data.extras, {item.id: item for item in tournament.extra_items})
+    # a new submission holds no pair, and neither does one made again after
+    # cancellation or expiry (spec discipline-exclusivity)
+    exclusivity.refuse_new_pairs(session, selected, held=set())
     # refused here while nothing is written, so that a fencer never gets a total
     # higher than the one they submitted for; `claim` below is what holds under
     # a race
@@ -904,6 +908,12 @@ def amend_registration(
     require_something(selected, data.teams, extras, tournament.is_event or registration.items_only)
     team_entries = resolve_teams(tournament, data.teams)
     validate_options(data.extras, {item.id: item for item in tournament.extra_items})
+    # a pair the registration already holds may stay — an exception the
+    # organizer granted, or a pair made exclusive after registering; only a
+    # pair this amendment creates is refused (spec discipline-exclusivity)
+    exclusivity.refuse_new_pairs(
+        session, selected, held={entry.discipline_id for entry in registration.entries}
+    )
     added_code = _code_to_add(session, tournament, registration, data.discount_code)
     sold_out = sold_out_items(
         session,

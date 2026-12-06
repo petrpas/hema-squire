@@ -975,6 +975,24 @@ def currency_mode(local_currency: Currency, eur_payments_enabled: bool) -> Curre
     return "local"
 
 
+class PairHeldOut(BaseModel):
+    """How many live registrations hold both disciplines of a pair, whether
+    the pair is exclusive or not (design add-discipline-exclusivity D3)."""
+
+    a: str
+    b: str
+    count: int
+
+
+class DisciplineExclusionsIn(BaseModel):
+    """The whole set of a tournament's exclusive pairs, as discipline slugs
+    (design add-discipline-exclusivity D4). Replaces what is stored."""
+
+    # every slug is checked against the tournament's disciplines, and a pair
+    # repeated is one pair, so no more can be stored than the disciplines make
+    pairs: list[tuple[str, str]]
+
+
 class TournamentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -1068,6 +1086,12 @@ class TournamentOut(BaseModel):
     # the frontend rather than a stored fact (design Decision 2)
     currency_mode: CurrencyMode = "local"
     disciplines: list[DisciplineOut]
+    # the pairs of individual disciplines a fencer may not enter together, as
+    # slugs in the disciplines' order, and how many live registrations hold
+    # each pair of individual disciplines. Not ORM attributes; every
+    # construction site fills them (design add-discipline-exclusivity D3)
+    exclusive_pairs: list[tuple[str, str]] = []
+    pairs_held: list[PairHeldOut] = []
     vs_year: int
     vs_series: int
     # YYNN every variable symbol this tournament issues starts with
@@ -1153,6 +1177,9 @@ class FencerTournamentOut(BaseModel):
     registration_instructions: str | None
     organizers: list[OrganizerOut]
     disciplines: list[FencerDisciplineOut]
+    # what the form greys a row by. Carried, never stated: the detail renders
+    # nothing from it (spec discipline-exclusivity). Filled by the endpoint
+    exclusive_pairs: list[tuple[str, str]] = []
     extra_items: list[ExtraItemOut] = []
     discounts: list[DiscountIn]
     # whether a usable discount code exists, and nothing about any of them

@@ -1081,6 +1081,21 @@
       "categoryOnSave": "Rating i rank se vezmou z kategorie HEMA Ratings, do které disciplína po uložení spadne.",
       "confirm": "Použít",
       "rankActive": "HEMA Ratings uvádí rank jen u šermířů, kteří soutěžili v posledních 24 měsících. Neaktivního šermíře zachytí podmínka na rating, ne na rank."
+    },
+    "exclusivity": {
+      "pair": "{{a}} + {{b}}",
+      "none": "Všechny disciplíny lze přihlásit současně.",
+      "edit": "Upravit",
+      "title": "Které disciplíny lze přihlásit současně",
+      "lead": "Zaškrtnutou dvojici disciplín může šermíř přihlásit současně, nezaškrtnutou ne. Platí jen pro přihlášku, kterou šermíř podá sám; organizátor může zapsat jakoukoli kombinaci.",
+      "discipline": "Disciplína",
+      "held_one": "{{a}} + {{b}}: obě má {{count}} registrace; zůstane, jak je.",
+      "held_few": "{{a}} + {{b}}: obě mají {{count}} registrace; zůstanou, jak jsou.",
+      "held_many": "{{a}} + {{b}}: obě má {{count}} registrace; zůstanou, jak jsou.",
+      "held_other": "{{a}} + {{b}}: obě má {{count}} registrací; zůstanou, jak jsou.",
+      "confirm": "Použít",
+      "single": "{{a}} a {{b}} lze přihlásit současně",
+      "pairsLead": "Nelze přihlásit současně:"
     }
   },
   "preview": {
@@ -1424,7 +1439,9 @@
       "movesToQueue": "Touto úpravou se registrace přesune do fronty — nebudeš držet místo v žádné disciplíně.",
       "refused": "Touto úpravou by se do fronty přesunula registrace, na kterou už dorazily peníze. Tohle může udělat jen organizátor — obrať se na něj."
     },
-    "nothingSelected": "Vyber aspoň jednu položku."
+    "nothingSelected": "Vyber aspoň jednu položku.",
+    "exclusion": "Nelze současně s: {{names}}.",
+    "exclusiveRefused": "{{a}} a {{b}} nelze přihlásit současně."
   },
   "discounts": {
     "title": "Slevy",

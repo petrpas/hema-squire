@@ -93,6 +93,7 @@ BODIES: dict[tuple[str, str], object] = {
         "feature_extras": False,
         "feature_qualification": False,
     },
+    ("PUT", "/api/tournaments/{slug}/discipline-exclusions"): {"pairs": []},
 }
 
 # Endpoints taking an upload rather than a JSON body. The content is deliberately

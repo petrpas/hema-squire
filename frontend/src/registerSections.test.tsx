@@ -46,6 +46,7 @@ function headings(
     registration_instructions: null,
     team_composition_deadline: null,
     disciplines,
+    exclusive_pairs: [],
     discounts: [],
     extra_items: extraItems,
   } as unknown as TournamentDetail;
@@ -136,6 +137,7 @@ describe("the participation condition tick", () => {
       registration_instructions: null,
       team_composition_deadline: null,
       disciplines: [discipline("LS"), discipline("SA")],
+      exclusive_pairs: [],
       discounts: [],
       extra_items: [],
     } as unknown as TournamentDetail;
@@ -192,6 +194,7 @@ describe("an item's places", () => {
       language: "cs",
       local_currency: "CZK",
       disciplines: [],
+      exclusive_pairs: [],
       discounts: [],
       extra_items: [seminar],
     } as unknown as TournamentDetail;

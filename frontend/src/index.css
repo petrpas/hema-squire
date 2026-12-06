@@ -4274,6 +4274,18 @@ label.checklist-row > input[type="checkbox"] {
   width: 4rem;
 }
 
+/* a discipline that cannot join the selection: greyed in the faded ink, its
+   reason beneath it (spec discipline-exclusivity). The discount rows carry a
+   disabled checkbox as a statement of fact and are not greyed */
+label.checklist-row:not(.discount-row):has(> input:disabled) {
+  cursor: default;
+}
+
+label.checklist-row:not(.discount-row):has(> input:disabled) .checklist-name,
+label.checklist-row:not(.discount-row):has(> input:disabled) .checklist-price {
+  color: var(--ink-faded);
+}
+
 /* capacity notice on a full discipline — stamp red, no icon */
 .checklist-full {
   color: var(--stamp);
@@ -4338,6 +4350,100 @@ label.checklist-row > input[type="checkbox"] {
   /* "HR 12345" on one line: the prefix and the number never part */
   width: 5.5rem;
   white-space: nowrap;
+}
+
+/* the exclusive pairs beneath Setup's discipline table: one sentence and the
+   control that opens the matrix (design add-discipline-exclusivity D5) */
+.exclusivity-line {
+  margin: 0.6rem 0 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+/* the matrix never wraps: on a narrow viewport it scrolls sideways inside the
+   dialog, its numbered columns staying aligned with the rows they name */
+.exclusivity-matrix-scroll {
+  overflow-x: auto;
+}
+
+.exclusivity-matrix {
+  border-collapse: collapse;
+  font-size: 13px;
+  /* centred in the dialog while it fits; scrolls from its left edge once not */
+  margin: 0 auto;
+}
+
+.exclusivity-matrix td.col-num,
+.exclusivity-matrix thead th.col-num {
+  text-align: center;
+}
+
+/* a pair's checkbox names the pair in a popup, the help hint's box, hung
+   above it so the last row's popup stays inside the scrolling table */
+.exclusivity-cell {
+  position: relative;
+  display: inline-block;
+}
+
+.exclusivity-cell-pair {
+  top: auto;
+  bottom: calc(100% + 0.3rem);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-align: left;
+}
+
+.exclusivity-cell > input:hover + .exclusivity-cell-pair,
+.exclusivity-cell > input:focus-visible + .exclusivity-cell-pair {
+  display: block;
+}
+
+.exclusivity-pairs {
+  margin: 0.2rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.exclusivity-line > p {
+  margin: 0;
+}
+
+.exclusivity-single {
+  margin: 0.4rem 0;
+}
+
+.exclusivity-matrix th,
+.exclusivity-matrix td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: var(--border-w) solid var(--hairline);
+  white-space: nowrap;
+}
+
+.exclusivity-matrix th[scope="row"] {
+  text-align: left;
+  font-weight: 400;
+}
+
+.exclusivity-matrix thead th {
+  font-weight: 500;
+  color: var(--ink-faded);
+}
+
+.exclusivity-matrix input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+  accent-color: var(--stamp);
+}
+
+.exclusivity-number {
+  font-family: var(--font-data);
+  color: var(--ink-faded);
+}
+
+.exclusivity-held {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 13px;
 }
 
 /* the qualification dialog: one line per condition — kind, then bound and

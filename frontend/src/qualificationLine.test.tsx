@@ -137,6 +137,7 @@ function tournament(disciplines: Discipline[], over: Partial<FencerTournament> =
     discounts: [],
     extra_items: [],
     disciplines,
+    exclusive_pairs: [],
     ...over,
   } as unknown as FencerTournament;
 }

@@ -441,7 +441,7 @@ def test_conditions_round_trip_at_v25(client, auth_headers, engine):
     make_cup(client, organizer, feature_qualification=True)
     add(client, organizer, slug="Basic", qualification=[RATING_BELOW_1400, NO_MEDAL])
     document = _exported(client, organizer)
-    assert document["schema_version"] == 25
+    assert document["schema_version"] >= 25
     document["tournament"]["slug"] = "cup-copy"
 
     response = post_restore(client, organizer, document)

@@ -543,6 +543,16 @@ export interface SetupSuggestions {
  *  tournament created before the mode existed does. */
 export type PaymentMode = "immediate" | "deposit" | "reservation";
 
+/** Two individual disciplines, by slug (spec discipline-exclusivity). */
+export type ExclusivePair = [string, string];
+
+/** How many live registrations hold both disciplines of a pair. */
+export interface PairHeld {
+  a: string;
+  b: string;
+  count: number;
+}
+
 export interface TournamentDetail extends Tournament {
   payment_mode: PaymentMode;
   /** Substitutes who pay take free places by themselves (spec
@@ -632,6 +642,13 @@ export interface TournamentDetail extends Tournament {
   /** Derived from local_currency + eur_payments_enabled (design Decision 2). */
   currency_mode: CurrencyMode;
   disciplines: Discipline[];
+  /** Pairs of individual disciplines a fencer may not enter together, as
+   *  slugs in the disciplines' order (spec discipline-exclusivity). The
+   *  public detail carries them for the form and states none of them. */
+  exclusive_pairs: ExclusivePair[];
+  /** For every pair of individual disciplines live registrations hold both
+   *  of, exclusive or not, how many do. Console only. */
+  pairs_held: PairHeld[];
   vs_year: number;
   vs_series: number;
   /** YYNN every variable symbol this tournament issues starts with. */
@@ -680,6 +697,7 @@ type FencerTournamentFace = Pick<
   | "registration_instructions"
   | "organizers"
   | "disciplines"
+  | "exclusive_pairs"
   | "extra_items"
   | "discounts"
   | "accepts_discount_codes"
@@ -1936,6 +1954,14 @@ export const api = {
     request<TournamentDetail>(`/api/tournaments/${slug}/features`, {
       method: "PATCH",
       body: JSON.stringify(flags),
+    }),
+  /** The tournament's exclusive pairs, replaced whole: the dialog states and
+   *  confirms the whole relation at once (design add-discipline-exclusivity
+   *  D4). Sent after the discipline calls, once new rows have slugs. */
+  putDisciplineExclusions: (slug: string, pairs: ExclusivePair[]) =>
+    request<TournamentDetail>(`/api/tournaments/${slug}/discipline-exclusions`, {
+      method: "PUT",
+      body: JSON.stringify({ pairs }),
     }),
   /** Its own request rather than a field on the mode: the features are a
    *  shape chosen as a whole, and this is a different axis (design D1). */

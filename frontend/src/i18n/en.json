@@ -1060,6 +1060,19 @@
       "categoryOnSave": "The rating and the rank are read from the HEMA Ratings category the discipline falls in once saved.",
       "confirm": "Apply",
       "rankActive": "HEMA Ratings ranks only fencers who have competed within the last 24 months. An inactive fencer is reached by a rating condition, not a rank one."
+    },
+    "exclusivity": {
+      "pair": "{{a}} + {{b}}",
+      "none": "Every discipline may be entered together.",
+      "edit": "Edit",
+      "title": "Which disciplines may be entered together",
+      "lead": "A ticked pair of disciplines may be entered together by a fencer, an unticked one may not. This binds only a registration the fencer makes themselves; the organizer may enter any combination.",
+      "discipline": "Discipline",
+      "held_one": "{{a}} + {{b}}: {{count}} registration holds both; it stays as it is.",
+      "held_other": "{{a}} + {{b}}: {{count}} registrations hold both; they stay as they are.",
+      "confirm": "Apply",
+      "single": "{{a}} and {{b}} may be entered together",
+      "pairsLead": "Not to be entered together:"
     }
   },
   "preview": {
@@ -1394,7 +1407,9 @@
       "movesToQueue": "This change moves your registration into the queue — you will hold a place in no discipline.",
       "refused": "This change would move a registration that has already been paid for into the queue. Only the organizer can do that — please contact them."
     },
-    "nothingSelected": "Choose at least one item."
+    "nothingSelected": "Choose at least one item.",
+    "exclusion": "Cannot be entered with: {{names}}.",
+    "exclusiveRefused": "{{a}} and {{b}} cannot be entered together."
   },
   "discounts": {
     "title": "Discounts",

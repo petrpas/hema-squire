@@ -18,6 +18,7 @@ from app import (
     discount_codes,
     emails,
     entrants,
+    exclusivity,
     hr_sync,
     list_counts,
     money_bounds,
@@ -76,6 +77,7 @@ from app.schemas import (
     ConsoleTeamDisciplineOut,
     ConsoleTeamOut,
     CriterionOut,
+    DisciplineExclusionsIn,
     DisciplineIn,
     DisciplineOut,
     ExtraItemIn,
@@ -91,6 +93,7 @@ from app.schemas import (
     OpenTournamentOut,
     OrganizerOut,
     OwnerTransferIn,
+    PairHeldOut,
     ProgramMeterOut,
     QueueDisciplineOut,
     QueueOut,
@@ -690,6 +693,9 @@ def fencer_tournament_detail(
     # receives none at all (spec qualification-criteria)
     for discipline, discipline_out in zip(tournament.disciplines, out.disciplines, strict=True):
         discipline_out.qualification = _criteria_in_force(tournament, discipline)
+    # what the form greys rows by; the detail states nothing from it (spec
+    # discipline-exclusivity)
+    out.exclusive_pairs = exclusivity.pairs(session, tournament.disciplines)
     # the one bond the detail states, for its Spravovat control; absent with
     # no caller (spec public-browsing)
     if fencer is not None:
@@ -1041,6 +1047,28 @@ def set_tournament_features(
     return out
 
 
+@router.put("/{slug}/discipline-exclusions", response_model=TournamentOut)
+def set_discipline_exclusions(
+    data: DisciplineExclusionsIn, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
+):
+    """Replace the tournament's exclusive pairs with exactly these (design
+    add-discipline-exclusivity D4). Accepted at any point in the tournament's
+    life and in either mode: no registration is moved, refused, flagged or
+    mailed by it (spec discipline-exclusivity), and on a manual tournament the
+    pairs merely stay stored for a switch back."""
+    require_console_access(session, tournament, fencer)
+    exclusivity.replace(session, tournament.disciplines, data.pairs)
+    session.commit()
+    session.refresh(tournament)
+    out = TournamentOut.model_validate(tournament)
+    out.setup_missing = setup.setup_missing(tournament)
+    out.in_app_registrations = _in_app_registrations(session, tournament)
+    out.vs_series_editable = not _has_registrations(session, tournament)
+    out.accepts_discount_codes = discount_codes.accepts_codes(session, tournament)
+    _complete_console_disciplines(session, tournament, out)
+    return out
+
+
 @router.patch("/{slug}/registrations-kept-by", response_model=TournamentOut)
 def set_registrations_kept_by(
     data: RegistrationsKeptByIn,
@@ -1289,6 +1317,10 @@ def add_discipline(
     if data.ordinal is not None:
         discipline.ordinal = data.ordinal
     session.add(discipline)
+    # the seed, once, at creation: every path that creates a discipline gets it
+    # without knowing (design add-discipline-exclusivity D2)
+    session.flush()
+    exclusivity.seed(session, discipline)
     setup.guard_published_completeness(tournament)
     session.commit()
     session.refresh(discipline)
@@ -1368,6 +1400,13 @@ def _complete_console_disciplines(
         _complete_console_discipline(
             tournament, discipline, discipline_out, frozen=frozen.get(discipline.id, False)
         )
+    # every console construction site comes through here, so the pairs and
+    # what registrations hold travel with the disciplines they name
+    out.exclusive_pairs = exclusivity.pairs(session, tournament.disciplines)
+    out.pairs_held = [
+        PairHeldOut(a=a, b=b, count=count)
+        for a, b, count in exclusivity.pairs_held(session, tournament.disciplines)
+    ]
 
 
 @router.patch("/{slug}/disciplines/{discipline_slug}", response_model=DisciplineOut)
@@ -1447,6 +1486,11 @@ def update_discipline(
     if data.qualification is not None:
         # replaced whole, in the given order; None left them as they were
         discipline.criteria = qualification.rows(conditions)
+    if discipline.kind is DisciplineKind.TEAM:
+        # a team discipline holds no pair. No classification edit seeds or
+        # clears one otherwise: the seed is written at creation only (owner,
+        # option a; spec discipline-exclusivity)
+        exclusivity.clear(session, [discipline.id])
     setup.guard_published_completeness(tournament)
     session.commit()
     session.refresh(discipline)
@@ -1469,6 +1513,7 @@ def delete_discipline(
     # contract fuzzer). Same question, same helper, an answer this time.
     if _discipline_referenced(session, discipline):
         raise HTTPException(status_code=409, detail="discipline_referenced")
+    exclusivity.clear(session, [discipline.id])
     session.delete(discipline)
     # the in-memory collection does not drop the row on delete()/flush() alone
     # (only a commit + expire would); guard_published_completeness reads it

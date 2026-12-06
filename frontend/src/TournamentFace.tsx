@@ -21,6 +21,8 @@ import ChecklistRow from "./ChecklistRow";
 import DetailFacts from "./DetailFacts";
 import { DiscountCodeField, DiscountCodeLine } from "./DiscountCodeField";
 import DotJoined from "./DotJoined";
+import ExclusionLine from "./ExclusionLine";
+import { blockers, exclusiveRefusal } from "./exclusivity";
 import { isAction } from "./extraItems";
 import GuestIdentityLine from "./GuestIdentityLine";
 import InlineProse from "./InlineProse";
@@ -647,6 +649,9 @@ export function RegistrationForm({
   }
 
   const individualDisciplines = detail.disciplines.filter((d) => d.kind === "individual");
+  const bySlugName = new Map(detail.disciplines.map((d) => [d.slug, d.name]));
+  // the pairs an amended registration already holds stay selectable
+  const held = new Set(initial?.entries.map((e) => e.slug) ?? []);
   const teamDisciplines = detail.disciplines.filter((d) => d.kind === "team");
   // A team-only tournament has nothing to tick under "Turnaj"; its teams
   // heading takes the tournament's place instead of standing under an empty one.
@@ -708,6 +713,16 @@ export function RegistrationForm({
       // the moment, with the countdown recomputed from the fresh response
       if (err instanceof ApiError && err.detail === "amendment_would_queue_paid") {
         setError(t("form.condition.refused"));
+        return;
+      }
+      const exclusive = err instanceof ApiError ? exclusiveRefusal(err.detail) : null;
+      if (exclusive !== null) {
+        const nameOf = (slug: string) => bySlugName.get(slug) ?? slug;
+        setError(
+          exclusive
+            .map(([a, b]) => t("form.exclusiveRefused", { a: nameOf(a), b: nameOf(b) }))
+            .join(" "),
+        );
         return;
       }
       if (err instanceof ApiError && err.detail === "code_unavailable") {
@@ -773,14 +788,17 @@ export function RegistrationForm({
               const a = bySlug.get(d.slug);
               const taken = a ? a.entered : 0;
               const free = freePlaces(d.slug);
+              const blocking = blockers(d.slug, [...disciplines], detail.exclusive_pairs, held);
               return (
                 <ChecklistRow
                   key={d.slug}
                   name={d.name}
                   price={d.fee === null ? "—" : formatMoneyWithEur(d.fee, d.fee_eur, detail)}
                   checked={disciplines.has(d.slug)}
+                  disabled={blocking.length > 0}
                   onToggle={() => toggleDiscipline(d.slug)}
                 >
+                  <ExclusionLine names={blocking.map((slug) => bySlugName.get(slug) ?? slug)} />
                   <ScheduleLines when={d.schedule_when} where={d.schedule_where} />
                   <QualificationLine criteria={d.qualification} />
                   {free <= 0 ? (

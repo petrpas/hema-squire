@@ -26,7 +26,7 @@ function isRatings(kind: CriterionKind): kind is "hr_rating" | "hr_rank" {
 /** The locale a list of conditions is joined in. English as British English,
  *  because the sentence reads "A, B and C" without the serial comma that US
  *  English inserts (spec qualification-criteria). */
-function listLocale(lang: string): string {
+export function listLocale(lang: string): string {
   return lang === "en" || lang.startsWith("en-") ? "en-GB" : lang;
 }
 

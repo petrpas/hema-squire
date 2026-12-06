@@ -13,13 +13,14 @@ a tournament or to one of its registrations has to be added here too; the
 metadata-driven test in `tests/test_tournament_delete.py` fails until it is.
 """
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import (
     BankTransaction,
     Discipline,
     DisciplineCriterion,
+    DisciplineExclusion,
     DiscountCode,
     ExtraItem,
     HRRatingSnapshot,
@@ -99,6 +100,14 @@ def delete_tournament(session: Session, tournament: Tournament) -> None:
     discipline_ids = select(Discipline.id).where(Discipline.tournament_id == tid)
     session.execute(
         delete(DisciplineCriterion).where(DisciplineCriterion.discipline_id.in_(discipline_ids))
+    )
+    session.execute(
+        delete(DisciplineExclusion).where(
+            or_(
+                DisciplineExclusion.discipline_a_id.in_(discipline_ids),
+                DisciplineExclusion.discipline_b_id.in_(discipline_ids),
+            )
+        )
     )
     session.execute(delete(Discipline).where(Discipline.tournament_id == tid))
     session.delete(tournament)

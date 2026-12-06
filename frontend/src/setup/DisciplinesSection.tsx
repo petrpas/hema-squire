@@ -21,6 +21,9 @@ import {
   type RowField,
   type RowFieldProps,
 } from "./disciplineRows";
+import ExclusivityDialog from "./ExclusivityDialog";
+import ExclusivityLine, { offersExclusivity } from "./ExclusivityLine";
+import { useExclusionDraft } from "./exclusionDraft";
 import QualificationDialog from "./QualificationDialog";
 import { disciplineSaveFailure, ratingsOffer } from "./rowQualification";
 import {
@@ -55,6 +58,11 @@ export function DisciplinesSection({
   const [dialogRowId, setDialogRowId] = useState<string | "new" | null>(null);
   // the row whose qualification conditions are open in their own dialog
   const [qualificationRowId, setQualificationRowId] = useState<string | null>(null);
+  // the exclusive pairs, drafted beside the rows and saved after them
+  const exclusions = useExclusionDraft(detail, rows);
+  const exclusionsRef = useRef(exclusions);
+  exclusionsRef.current = exclusions;
+  const [exclusivityOpen, setExclusivityOpen] = useState(false);
   const eur = showsEur(detail);
   const rate = Number(detail.eur_rate);
   const nextTempId = useRef(0);
@@ -87,13 +95,16 @@ export function DisciplinesSection({
   useEffect(() => {
     const clean =
       removedRef.current.size === 0 &&
+      !exclusionsRef.current.differs &&
       rowsRef.current.every(
         (row) =>
           !row.isNew &&
           (!disciplineRowDirty(row, detail) || !disciplineRowDirty(row, seededFrom.current)),
       );
     if (clean) {
-      setRows(detail.disciplines.map(disciplineToRow));
+      const fresh = detail.disciplines.map(disciplineToRow);
+      setRows(fresh);
+      exclusionsRef.current.reload(detail, fresh);
       setRemoved(new Set());
       seededFrom.current = detail;
     }
@@ -105,6 +116,7 @@ export function DisciplinesSection({
 
   function removeRow(row: DisciplineRow) {
     setRows((prev) => prev.filter((r) => r.rowId !== row.rowId));
+    exclusions.dropRow(row.rowId);
     // the server knows this row by its original slug, not a possibly-edited
     // draft one (design discipline-identity-modal D7)
     if (!row.isNew) setRemoved((prev) => new Set(prev).add(row.originalSlug));
@@ -125,17 +137,31 @@ export function DisciplinesSection({
   // Confirming the dialog writes to the local draft only — no addDiscipline
   // or updateDiscipline call here; the tab's save control stays the only
   // writer (design discipline-identity-modal D2, setup-navigation).
+  //
+  // An unsaved row's pairs are its seed against every other row, set on adding
+  // it and again on confirming its identity; a saved row is never reseeded
+  // (design add-discipline-exclusivity D2).
   function confirmDialog(identity: DisciplineIdentity) {
+    const current = rowsRef.current;
     if (dialogRowId === "new") {
-      setRows((prev) => [
-        ...prev,
-        {
-          ...blankDisciplineRow(`new-${nextTempId.current++}`, prev.length),
-          ...identity,
-        },
-      ]);
+      const added = {
+        ...blankDisciplineRow(`new-${nextTempId.current++}`, current.length),
+        ...identity,
+      };
+      setRows((prev) => [...prev, added]);
+      exclusions.seed(added, [...current, added]);
     } else if (dialogRowId !== null) {
       patchRow(dialogRowId, identity);
+      const row = current.find((r) => r.rowId === dialogRowId);
+      if (row?.isNew) {
+        const patched = { ...row, ...identity };
+        exclusions.seed(
+          patched,
+          current.map((r) => (r.rowId === row.rowId ? patched : r)),
+        );
+      } else if (identity.kind === "team") {
+        exclusions.dropRow(dialogRowId);
+      }
     }
     setDialogRowId(null);
   }
@@ -173,7 +199,9 @@ export function DisciplinesSection({
   }
 
   const pendingDisciplineCount =
-    removed.size + rows.filter((row) => row.isNew || disciplineRowDirty(row, detail)).length;
+    removed.size +
+    rows.filter((row) => row.isNew || disciplineRowDirty(row, detail)).length +
+    (exclusions.changed ? 1 : 0);
 
   function allDisciplineChecks(): Array<() => FieldErrorValue | null> {
     return rows.flatMap((row) => Object.values(disciplineRowChecks(row, detail.local_currency)));
@@ -251,6 +279,29 @@ export function DisciplinesSection({
           const message = disciplineSaveFailure(err, refused, row, detail, t);
           results.set(row.rowId, message);
           outcomes.push({ change: row.slug || row.name, section: "disciplines", error: message });
+        }
+      }
+
+      // the pairs last, once every new row has a slug; sent whole whenever the
+      // draft differs from what is stored, a new row's seed included (design
+      // add-discipline-exclusivity D2, D4)
+      if (exclusions.differs) {
+        const savedSlugs = new Map([...created].map(([rowId, saved]) => [rowId, saved.slug]));
+        try {
+          await api.putDisciplineExclusions(slug, exclusions.slugPairs(savedSlugs));
+          // a row that failed to save had no slug to send its pairs under
+          if ([...results.values()].every((result) => result === null)) exclusions.markSaved();
+          outcomes.push({
+            change: t("setup.exclusivity.title"),
+            section: "disciplines",
+            error: null,
+          });
+        } catch (err) {
+          outcomes.push({
+            change: t("setup.exclusivity.title"),
+            section: "disciplines",
+            error: saveFailureMessage(err, [], detail, t),
+          });
         }
       }
 
@@ -437,6 +488,13 @@ export function DisciplinesSection({
           {t("setup.recalculateMissing")}
         </button>
       )}
+      {offersExclusivity(detail.registrations_kept_by, rows) && (
+        <ExclusivityLine
+          rows={rows}
+          pairs={exclusions.pairs}
+          onEdit={() => setExclusivityOpen(true)}
+        />
+      )}
       {dialogRowId !== null && (
         <DisciplineDialog
           initial={dialogRow === undefined ? null : rowIdentity(dialogRow)}
@@ -447,6 +505,18 @@ export function DisciplinesSection({
           offerKind={detail.feature_teams}
           onConfirm={confirmDialog}
           onClose={() => setDialogRowId(null)}
+        />
+      )}
+      {exclusivityOpen && (
+        <ExclusivityDialog
+          rows={rows}
+          initial={exclusions.pairs}
+          pairsHeld={detail.pairs_held}
+          onConfirm={(pairs) => {
+            exclusions.replace(pairs);
+            setExclusivityOpen(false);
+          }}
+          onClose={() => setExclusivityOpen(false)}
         />
       )}
       {qualificationRow !== undefined && (

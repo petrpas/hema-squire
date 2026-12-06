@@ -91,6 +91,13 @@ def make_published_cup(client, organizer, slug: str) -> None:
         json={"slug": "LS", "weapon": "LS", "capacity": 10, "fee": 1000},
         headers=organizer,
     )
+    # men's and women's of one weapon, so the seed writes an exclusive pair
+    for slug_, gender in (("LSM", "M"), ("LSW", "W")):
+        client.post(
+            f"/api/tournaments/{slug}/disciplines",
+            json={"slug": slug_, "weapon": "LS", "gender": gender, "capacity": 10, "fee": 1000},
+            headers=organizer,
+        )
     enable_payments(client, organizer, slug)
     client.patch(
         f"/api/tournaments/{slug}",
@@ -237,6 +244,9 @@ def rows_of(session, table: Table, tid: int, registration_ids: list[int]) -> int
     if table.name == "discipline_criteria":
         disciplines = select(Discipline.id).where(Discipline.tournament_id == tid)
         return session.scalar(select(func.count()).where(table.c.discipline_id.in_(disciplines)))
+    if table.name == "discipline_exclusions":
+        disciplines = select(Discipline.id).where(Discipline.tournament_id == tid)
+        return session.scalar(select(func.count()).where(table.c.discipline_a_id.in_(disciplines)))
     if table.name == "hr_snapshot_ratings":
         snapshots = select(HRRatingSnapshot.id).where(HRRatingSnapshot.tournament_id == tid)
         return session.scalar(select(func.count()).where(table.c.snapshot_id.in_(snapshots)))

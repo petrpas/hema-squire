@@ -90,6 +90,7 @@ export const DETAIL = {
   feature_teams: false,
   feature_extras: false,
   feature_qualification: false,
+  exclusive_pairs: [],
 } as unknown as FencerTournament;
 
 export const AVAILABILITY = [

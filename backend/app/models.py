@@ -867,6 +867,36 @@ class DisciplineCriterion(Base):
     text: Mapped[str | None] = mapped_column(String(constraints.QUALIFICATION_TEXT_MAX_LENGTH))
 
 
+class DisciplineExclusion(Base):
+    """Two individual disciplines a fencer may not enter together on a
+    registration of their own making (spec discipline-exclusivity, design
+    add-discipline-exclusivity D1).
+
+    Only exclusive pairs are stored; every other pair combines. The ids are
+    stored in ascending order, so the relation is symmetric by construction and
+    a pair cannot be stored twice. There is no tournament column: both
+    disciplines belong to one tournament, and every writer
+    (`exclusivity.seed`, `exclusivity.replace`, the restore) takes them from
+    the tournament it acts on.
+
+    A statement for the fencer's form and the fencer's submissions only. The
+    organizer's paths never read it (spec discipline-exclusivity, The organizer
+    is not bound by exclusive pairs)."""
+
+    __tablename__ = "discipline_exclusions"
+    __table_args__ = (
+        CheckConstraint("discipline_a_id < discipline_b_id", name="ordered_pair"),
+        UniqueConstraint("discipline_a_id", "discipline_b_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # the unique pair leads with this column, so it needs no index of its own
+    discipline_a_id: Mapped[int] = mapped_column(ForeignKey("disciplines.id", ondelete="CASCADE"))
+    discipline_b_id: Mapped[int] = mapped_column(
+        ForeignKey("disciplines.id", ondelete="CASCADE"), index=True
+    )
+
+
 class ExtraItem(Base):
     """An organizer-defined billable extra service ("afterparty saturday",
     "t-shirt"), freely named, categorized for discount scoping."""

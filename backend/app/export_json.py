@@ -19,6 +19,12 @@ the tournament its qualification feature. A restore accepts them only as a
 discipline save would (`qualification.validate`); an older document restores
 with none and with the feature off (design add-qualification-criteria D9).
 
+Since v26 the tournament carries its exclusive pairs of individual disciplines,
+as slug pairs. A restore accepts them only as a save of the pairs would
+(`exclusivity.replace`); an older document restores with the pairs the seed
+names, which is what the migration wrote for every tournament existing then
+(design add-discipline-exclusivity D8).
+
 What stays behind, by design: password hashes; the logo and the cover photo,
 which the organizer uploads again; and what belongs to the deployment rather
 than the tournament — the owner, the publication moment and author, the
@@ -35,7 +41,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app import qualification, rownumbers, taxonomy
+from app import exclusivity, qualification, rownumbers, taxonomy
 from app.constraints import DEFAULT_TIMEZONE
 from app.hr_index import country_code
 from app.models import (
@@ -71,7 +77,7 @@ from app.models import (
 )
 from app.routers.tournaments import _lowest_free_series
 
-SCHEMA_VERSION = 25
+SCHEMA_VERSION = 26
 
 _TOURNAMENT_FIELDS = [
     "slug",
@@ -417,6 +423,10 @@ def export_tournament(session: Session, tournament: Tournament) -> dict:
             | {"qualification": [_criterion_record(c) for c in d.criteria]}
             for d in tournament.disciplines
         ],
+        # v26: the pairs a fencer may not enter together, by slug
+        "exclusive_pairs": [
+            list(pair) for pair in exclusivity.pairs(session, tournament.disciplines)
+        ],
         "extra_items": [
             _record(
                 i,
@@ -610,6 +620,28 @@ def export_tournament(session: Session, tournament: Tournament) -> dict:
             for r in rules
         ],
     }
+
+
+def _restore_exclusive_pairs(
+    session: Session,
+    tournament: Tournament,
+    disciplines: list[Discipline],
+    data: dict,
+    version: int,
+) -> None:
+    """v26 states the pairs and they are accepted only as a save of them would
+    be, a refusal refusing the whole document. An older document is given the
+    seed, as the migration gave every tournament existing then (design
+    add-discipline-exclusivity D8)."""
+    if version < 26:
+        exclusivity.seed_all(session, tournament.id)
+        return
+    stated = data.get("exclusive_pairs", [])
+    if not isinstance(stated, list) or not all(
+        isinstance(pair, list) and all(isinstance(slug, str) for slug in pair) for pair in stated
+    ):
+        raise HTTPException(status_code=422, detail="exclusion_malformed")
+    exclusivity.replace(session, disciplines, stated)
 
 
 def _criterion_record(criterion: DisciplineCriterion) -> dict:
@@ -844,6 +876,7 @@ def restore_tournament(session: Session, data: dict, actor: Fencer) -> Tournamen
     }
     session.add_all(discount_codes.values())
     session.flush()
+    _restore_exclusive_pairs(session, tournament, list(disciplines.values()), data, version)
 
     # Keyed by the document's own reference, which every fencer has. Before
     # schema 12 the address was the key, and a record without one could not be

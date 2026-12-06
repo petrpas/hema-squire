@@ -69,8 +69,11 @@ function setupDetail(disciplines: Discipline[], featureOn = true): TournamentDet
     feature_teams: true,
     feature_extras: false,
     feature_qualification: featureOn,
+    registrations_kept_by: "squire",
     extra_items: [],
     disciplines,
+    exclusive_pairs: [],
+    pairs_held: [],
   } as unknown as TournamentDetail;
 }
 

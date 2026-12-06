@@ -234,6 +234,9 @@ FENCER_DETAIL_KEYS = {
     "registration_instructions",
     "organizers",
     "disciplines",
+    # what the form greys a row by, never stated on the detail (spec
+    # discipline-exclusivity)
+    "exclusive_pairs",
     "extra_items",
     "discounts",
     "accepts_discount_codes",
