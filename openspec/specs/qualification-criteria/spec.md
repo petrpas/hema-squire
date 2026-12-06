@@ -12,7 +12,6 @@ them, refuses one or moves one; the confirmation email does not carry them.
 Whether they are shown at all is the qualification feature's to decide
 (`tournament-features`), and the tournament's own entry statement reads them
 as qualification by discipline (`tournament-admin`).
-
 ## Requirements
 ### Requirement: A discipline carries ordered qualification conditions
 A discipline MAY carry qualification criteria: an ordered list of conditions
@@ -61,8 +60,9 @@ Criteria SHALL be editable at any point in the tournament's life, including
 after publication and after registrations exist.
 
 Within this capability the criteria are a statement. No registration SHALL be
-refused, flagged, moved or mailed because of them. Changing them SHALL change
-no registration.
+refused, moved or mailed because of them, and changing them SHALL change no
+registration. How the console judges and marks a registration against them is
+fixed by `qualification-check`.
 
 #### Scenario: Two tiers cut at one rating
 - **WHEN** Elite states "HEMA Rating at least 1400" and Basic states "HEMA Rating below 1400"
@@ -115,7 +115,9 @@ The dialog SHALL offer HEMA Rating and HEMA Rank only where the discipline
 accepts them. Where it does not, the dialog SHALL say that the discipline
 carries no HEMA Ratings figures and so takes free-text conditions only. Where
 it does offer them, the dialog SHALL name the HEMA Ratings category the figures
-are read from.
+are read from. It SHALL also say that HEMA Ratings ranks only fencers who have
+competed within the last 24 months, so that a fencer inactive longer than that
+is reached by a rating condition rather than a rank one.
 
 Beneath the list, the dialog SHALL show the sentence as fencers will read it,
 updated as the conditions change.
@@ -137,6 +139,10 @@ they stay editable on every discipline.
 #### Scenario: Category named
 - **WHEN** the organizer opens the dialog on an individual open steel longsword discipline
 - **THEN** the dialog offers HEMA Rating, HEMA Rank and free text, and states that the figures are read from the HEMA Ratings category "Longsword (Mixed & Men)"
+
+#### Scenario: Rank limited to the active, stated
+- **WHEN** the organizer opens the dialog on a discipline offering HEMA Rank
+- **THEN** the dialog states that only fencers active within the last 24 months hold a rank, and that a rating condition reaches the inactive
 
 #### Scenario: Team discipline offers free text only
 - **WHEN** the organizer opens the dialog on a team discipline
@@ -244,3 +250,4 @@ without this capability.
 #### Scenario: A discipline without criteria is unchanged
 - **WHEN** a tournament has the qualification feature on and a discipline carries no conditions
 - **THEN** that discipline is presented on the detail and the form exactly as it was before this capability existed
+
