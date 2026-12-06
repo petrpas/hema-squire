@@ -30,6 +30,7 @@ import { formatMoneyWithEur } from "./money";
 import { registrationClosesOn, registrationStatus } from "./openingMoment";
 import PrivacyNotice from "./PrivacyNotice";
 import Prose from "./Prose";
+import QualificationLine from "./QualificationLine";
 import { entrants } from "./routes";
 import ScheduleLines from "./ScheduleLines";
 import { StatusBlock } from "./StatusBlock";
@@ -236,6 +237,14 @@ export function DisciplinesInfo({
               {hasExtra && (
                 <div className="detail-extra">
                   <DotJoined className="" parts={[d.schedule_when, d.schedule_where, ruleset]} />
+                </div>
+              )}
+              {/* a line of its own below the when/where/ruleset line, there
+                  or not; only the conditions in force ever arrive (spec
+                  qualification-criteria) */}
+              {d.qualification.length > 0 && (
+                <div className="detail-extra">
+                  <QualificationLine criteria={d.qualification} />
                 </div>
               )}
               {/* the count above is the statement; the track only draws it
@@ -773,6 +782,7 @@ export function RegistrationForm({
                   onToggle={() => toggleDiscipline(d.slug)}
                 >
                   <ScheduleLines when={d.schedule_when} where={d.schedule_where} />
+                  <QualificationLine criteria={d.qualification} />
                   {free <= 0 ? (
                     <span className="checklist-full">
                       {t("form.full", { taken, capacity: d.capacity })}

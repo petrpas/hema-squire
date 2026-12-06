@@ -13,6 +13,7 @@ from typing import Any
 
 from sqlalchemy import (
     JSON,
+    CheckConstraint,
     DateTime,
     Enum,
     ForeignKey,
@@ -25,6 +26,7 @@ from sqlalchemy import (
     and_,
     case,
     exists,
+    false,
     func,
     literal,
     not_,
@@ -69,8 +71,9 @@ class RegistrationsKeptBy(enum.StrEnum):
     **This is the tournament's mode, and the only thing so called.** It
     qualifies because it is stored, has two values and changes what the system
     does. The `feature_*` flags are not a mode: three of them govern which
-    controls Setup offers and change nothing a fencer experiences, and the
-    fourth is the payments setting, which stands beside this one (spec
+    controls Setup offers and change nothing a fencer experiences, the
+    qualification feature also decides whether the disciplines' criteria are
+    in force, and the payments setting stands beside this one (spec
     tournament-mode, tournament-features).
 
     Never derived from what the tournament holds. A tournament that has been
@@ -142,6 +145,33 @@ class DisciplineKind(enum.StrEnum):
     TEAM = "team"
 
 
+class CriterionKind(enum.StrEnum):
+    """What a discipline's qualification condition measures (design
+    add-qualification-criteria D1). The two HEMA Ratings metrics are read from
+    the category the discipline's taxonomy code maps to; free text is whatever
+    Squire cannot measure, and is only ever read."""
+
+    HR_RATING = "hr_rating"
+    HR_RANK = "hr_rank"
+    TEXT = "text"
+
+
+class CriterionBound(enum.StrEnum):
+    """A HEMA Ratings condition's bound, named by what it means for either
+    metric rather than by a comparison (design add-qualification-criteria D2).
+    Half-open, so two tiers cut at one number leave nobody in both and nobody
+    in neither:
+
+    | | reaches X | short_of X |
+    |---|---|---|
+    | rating (higher is better) | rating >= X | rating < X |
+    | rank (lower is better) | rank <= X | rank > X |
+    """
+
+    REACHES = "reaches"
+    SHORT_OF = "short_of"
+
+
 class RefundState(enum.StrEnum):
     NOT_APPLICABLE = "not_applicable"
     PENDING = "pending"
@@ -197,12 +227,12 @@ class OperationStatus(enum.StrEnum):
     INTERRUPTED = "interrupted"
 
 
-def str_enum(enum_cls: type[enum.StrEnum]) -> Enum:
+def str_enum(enum_cls: type[enum.StrEnum], length: int = 30) -> Enum:
     return Enum(
         enum_cls,
         native_enum=False,
         values_callable=lambda e: [m.value for m in e],
-        length=30,
+        length=length,
     )
 
 
@@ -504,12 +534,18 @@ class Tournament(Base):
     # what NULL means, and they would drift
     timezone: Mapped[str] = mapped_column(String(64), default=constraints.DEFAULT_TIMEZONE)
 
-    # Four stored flags, of two kinds — and the difference is the point.
+    # Five stored flags, of two kinds — and the difference is the point.
     #
     # `feature_schedule`, `feature_teams` and `feature_extras` are features in
     # the sense `tournament-features` fixes: each governs which controls Setup
     # offers and changes nothing a fencer experiences. A hidden extra item is
     # still sold, a hidden team discipline still takes teams.
+    #
+    # `feature_qualification` is the fourth feature and the one named
+    # exception: it hides Setup's controls like the others, and it also decides
+    # whether the disciplines' qualification criteria are in force at all, so
+    # turning it off withdraws them from fencers (`qualification.in_force`).
+    # The stored criteria are kept either way.
     #
     # `feature_payments` is not one of those. It suspends the payment
     # machinery — no window, no mail, no reconciliation (spec payments) — and
@@ -527,6 +563,7 @@ class Tournament(Base):
     feature_payments: Mapped[bool] = mapped_column(default=False)
     feature_teams: Mapped[bool] = mapped_column(default=False)
     feature_extras: Mapped[bool] = mapped_column(default=False)
+    feature_qualification: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     # The tournament's **mode**, and the only thing in the product so called
     # (spec tournament-mode): `SQUIRE` is automatic mode, `ORGANIZER` manual.
@@ -783,6 +820,51 @@ class Discipline(Base):
         return taxonomy.taxonomy_code(self.weapon, self.gender, self.material)
 
     tournament: Mapped[Tournament] = relationship(back_populates="disciplines")
+    # the conditions stated for whom this discipline is meant, in the
+    # organizer's order. Stored whatever the qualification feature says; which
+    # of them are in force is `qualification.in_force`, never this list
+    criteria: Mapped[list[DisciplineCriterion]] = relationship(
+        order_by=lambda: [DisciplineCriterion.ordinal, DisciplineCriterion.id],
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class DisciplineCriterion(Base):
+    """One qualification condition of one discipline (spec
+    qualification-criteria, design add-qualification-criteria D1).
+
+    A row rather than an entry in a JSON list, so that each one's invariant is
+    the schema's to hold: a HEMA Ratings condition carries a bound and a whole
+    threshold and no text, a free-text one carries text and nothing else. The
+    rules that need the discipline or the tournament to decide — which kinds a
+    discipline accepts, one condition per bound, a non-empty range — are
+    `qualification.validate`, run on every save.
+
+    A statement, not a check: nothing reads these rows against a registration
+    (spec qualification-criteria)."""
+
+    __tablename__ = "discipline_criteria"
+    __table_args__ = (
+        CheckConstraint(
+            "(kind IN ('hr_rating', 'hr_rank')"
+            " AND bound IS NOT NULL AND threshold IS NOT NULL AND text IS NULL)"
+            " OR (kind = 'text' AND bound IS NULL AND threshold IS NULL AND text IS NOT NULL)",
+            name="kind_columns",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    discipline_id: Mapped[int] = mapped_column(
+        ForeignKey("disciplines.id", ondelete="CASCADE"), index=True
+    )
+    # the condition's place in the sentence, as the organizer ordered it
+    ordinal: Mapped[int]
+    kind: Mapped[CriterionKind] = mapped_column(str_enum(CriterionKind, length=20))
+    bound: Mapped[CriterionBound | None] = mapped_column(str_enum(CriterionBound, length=10))
+    # a whole number: organizers write 1000 and 1400, and it reads as typed
+    threshold: Mapped[int | None]
+    text: Mapped[str | None] = mapped_column(String(constraints.QUALIFICATION_TEXT_MAX_LENGTH))
 
 
 class ExtraItem(Base):

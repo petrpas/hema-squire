@@ -52,6 +52,12 @@ function checkboxes() {
   return [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
 }
 
+/** The inclusion checkbox labelled with the feature's name. */
+function featureBox(name: "schedule" | "teams" | "extras" | "qualification") {
+  const label = t(`setup.settings.feature.${name}`);
+  return checkboxes().find((box) => box.closest("label")?.textContent?.includes(label));
+}
+
 function detail(overrides: Partial<TournamentDetail> = {}): TournamentDetail {
   return {
     slug: "cup",
@@ -62,6 +68,7 @@ function detail(overrides: Partial<TournamentDetail> = {}): TournamentDetail {
     feature_payments: false,
     feature_teams: false,
     feature_extras: false,
+    feature_qualification: false,
     payment_mode: "immediate",
     bank_account: null,
     deposit_amount: null,
@@ -80,14 +87,14 @@ async function settle() {
 
 // --------------------------------------------------------- the three tiers
 
-it("offers the mode, payments and the three inclusions on one surface", () => {
+it("offers the mode, payments and the four inclusions on one surface", () => {
   mount(<TournamentSettingsDialog detail={detail()} onApplied={vi.fn()} onClose={vi.fn()} />);
   expect(modeRadios()).toHaveLength(2);
   // payments is a named choice between two, like the mode above it — both
   // behavioural settings are answered rather than one being the absence of
-  // the other. The three inclusions are checkboxes; payments is not among them
+  // the other. The four inclusions are checkboxes; payments is not among them
   expect(paymentRadios()).toHaveLength(2);
-  expect(checkboxes()).toHaveLength(3);
+  expect(checkboxes()).toHaveLength(4);
   expect(document.body.textContent).toContain(t("setup.settings.mode.title"));
   expect(document.body.textContent).toContain(t("setup.settings.payments.title"));
   expect(document.body.textContent).toContain(t("setup.settings.includes.title"));
@@ -227,8 +234,7 @@ it("declining the confirmation writes nothing", () => {
     />,
   );
 
-  const boxes = checkboxes();
-  act(() => boxes[boxes.length - 1]!.click());
+  act(() => featureBox("extras")!.click());
   act(() => buttonNamed(t("setup.settings.apply"))?.click());
   act(() => buttonNamed(t("common.back"))?.click());
 
@@ -250,21 +256,70 @@ it("warns before hiding a feature the tournament uses", () => {
       onClose={vi.fn()}
     />,
   );
-  const boxes = checkboxes();
-  const extras = boxes[boxes.length - 1]!;
-  act(() => extras.click());
+  act(() => featureBox("extras")!.click());
   act(() => buttonNamed(t("setup.settings.apply"))?.click());
 
   expect(document.body.textContent).toContain(t("setup.settings.confirmIntro"));
   expect(document.body.textContent).toContain(t("setup.settings.stillSold"));
 });
 
+it("warns that turning qualification off withdraws the conditions from fencers", () => {
+  const condition = { kind: "text", bound: null, threshold: null, text: "jen kluby z ČR" };
+  mount(
+    <TournamentSettingsDialog
+      detail={detail({
+        feature_qualification: true,
+        disciplines: [
+          { slug: "LS-Basic", qualification: [condition] },
+          { slug: "LS-Elite", qualification: [condition] },
+          { slug: "SA", qualification: [] },
+        ] as unknown as TournamentDetail["disciplines"],
+      })}
+      onApplied={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+  act(() => featureBox("qualification")!.click());
+  act(() => buttonNamed(t("setup.settings.apply"))?.click());
+
+  const text = document.body.textContent ?? "";
+  expect(text).toContain(t("setup.settings.confirmIntro"));
+  // two disciplines carry conditions; the third, without any, is not counted
+  expect(text).toContain(t("setup.settings.hiding.qualification", { count: 2 }));
+  expect(text).toContain(t("setup.settings.qualificationWithdrawn"));
+  // what fencers read is withdrawn, not a setting kept for sale
+  expect(text).not.toContain(t("setup.settings.stillSold"));
+});
+
+it("turns qualification off unwarned where no discipline carries conditions", async () => {
+  const flags = vi.spyOn(api, "setTournamentFlags").mockResolvedValue(detail());
+  mount(
+    <TournamentSettingsDialog
+      detail={detail({
+        feature_qualification: true,
+        disciplines: [
+          { slug: "SA", qualification: [] },
+        ] as unknown as TournamentDetail["disciplines"],
+      })}
+      onApplied={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+  act(() => featureBox("qualification")!.click());
+  act(() => buttonNamed(t("setup.settings.apply"))?.click());
+  await settle();
+
+  expect(document.body.textContent).not.toContain(t("setup.settings.confirmIntro"));
+  expect(flags).toHaveBeenCalledWith(
+    "cup",
+    expect.objectContaining({ feature_qualification: false }),
+  );
+});
+
 it("turning a feature on is never warned", async () => {
   const flags = vi.spyOn(api, "setTournamentFlags").mockResolvedValue(detail());
   mount(<TournamentSettingsDialog detail={detail()} onApplied={vi.fn()} onClose={vi.fn()} />);
-  const boxes = checkboxes();
-  const extras = boxes[boxes.length - 1]!;
-  act(() => extras.click());
+  act(() => featureBox("extras")!.click());
   act(() => buttonNamed(t("setup.settings.apply"))?.click());
   await settle();
 

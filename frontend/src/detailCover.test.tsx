@@ -54,6 +54,7 @@ function detail(over: Partial<FencerTournament> = {}): FencerTournament {
         schedule_when: null,
         schedule_where: null,
         ruleset: null,
+        qualification: [],
       },
     ],
     extra_items: [],
@@ -75,6 +76,7 @@ function detail(over: Partial<FencerTournament> = {}): FencerTournament {
     feature_payments: true,
     feature_teams: false,
     feature_extras: false,
+    feature_qualification: false,
     ...over,
   } as unknown as FencerTournament;
 }

@@ -648,7 +648,8 @@
       "shortCodeHint": "Shown on the tournament card in place of a logo while there is none. Three characters at most. Left as offered, it is derived from the name and follows it.",
       "coverPhotoNotAuthorized_event": "You may not upload a photo for this event.",
       "logoNotAuthorized_event": "You are not authorized to upload this event's logo.",
-      "shortCodeHint_event": "Shown on the event card in place of a logo while there is none. Three characters at most. Left as offered, it is derived from the name and follows it."
+      "shortCodeHint_event": "Shown on the event card in place of a logo while there is none. Three characters at most. Left as offered, it is derived from the name and follows it.",
+      "qualificationCriteriaHintByDiscipline": "Conditions belonging to one discipline are set on that discipline, in the Disciplines tab."
     },
     "vsSeries": {
       "title": "Variable symbol series",
@@ -707,7 +708,11 @@
       "rulesetHint": "The ruleset's name, and a link to its text when one is published — several links when the rules exist in more than one language.",
       "rowInvalid": "Enter a weapon, capacity, and (for a team discipline) roster bounds for this row; a weapon outside the taxonomy also needs a name.",
       "compositionDeadline": "Composition deadline (optional)",
-      "compositionDeadlineHint": "The date by which team rosters are expected to be complete. Locks nothing — it only flags short rosters for the organizer after this date."
+      "compositionDeadlineHint": "The date by which team rosters are expected to be complete. Locks nothing — it only flags short rosters for the organizer after this date.",
+      "qualificationAdd": "qualification",
+      "qualificationEdit": "Edit qualification",
+      "qualificationRefused": "Condition {{n}}: {{message}}",
+      "qualificationRefusedNamed": "Condition {{n}} ({{condition}}): {{message}}"
     },
     "disciplineDialog": {
       "addTitle": "Add discipline",
@@ -934,12 +939,14 @@
         "payments": "Payments",
         "teams": "Team disciplines",
         "extras": "Extra services",
-        "schedule_event": "Event schedule"
+        "schedule_event": "Event schedule",
+        "qualification": "Qualification criteria"
       },
       "hint": {
         "schedule": "For larger tournaments with several disciplines on different days and in different places. Disciplines then state where and when they occur.",
         "teams": "For tournaments including one or more team disciplines.",
-        "extras": "After-party, seminars, weapon lending, merchandise."
+        "extras": "After-party, seminars, weapon lending, merchandise.",
+        "qualification": "For tournaments that split one weapon into tiers — say Longsword Basic and Elite by HEMA Ratings. Conditions are set on each discipline, and fencers read them right beside it."
       },
       "apply": "Apply",
       "confirm": "Confirm and apply",
@@ -948,7 +955,8 @@
         "schedule": "disciplines stating a time and place: {{count}}",
         "teams": "team disciplines: {{count}}",
         "extras": "extra services: {{count}}",
-        "payments": "recorded payment settings: {{settings}}"
+        "payments": "recorded payment settings: {{settings}}",
+        "qualification": "disciplines carrying qualification conditions fencers will stop seeing: {{count}}"
       },
       "setting": {
         "bank_account": "bank account",
@@ -986,7 +994,8 @@
         "includes_event": "The event includes: {{features}}.",
         "includesNothing_event": "The event includes no schedule, team disciplines or extra services."
       },
-      "title_event": "Event settings"
+      "title_event": "Event settings",
+      "qualificationWithdrawn": "Fencers stop seeing the qualification conditions beside the disciplines, on the tournament's page and on the form. They stay stored and come back unchanged once you turn this on again."
     },
     "discountCodes": {
       "title": "Discount codes",
@@ -1006,7 +1015,40 @@
       "locked": "Somebody has used this code, so only its name and uses can change.",
       "add": "Add code"
     },
-    "pricingWarning_event": "This event already has registrations — editing prices changes what unpaid reservations owe."
+    "pricingWarning_event": "This event already has registrations — editing prices changes what unpaid reservations owe.",
+    "qualification": {
+      "title": "Qualification: {{name}}",
+      "kind": {
+        "hr_rating": "HEMA Rating",
+        "hr_rank": "HEMA Rank",
+        "text": "Free text"
+      },
+      "bound": {
+        "hr_rating": {
+          "reaches": "at least",
+          "short_of": "below"
+        },
+        "hr_rank": {
+          "reaches": "in the top",
+          "short_of": "outside the top"
+        }
+      },
+      "kindLabel": "Kind of condition",
+      "boundLabel": "Bound",
+      "thresholdLabel": "Threshold",
+      "textLabel": "Condition",
+      "add": "add a condition",
+      "remove": "Remove condition",
+      "empty": "No condition yet. The discipline is open to everyone.",
+      "category": "Both the rating and the rank are read from the HEMA Ratings category \"{{category}}\".",
+      "textOnly": {
+        "team": "A team discipline carries no HEMA Ratings figures, so it takes free-text conditions only.",
+        "unrated": "This discipline carries no HEMA Ratings figures, so it takes free-text conditions only."
+      },
+      "preview": "Fencers will read",
+      "categoryOnSave": "The rating and the rank are read from the HEMA Ratings category the discipline falls in once saved.",
+      "confirm": "Apply"
+    }
   },
   "preview": {
     "heading": "preview: what fencers see",
@@ -1293,7 +1335,8 @@
     "signInToRegister": "Sign in, create an account, or register without one.",
     "notYetOpen_event": "Registration for this event hasn't opened yet.",
     "closedNotice_event": "Registration for this event is closed.",
-    "registrationElsewhere_event": "Registration for this event is held by its organizer, outside Squire."
+    "registrationElsewhere_event": "Registration for this event is held by its organizer, outside Squire.",
+    "qualificationByDiscipline": "Qualification by discipline"
   },
   "form": {
     "title": "Registration",
@@ -1726,7 +1769,12 @@
     "unknown_timezone": "Unknown time zone.",
     "code_taken": "the event already has this code",
     "code_in_use": "somebody has used this code, so it cannot change",
-    "below_uses": "cannot be below the {{min}} already used"
+    "below_uses": "cannot be below the {{min}} already used",
+    "qualification_needs_rating_category": "this discipline carries no HEMA Ratings figures — it takes free-text conditions only",
+    "qualification_repeated_bound": "this bound is already stated once",
+    "qualification_empty_range": "with the other bound of this metric it leaves nobody — the range is empty",
+    "qualification_too_many": "at most {{max}} conditions",
+    "qualification_malformed": "the condition is incomplete"
   },
   "queue": {
     "title": "Seating and queue",
@@ -2061,5 +2109,18 @@
     "invalid": "This link no longer works. You can ask for the change again on the Profile page.",
     "taken": "Another record in Squire has started using this address in the meantime, so the account's address was not changed.",
     "failed": "The address could not be confirmed."
+  },
+  "qualification": {
+    "sentence": "Qualification: {{conditions}}",
+    "condition": {
+      "hr_rating": {
+        "reaches": "HEMA Rating at least {{threshold}}",
+        "short_of": "HEMA Rating below {{threshold}}"
+      },
+      "hr_rank": {
+        "reaches": "HEMA Rank in the top {{threshold}}",
+        "short_of": "HEMA Rank outside the top {{threshold}}"
+      }
+    }
   }
 }

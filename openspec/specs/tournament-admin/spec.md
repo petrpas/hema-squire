@@ -342,7 +342,30 @@ An extra service MAY declare a single option: an option label (for example "size
 - **THEN** both totals are identical
 
 ### Requirement: Tournament qualification statement
-Each tournament SHALL carry a qualification statement consisting of an openness flag and optional criteria text. The flag SHALL default to open, so a tournament that never sets it presents as open to everyone. When the organizer marks the tournament as requiring qualification, criteria text SHALL be required and SHALL be free text (for example "national championship placement, HR top 500"); the field SHALL carry a help hint offering such examples. Marking the tournament open again SHALL clear the criteria text. The statement SHALL be editable in the Setup phase between the description and the registration dates, and SHALL be presented wherever the tournament is described. The statement is informational: it SHALL NOT restrict, block, or flag any registration.
+Each tournament SHALL carry a qualification statement consisting of an openness
+flag and optional criteria text. The flag SHALL default to open, so a tournament
+that never sets it presents as open to everyone.
+
+When the organizer marks the tournament as requiring qualification, criteria
+text SHALL be required and SHALL be free text (for example "national
+championship placement, HR top 500"). The field SHALL carry a help hint offering
+such examples. Where the qualification feature is on (`tournament-features`),
+the hint SHALL also say that conditions belonging to one discipline are set on
+that discipline. Marking the tournament open again SHALL clear the criteria
+text.
+
+The statement SHALL be editable in the Setup phase between the description and
+the registration dates, and SHALL be presented wherever the tournament is
+described.
+
+Where the statement is open and at least one discipline carries qualification
+criteria in force (`qualification-criteria`), the statement SHALL be presented
+as qualification by discipline rather than as open to everyone. In Czech that
+reads "Kvalifikace podle disciplín". A statement requiring qualification SHALL
+be presented as written, whatever the disciplines carry.
+
+The statement is informational: it SHALL NOT restrict, block, or flag any
+registration.
 
 #### Scenario: Default is open
 - **WHEN** a tournament is created and its qualification is never touched
@@ -367,6 +390,18 @@ Each tournament SHALL carry a qualification statement consisting of an openness 
 #### Scenario: Qualification does not gate registration
 - **WHEN** a fencer registers for a tournament that requires qualification
 - **THEN** the registration proceeds exactly as it would for an open tournament
+
+#### Scenario: Open tournament with tiers
+- **WHEN** a tournament open to everyone has its qualification feature on and its Basic longsword states "HEMA Rating below 1400"
+- **THEN** its entry condition reads "Kvalifikace podle disciplín" and not "Otevřeno pro všechny"
+
+#### Scenario: Tiers hidden, open again
+- **WHEN** the organizer turns the qualification feature off on that tournament
+- **THEN** its entry condition reads "Otevřeno pro všechny" again
+
+#### Scenario: A written statement stands
+- **WHEN** a tournament requiring qualification with the text "mistrovství ČR" has disciplines carrying conditions
+- **THEN** its entry condition still reads as the organizer wrote it
 
 ### Requirement: Logo upload failure reporting
 A failed logo upload SHALL tell the organizer which of the distinguishable causes occurred: the file exceeded the size cap, the file could not be decoded as an image, the account is not authorized, or the upload failed for another reason. A message SHALL NOT attribute a failure to the file's format unless the server actually rejected it as undecodable. The size cap SHALL be generous enough to accept an ordinary photograph produced by a phone or camera, since the server re-encodes every accepted image down to the stored bound regardless of input size, and the server SHALL record the underlying decode failure for diagnosis.

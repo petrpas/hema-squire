@@ -19,6 +19,7 @@ const MODE: TournamentFlags = {
   feature_payments: true,
   feature_teams: true,
   feature_extras: true,
+  feature_qualification: true,
 };
 
 function incomplete(...missing: string[]): ApiError {

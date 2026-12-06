@@ -74,6 +74,7 @@ const discipline = (slug: string, name: string, kind: "individual" | "team") => 
   schedule_where: null,
   ruleset: null,
   identity_frozen: false,
+  qualification: [],
 });
 
 const DETAIL = {
@@ -109,6 +110,7 @@ const DETAIL = {
   feature_payments: true,
   feature_teams: true,
   feature_extras: false,
+  feature_qualification: false,
 } as unknown as FencerTournament;
 
 const AVAILABILITY = [

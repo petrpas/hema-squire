@@ -18,8 +18,10 @@ from app import (
     discount_codes,
     emails,
     entrants,
+    hr_sync,
     list_counts,
     money_bounds,
+    qualification,
     roster,
     scheduler,
     secretbox,
@@ -73,6 +75,7 @@ from app.schemas import (
     AdminOwnerAssignIn,
     ConsoleTeamDisciplineOut,
     ConsoleTeamOut,
+    CriterionOut,
     DisciplineIn,
     DisciplineOut,
     ExtraItemIn,
@@ -269,12 +272,15 @@ def list_tournaments(session: SessionDep, fencer: FencerDep):
             Tournament.cancelled_at.is_(None),
             or_(Tournament.owner_id == fencer.id, Tournament.id.in_(organized)),
         )
-        .options(selectinload(Tournament.disciplines), selectinload(Tournament.extra_items))
+        .options(
+            selectinload(Tournament.disciplines).selectinload(Discipline.criteria),
+            selectinload(Tournament.extra_items),
+        )
         .order_by(Tournament.date)
     ).all()
     outs = [TournamentOut.model_validate(tournament) for tournament in tournaments]
     for tournament, out in zip(tournaments, outs, strict=True):
-        _apply_disciplines_frozen(session, tournament, out)
+        _complete_console_disciplines(session, tournament, out)
     return outs
 
 
@@ -661,7 +667,7 @@ def tournament_detail(tournament: TournamentDep, session: SessionDep, fencer: Fe
     out.in_app_registrations = _in_app_registrations(session, tournament)
     out.vs_series_editable = not _has_registrations(session, tournament)
     out.accepts_discount_codes = discount_codes.accepts_codes(session, tournament)
-    _apply_disciplines_frozen(session, tournament, out)
+    _complete_console_disciplines(session, tournament, out)
     return out
 
 
@@ -680,6 +686,10 @@ def fencer_tournament_detail(
     require_public(tournament)
     out = FencerTournamentOut.model_validate(tournament)
     out.accepts_discount_codes = discount_codes.accepts_codes(session, tournament)
+    # only the conditions in force: with the feature off a fencer's client
+    # receives none at all (spec qualification-criteria)
+    for discipline, discipline_out in zip(tournament.disciplines, out.disciplines, strict=True):
+        discipline_out.qualification = _criteria_in_force(tournament, discipline)
     # the one bond the detail states, for its Spravovat control; absent with
     # no caller (spec public-browsing)
     if fencer is not None:
@@ -928,7 +938,7 @@ def update_tournament(
     session.refresh(tournament)
     out = TournamentOut.model_validate(tournament)
     out.vs_series_editable = not _has_registrations(session, tournament)
-    _apply_disciplines_frozen(session, tournament, out)
+    _complete_console_disciplines(session, tournament, out)
     return out
 
 
@@ -999,12 +1009,13 @@ def tournament_features(tournament: TournamentDep, session: SessionDep, fencer: 
 def set_tournament_features(
     data: TournamentFeaturesIn, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
 ):
-    """Write the tournament's four stored flags and nothing else: a feature
+    """Write the tournament's five stored flags and nothing else: a feature
     turned off hides its settings and never clears, resets or deletes one
     (spec tournament-features), which is what makes them safe to experiment
-    with.
+    with. Turning qualification criteria off writes no condition either; it
+    only takes them out of force, and turning it on brings them back.
 
-    Three of the four are features in that sense. The fourth, payments,
+    Four of the five are features in that sense. The fifth, payments,
     suspends machinery rather than hiding controls (spec payments); it shares
     this request because it shares storage, not because it is the same kind of
     setting. The tournament's mode is neither and has its own endpoint.
@@ -1019,13 +1030,14 @@ def set_tournament_features(
     tournament.feature_payments = data.feature_payments
     tournament.feature_teams = data.feature_teams
     tournament.feature_extras = data.feature_extras
+    tournament.feature_qualification = data.feature_qualification
     session.commit()
     session.refresh(tournament)
     out = TournamentOut.model_validate(tournament)
     out.setup_missing = setup.setup_missing(tournament)
     out.in_app_registrations = _in_app_registrations(session, tournament)
     out.vs_series_editable = not _has_registrations(session, tournament)
-    _apply_disciplines_frozen(session, tournament, out)
+    _complete_console_disciplines(session, tournament, out)
     return out
 
 
@@ -1074,7 +1086,7 @@ def set_registrations_kept_by(
     out.setup_missing = setup.setup_missing(tournament)
     out.in_app_registrations = _in_app_registrations(session, tournament)
     out.vs_series_editable = not _has_registrations(session, tournament)
-    _apply_disciplines_frozen(session, tournament, out)
+    _complete_console_disciplines(session, tournament, out)
     return out
 
 
@@ -1114,7 +1126,7 @@ async def upload_logo(
     out = TournamentOut.model_validate(tournament)
     out.setup_missing = setup.setup_missing(tournament)
     out.in_app_registrations = _in_app_registrations(session, tournament)
-    _apply_disciplines_frozen(session, tournament, out)
+    _complete_console_disciplines(session, tournament, out)
     return out
 
 
@@ -1172,7 +1184,7 @@ async def upload_cover_photo(
     out = TournamentOut.model_validate(tournament)
     out.setup_missing = setup.setup_missing(tournament)
     out.in_app_registrations = _in_app_registrations(session, tournament)
-    _apply_disciplines_frozen(session, tournament, out)
+    _complete_console_disciplines(session, tournament, out)
     return out
 
 
@@ -1247,6 +1259,13 @@ def add_discipline(
         if any(d.slug == data.slug for d in tournament.disciplines):
             raise HTTPException(status_code=409, detail=f"discipline_slug_taken: {data.slug}")
         discipline_slug = data.slug
+    conditions = qualification.conditions(data.qualification or [])
+    qualification.validate(
+        tournament,
+        data.kind,
+        taxonomy.taxonomy_code(data.weapon, data.gender, data.material),
+        conditions,
+    )
     discipline = Discipline(
         tournament=tournament,
         slug=discipline_slug,
@@ -1265,6 +1284,7 @@ def add_discipline(
         schedule_when=data.schedule_when,
         schedule_where=data.schedule_where,
         ruleset=data.ruleset,
+        criteria=qualification.rows(conditions),
     )
     if data.ordinal is not None:
         discipline.ordinal = data.ordinal
@@ -1272,9 +1292,8 @@ def add_discipline(
     setup.guard_published_completeness(tournament)
     session.commit()
     session.refresh(discipline)
-    # identity_frozen defaults to False (DisciplineOut) — correct here, since
-    # nothing can reference a discipline created in this same request
-    return discipline
+    # not frozen: nothing can reference a discipline created in this request
+    return _console_discipline_out(tournament, discipline, frozen=False)
 
 
 def _discipline_referenced(session: Session, discipline: Discipline) -> bool:
@@ -1314,10 +1333,41 @@ def _disciplines_frozen(session: Session, tournament: Tournament) -> dict[int, b
     return {discipline_id: discipline_id in referenced for discipline_id in discipline_ids}
 
 
-def _apply_disciplines_frozen(session: Session, tournament: Tournament, out: TournamentOut) -> None:
+def _criteria_in_force(tournament: Tournament, discipline: Discipline) -> list[CriterionOut]:
+    return [
+        CriterionOut.model_validate(criterion)
+        for criterion in qualification.in_force(tournament, discipline)
+    ]
+
+
+def _complete_console_discipline(
+    tournament: Tournament, discipline: Discipline, out: DisciplineOut, *, frozen: bool
+) -> None:
+    """Fill what a console discipline carries beyond its columns: whether its
+    identity is frozen, the qualification conditions in force, and the HEMA
+    Ratings category the qualification dialog names (design
+    add-qualification-criteria D4)."""
+    out.identity_frozen = frozen
+    out.qualification = _criteria_in_force(tournament, discipline)
+    out.hr_category = hr_sync.category_keyword(tournament, discipline.taxonomy_code) or None
+
+
+def _console_discipline_out(
+    tournament: Tournament, discipline: Discipline, *, frozen: bool
+) -> DisciplineOut:
+    out = DisciplineOut.model_validate(discipline)
+    _complete_console_discipline(tournament, discipline, out, frozen=frozen)
+    return out
+
+
+def _complete_console_disciplines(
+    session: Session, tournament: Tournament, out: TournamentOut
+) -> None:
     frozen = _disciplines_frozen(session, tournament)
     for discipline, discipline_out in zip(tournament.disciplines, out.disciplines, strict=True):
-        discipline_out.identity_frozen = frozen.get(discipline.id, False)
+        _complete_console_discipline(
+            tournament, discipline, discipline_out, frozen=frozen.get(discipline.id, False)
+        )
 
 
 @router.patch("/{slug}/disciplines/{discipline_slug}", response_model=DisciplineOut)
@@ -1354,9 +1404,23 @@ def update_discipline(
     if slug_changed and normalized_slug is not None:
         if any(d.slug == normalized_slug for d in tournament.disciplines if d.id != discipline.id):
             raise HTTPException(status_code=409, detail=f"discipline_slug_taken: {normalized_slug}")
-        discipline.slug = normalized_slug
     if not taxonomy.is_taxonomy_weapon(data.weapon) and not data.name:
         raise HTTPException(status_code=422, detail="discipline_name_required")
+    # on the discipline as it will be: a kind or weapon change that leaves a
+    # stored rating condition where none is accepted is refused like the
+    # condition itself, before anything of the save is written (spec
+    # qualification-criteria, Changing the weapon under a rating condition)
+    conditions = qualification.conditions(
+        discipline.criteria if data.qualification is None else data.qualification
+    )
+    qualification.validate(
+        tournament,
+        data.kind,
+        taxonomy.taxonomy_code(data.weapon, data.gender, data.material),
+        conditions,
+    )
+    if slug_changed and normalized_slug is not None:
+        discipline.slug = normalized_slug
     discipline.weapon = data.weapon
     discipline.gender = data.gender
     discipline.material = data.material
@@ -1380,14 +1444,15 @@ def update_discipline(
     discipline.schedule_when = data.schedule_when
     discipline.schedule_where = data.schedule_where
     discipline.ruleset = data.ruleset
+    if data.qualification is not None:
+        # replaced whole, in the given order; None left them as they were
+        discipline.criteria = qualification.rows(conditions)
     setup.guard_published_completeness(tournament)
     session.commit()
     session.refresh(discipline)
-    out = DisciplineOut.model_validate(discipline)
     # `referenced` was computed above, before this edit — an edit changes
     # nothing about whether the discipline is referenced
-    out.identity_frozen = referenced
-    return out
+    return _console_discipline_out(tournament, discipline, frozen=referenced)
 
 
 @router.delete("/{slug}/disciplines/{discipline_slug}", status_code=204)
@@ -2037,7 +2102,7 @@ def transfer_ownership(
     session.commit()
     session.refresh(tournament)
     out = TournamentOut.model_validate(tournament)
-    _apply_disciplines_frozen(session, tournament, out)
+    _complete_console_disciplines(session, tournament, out)
     return out
 
 
@@ -2055,7 +2120,7 @@ def assign_owner(
     session.commit()
     session.refresh(tournament)
     out = TournamentOut.model_validate(tournament)
-    _apply_disciplines_frozen(session, tournament, out)
+    _complete_console_disciplines(session, tournament, out)
     return out
 
 
@@ -2068,7 +2133,7 @@ def cancel_tournament(tournament: TournamentDep, session: SessionDep, fencer: Fe
     session.commit()
     session.refresh(tournament)
     out = TournamentOut.model_validate(tournament)
-    _apply_disciplines_frozen(session, tournament, out)
+    _complete_console_disciplines(session, tournament, out)
     return out
 
 
@@ -2094,7 +2159,7 @@ def publish_tournament(tournament: TournamentDep, session: SessionDep, fencer: F
     out = TournamentOut.model_validate(tournament)
     out.setup_missing = setup.setup_missing(tournament)
     out.in_app_registrations = _in_app_registrations(session, tournament)
-    _apply_disciplines_frozen(session, tournament, out)
+    _complete_console_disciplines(session, tournament, out)
     return out
 
 

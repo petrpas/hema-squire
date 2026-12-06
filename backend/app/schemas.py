@@ -49,6 +49,7 @@ from app.fieldtypes import (
     OrganizerNameStr,
     OutputSheetUrlStr,
     PleaMessageStr,
+    QualificationTextStr,
     RosterMemberClubStr,
     RosterMemberNameStr,
     RosterMemberNationalityStr,
@@ -71,6 +72,8 @@ from app.i18n import catalog
 from app.models import (
     CreditOrigin,
     CreditSource,
+    CriterionBound,
+    CriterionKind,
     Currency,
     DisciplineKind,
     ExtraCategory,
@@ -397,6 +400,33 @@ class TokenOut(BaseModel):
     token: str
 
 
+class CriterionIn(BaseModel):
+    """One qualification condition as the organizer states it (spec
+    qualification-criteria). A HEMA Ratings condition gives a bound and a whole
+    threshold, a free-text one its text. The bounds here are the static ones;
+    which kinds the discipline accepts, the rating's lower ceiling, one
+    condition per bound and a non-empty range are `qualification.validate`'s,
+    since they depend on the discipline the list is saved on."""
+
+    kind: CriterionKind
+    bound: CriterionBound | None = None
+    threshold: TolerantInt | None = Field(
+        default=None,
+        ge=constraints.QUALIFICATION_THRESHOLD_MIN,
+        le=constraints.QUALIFICATION_RANK_MAX,
+    )
+    text: QualificationTextStr | None = None
+
+
+class CriterionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: CriterionKind
+    bound: CriterionBound | None
+    threshold: int | None
+    text: str | None
+
+
 class DisciplineIn(BaseModel):
     # optional on creation: the system generates one from the classification
     # when omitted (design discipline-identity D3); an organizer override is
@@ -437,6 +467,11 @@ class DisciplineIn(BaseModel):
     schedule_where: DisciplineScheduleWhereStr | None = None
     # inline markdown, not a URL: parsing it as one would refuse `[EN](...)`
     ruleset: DisciplineRulesetStr | None = None
+    # the discipline's qualification conditions, in order. Omitted (None)
+    # leaves the stored ones untouched, which is what every save that never
+    # opened the qualification dialog sends; a list replaces them whole
+    # (design add-qualification-criteria D4)
+    qualification: list[CriterionIn] | None = None
 
     @model_validator(mode="after")
     def _team_bounds(self) -> DisciplineIn:
@@ -460,7 +495,10 @@ class DisciplineIn(BaseModel):
         return self
 
 
-class DisciplineOut(BaseModel):
+class FencerDisciplineOut(BaseModel):
+    """A discipline as every reader reads it, the fencer included. The console
+    reads `DisciplineOut`, which adds what is the organizer's alone."""
+
     model_config = ConfigDict(from_attributes=True)
 
     slug: str
@@ -485,6 +523,19 @@ class DisciplineOut(BaseModel):
     # never inferred from availability.taken_seats, which excludes cancelled
     # and expired entries, substitutes, and teams entirely
     identity_frozen: bool = False
+    # the qualification conditions in force (`qualification.in_force`), never
+    # the stored ones: empty while the tournament's feature is off, so a
+    # fencer's client never receives a condition it would have to decide not
+    # to show. Not an ORM attribute; every construction site fills it
+    qualification: list[CriterionOut] = []
+
+
+class DisciplineOut(FencerDisciplineOut):
+    """The console's discipline. The HEMA Ratings category its taxonomy code
+    resolves to is named in the qualification dialog, and is part of the
+    category map the public answer withholds."""
+
+    hr_category: str | None = None
 
 
 class ExtraItemIn(BaseModel):
@@ -859,14 +910,17 @@ class FioTokenOut(BaseModel):
 
 
 class TournamentFeaturesIn(BaseModel):
-    """The tournament's four stored flags, given together.
+    """The tournament's five stored flags, given together.
 
-    Three of them are features in the sense `tournament-features` fixes: they
-    govern which controls Setup offers and change nothing a fencer
-    experiences. The fourth, payments, is a behavioural setting fixed by
-    `payments` and stands beside the tournament's mode rather than among the
-    features. They travel in one request because they share storage and are
-    chosen on one surface, not because they are one kind of thing.
+    Four of them are features in the sense `tournament-features` fixes: they
+    govern which controls Setup offers. Three of those change nothing a fencer
+    experiences. The fourth, qualification criteria, is the one named
+    exception: it also decides whether the disciplines' conditions are in
+    force, so turning it off withdraws them from fencers. The fifth, payments,
+    is a behavioural setting fixed by `payments` and stands beside the
+    tournament's mode rather than among the features. They travel in one
+    request because they share storage and are chosen on one surface, not
+    because they are one kind of thing.
 
     None is optional: a request that omits a flag is asking for it to be off
     rather than to be left alone."""
@@ -875,6 +929,7 @@ class TournamentFeaturesIn(BaseModel):
     feature_payments: bool
     feature_teams: bool
     feature_extras: bool
+    feature_qualification: bool
 
 
 class RegistrationsKeptByIn(BaseModel):
@@ -983,7 +1038,7 @@ class TournamentOut(BaseModel):
     registration_closes: datetime.date | None
     amendments_close: datetime.date | None
     team_composition_deadline: datetime.date | None
-    # the three features that govern which controls Setup offers, plus the
+    # the four features that govern which controls Setup offers, plus the
     # payments setting stored beside them. Read by the console to decide which
     # tabs, sections and phases it offers, and by the fencer-facing surfaces to
     # decide whether money is being asked for at all. No name is derived from
@@ -992,6 +1047,7 @@ class TournamentOut(BaseModel):
     feature_payments: bool
     feature_teams: bool
     feature_extras: bool
+    feature_qualification: bool
     # the tournament's mode, automatic or manual — the only thing in the
     # product so called (spec tournament-mode). Read by the console to decide
     # which sections it offers and by the fencer-facing surfaces to decide
@@ -1067,9 +1123,12 @@ class FencerTournamentOut(BaseModel):
     fixed fees. Those are the organizer's own
     configuration and reach the console through its own authenticated path.
 
-    The four feature flags *are* here: they decide what the fencer is shown at
+    The feature flags *are* here: they decide what the fencer is shown at
     all — whether money is asked for, whether teams and extra services exist,
-    whether a schedule is stated."""
+    whether a schedule is stated. A discipline's qualification conditions are
+    already the ones in force, so the qualification flag needs no reading.
+    The HR category a discipline's code resolves to is not: it is the
+    category map's, and the disciplines here are `FencerDisciplineOut`."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -1093,7 +1152,7 @@ class FencerTournamentOut(BaseModel):
     qualification_criteria: str | None
     registration_instructions: str | None
     organizers: list[OrganizerOut]
-    disciplines: list[DisciplineOut]
+    disciplines: list[FencerDisciplineOut]
     extra_items: list[ExtraItemOut] = []
     discounts: list[DiscountIn]
     # whether a usable discount code exists, and nothing about any of them
@@ -1124,6 +1183,7 @@ class FencerTournamentOut(BaseModel):
     feature_payments: bool
     feature_teams: bool
     feature_extras: bool
+    feature_qualification: bool
     # whether the caller may manage this tournament, owner or console team;
     # absent, like the list's bond fields, when there is no caller (spec
     # public-browsing, The public detail carries the caller's manage bond)

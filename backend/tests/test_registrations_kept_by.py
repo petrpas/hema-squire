@@ -138,6 +138,7 @@ def test_it_is_not_one_of_the_four_features(client, auth_headers):
         "feature_payments",
         "feature_teams",
         "feature_extras",
+        "feature_qualification",
     }
     assert not any(mode.values())
     # and moving one axis does not move the other
@@ -226,6 +227,7 @@ def test_the_other_settings_still_change_after_publication(client, auth_headers)
             "feature_payments": False,
             "feature_teams": True,
             "feature_extras": False,
+            "feature_qualification": False,
         },
         headers=organizer,
     )

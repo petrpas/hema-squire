@@ -14,6 +14,11 @@ A document older than that states no mode and restores manual, so nothing it
 restores can start a clock nobody decided on (design export-tournament-settings
 D2).
 
+Since v25 each discipline carries its qualification conditions in order, and
+the tournament its qualification feature. A restore accepts them only as a
+discipline save would (`qualification.validate`); an older document restores
+with none and with the feature off (design add-qualification-criteria D9).
+
 What stays behind, by design: password hashes; the logo and the cover photo,
 which the organizer uploads again; and what belongs to the deployment rather
 than the tournament — the owner, the publication moment and author, the
@@ -30,13 +35,17 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app import rownumbers, taxonomy
+from app import qualification, rownumbers, taxonomy
 from app.constraints import DEFAULT_TIMEZONE
 from app.hr_index import country_code
 from app.models import (
     BankTransaction,
     CreditSource,
+    CriterionBound,
+    CriterionKind,
     Discipline,
+    DisciplineCriterion,
+    DisciplineKind,
     DiscountCode,
     ExtraItem,
     Fencer,
@@ -62,7 +71,7 @@ from app.models import (
 )
 from app.routers.tournaments import _lowest_free_series
 
-SCHEMA_VERSION = 24
+SCHEMA_VERSION = 25
 
 _TOURNAMENT_FIELDS = [
     "slug",
@@ -118,6 +127,9 @@ _TOURNAMENT_FIELDS = [
     "feature_teams",
     "feature_extras",
     "feature_schedule",
+    # v25: whether the disciplines' qualification conditions are in force
+    # (absent before: off, which every tournament then was)
+    "feature_qualification",
     "subtitle",
     "short_code",
     "logo_tint",
@@ -400,6 +412,9 @@ def export_tournament(session: Session, tournament: Tournament) -> dict:
                     "fee_early_eur",
                 ],
             )
+            # v25: the stored conditions, in order, whether in force or not —
+            # the feature travels beside them and decides that on restore
+            | {"qualification": [_criterion_record(c) for c in d.criteria]}
             for d in tournament.disciplines
         ],
         "extra_items": [
@@ -597,6 +612,37 @@ def export_tournament(session: Session, tournament: Tournament) -> dict:
     }
 
 
+def _criterion_record(criterion: DisciplineCriterion) -> dict:
+    return _record(criterion, ["kind", "bound", "threshold", "text"])
+
+
+def _restored_criteria(entries: object) -> list[qualification.Condition]:
+    """A discipline's conditions as the document states them, in order. A
+    shape no save could have produced is refused outright; whether the shape
+    may stand on this discipline is `qualification.validate`'s, as on a save."""
+    if not isinstance(entries, list):
+        raise HTTPException(status_code=422, detail="qualification_malformed")
+    restored: list[qualification.Condition] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise HTTPException(status_code=422, detail="qualification_malformed")
+        bound = entry.get("bound")
+        threshold = entry.get("threshold")
+        text = entry.get("text")
+        if (
+            threshold is not None
+            and (isinstance(threshold, bool) or not isinstance(threshold, int))
+        ) or (text is not None and not isinstance(text, str)):
+            raise HTTPException(status_code=422, detail="qualification_malformed")
+        try:
+            kind = CriterionKind(entry.get("kind"))
+            parsed_bound = CriterionBound(bound) if bound is not None else None
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="qualification_malformed") from exc
+        restored.append(qualification.Condition(kind, parsed_bound, threshold, text))
+    return restored
+
+
 def _parse_dt(value: str | None) -> datetime.datetime | None:
     return datetime.datetime.fromisoformat(value) if value else None
 
@@ -741,6 +787,9 @@ def restore_tournament(session: Session, data: dict, actor: Fencer) -> Tournamen
         # kind/team_min/team_max arrived in v6; an older file's disciplines
         # are all individual (design team-disciplines D8)
         fields = {"kind": "individual", "team_min": None, "team_max": None, **entry}
+        # v25: the conditions; an older document's disciplines state none
+        stated = fields.pop("qualification", []) if version >= 25 else []
+        fields.pop("qualification", None)
         if "code" in fields:
             # a pre-split document carries a discipline's identity and
             # classification packed into one "code" — that value becomes the
@@ -756,7 +805,22 @@ def restore_tournament(session: Session, data: dict, actor: Fencer) -> Tournamen
                 "gender": gender,
                 "material": material,
             }
-        discipline = Discipline(tournament_id=tournament.id, **fields)
+        conditions = _restored_criteria(stated)
+        try:
+            discipline_kind = DisciplineKind(fields["kind"])
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="invalid_discipline_kind") from exc
+        # accepted only as a discipline save would accept them: a document a
+        # save would refuse is refused whole, before anything is committed
+        qualification.validate(
+            tournament,
+            discipline_kind,
+            taxonomy.taxonomy_code(fields["weapon"], fields["gender"], fields["material"]),
+            conditions,
+        )
+        discipline = Discipline(
+            tournament_id=tournament.id, **fields, criteria=qualification.rows(conditions)
+        )
         session.add(discipline)
         disciplines[fields["slug"]] = discipline
 

@@ -166,6 +166,10 @@ export interface TournamentFlags {
   feature_payments: boolean;
   feature_teams: boolean;
   feature_extras: boolean;
+  /** Whether the disciplines' qualification conditions are in force. The one
+   *  feature that changes what a fencer reads: off, the conditions are kept
+   *  and shown to nobody (spec tournament-features). */
+  feature_qualification: boolean;
 }
 
 /** Who keeps a tournament's list of entrants.
@@ -182,16 +186,17 @@ export const KEPT_BY_VALUES = [
   "organizer",
 ] as const satisfies readonly RegistrationsKeptBy[];
 
-/** The three features, in the order the settings surface lists them. Payments
+/** The four features, in the order the settings surface lists them. Payments
  *  is deliberately absent: it suspends machinery rather than hiding controls,
  *  and stands beside the tournament's mode (spec tournament-features,
- *  payments). Anything iterating "the features" iterates these three; a caller
+ *  payments). Anything iterating "the features" iterates these four; a caller
  *  that also wants payments reads `feature_payments` by name, so that no list
  *  quietly puts them back in one category. */
 export const TOURNAMENT_FEATURES = [
   "feature_schedule",
   "feature_teams",
   "feature_extras",
+  "feature_qualification",
 ] as const satisfies readonly (keyof TournamentFlags)[];
 
 /** The four pastel tints a tournament's cover may wear (spec fencer-home);
@@ -358,6 +363,23 @@ export interface PleaQueueItem {
  *  (design team-disciplines D2). */
 export type DisciplineKind = "individual" | "team";
 
+/** What a qualification condition measures (spec qualification-criteria). */
+export type CriterionKind = "hr_rating" | "hr_rank" | "text";
+
+/** A HEMA Ratings condition's bound, half-open and named by what it means for
+ *  either metric: `reaches` is a rating of at least X or a rank in the top X,
+ *  `short_of` a rating below X or a rank outside the top X. */
+export type CriterionBound = "reaches" | "short_of";
+
+/** One qualification condition of a discipline. A HEMA Ratings condition
+ *  carries a bound and a whole threshold and no text; free text the reverse. */
+export interface Criterion {
+  kind: CriterionKind;
+  bound: CriterionBound | null;
+  threshold: number | null;
+  text: string | null;
+}
+
 /** Gender stays a closed set: Open, Women, Men (design discipline-identity D4). */
 export type DisciplineGender = "" | "W" | "M";
 /** Material stays a closed set: Steel, Plastic (design discipline-identity D4). */
@@ -394,6 +416,14 @@ export interface Discipline {
    *  whether any entry or team references the discipline, not from occupied
    *  seats (design discipline-identity-modal D6). The name is never covered. */
   identity_frozen: boolean;
+  /** The qualification conditions in force, in order: empty while the
+   *  tournament's feature is off, so a reader never decides what not to show
+   *  (design add-qualification-criteria D4). */
+  qualification: Criterion[];
+  /** The HEMA Ratings category the discipline's code resolves to, which the
+   *  qualification dialog names. Console only: the public detail withholds the
+   *  category map and does not carry it. */
+  hr_category?: string | null;
 }
 
 /** Editable discipline payload (Setup add/patch). */
@@ -415,6 +445,9 @@ export interface DisciplineInput {
   schedule_when?: string | null;
   schedule_where?: string | null;
   ruleset?: string | null;
+  /** Omitted leaves the stored conditions untouched; a list replaces them
+   *  whole, in its order. Sent only when the qualification dialog changed it. */
+  qualification?: Criterion[];
 }
 
 export type ExtraCategory =
@@ -667,6 +700,7 @@ type FencerTournamentFace = Pick<
   | "feature_payments"
   | "feature_teams"
   | "feature_extras"
+  | "feature_qualification"
 >;
 
 /** One team a fencer-list row entered: its name and the slug of the discipline
@@ -1877,7 +1911,7 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(flags),
     }),
-  /** Its own request rather than a field on the mode: the four features are a
+  /** Its own request rather than a field on the mode: the features are a
    *  shape chosen as a whole, and this is a different axis (design D1). */
   setRegistrationsKeptBy: (slug: string, value: RegistrationsKeptBy) =>
     request<TournamentDetail>(`/api/tournaments/${slug}/registrations-kept-by`, {

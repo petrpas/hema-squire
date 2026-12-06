@@ -223,11 +223,17 @@ def set_fio_token(client, headers, slug, token="test-token"):
     return response
 
 
-FEATURE_FLAGS = ("feature_schedule", "feature_payments", "feature_teams", "feature_extras")
+FEATURE_FLAGS = (
+    "feature_schedule",
+    "feature_payments",
+    "feature_teams",
+    "feature_extras",
+    "feature_qualification",
+)
 
 
 def feature_payload(**enabled) -> dict:
-    """All four stored flags: one not named is off, because the endpoint takes
+    """All five stored flags: one not named is off, because the endpoint takes
     them together rather than one at a time (spec tournament-features)."""
     return {flag: enabled.get(flag, False) for flag in FEATURE_FLAGS}
 

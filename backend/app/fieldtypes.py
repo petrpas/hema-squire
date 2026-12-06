@@ -183,6 +183,16 @@ DisciplineWeaponStr = Annotated[
 DisciplineRulesetStr = Annotated[
     str, SingleLine, Field(max_length=constraints.DISCIPLINE_RULESET_MAX_LENGTH)
 ]
+# one free-text qualification condition, trimmed before its bounds apply, so
+# a condition of spaces is empty rather than one character long
+QualificationTextStr = Annotated[
+    str,
+    SingleLine,
+    Field(
+        min_length=constraints.QUALIFICATION_TEXT_MIN_LENGTH,
+        max_length=constraints.QUALIFICATION_TEXT_MAX_LENGTH,
+    ),
+]
 DisciplineScheduleWhenStr = Annotated[
     str, SingleLine, Field(max_length=constraints.DISCIPLINE_SCHEDULE_WHEN_MAX_LENGTH)
 ]
@@ -461,6 +471,7 @@ __all__ = [
     "OrganizerNameStr",
     "OutputSheetUrlStr",
     "PleaMessageStr",
+    "QualificationTextStr",
     "RosterMemberClubStr",
     "RosterMemberNameStr",
     "RosterMemberNationalityStr",

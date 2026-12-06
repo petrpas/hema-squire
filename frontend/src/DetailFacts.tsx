@@ -34,6 +34,11 @@ export default function DetailFacts({ detail }: { detail: FencerTournament }) {
   const opens = detail.registration_opens;
   const closes = detail.registration_closes;
   const hasPlace = city !== null || address !== null;
+  // "open to everyone" is untrue where a discipline states whom it is for. The
+  // conditions arrive only while in force, so the feature needs no reading
+  // here; a statement the organizer wrote stands whatever the disciplines say
+  // (spec tournament-admin)
+  const byDiscipline = detail.disciplines.some((discipline) => discipline.qualification.length > 0);
 
   return (
     <dl className="detail-facts">
@@ -52,9 +57,11 @@ export default function DetailFacts({ detail }: { detail: FencerTournament }) {
       )}
       <Fact label={t("detail.factEntry")}>
         <dd>
-          {detail.qualification_open
-            ? t("detail.qualificationOpen")
-            : t("detail.qualificationRequired", { criteria: detail.qualification_criteria })}
+          {!detail.qualification_open
+            ? t("detail.qualificationRequired", { criteria: detail.qualification_criteria })
+            : byDiscipline
+              ? t("detail.qualificationByDiscipline")
+              : t("detail.qualificationOpen")}
         </dd>
       </Fact>
       {(opens || closes) && (

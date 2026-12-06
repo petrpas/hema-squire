@@ -44,6 +44,10 @@ export const FIELD_CONSTRAINTS: Record<string, FieldConstraint> = {
   "DisciplineIn.schedule_when": { "maxLength": 200 },
   "DisciplineIn.schedule_where": { "maxLength": 300 },
   "DisciplineIn.ruleset": { "maxLength": 500 },
+  "CriterionIn.kind": { "enum": ["hr_rating", "hr_rank", "text"] },
+  "CriterionIn.bound": { "enum": ["reaches", "short_of"] },
+  "CriterionIn.threshold": { "minimum": 1, "maximum": 100000 },
+  "CriterionIn.text": { "minLength": 1, "maxLength": 200 },
   "ExtraItemIn.name": { "minLength": 1, "maxLength": 200 },
   "ExtraItemIn.price": { "minimum": 0 },
   "ExtraItemIn.price_eur": { "minimum": 0, "maximum": 1000 },
@@ -138,3 +142,11 @@ export const MONEY_MAX: Record<"CZK" | "EUR", number> = {
 };
 
 export const PERCENT_MAX = 100;
+
+// A discipline's qualification conditions (design add-qualification-criteria
+// D3). The threshold's ceiling depends on the metric: CriterionIn.threshold
+// above carries the wider, the rank's; a rating stops lower. The dialog checks
+// these before confirming, and the backend stays the authority.
+export const QUALIFICATION_RATING_MAX = 5000;
+export const QUALIFICATION_RANK_MAX = 100000;
+export const QUALIFICATION_MAX_CONDITIONS = 8;

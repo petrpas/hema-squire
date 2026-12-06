@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.models import (
     BankTransaction,
     Discipline,
+    DisciplineCriterion,
     DiscountCode,
     ExtraItem,
     HRRatingSnapshot,
@@ -95,5 +96,9 @@ def delete_tournament(session: Session, tournament: Tournament) -> None:
     session.execute(delete(Operation).where(Operation.tournament_id == tid))
     session.execute(delete(TournamentOrganizer).where(TournamentOrganizer.tournament_id == tid))
     session.execute(delete(ExtraItem).where(ExtraItem.tournament_id == tid))
+    discipline_ids = select(Discipline.id).where(Discipline.tournament_id == tid)
+    session.execute(
+        delete(DisciplineCriterion).where(DisciplineCriterion.discipline_id.in_(discipline_ids))
+    )
     session.execute(delete(Discipline).where(Discipline.tournament_id == tid))
     session.delete(tournament)

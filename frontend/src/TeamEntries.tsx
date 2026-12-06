@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { Discipline, TournamentDetail } from "./api";
 import DotJoined from "./DotJoined";
 import { formatMoneyWithEur } from "./money";
+import QualificationLine from "./QualificationLine";
 
 /** A team as a registration names it: its discipline and its name. `id` is
  *  carried for an amendment, which keeps an existing team by it. */
@@ -62,6 +63,11 @@ export default function TeamEntries({
                 ]}
               />
             </div>
+            {d.qualification.length > 0 && (
+              <div className="detail-extra">
+                <QualificationLine criteria={d.qualification} />
+              </div>
+            )}
             {teams.map((team, index) =>
               team.slug === d.slug ? (
                 // biome-ignore lint/suspicious/noArrayIndexKey: a list rebuilt from props; position is the only identity these rows have

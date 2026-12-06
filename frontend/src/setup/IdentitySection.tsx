@@ -356,7 +356,15 @@ export function IdentitySection({
           <label className="form-field">
             <span>
               {t("setup.identity.qualificationCriteria")}
-              <HelpHint text={t("setup.identity.qualificationCriteriaHint")} />
+              {/* where the disciplines carry conditions of their own, the
+                  statement says so and points to them (spec tournament-admin) */}
+              <HelpHint
+                text={
+                  detail.feature_qualification
+                    ? `${t("setup.identity.qualificationCriteriaHint")} ${t("setup.identity.qualificationCriteriaHintByDiscipline")}`
+                    : t("setup.identity.qualificationCriteriaHint")
+                }
+              />
             </span>
             <input
               ref={(el) => {

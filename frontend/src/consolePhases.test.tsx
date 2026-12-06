@@ -71,6 +71,7 @@ describe("the phase list", () => {
     feature_payments: true,
     feature_teams: true,
     feature_extras: false,
+    feature_qualification: false,
     registrations_kept_by,
     is_event: false,
   });

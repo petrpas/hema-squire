@@ -24,6 +24,7 @@ from pathlib import Path
 
 import pytest
 
+from app import constraints
 from app.main import app
 
 MIRROR_PATH = Path(__file__).resolve().parent.parent.parent / "frontend" / "src" / "constraints.ts"
@@ -65,6 +66,7 @@ _REQUEST_MODELS = [
     "AccountUpdate",
     "PleaIn",
     "DisciplineIn",
+    "CriterionIn",
     "ExtraItemIn",
     "ExtraSelectionIn",
     "DiscountCondition",
@@ -250,3 +252,18 @@ def test_bank_account_pattern_enforced_despite_schema_blind_spot(client, auth_he
         headers=headers,
     )
     assert accepted.status_code == 200
+
+
+def test_qualification_ceilings_match_the_mirror():
+    """The figures the qualification dialog checks before it confirms, which no
+    request-body schema publishes on its own: a rating's ceiling is below the
+    threshold field's, and the count is the discipline's, not a field's."""
+    text = MIRROR_PATH.read_text(encoding="utf-8")
+    for name in (
+        "QUALIFICATION_RATING_MAX",
+        "QUALIFICATION_RANK_MAX",
+        "QUALIFICATION_MAX_CONDITIONS",
+    ):
+        match = re.search(rf"export const {name} = (\d+);", text)
+        assert match, f"{name} not found in constraints.ts"
+        assert int(match.group(1)) == getattr(constraints, name), name

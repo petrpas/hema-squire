@@ -254,6 +254,7 @@ FENCER_DETAIL_KEYS = {
     "feature_payments",
     "feature_teams",
     "feature_extras",
+    "feature_qualification",
 }
 
 # The organizer's own configuration, named so the test says what it is guarding

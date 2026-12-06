@@ -91,6 +91,7 @@ BODIES: dict[tuple[str, str], object] = {
         "feature_payments": False,
         "feature_teams": False,
         "feature_extras": False,
+        "feature_qualification": False,
     },
 }
 

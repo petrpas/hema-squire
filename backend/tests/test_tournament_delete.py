@@ -19,8 +19,10 @@ from app.models import (
     Base,
     CreditOrigin,
     CreditSource,
+    CriterionKind,
     Currency,
     Discipline,
+    DisciplineCriterion,
     DiscountCode,
     ExtraCategory,
     ExtraItem,
@@ -109,6 +111,11 @@ def populate(session, tournament: Tournament, registration: Registration, actor:
     assert discipline is not None
     item = ExtraItem(tournament_id=tid, name="Rental", category=ExtraCategory.RENTAL, price=100)
     session.add(item)
+    session.add(
+        DisciplineCriterion(
+            discipline_id=discipline.id, ordinal=0, kind=CriterionKind.TEXT, text="jen členové"
+        )
+    )
     code = DiscountCode(
         tournament_id=tid, code="c", name="C", effect={"kind": "percent", "value": 10}, scope=[]
     )
@@ -227,6 +234,9 @@ def rows_of(session, table: Table, tid: int, registration_ids: list[int]) -> int
     if table.name in ("team_members", "roster_changes"):
         teams = select(Team.id).where(Team.tournament_id == tid)
         return session.scalar(select(func.count()).where(table.c.team_id.in_(teams)))
+    if table.name == "discipline_criteria":
+        disciplines = select(Discipline.id).where(Discipline.tournament_id == tid)
+        return session.scalar(select(func.count()).where(table.c.discipline_id.in_(disciplines)))
     if table.name == "hr_snapshot_ratings":
         snapshots = select(HRRatingSnapshot.id).where(HRRatingSnapshot.tournament_id == tid)
         return session.scalar(select(func.count()).where(table.c.snapshot_id.in_(snapshots)))

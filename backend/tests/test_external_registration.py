@@ -228,6 +228,7 @@ def test_a_payments_off_deposit_tournament_is_not_reported(client, auth_headers)
             "feature_payments": False,
             "feature_teams": False,
             "feature_extras": False,
+            "feature_qualification": False,
         },
         headers=organizer,
     )

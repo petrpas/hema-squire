@@ -66,6 +66,7 @@ export const DETAIL = {
       schedule_where: null,
       ruleset: null,
       identity_frozen: false,
+      qualification: [],
     },
   ],
   extra_items: [],
@@ -88,6 +89,7 @@ export const DETAIL = {
   feature_payments: false,
   feature_teams: false,
   feature_extras: false,
+  feature_qualification: false,
 } as unknown as FencerTournament;
 
 export const AVAILABILITY = [

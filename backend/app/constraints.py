@@ -69,6 +69,20 @@ DISCIPLINE_SCHEDULE_WHERE_MAX_LENGTH = 300
 # bare name would not need
 DISCIPLINE_RULESET_MAX_LENGTH = 500
 TEAM_BOUND_MIN = 1
+
+# ---- CriterionIn (design add-qualification-criteria D3) ----
+# A HEMA Ratings threshold is a whole number within what the site publishes:
+# weighted ratings run to the low two thousands, ranks to the tens of
+# thousands. The ceilings leave room above both rather than tracking them.
+QUALIFICATION_RATING_MAX = 5000
+QUALIFICATION_RANK_MAX = 100_000
+QUALIFICATION_THRESHOLD_MIN = 1
+# a condition Squire cannot measure, in the organizer's words — one clause of
+# a sentence, not a paragraph; matches the String(200) column
+QUALIFICATION_TEXT_MIN_LENGTH = 1
+QUALIFICATION_TEXT_MAX_LENGTH = SHORT
+# conditions per discipline: a sentence a fencer can still read
+QUALIFICATION_MAX_CONDITIONS = 8
 # capacity's ceiling depends on kind (an owner decision, not a tier): a team
 # discipline's capacity counts teams, an individual's counts fencers, so the
 # two have no reason to share one figure. Enforced by a model_validator

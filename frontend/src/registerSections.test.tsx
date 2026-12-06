@@ -95,6 +95,7 @@ describe("register form sections", () => {
       team_max: 5,
       schedule_when: null,
       schedule_where: null,
+      qualification: [],
     } as unknown as TournamentDetail["disciplines"][number];
     expect(headings([], "cs", [team])).toEqual(["Týmový turnaj", "Ostatní"]);
     const individual = { ...team, slug: "LS", kind: "individual" as const };
@@ -122,6 +123,7 @@ describe("the participation condition tick", () => {
       fee_eur: null,
       schedule_when: null,
       schedule_where: null,
+      qualification: [],
     });
     const detail = {
       slug: "cup",

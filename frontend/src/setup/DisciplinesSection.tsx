@@ -2,232 +2,34 @@ import { IconArrowUp, IconEdit, IconX } from "@tabler/icons-react";
 import { type ChangeEvent, Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  api,
-  type Currency,
-  type Discipline,
-  type DisciplineGender,
-  type DisciplineInput,
-  type DisciplineKind,
-  type DisciplineMaterial,
-  type TournamentDetail,
-} from "../api";
-import { DISCIPLINE_CAPACITY_MAX } from "../constraints";
+import { api, type Criterion, type Discipline, type TournamentDetail } from "../api";
 import DisciplineDialog, { type DisciplineIdentity } from "../DisciplineDialog";
 import FieldError, { invalidProps } from "../FieldError";
 import HelpHint from "../HelpHint";
 import { showsEur } from "../money";
-import { parseInteger } from "../numeric";
 import { useFieldValidation } from "../useFieldValidation";
+import { apiErrors, type FieldError as FieldErrorValue } from "../validation";
+import DisciplineSubrow from "./DisciplineSubrow";
 import {
-  apiErrors,
-  checkMoney,
-  checkNumeric,
-  checkString,
-  type FieldError as FieldErrorValue,
-} from "../validation";
+  blankDisciplineRow,
+  type DisciplineRow,
+  disciplineRowChecks,
+  disciplineRowDirty,
+  disciplineRowInput,
+  disciplineRowTouchesPrice,
+  disciplineToRow,
+  type RowField,
+  type RowFieldProps,
+} from "./disciplineRows";
+import QualificationDialog from "./QualificationDialog";
+import { disciplineSaveFailure, ratingsOffer } from "./rowQualification";
 import {
-  _int,
   recalculateMissing,
   type SaveOutcome,
   type SaverRegistry,
   saveFailureMessage,
-  TAXONOMY_WEAPON_CODES,
   useSectionSaver,
 } from "./shared";
-
-type DisciplineDraft = {
-  slug: string;
-  name: string;
-  /** Position among the tournament's disciplines; kept equal to this row's
-   *  index in `rows` and swapped, not recomputed, on a move (a move touches
-   *  only the two rows involved, keeping the rest undirtied). */
-  ordinal: number;
-  weapon: string;
-  gender: DisciplineGender;
-  material: DisciplineMaterial;
-  kind: DisciplineKind;
-  team_min: string;
-  team_max: string;
-  capacity: string;
-  fee: string;
-  fee_eur: string;
-  schedule_when: string;
-  schedule_where: string;
-  ruleset: string;
-};
-
-type DisciplineRow = DisciplineDraft & {
-  rowId: string;
-  isNew: boolean;
-  error: string | null;
-  // UI-only: whether the weapon field shows the free-text "other" input
-  // rather than the taxonomy select (design discipline-identity D4)
-  weaponCustom: boolean;
-  // The slug the server knows this row by, unchanged by editing `slug`
-  // (design discipline-identity-modal D7) — lookups and the PATCH path
-  // resolve by this, never by the (now editable) `slug` field.
-  originalSlug: string;
-  identityFrozen: boolean;
-};
-
-function disciplineToRow(d: Discipline): DisciplineRow {
-  return {
-    rowId: d.slug,
-    slug: d.slug,
-    originalSlug: d.slug,
-    identityFrozen: d.identity_frozen,
-    name: d.name,
-    ordinal: d.ordinal,
-    weapon: d.weapon,
-    gender: d.gender,
-    material: d.material,
-    weaponCustom: !TAXONOMY_WEAPON_CODES.includes(d.weapon),
-    isNew: false,
-    error: null,
-    kind: d.kind,
-    team_min: d.team_min === null ? "" : String(d.team_min),
-    team_max: d.team_max === null ? "" : String(d.team_max),
-    capacity: String(d.capacity),
-    fee: d.fee === null ? "" : String(d.fee),
-    fee_eur: d.fee_eur === null ? "" : String(d.fee_eur),
-    schedule_when: d.schedule_when ?? "",
-    schedule_where: d.schedule_where ?? "",
-    ruleset: d.ruleset ?? "",
-  };
-}
-
-function disciplineRowDirty(row: DisciplineRow, detail: TournamentDetail): boolean {
-  const original = detail.disciplines.find((d) => d.slug === row.originalSlug);
-  if (!original) return false;
-  return (
-    original.ordinal !== row.ordinal ||
-    original.slug !== row.slug ||
-    original.name !== row.name ||
-    original.weapon !== row.weapon ||
-    original.gender !== row.gender ||
-    original.material !== row.material ||
-    original.kind !== row.kind ||
-    (original.team_min === null ? "" : String(original.team_min)) !== row.team_min ||
-    (original.team_max === null ? "" : String(original.team_max)) !== row.team_max ||
-    String(original.capacity) !== row.capacity ||
-    (original.fee === null ? "" : String(original.fee)) !== row.fee ||
-    (original.fee_eur === null ? "" : String(original.fee_eur)) !== row.fee_eur ||
-    (original.schedule_when ?? "") !== row.schedule_when ||
-    (original.schedule_where ?? "") !== row.schedule_where ||
-    (original.ruleset ?? "") !== row.ruleset
-  );
-}
-
-function disciplineRowInput(row: DisciplineRow): DisciplineInput {
-  return {
-    slug: row.slug || null,
-    name: row.name || null,
-    ordinal: row.ordinal,
-    weapon: row.weapon,
-    gender: row.gender,
-    material: row.material,
-    kind: row.kind,
-    team_min: row.kind === "team" ? _int(row.team_min) : null,
-    team_max: row.kind === "team" ? _int(row.team_max) : null,
-    capacity: _int(row.capacity) ?? 0,
-    fee: row.fee === "" ? null : _int(row.fee),
-    fee_eur: row.fee_eur === "" ? null : _int(row.fee_eur),
-    schedule_when: row.schedule_when || null,
-    schedule_where: row.schedule_where || null,
-    ruleset: row.ruleset || null,
-  };
-}
-
-/** Per-field checks for one discipline row. Each error's `field` is scoped
- * with the row id (`"capacity-<rowId>"`) so multiple rows' errors coexist in
- * one `useFieldValidation` instance without colliding — a bare backend
- * rejection field is rescoped the same way when a flush fails (design D3,
- * task 6.1/6.4). */
-function disciplineRowChecks(
-  row: DisciplineRow,
-  currency: Currency,
-): Record<string, () => FieldErrorValue | null> {
-  const scoped = (field: string) => `${field}-${row.rowId}`;
-  return {
-    capacity: () => {
-      const key = scoped("capacity");
-      const basic = checkNumeric(key, "DisciplineIn.capacity", row.capacity, { required: true });
-      if (basic) return basic;
-      const ceiling = DISCIPLINE_CAPACITY_MAX[row.kind];
-      const parsed = parseInteger(row.capacity);
-      if (parsed.ok && parsed.value > ceiling) {
-        return { field: key, code: "out_of_range", params: { min: 1, max: ceiling } };
-      }
-      return null;
-    },
-    fee: () => checkMoney(scoped("fee"), row.fee, currency),
-    fee_eur: () => checkMoney(scoped("fee_eur"), row.fee_eur, "EUR"),
-    team_min: () =>
-      row.kind === "team"
-        ? checkNumeric(scoped("team_min"), "DisciplineIn.team_min", row.team_min, {
-            required: true,
-          })
-        : null,
-    team_max: () => {
-      if (row.kind !== "team") return null;
-      const maxError = checkNumeric(scoped("team_max"), "DisciplineIn.team_max", row.team_max, {
-        required: true,
-      });
-      if (maxError) return maxError;
-      const min = parseInteger(row.team_min);
-      const max = parseInteger(row.team_max);
-      if (min.ok && max.ok && max.value < min.value) {
-        return { field: scoped("team_max"), code: "out_of_range", params: { min: min.value } };
-      }
-      return null;
-    },
-    schedule_when: () =>
-      checkString(scoped("schedule_when"), "DisciplineIn.schedule_when", row.schedule_when),
-    schedule_where: () =>
-      checkString(scoped("schedule_where"), "DisciplineIn.schedule_where", row.schedule_where),
-    ruleset: () => checkString(scoped("ruleset"), "DisciplineIn.ruleset", row.ruleset),
-  };
-}
-
-// The price-change warning is about prices specifically, not any edit to a
-// row (schedule/ruleset changes are informational, not pricing) — a new row
-// necessarily introduces a price, so it always counts.
-function disciplineRowTouchesPrice(row: DisciplineRow, detail: TournamentDetail): boolean {
-  if (row.isNew) return true;
-  const original = detail.disciplines.find((d) => d.slug === row.originalSlug);
-  if (!original) return false;
-  return (
-    (original.fee === null ? "" : String(original.fee)) !== row.fee ||
-    (original.fee_eur === null ? "" : String(original.fee_eur)) !== row.fee_eur
-  );
-}
-
-function blankDisciplineRow(rowId: string, ordinal: number): DisciplineRow {
-  return {
-    rowId,
-    slug: "",
-    originalSlug: "",
-    identityFrozen: false,
-    name: "",
-    ordinal,
-    weapon: "",
-    gender: "",
-    material: "",
-    weaponCustom: false,
-    isNew: true,
-    error: null,
-    kind: "individual",
-    team_min: "",
-    team_max: "",
-    capacity: "",
-    fee: "",
-    fee_eur: "",
-    schedule_when: "",
-    schedule_where: "",
-    ruleset: "",
-  };
-}
 
 export function DisciplinesSection({
   detail,
@@ -251,6 +53,8 @@ export function DisciplinesSection({
   // discipline-identity-modal: "a row exists only once the dialog is
   // confirmed"); a rowId reopens the dialog on that existing row.
   const [dialogRowId, setDialogRowId] = useState<string | "new" | null>(null);
+  // the row whose qualification conditions are open in their own dialog
+  const [qualificationRowId, setQualificationRowId] = useState<string | null>(null);
   const eur = showsEur(detail);
   const rate = Number(detail.eur_rate);
   const nextTempId = useRef(0);
@@ -275,14 +79,23 @@ export function DisciplinesSection({
 
   // Reseed from the freshly saved detail only while the section holds no
   // pending changes, so a refetch triggered by another tab's save (or by
-  // this tab's own save) cannot stomp still-pending drafts (D8).
+  // this tab's own save) cannot stomp still-pending drafts (D8). A row holds
+  // none when it matches either the detail it was seeded from (untouched,
+  // whatever the refetch now says — turning qualification off empties every
+  // row's conditions in force) or the fresh one (just saved).
+  const seededFrom = useRef(detail);
   useEffect(() => {
     const clean =
       removedRef.current.size === 0 &&
-      rowsRef.current.every((row) => !row.isNew && !disciplineRowDirty(row, detail));
+      rowsRef.current.every(
+        (row) =>
+          !row.isNew &&
+          (!disciplineRowDirty(row, detail) || !disciplineRowDirty(row, seededFrom.current)),
+      );
     if (clean) {
       setRows(detail.disciplines.map(disciplineToRow));
       setRemoved(new Set());
+      seededFrom.current = detail;
     }
   }, [detail]);
 
@@ -325,6 +138,13 @@ export function DisciplinesSection({
       patchRow(dialogRowId, identity);
     }
     setDialogRowId(null);
+  }
+
+  // Like the identity dialog, confirming stages the list into the row's draft;
+  // the tab's save sends it (design add-qualification-criteria D7).
+  function confirmQualification(criteria: Criterion[]) {
+    if (qualificationRowId !== null) patchRow(qualificationRowId, { qualification: criteria });
+    setQualificationRowId(null);
   }
 
   // Up-only reorder (same interaction as the team roster editor): swapping a
@@ -395,34 +215,40 @@ export function DisciplinesSection({
         (row) => !row.isNew && disciplineRowDirty(row, detail),
       )) {
         try {
-          const saved = await api.updateDiscipline(slug, row.originalSlug, disciplineRowInput(row));
+          const saved = await api.updateDiscipline(
+            slug,
+            row.originalSlug,
+            disciplineRowInput(row, detail),
+          );
           results.set(row.rowId, null);
           created.set(row.rowId, saved);
           outcomes.push({ change: saved.slug, section: "disciplines", error: null });
         } catch (err) {
-          const fieldErrors = apiErrors(err).map((e) => ({
+          const refused = apiErrors(err);
+          const fieldErrors = refused.map((e) => ({
             ...e,
             field: `${e.field}-${row.rowId}`,
           }));
           validation.applyApiErrors(fieldErrors);
-          const message = saveFailureMessage(err, fieldErrors, detail, t);
+          const message = disciplineSaveFailure(err, refused, row, detail, t);
           results.set(row.rowId, message);
           outcomes.push({ change: row.slug, section: "disciplines", error: message });
         }
       }
       for (const row of rowsRef.current.filter((row) => row.isNew)) {
         try {
-          const saved = await api.addDiscipline(slug, disciplineRowInput(row));
+          const saved = await api.addDiscipline(slug, disciplineRowInput(row, detail));
           results.set(row.rowId, null);
           created.set(row.rowId, saved);
           outcomes.push({ change: saved.slug, section: "disciplines", error: null });
         } catch (err) {
-          const fieldErrors = apiErrors(err).map((e) => ({
+          const refused = apiErrors(err);
+          const fieldErrors = refused.map((e) => ({
             ...e,
             field: `${e.field}-${row.rowId}`,
           }));
           validation.applyApiErrors(fieldErrors);
-          const message = saveFailureMessage(err, fieldErrors, detail, t);
+          const message = disciplineSaveFailure(err, refused, row, detail, t);
           results.set(row.rowId, message);
           outcomes.push({ change: row.slug || row.name, section: "disciplines", error: message });
         }
@@ -446,6 +272,7 @@ export function DisciplinesSection({
 
   // "new" names no row, and a row can be removed while its dialog is open
   const dialogRow = rows.find((row) => row.rowId === dialogRowId);
+  const qualificationRow = rows.find((row) => row.rowId === qualificationRowId);
 
   return (
     <section className="rail-card">
@@ -473,19 +300,19 @@ export function DisciplinesSection({
         <tbody>
           {rows.map((row, index) => {
             const checks = disciplineRowChecks(row, detail.local_currency);
-            function fieldProps<K extends keyof DisciplineRow>(field: string, key: K) {
+            function fieldProps(field: RowField): RowFieldProps {
               const check = checks[field];
               const scopedKey = `${field}-${row.rowId}`;
               return {
                 ref: (el: HTMLInputElement | null) => {
                   fieldRefs.current[scopedKey] = el;
                 },
-                value: row[key] as string,
+                value: row[field],
                 onChange: (event: ChangeEvent<HTMLInputElement>) => {
-                  patchRow(row.rowId, { [key]: event.target.value } as Partial<DisciplineRow>);
-                  if (check) validation.clearIfValid(scopedKey, check);
+                  patchRow(row.rowId, { [field]: event.target.value });
+                  validation.clearIfValid(scopedKey, check);
                 },
-                onBlur: () => check && validation.touch(scopedKey, check),
+                onBlur: () => validation.touch(scopedKey, check),
                 ...invalidProps(scopedKey, validation.errors[scopedKey]),
               };
             }
@@ -504,7 +331,7 @@ export function DisciplinesSection({
                         className="cell-input"
                         type="text"
                         inputMode="numeric"
-                        {...fieldProps("capacity", "capacity")}
+                        {...fieldProps("capacity")}
                       />
                       <span className="muted">
                         {row.kind === "team"
@@ -523,7 +350,7 @@ export function DisciplinesSection({
                         className="cell-input"
                         type="text"
                         inputMode="numeric"
-                        {...fieldProps("fee", "fee")}
+                        {...fieldProps("fee")}
                       />
                       {row.kind === "team" && (
                         <span className="muted">{t("setup.disciplines.feeUnitTeam")}</span>
@@ -541,7 +368,7 @@ export function DisciplinesSection({
                           className="cell-input"
                           type="text"
                           inputMode="numeric"
-                          {...fieldProps("fee_eur", "fee_eur")}
+                          {...fieldProps("fee_eur")}
                         />
                       </div>
                       <FieldError
@@ -582,88 +409,16 @@ export function DisciplinesSection({
                     </div>
                   </td>
                 </tr>
-                <tr className="detail-subrow">
-                  <td colSpan={eur ? 6 : 5}>
-                    <div className="param-fields">
-                      {/* the bounds belong to the team feature; a stored
-                        discipline keeps them and the completeness check keeps
-                        reading them (design D4) */}
-                      {row.kind === "team" && detail.feature_teams && (
-                        <>
-                          <label className="param-field">
-                            <span>{t("setup.disciplines.teamMin")}</span>
-                            <input
-                              className="cell-input"
-                              type="text"
-                              inputMode="numeric"
-                              {...fieldProps("team_min", "team_min")}
-                            />
-                            <FieldError
-                              field={`team_min-${row.rowId}`}
-                              error={validation.errors[`team_min-${row.rowId}`]}
-                            />
-                          </label>
-                          <label className="param-field">
-                            <span>{t("setup.disciplines.teamMax")}</span>
-                            <input
-                              className="cell-input"
-                              type="text"
-                              inputMode="numeric"
-                              {...fieldProps("team_max", "team_max")}
-                            />
-                            <FieldError
-                              field={`team_max-${row.rowId}`}
-                              error={validation.errors[`team_max-${row.rowId}`]}
-                            />
-                          </label>
-                        </>
-                      )}
-                      {/* a discipline's time and place are the tournament
-                        schedule; an extra service's own are not, and are
-                        offered in every mode (design D8) */}
-                      {detail.feature_schedule && (
-                        <>
-                          <label className="param-field">
-                            <span>
-                              {t("setup.disciplines.when")}
-                              <HelpHint text={t("setup.disciplines.whenHint")} />
-                            </span>
-                            <input {...fieldProps("schedule_when", "schedule_when")} />
-                            <FieldError
-                              field={`schedule_when-${row.rowId}`}
-                              error={validation.errors[`schedule_when-${row.rowId}`]}
-                            />
-                          </label>
-                          <label className="param-field">
-                            <span>
-                              {t("setup.disciplines.where")}
-                              <HelpHint text={t("setup.disciplines.whereHint")} />
-                            </span>
-                            <input {...fieldProps("schedule_where", "schedule_where")} />
-                            <FieldError
-                              field={`schedule_where-${row.rowId}`}
-                              error={validation.errors[`schedule_where-${row.rowId}`]}
-                            />
-                          </label>
-                        </>
-                      )}
-                      <label className="param-field">
-                        <span>
-                          {t("setup.disciplines.ruleset")}
-                          <HelpHint text={t("setup.disciplines.rulesetHint")} />
-                        </span>
-                        <input {...fieldProps("ruleset", "ruleset")} />
-                        {/* inline markdown, like the tournament's location */}
-                        <span className="markdown-hint">{t("setup.inlineMarkdownHint")}</span>
-                        <FieldError
-                          field={`ruleset-${row.rowId}`}
-                          error={validation.errors[`ruleset-${row.rowId}`]}
-                        />
-                      </label>
-                    </div>
-                    {row.error && <span className="login-error">{row.error}</span>}
-                  </td>
-                </tr>
+                <DisciplineSubrow
+                  row={row}
+                  colSpan={eur ? 6 : 5}
+                  showTeamBounds={row.kind === "team" && detail.feature_teams}
+                  showSchedule={detail.feature_schedule}
+                  showQualification={detail.feature_qualification}
+                  fieldProps={fieldProps}
+                  errors={validation.errors}
+                  onEditQualification={() => setQualificationRowId(row.rowId)}
+                />
               </Fragment>
             );
           })}
@@ -692,6 +447,15 @@ export function DisciplinesSection({
           offerKind={detail.feature_teams}
           onConfirm={confirmDialog}
           onClose={() => setDialogRowId(null)}
+        />
+      )}
+      {qualificationRow !== undefined && (
+        <QualificationDialog
+          disciplineName={qualificationRow.name}
+          initial={qualificationRow.qualification}
+          ratings={ratingsOffer(qualificationRow, detail)}
+          onConfirm={confirmQualification}
+          onClose={() => setQualificationRowId(null)}
         />
       )}
     </section>

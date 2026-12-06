@@ -1,20 +1,28 @@
-"""The tournament's four stored flags and the endpoint that writes them (spec
+"""The tournament's five stored flags and the endpoint that writes them (spec
 tournament-features, payments).
 
 Three are features in the sense that capability fixes: each governs which
-controls Setup offers and changes nothing a fencer experiences. The fourth,
-payments, suspends machinery and stands beside the tournament's mode; it
-shares this endpoint because it shares storage. Its behavioural consequences
-live in tests/test_payments_off.py, and the mode in
-tests/test_registrations_kept_by.py; this module covers the flags themselves.
+controls Setup offers and changes nothing a fencer experiences. Qualification
+criteria is the fourth feature and the named exception, covered in
+tests/test_qualification.py. The fifth, payments, suspends machinery and
+stands beside the tournament's mode; it shares this endpoint because it shares
+storage. Its behavioural consequences live in tests/test_payments_off.py, and
+the mode in tests/test_registrations_kept_by.py; this module covers the flags
+themselves.
 
 There is no easy or advanced mode. Nothing derives a name from how many flags
 are enabled — that named a state nothing stored, which is why it is gone."""
 
 from tests.test_tournaments import make_tournament
 
-FLAGS = ("feature_schedule", "feature_payments", "feature_teams", "feature_extras")
-# the four off. A description, not a named state — see the module docstring
+FLAGS = (
+    "feature_schedule",
+    "feature_payments",
+    "feature_teams",
+    "feature_extras",
+    "feature_qualification",
+)
+# the five off. A description, not a named state — see the module docstring
 NONE_ON = dict.fromkeys(FLAGS, False)
 
 

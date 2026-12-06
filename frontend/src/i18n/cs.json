@@ -669,7 +669,8 @@
       "shortCodeHint": "Zobrazí se na kartě turnaje místo loga, dokud žádné nemá. Nejvýš tři znaky. Nezměněná zkratka se odvozuje z názvu a mění se s ním.",
       "coverPhotoNotAuthorized_event": "Nemáš oprávnění nahrát fotku této akce.",
       "logoNotAuthorized_event": "Nemáš oprávnění nahrát logo této akce.",
-      "shortCodeHint_event": "Zobrazí se na kartě akce místo loga, dokud žádné nemá. Nejvýš tři znaky. Nezměněná zkratka se odvozuje z názvu a mění se s ním."
+      "shortCodeHint_event": "Zobrazí se na kartě akce místo loga, dokud žádné nemá. Nejvýš tři znaky. Nezměněná zkratka se odvozuje z názvu a mění se s ním.",
+      "qualificationCriteriaHintByDiscipline": "Podmínky, které patří k jedné disciplíně, nastavíš u ní v záložce Disciplíny."
     },
     "vsSeries": {
       "title": "Řada variabilního symbolu",
@@ -728,7 +729,11 @@
       "rulesetHint": "Název pravidel a odkaz na jejich znění, pokud je zveřejněné — víc odkazů, pokud pravidla existují ve víc jazycích.",
       "rowInvalid": "Zadej zbraň, kapacitu a (u týmové disciplíny) meze soupisky pro tento řádek; zbraň mimo taxonomii navíc vyžaduje název.",
       "compositionDeadline": "Uzávěrka soupisek (nepovinné)",
-      "compositionDeadlineHint": "Datum, do kterého mají být soupisky týmů kompletní. Nic neuzamyká — jen po tomto datu označí neúplné týmy organizátorovi."
+      "compositionDeadlineHint": "Datum, do kterého mají být soupisky týmů kompletní. Nic neuzamyká — jen po tomto datu označí neúplné týmy organizátorovi.",
+      "qualificationAdd": "kvalifikace",
+      "qualificationEdit": "Upravit kvalifikaci",
+      "qualificationRefused": "Podmínka {{n}}: {{message}}",
+      "qualificationRefusedNamed": "Podmínka {{n}} ({{condition}}): {{message}}"
     },
     "disciplineDialog": {
       "addTitle": "Přidat disciplínu",
@@ -955,12 +960,14 @@
         "payments": "Platby",
         "teams": "Týmové disciplíny",
         "extras": "Doplňkové služby",
-        "schedule_event": "Program akce"
+        "schedule_event": "Program akce",
+        "qualification": "Kvalifikační kritéria"
       },
       "hint": {
         "schedule": "Pro větší turnaje s několika disciplínami v různé dny a na různých místech. Disciplíny pak mají uvedený čas a místo.",
         "teams": "Pro turnaje s jednou nebo více týmovými disciplínami.",
-        "extras": "Afterparty, semináře, zapůjčení zbraní, merch."
+        "extras": "Afterparty, semináře, zapůjčení zbraní, merch.",
+        "qualification": "Pro turnaje, které jednu zbraň dělí podle úrovně — třeba Longsword Basic a Elite podle HEMA Ratings. Podmínky se nastavují u každé disciplíny a šermíři je uvidí přímo u ní."
       },
       "apply": "Použít",
       "confirm": "Potvrdit a použít",
@@ -969,7 +976,8 @@
         "schedule": "disciplíny s uvedeným časem a místem: {{count}}",
         "teams": "týmové disciplíny: {{count}}",
         "extras": "doplňkové služby: {{count}}",
-        "payments": "uložené nastavení plateb: {{settings}}"
+        "payments": "uložené nastavení plateb: {{settings}}",
+        "qualification": "disciplíny s kvalifikačními podmínkami, které šermíři přestanou vidět: {{count}}"
       },
       "setting": {
         "bank_account": "bankovní účet",
@@ -1007,7 +1015,8 @@
         "includes_event": "Akce zahrnuje: {{features}}.",
         "includesNothing_event": "Akce nezahrnuje program, týmové disciplíny ani doplňkové služby."
       },
-      "title_event": "Nastavení akce"
+      "title_event": "Nastavení akce",
+      "qualificationWithdrawn": "Kvalifikační podmínky zmizí šermířům u disciplín, na stránce turnaje i v přihlášce. Zůstávají uložené a vrátí se beze změny, jakmile to znovu zapneš."
     },
     "discountCodes": {
       "title": "Slevové kódy",
@@ -1027,7 +1036,40 @@
       "locked": "Kód už někdo uplatnil, změnit jde jen název a počet.",
       "add": "Přidat kód"
     },
-    "pricingWarning_event": "Akce už má registrace — úprava cen mění dlužnou částku u nezaplacených rezervací."
+    "pricingWarning_event": "Akce už má registrace — úprava cen mění dlužnou částku u nezaplacených rezervací.",
+    "qualification": {
+      "title": "Kvalifikace: {{name}}",
+      "kind": {
+        "hr_rating": "HEMA Rating",
+        "hr_rank": "HEMA Rank",
+        "text": "Volný text"
+      },
+      "bound": {
+        "hr_rating": {
+          "reaches": "alespoň",
+          "short_of": "pod"
+        },
+        "hr_rank": {
+          "reaches": "v top",
+          "short_of": "mimo top"
+        }
+      },
+      "kindLabel": "Druh podmínky",
+      "boundLabel": "Mez",
+      "thresholdLabel": "Hranice",
+      "textLabel": "Podmínka",
+      "add": "přidat podmínku",
+      "remove": "Odebrat podmínku",
+      "empty": "Zatím žádná podmínka. Disciplína je otevřená všem.",
+      "category": "Rating i rank se berou z kategorie HEMA Ratings „{{category}}“.",
+      "textOnly": {
+        "team": "Týmová disciplína nemá hodnocení HEMA Ratings, a tak přijme jen podmínky volným textem.",
+        "unrated": "Tato disciplína nemá hodnocení HEMA Ratings, a tak přijme jen podmínky volným textem."
+      },
+      "preview": "Šermíři uvidí",
+      "categoryOnSave": "Rating i rank se vezmou z kategorie HEMA Ratings, do které disciplína po uložení spadne.",
+      "confirm": "Použít"
+    }
   },
   "preview": {
     "heading": "náhled: co vidí šermíři",
@@ -1323,7 +1365,8 @@
     "signInToRegister": "Přihlaste se, založte si účet, nebo se registrujte bez něj.",
     "notYetOpen_event": "Registrace na tuto akci ještě nebyla otevřena.",
     "closedNotice_event": "Registrace na tuto akci je uzavřena.",
-    "registrationElsewhere_event": "Registraci na tuto akci vede pořadatel mimo Squire."
+    "registrationElsewhere_event": "Registraci na tuto akci vede pořadatel mimo Squire.",
+    "qualificationByDiscipline": "Kvalifikace podle disciplín"
   },
   "form": {
     "title": "Registrace",
@@ -1775,7 +1818,12 @@
     "unknown_timezone": "Neznámé časové pásmo.",
     "code_taken": "tento kód už je použitý",
     "code_in_use": "kód už někdo uplatnil, nelze změnit",
-    "below_uses": "nesmí být méně než {{min}} už uplatněných"
+    "below_uses": "nesmí být méně než {{min}} už uplatněných",
+    "qualification_needs_rating_category": "tato disciplína nemá hodnocení HEMA Ratings — přijme jen podmínku volným textem",
+    "qualification_repeated_bound": "tahle mez je tu už jednou",
+    "qualification_empty_range": "s druhou mezí stejného ukazatele nezbývá nikdo — rozmezí je prázdné",
+    "qualification_too_many": "nejvýš {{max}} podmínek",
+    "qualification_malformed": "podmínka není úplná"
   },
   "queue": {
     "title": "Místa a fronta",
@@ -2115,5 +2163,18 @@
     "invalid": "Tento odkaz už neplatí. O změnu adresy můžeš požádat znovu na stránce profilu.",
     "taken": "Tuto adresu mezitím začal ve Squire používat jiný záznam, takže se adresa účtu nezměnila.",
     "failed": "Adresu se nepodařilo potvrdit."
+  },
+  "qualification": {
+    "sentence": "Kvalifikace: {{conditions}}",
+    "condition": {
+      "hr_rating": {
+        "reaches": "HEMA Rating alespoň {{threshold}}",
+        "short_of": "HEMA Rating pod {{threshold}}"
+      },
+      "hr_rank": {
+        "reaches": "HEMA Rank v top {{threshold}}",
+        "short_of": "HEMA Rank mimo top {{threshold}}"
+      }
+    }
   }
 }

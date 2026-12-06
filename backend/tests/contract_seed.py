@@ -108,6 +108,7 @@ def build(client, auth_headers, engine) -> Seed:
         feature_extras=True,
         feature_teams=True,
         feature_schedule=True,
+        feature_qualification=True,
     )
     publish(client, organizer, SLUG)
     set_fio_token(client, organizer, SLUG)

@@ -47,6 +47,7 @@ function flags(overrides: Partial<ConsoleMode> = {}): ConsoleMode {
     feature_payments: false,
     feature_teams: false,
     feature_extras: false,
+    feature_qualification: false,
     ...overrides,
   };
 }

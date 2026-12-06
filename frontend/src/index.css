@@ -4340,6 +4340,62 @@ label.checklist-row > input[type="checkbox"] {
   white-space: nowrap;
 }
 
+/* the qualification dialog: one line per condition — kind, then bound and
+   threshold or the free text, then its remove control — with the condition's
+   own refusal beneath it (design add-qualification-criteria D7) */
+.qualification-conditions {
+  list-style: none;
+  margin: 0.4rem 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.qualification-condition-fields {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.qualification-condition-inputs {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.qualification-condition-inputs .cell-input {
+  width: 6rem;
+}
+
+.qualification-text {
+  flex: 1 1 14rem;
+}
+
+/* the sentence as fencers will read it, under its label */
+.qualification-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-top: 0.8rem;
+  padding-top: 0.6rem;
+  border-top: var(--border-w) solid var(--hairline);
+}
+
+/* the Setup row's own statement of its conditions, with the control that
+   opens the dialog on them */
+/* the edit control stays at the head of the sentence, which wraps on its own */
+.qualification-block {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  font-size: 12px;
+  color: var(--ink-faded);
+}
+
 .team-add-row {
   display: flex;
   align-items: center;

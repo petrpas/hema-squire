@@ -12,13 +12,17 @@ import Modal from "./Modal";
 
 /** What each flag is called in the copy — the short key, so
  *  `setup.settings.feature.<name>` and the rest line up. Payments is here
- *  because the warnings still name it, not because it is one of the three. */
+ *  because the warnings still name it, not because it is one of the four. */
 export const FEATURE_NAMES = {
   feature_schedule: "schedule",
   feature_payments: "payments",
   feature_teams: "teams",
   feature_extras: "extras",
+  feature_qualification: "qualification",
 } as const;
+
+/** The features whose usage is a count of what the tournament holds. */
+type CountedFeature = "schedule" | "teams" | "extras" | "qualification";
 
 /** How much of each feature the tournament actually uses, derived from the
  *  payload Setup already holds rather than fetched: the surface opens
@@ -31,6 +35,9 @@ export interface FeatureUsage {
   schedule: number;
   teams: number;
   extras: number;
+  /** Disciplines whose conditions fencers read now — what turning the
+   *  feature off withdraws from them. */
+  qualification: number;
   payments: string[];
 }
 
@@ -41,6 +48,8 @@ export function featuresInUse(detail: TournamentDetail): FeatureUsage {
     ).length,
     teams: detail.disciplines.filter((discipline) => discipline.kind === "team").length,
     extras: detail.extra_items.length,
+    qualification: detail.disciplines.filter((discipline) => discipline.qualification.length > 0)
+      .length,
     payments: [
       detail.bank_account ? "bank_account" : null,
       detail.bank_account_holder ? "bank_account_holder" : null,
@@ -52,7 +61,7 @@ export function featuresInUse(detail: TournamentDetail): FeatureUsage {
 
 function inUse(usage: FeatureUsage, feature: keyof TournamentFlags): boolean {
   if (feature === "feature_payments") return usage.payments.length > 0;
-  return usage[FEATURE_NAMES[feature] as "schedule" | "teams" | "extras"] > 0;
+  return usage[FEATURE_NAMES[feature] as CountedFeature] > 0;
 }
 
 /** The tournament's whole configuration on one surface, with no modal shell of
@@ -62,10 +71,10 @@ function inUse(usage: FeatureUsage, feature: keyof TournamentFlags): boolean {
  *
  *  Three tiers, in the order the spec fixes (`setup-navigation`): the mode,
  *  the payments setting, then what the tournament includes. The first two are
- *  decisions about what Squire *does*; the third only about what Setup shows,
- *  and it carries no collective name — a tournament with none of the three
- *  ticked is a tournament with none of them ticked, and naming that condition
- *  is what this surface exists to stop doing. */
+ *  decisions about what Squire *does*; the third about what Setup shows, and
+ *  it carries no collective name — a tournament with none of the four ticked
+ *  is a tournament with none of them ticked, and naming that condition is what
+ *  this surface exists to stop doing. */
 export function TournamentSettingsFields({
   detail,
   onApplied,
@@ -94,6 +103,7 @@ export function TournamentSettingsFields({
     feature_payments: detail.feature_payments,
     feature_teams: detail.feature_teams,
     feature_extras: detail.feature_extras,
+    feature_qualification: detail.feature_qualification,
   });
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -171,16 +181,20 @@ export function TournamentSettingsFields({
                             .join(", "),
                         })
                       : t(`setup.settings.hiding.${FEATURE_NAMES[flag]}`, {
-                          count: usage[FEATURE_NAMES[flag] as "schedule" | "teams" | "extras"],
+                          count: usage[FEATURE_NAMES[flag] as CountedFeature],
                         })}
                   </li>
                 ))}
               </ul>
-              {/* the two consequences are different in kind and are stated
-                  apart: the three inclusions hide settings the organizer is
-                  finished with, payments stops Squire asking for money at all */}
-              {losing.some((flag) => flag !== "feature_payments") && (
-                <p className="rail-hint">{t("setup.settings.stillSold")}</p>
+              {/* the consequences are different in kind and are stated apart:
+                  three inclusions hide settings the organizer is finished
+                  with, qualification withdraws what fencers read, payments
+                  stops Squire asking for money at all */}
+              {losing.some(
+                (flag) => flag !== "feature_payments" && flag !== "feature_qualification",
+              ) && <p className="rail-hint">{t("setup.settings.stillSold")}</p>}
+              {losing.includes("feature_qualification") && (
+                <p className="rail-hint">{t("setup.settings.qualificationWithdrawn")}</p>
               )}
               {losing.includes("feature_payments") && (
                 <p className="rail-hint">{t("setup.settings.paymentsConsequence")}</p>
@@ -263,8 +277,9 @@ export function TournamentSettingsFields({
           </div>
 
           {/* Tier 3 — what the tournament includes. No collective name and no
-              count: these change which controls Setup offers and nothing a
-              fencer experiences (spec tournament-features). */}
+              count: these change which controls Setup offers, and only
+              qualification criteria also what a fencer reads (spec
+              tournament-features). */}
           <div className="settings-tier">
             <h3>{t("setup.settings.includes.title")}</h3>
             <div className="mode-features">
