@@ -279,14 +279,25 @@ def take_snapshot(
     # and so fetched a rating for nobody. Distinct taxonomy codes, not one per
     # discipline: tiers of one weapon share a fetch and a rating (design
     # discipline-identity D5)
-    codes = list(dict.fromkeys(d.taxonomy_code for d in tournament.disciplines))
+    # code -> the keyword it is read under; a code with no keyword is not read.
+    # Recorded on the snapshot, so a discipline added after it, or a keyword
+    # overridden since, reads as not asked (design check-qualification-criteria
+    # D2)
+    read: dict[str, str] = {}
+    for discipline in tournament.disciplines:
+        keyword = category_keyword(tournament, discipline.taxonomy_code)
+        if keyword is not None:
+            read.setdefault(discipline.taxonomy_code, keyword)
     parsed_pages = 0
     pages_with_ratings = 0
     missing: list[int] = []
     collected: list[HRSnapshotRating] = []
 
     snapshot = HRRatingSnapshot(
-        tournament_id=tournament.id, fencer_count=len(hr_ids), hr_ids=list(hr_ids)
+        tournament_id=tournament.id,
+        fencer_count=len(hr_ids),
+        hr_ids=list(hr_ids),
+        codes=dict(read),
     )
     for hr_id in hr_ids:
         page = fetcher.fighter_page(hr_id)
@@ -297,10 +308,7 @@ def take_snapshot(
         categories = parse_fighter_ratings(page)
         if categories:
             pages_with_ratings += 1
-        for code in codes:
-            keyword = category_keyword(tournament, code)
-            if keyword is None:
-                continue
+        for code, keyword in read.items():
             wanted = _normalize_category(keyword)
             match = next((c for c in categories if _normalize_category(c[0]) == wanted), None)
             if match is not None:
@@ -339,23 +347,45 @@ def take_snapshot(
 
 @dataclass(frozen=True)
 class SnapshotCoverage:
-    """Whom the latest snapshot covers, for a tab to state whose ratings are
-    not fetched (spec export-tables, A discipline tab states whose ratings are
-    not fetched). `asked` is None on a snapshot taken before it was recorded;
-    `rated` holds the identifiers it found any rating for."""
+    """Whom, and for which categories, the latest snapshot asked, for a tab to
+    state whose ratings are not fetched (spec export-tables, A discipline tab
+    states whose ratings are not fetched) and for a row to be judged or left
+    waiting (spec qualification-check).
+
+    `asked` and `codes` are None on a snapshot taken before each was recorded;
+    `rated` holds the identifiers it found any rating for and `rated_codes` the
+    taxonomy codes it holds any rating for — the best an old record answers."""
 
     taken_at: datetime | None
     asked: frozenset[int] | None
     rated: frozenset[int]
+    codes: dict[str, str] | None = None
+    rated_codes: frozenset[str] = frozenset()
 
-    def missing(self, hr_ids: set[int]) -> int:
-        """How many of `hr_ids` no snapshot holds a fetch for. With no snapshot,
-        all of them; with one that did not record whom it asked, those it found
-        no rating for at all — the best the old record answers."""
-        if self.taken_at is None:
+    def read(self, code: str, keyword: str | None) -> bool:
+        """Whether the snapshot read `code` under `keyword`, the keyword the
+        code maps to now. A keyword overridden since reads as not read."""
+        if self.taken_at is None or keyword is None:
+            return False
+        if self.codes is not None:
+            return self.codes.get(code) == keyword
+        return code in self.rated_codes
+
+    def _known(self) -> frozenset[int]:
+        return self.asked if self.asked is not None else self.rated
+
+    def asked_for(self, hr_id: int, code: str, keyword: str | None) -> bool:
+        """Whether the snapshot fetched `hr_id`'s page and read `code` under
+        `keyword` (spec hr-integration, A snapshot records the categories it
+        asked)."""
+        return self.read(code, keyword) and hr_id in self._known()
+
+    def missing(self, hr_ids: set[int], code: str, keyword: str | None) -> int:
+        """How many of `hr_ids` no snapshot asked for `code`: with no snapshot,
+        or one that did not read the code under its keyword, all of them."""
+        if not self.read(code, keyword):
             return len(hr_ids)
-        known = self.asked if self.asked is not None else self.rated
-        return len(hr_ids - known)
+        return len(hr_ids - self._known())
 
 
 def snapshot_coverage(session: Session, tournament: Tournament) -> SnapshotCoverage:
@@ -373,7 +403,22 @@ def snapshot_coverage(session: Session, tournament: Tournament) -> SnapshotCover
         )
     )
     asked = frozenset(snapshot.hr_ids) if snapshot.hr_ids is not None else None
-    return SnapshotCoverage(taken_at=snapshot.taken_at, asked=asked, rated=rated)
+    rated_codes: frozenset[str] = frozenset()
+    if snapshot.codes is None:
+        rated_codes = frozenset(
+            session.scalars(
+                select(HRSnapshotRating.discipline_code)
+                .where(HRSnapshotRating.snapshot_id == snapshot.id)
+                .distinct()
+            )
+        )
+    return SnapshotCoverage(
+        taken_at=snapshot.taken_at,
+        asked=asked,
+        rated=rated,
+        codes=snapshot.codes,
+        rated_codes=rated_codes,
+    )
 
 
 def latest_ratings(

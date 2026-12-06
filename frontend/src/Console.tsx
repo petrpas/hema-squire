@@ -1128,6 +1128,7 @@ export default function Console({
           entries={phaseEdits}
           rows={rows}
           timezone={detail?.timezone ?? null}
+          disciplines={detail?.disciplines}
           onUndo={(ruleIds) => void undoEdit(ruleIds)}
         />
       )}

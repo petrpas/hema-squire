@@ -1,4 +1,5 @@
 import { IconCopy, IconFileTypePdf, IconFileTypePng, IconRefresh } from "@tabler/icons-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { RosterFormat } from "../api";
@@ -27,6 +28,7 @@ export default function TableOperations({
   refreshing,
   ratingsMessage,
   ratingsState,
+  qualification,
   message,
 }: {
   title: string;
@@ -50,6 +52,10 @@ export default function TableOperations({
   /** When the ratings were fetched and whose are still missing, stated beside
    *  the refresh so an empty rating cell explains itself. */
   ratingsState?: string | null;
+  /** On a discipline tab whose discipline states conditions: its
+   *  qualification block, beneath the ratings statement (spec
+   *  qualification-check). */
+  qualification?: ReactNode;
   message: string | null;
 }) {
   const { t } = useTranslation();
@@ -128,6 +134,7 @@ export default function TableOperations({
           })}
       </div>
       {ratingsState && onRefreshRatings && <p className="rail-hint">{ratingsState}</p>}
+      {qualification}
       {ratingsMessage && onRefreshRatings && <p className="rail-hint">{ratingsMessage}</p>}
       {message && <p className="rail-hint">{message}</p>}
     </section>

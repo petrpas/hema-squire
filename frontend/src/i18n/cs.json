@@ -99,7 +99,8 @@
       "missing_one": "{{count}} šermíř s HR ID zatím bez staženého ratingu",
       "missing_few": "{{count}} šermíři s HR ID zatím bez staženého ratingu",
       "missing_many": "{{count}} šermíře s HR ID zatím bez staženého ratingu",
-      "missing_other": "{{count}} šermířů s HR ID zatím bez staženého ratingu"
+      "missing_other": "{{count}} šermířů s HR ID zatím bez staženého ratingu",
+      "unchecked": "kritéria se u nich nekontrolují"
     },
     "runSheets": "Export do Google Sheets",
     "downloadJson": "Stáhnout JSON",
@@ -210,6 +211,15 @@
     "printFailed": "Soupisku se nepodařilo vysázet.",
     "team": {
       "enteredBy": "Přihlásil/a {{name}}"
+    },
+    "inactive": "neakt.",
+    "inactiveHint": "HEMA Ratings neuvádí pořadí šermíře, který 24 měsíců nesoutěžil.",
+    "qualification": {
+      "accept": "Beru na vědomí",
+      "accepted": "{{conditions}} — přijato",
+      "failing": "{{count}} mimo kritéria",
+      "acceptedCount": "{{count}} přijato",
+      "freeText": "Volný text se nekontroluje."
     }
   },
   "dedup": {
@@ -539,7 +549,8 @@
       "meta": "{{actor}} · {{time}}",
       "empty": "—",
       "unknownRow": "řádek už v tabulce není",
-      "substituted": "místo {{previous}} nastupuje {{substitute}}"
+      "substituted": "místo {{previous}} nastupuje {{substitute}}",
+      "qualificationAccepted": "kvalifikace přijata · {{discipline}}"
     }
   },
   "sheet": {
@@ -1068,7 +1079,8 @@
       },
       "preview": "Šermíři uvidí",
       "categoryOnSave": "Rating i rank se vezmou z kategorie HEMA Ratings, do které disciplína po uložení spadne.",
-      "confirm": "Použít"
+      "confirm": "Použít",
+      "rankActive": "HEMA Ratings uvádí rank jen u šermířů, kteří soutěžili v posledních 24 měsících. Neaktivního šermíře zachytí podmínka na rating, ne na rank."
     }
   },
   "preview": {

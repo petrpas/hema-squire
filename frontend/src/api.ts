@@ -839,7 +839,26 @@ export interface SheetRow {
    *  substitution left it one, the account holder's otherwise
    *  (`emails.recipient`). Null on a row that carries none. */
   email: string | null;
+  /** The discipline slugs whose fetched page states a rating and no rank: HEMA
+   *  Ratings withholds the rank of a fencer inactive for 24 months, and the
+   *  rank cell says so on screen (spec `export-tables`, An inactive fencer's
+   *  rank reads as inactive). */
+  inactive?: string[];
+  /** Present only on the rows of a discipline tab whose HEMA Ratings
+   *  conditions are in force: the row judged against them, as of now (spec
+   *  `qualification-check`). */
+  qualification?: RowQualification;
   [key: string]: unknown;
+}
+
+/** One row judged against its discipline's HEMA Ratings conditions. `failed`
+ *  names the conditions failed by their positions in the tab's
+ *  `qualification` list. `accepted` is true only on a failing row the
+ *  organizer accepted. */
+export interface RowQualification {
+  state: "meets" | "fails" | "waiting";
+  failed: number[];
+  accepted: boolean;
 }
 
 export type Amendment = {
@@ -1003,6 +1022,13 @@ export interface ExportTable extends ExportTab {
    *  not fetched). */
   ratings_fetched_at: string | null;
   ratings_missing: number;
+  /** On a discipline tab: its qualification conditions in force, in order,
+   *  how many rows fail them and are not accepted, and how many are accepted —
+   *  counted over the rows as listed, unfiltered (spec `qualification-check`,
+   *  The rail card states the conditions and who misses them). */
+  qualification: Criterion[];
+  qualification_failing: number;
+  qualification_accepted: number;
 }
 
 /** What the Export rail needs before a first export can be run: whether this

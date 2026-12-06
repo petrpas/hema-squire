@@ -16,6 +16,11 @@ import { FENCERS_COLUMNS, ITEM_COLUMNS, ROSTER_COLUMNS, toTsv } from "./columns"
 import FencersTable from "./FencersTable";
 import ItemsTable from "./ItemsTable";
 import { activeOnly, activeTeamsOnly, rosterOrder, teamOrder } from "./ordering";
+import QualificationBlock, {
+  holdsRatingsConditions,
+  NO_QUALIFICATION,
+  type TabQualification,
+} from "./QualificationBlock";
 import RevenueTable from "./RevenueTable";
 import RosterTable from "./RosterTable";
 import { ratingsState } from "./ratingsState";
@@ -71,6 +76,9 @@ export default function ExportTables({
     fetchedAt: null,
     missing: 0,
   });
+  // the open discipline's qualification conditions and who misses them, read
+  // with its rows (spec qualification-check)
+  const [qualification, setQualification] = useState<TabQualification>(NO_QUALIFICATION);
   const [summary, setSummary] = useState<ExportSummaryLine[]>([]);
   const [revenue, setRevenue] = useState<ExportRevenue | null>(null);
   // the Include finances tick: held here rather than with the English tick in
@@ -109,6 +117,11 @@ export default function ExportTables({
     void api.exportTable(slug, tab.kind, tab.key).then((table) => {
       setRows(table.rows);
       setRatings({ fetchedAt: table.ratings_fetched_at, missing: table.ratings_missing });
+      setQualification({
+        conditions: table.qualification,
+        failing: table.qualification_failing,
+        accepted: table.qualification_accepted,
+      });
     });
   }, [slug, tab]);
 
@@ -130,6 +143,18 @@ export default function ExportTables({
         discipline: tab.key,
         rating: typed === "" ? null : Number(typed.replace(",", ".")),
       },
+    });
+    reload();
+    onChanged();
+  }
+
+  async function accept(row: SheetRow) {
+    if (tab === null) return;
+    await api.createRule(slug, {
+      phase: "export",
+      kind: "qualification_accept",
+      target: row.id,
+      payload: { discipline: tab.key },
     });
     reload();
     onChanged();
@@ -266,6 +291,8 @@ export default function ExportTables({
             seeded={seeded}
             edited={rated}
             onRate={(row, raw) => void rate(row, raw)}
+            conditions={qualification.conditions}
+            onAccept={(row) => void accept(row)}
           />
         ) : (
           <ItemsTable rows={listed} category={tab.key} />
@@ -317,8 +344,19 @@ export default function ExportTables({
               ratingsMessage={ratingsMessage}
               ratingsState={
                 tab.kind === "discipline"
-                  ? ratingsState(t, i18n.language, ratings.fetchedAt, ratings.missing)
+                  ? ratingsState(
+                      t,
+                      i18n.language,
+                      ratings.fetchedAt,
+                      ratings.missing,
+                      holdsRatingsConditions(qualification.conditions),
+                    )
                   : null
+              }
+              qualification={
+                tab.kind === "discipline" && qualification.conditions.length > 0 ? (
+                  <QualificationBlock {...qualification} />
+                ) : null
               }
               message={message}
             />

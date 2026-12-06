@@ -170,6 +170,9 @@ describe("the summary tab", () => {
       rows: [],
       ratings_fetched_at: null,
       ratings_missing: 0,
+      qualification: [],
+      qualification_failing: 0,
+      qualification_accepted: 0,
     }));
     vi.spyOn(api, "exportSummary").mockResolvedValue({ lines: LINES });
     vi.spyOn(api, "exportSheetConfig").mockResolvedValue({

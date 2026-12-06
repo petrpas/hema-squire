@@ -1,7 +1,8 @@
 """A discipline tab states whose ratings are not fetched (spec export-tables):
 when the latest snapshot was taken, and how many of the tab's bound fighters
-it holds no fetch for — a team member bound after it among them, a fighter
-asked and unrated in the category not."""
+it holds no fetch for the discipline's category — a team member bound after it
+among them, and every fighter of a category the snapshot did not read under its
+present keyword; a fighter asked and unrated in the category not."""
 
 from collections.abc import Iterator
 
@@ -11,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.hr_sync import get_hr_fetcher
 from app.main import app
-from app.models import HRRatingSnapshot
+from app.models import Discipline, HRRatingSnapshot
 from tests.test_sheets_export import FakeHRFetcher, fighter_page
 from tests.test_team_sheet_export import enter, make_cup
 
@@ -110,3 +111,73 @@ def test_an_old_snapshot_counts_by_what_it_rated(client, auth_headers, fetcher, 
     # Ann has a rating in it; Bob has none, and the old record cannot say he
     # was asked
     assert statement(client, organizer)[1] == 1
+
+
+def sabre_code(engine) -> str:
+    with Session(engine) as session:
+        return session.scalars(select(Discipline)).one().taxonomy_code
+
+
+def test_a_changed_mapping_counts_every_fighter_until_the_next_refresh(
+    client, auth_headers, fetcher, engine
+):
+    organizer, _ = team_of(
+        client, auth_headers, [{"name": "Ann A", "hr_id": 1}, {"name": "Bob B", "hr_id": 2}]
+    )
+    fetcher.pages[1] = fighter_page([(SABRE, 1400.0, 12)])
+    fetcher.pages[2] = fighter_page([(SABRE, 1200.0, 30)])
+    snapshot(client, organizer)
+    assert statement(client, organizer)[1] == 0
+
+    # the snapshot read sabre under another keyword than the one it maps to now
+    response = client.patch(
+        "/api/tournaments/cup",
+        json={"hr_category_map": {sabre_code(engine): "Mixed & Men's Steel Sabre (Open)"}},
+        headers=organizer,
+    )
+    assert response.status_code == 200, response.text
+    assert statement(client, organizer)[1] == 2
+
+    snapshot(client, organizer)
+
+    # asked under the new keyword, and unrated in it: not missing
+    assert statement(client, organizer)[1] == 0
+
+
+def test_an_old_snapshot_reads_the_codes_it_holds_ratings_for(
+    client, auth_headers, fetcher, engine
+):
+    organizer, _ = team_of(
+        client, auth_headers, [{"name": "Ann A", "hr_id": 1}, {"name": "Bob B", "hr_id": 2}]
+    )
+    # nobody holds a sabre rating, so an old record cannot say sabre was read
+    fetcher.pages[1] = fighter_page([("Mixed & Men's Longsword", 1400.0, 12)])
+    fetcher.pages[2] = fighter_page([("Mixed & Men's Longsword", 1200.0, 30)])
+    snapshot(client, organizer)
+    with Session(engine) as session:
+        for row in session.scalars(select(HRRatingSnapshot)):
+            row.codes = None
+        session.commit()
+
+    assert statement(client, organizer)[1] == 2
+
+    fetcher.pages[1] = fighter_page([(SABRE, 1400.0, 12)])
+    snapshot(client, organizer)
+    with Session(engine) as session:
+        for row in session.scalars(select(HRRatingSnapshot)):
+            row.codes = None
+        session.commit()
+
+    # Ann's sabre rating shows sabre was read, and both were asked
+    assert statement(client, organizer)[1] == 0
+
+
+def test_a_snapshot_records_the_categories_it_read(client, auth_headers, fetcher, engine):
+    organizer, _ = team_of(client, auth_headers, [{"name": "Ann A", "hr_id": 1}])
+    fetcher.pages[1] = fighter_page([(SABRE, 1400.0, 12)])
+
+    snapshot(client, organizer)
+
+    with Session(engine) as session:
+        taken = session.scalars(select(HRRatingSnapshot)).one()
+        assert taken.codes == {sabre_code(engine): SABRE}

@@ -1,15 +1,19 @@
-"""A discipline's qualification criteria: which are valid, and which are in force.
+"""A discipline's qualification criteria: which are valid, which are in force,
+and whether a row meets them.
 
-The criteria are a statement in this capability (spec qualification-criteria):
-nothing here reads them against a registration. What this module decides is
-whether a list of conditions may be stored on a discipline (`validate`, design
-add-qualification-criteria D3) and which stored conditions a reader is shown
-(`in_force`, design D4). Both are decided here once, so the discipline routes,
-the restore and every answer carrying a discipline cannot disagree.
+What this module decides is whether a list of conditions may be stored on a
+discipline (`validate`, design add-qualification-criteria D3), which stored
+conditions a reader is shown (`in_force`, design D4), and how one row of the
+console reads against them (`qualify`, design check-qualification-criteria
+D1). Each is decided here once, so the discipline routes, the restore, the
+export tables and every answer carrying a discipline cannot disagree. A
+judgement moves nobody: it is the console's to show (spec qualification-check).
 """
 
-from collections.abc import Iterable, Sequence
+import math
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from app import constraints, hr_sync
 from app.errors import FieldValidationError
@@ -192,6 +196,76 @@ def rows(criteria: Sequence[Condition]) -> list[DisciplineCriterion]:
         )
         for ordinal, condition in enumerate(criteria)
     ]
+
+
+@dataclass(frozen=True)
+class Meets:
+    """The row meets every HEMA Ratings condition of its discipline."""
+
+
+@dataclass(frozen=True)
+class Fails:
+    """The row fails the conditions `failed` lists, by their positions in the
+    conditions judged — the list in force, in the order the console holds it
+    as the discipline's `qualification`, which carries no ids."""
+
+    failed: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class Waiting:
+    """The row's fencer is bound to a profile that no snapshot has asked for
+    the discipline's category: their figures exist and have not been read."""
+
+
+Judgement = Meets | Fails | Waiting
+
+
+def _met(criterion: DisciplineCriterion, rating: float, rank: float) -> bool:
+    """Whether one HEMA Ratings condition holds, with the half-open bounds of
+    add-qualification-criteria D2: higher is better for a rating, lower for a
+    rank."""
+    threshold = criterion.threshold
+    if threshold is None:
+        return True
+    reaches = criterion.bound == CriterionBound.REACHES
+    if criterion.kind == CriterionKind.HR_RATING:
+        return rating >= threshold if reaches else rating < threshold
+    return rank <= threshold if reaches else rank > threshold
+
+
+def qualify(
+    row: Mapping[str, Any],
+    slug: str,
+    conditions: Sequence[DisciplineCriterion],
+    asked: bool,
+) -> Judgement:
+    """Judge one row of discipline `slug` against its conditions, as of now
+    (spec qualification-check, A row is judged against its discipline's
+    conditions as of now; design check-qualification-criteria D1).
+
+    The figures are the row's as replayed, so a rating the organizer typed is
+    the one judged and the rank is always the register's. A missing rating
+    reads as 0 and a missing rank as infinite: no profile, no rating in the
+    category and a vanished page are all an amateur, and a fencer HEMA Ratings
+    holds a rating but no rank for — inactive for 24 months — is unranked with
+    the rating kept. A bound fencer the latest snapshot did not ask for this
+    category (`asked` false) is waiting, never an amateur: reading them as one
+    would pass a strong fencer into a lower tier."""
+    if not any(c.kind in RATINGS_KINDS for c in conditions):
+        return Meets()
+    if row.get("hr_id") is not None and not asked:
+        return Waiting()
+    rating_value = (row.get("ratings") or {}).get(slug)
+    rank_value = (row.get("ranks") or {}).get(slug)
+    rating = float(rating_value) if rating_value is not None else 0.0
+    rank = float(rank_value) if rank_value is not None else math.inf
+    failed = tuple(
+        position
+        for position, c in enumerate(conditions)
+        if c.kind in RATINGS_KINDS and not _met(c, rating, rank)
+    )
+    return Fails(failed) if failed else Meets()
 
 
 def in_force(tournament: Tournament, discipline: Discipline) -> list[DisciplineCriterion]:

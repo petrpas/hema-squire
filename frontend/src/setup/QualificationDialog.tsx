@@ -149,6 +149,10 @@ export default function QualificationDialog({
               : t("setup.qualification.category", { category: ratings.category })
             : t(`setup.qualification.textOnly.${ratings.reason}`)}
         </p>
+        {/* wherever HEMA Rank is offered: a fencer inactive for 24 months
+            holds no rank, so a rank condition passes them and only a rating
+            condition reaches them (spec qualification-criteria) */}
+        {ratings.accepted && <p className="rail-hint">{t("setup.qualification.rankActive")}</p>}
         {drafts.length > 0 && (
           <ol className="qualification-conditions">
             {drafts.map((draft, index) => {

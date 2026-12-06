@@ -185,6 +185,9 @@ describe("the revenue tab", () => {
       rows: [],
       ratings_fetched_at: null,
       ratings_missing: 0,
+      qualification: [],
+      qualification_failing: 0,
+      qualification_accepted: 0,
     });
     vi.spyOn(api, "exportRevenue").mockResolvedValue(REVENUE);
     vi.spyOn(api, "exportSheetConfig").mockResolvedValue({

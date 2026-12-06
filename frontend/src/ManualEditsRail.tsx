@@ -84,7 +84,14 @@ export function changeText(
   rows: SheetRow[],
   timezone: string | null,
   t: Translate,
+  disciplineName: (slug: string) => string = (slug) => slug,
 ): string {
+  // an acceptance of a row outside its discipline's conditions has no value
+  // of its own to assign: it reads as a sentence naming the discipline (spec
+  // `qualification-check`, The organizer may accept a marked row)
+  const accepted = entry.field.match(/^qualification:(.+)$/);
+  if (accepted?.[1] !== undefined)
+    return t("rail.edit.qualificationAccepted", { discipline: disciplineName(accepted[1]) });
   if (entry.field === "_deleted")
     return entry.after === true ? t("rail.edit.deleted") : t("rail.edit.restored");
   if (entry.field === "_merged_into")
@@ -120,14 +127,20 @@ export default function ManualEditsRail({
   entries,
   rows,
   timezone,
+  disciplines = [],
   onUndo,
 }: {
   entries: NetChange[];
   rows: SheetRow[];
   timezone: string | null;
+  /** The tournament's disciplines, so an entry naming one by its slug reads
+   *  its name. */
+  disciplines?: readonly { slug: string; name: string }[];
   /** Undoes the whole entry — every rule that put the cell where it is. */
   onUndo: (ruleIds: number[]) => void;
 }) {
+  const disciplineName = (slug: string) =>
+    disciplines.find((discipline) => discipline.slug === slug)?.name || slug;
   const { t } = useTranslation();
   return (
     <section className="rail-card plain">
@@ -144,7 +157,7 @@ export default function ManualEditsRail({
                 <div>
                   <RowName target={entry.target} rows={rows} />
                   {" — "}
-                  {changeText(entry, rows, timezone, t)}
+                  {changeText(entry, rows, timezone, t, disciplineName)}
                 </div>
                 <div className="edit-meta">
                   {t("rail.edit.meta", {

@@ -42,7 +42,14 @@ from app import (
     setup,
     taxonomy,
 )
-from app.hr_index import DbHRIndex, HRIndex, HRRating, RatingLookup, evidence_fields
+from app.hr_index import (
+    DbHRIndex,
+    HRIndex,
+    HRRating,
+    RatingLookup,
+    RatingMaps,
+    evidence_fields,
+)
 from app.models import (
     BankTransaction,
     CreditSource,
@@ -119,7 +126,7 @@ def _rating_maps(
     tournament: Tournament,
     ratings: dict[tuple[int, str], HRRating],
     hr_id: int | None,
-) -> tuple[dict[str, float | None], dict[str, int | None]]:
+) -> RatingMaps:
     """What HEMA Ratings currently says about one fencer, per discipline slug.
 
     Keyed by slug rather than by taxonomy code because that is what every
@@ -136,18 +143,26 @@ def _rating_maps(
     carries a rating category for its fighters). A team carries no rating of its
     own and nothing here computes one — these are the ratings of the fighter
     whose row this is.
+
+    `inactive` lists the slugs whose fetched page states a rating and no rank,
+    which is how HEMA Ratings shows a fencer who has not competed for 24 months
+    (spec export-tables, An inactive fencer's rank reads as inactive). Decided
+    on the fetched figures, so a typed rating never makes a fencer inactive.
     """
     if hr_id is None:
-        return {}, {}
+        return RatingMaps({}, {}, [])
     rating_by_slug: dict[str, float | None] = {}
     rank_by_slug: dict[str, int | None] = {}
+    inactive: list[str] = []
     for discipline in tournament.disciplines:
         found = ratings.get((hr_id, discipline.taxonomy_code))
         if found is None:
             continue
         rating_by_slug[discipline.slug] = found.rating
         rank_by_slug[discipline.slug] = found.rank
-    return rating_by_slug, rank_by_slug
+        if found.rating is not None and found.rank is None:
+            inactive.append(discipline.slug)
+    return RatingMaps(rating_by_slug, rank_by_slug, inactive)
 
 
 def _wall_clock(value: object, zone: datetime.tzinfo) -> str | None:
@@ -296,7 +311,7 @@ def _member_row(
     member: TeamMember,
     team: Team,
     moment: str,
-    ratings: tuple[dict[str, float | None], dict[str, int | None]],
+    ratings: RatingMaps,
     hr: tuple[int | None, dict | None, str],
     index: HRIndex | None,
 ) -> Row:
@@ -314,7 +329,6 @@ def _member_row(
     false, no `outstanding_amount` key at all (design D1).
     """
     hr_id, payload, verdict = hr
-    rating_by_slug, rank_by_slug = ratings
     return {
         "id": f"mem:{member.id}",
         "name": member.name,
@@ -337,8 +351,9 @@ def _member_row(
         # the one team this member fights for — its place in the tournament
         # (spec etl-console, The teams a row entered)
         "teams": [{"name": team.name, "discipline": team.discipline.slug}],
-        "ratings": rating_by_slug,
-        "ranks": rank_by_slug,
+        "ratings": ratings.ratings,
+        "ranks": ratings.ranks,
+        "inactive": ratings.inactive,
         "extras": {},
         # a fourth population, named so that every reader selecting by state
         # keeps its own: issuing and deduplication take "imported" and "manual"
@@ -512,7 +527,7 @@ def base_rows(
             registration.fencer.hr_id,
         )
         extra_rentals, extra_afterparty = _extras_summary(registration)
-        row_ratings, row_ranks = _rating_maps(tournament, snapshot_ratings, row_hr_id)
+        row_rating_maps = _rating_maps(tournament, snapshot_ratings, row_hr_id)
         row_extras = _extras_by_category(registration)
         balance, balance_currency = registration.balance_cents(tournament)
         # What a waiver forgave, where money had already arrived against the
@@ -583,8 +598,12 @@ def base_rows(
             # An organizer's typed rating is a rule replayed over this map, so
             # a refresh reseeds it and the correction is written again on top
             # (design export-tables D2)
-            "ratings": row_ratings,
-            "ranks": row_ranks,
+            "ratings": row_rating_maps.ratings,
+            "ranks": row_rating_maps.ranks,
+            # the slugs whose fetched page states a rating and no rank: the rank
+            # cell reads "inactive" rather than empty (design
+            # check-qualification-criteria D3)
+            "inactive": row_rating_maps.inactive,
             # what the fencer bought, per extra-item category, for the tabs
             # that list one category each (spec export-tables, Each tab states
             # its own columns and order)
@@ -844,6 +863,7 @@ def _imported_rows(
             # been issued one is in no snapshot to read
             "ratings": {},
             "ranks": {},
+            "inactive": [],
             "extras": {},
             "state": "imported",
             "fights": True,
@@ -892,6 +912,7 @@ def _unparsed_row(row_id: str, row: ImportedRow) -> Row:
         "teams": [],
         "ratings": {},
         "ranks": {},
+        "inactive": [],
         "extras": {},
         "state": "imported",
         "fights": True,
@@ -951,6 +972,7 @@ def _manual_row(row: ManualRow, index: HRIndex | None = None) -> Row:
         "teams": [],
         "ratings": {},
         "ranks": {},
+        "inactive": [],
         "extras": {},
         "state": "manual",
         "fights": True,

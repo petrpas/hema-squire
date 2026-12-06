@@ -93,7 +93,8 @@
       "fetched": "Ratings fetched {{moment}}",
       "never": "Ratings not fetched yet",
       "missing_one": "{{count}} fencer with an HR ID has no fetched rating yet",
-      "missing_other": "{{count}} fencers with an HR ID have no fetched rating yet"
+      "missing_other": "{{count}} fencers with an HR ID have no fetched rating yet",
+      "unchecked": "the criteria are not checked for them"
     },
     "runSheets": "Export to Google Sheets",
     "downloadJson": "Download JSON",
@@ -204,6 +205,15 @@
     "printFailed": "The roster could not be typeset.",
     "team": {
       "enteredBy": "Entered by {{name}}"
+    },
+    "inactive": "inactive",
+    "inactiveHint": "HEMA Ratings states no rank for a fencer who has not competed for 24 months.",
+    "qualification": {
+      "accept": "Acknowledge",
+      "accepted": "{{conditions}} — accepted",
+      "failing": "{{count}} outside the criteria",
+      "acceptedCount": "{{count}} accepted",
+      "freeText": "Free-text conditions are not checked."
     }
   },
   "dedup": {
@@ -521,7 +531,8 @@
       "meta": "{{actor}} · {{time}}",
       "empty": "—",
       "unknownRow": "row no longer in the table",
-      "substituted": "{{substitute}} takes {{previous}}'s place"
+      "substituted": "{{substitute}} takes {{previous}}'s place",
+      "qualificationAccepted": "qualification accepted · {{discipline}}"
     }
   },
   "sheet": {
@@ -1047,7 +1058,8 @@
       },
       "preview": "Fencers will read",
       "categoryOnSave": "The rating and the rank are read from the HEMA Ratings category the discipline falls in once saved.",
-      "confirm": "Apply"
+      "confirm": "Apply",
+      "rankActive": "HEMA Ratings ranks only fencers who have competed within the last 24 months. An inactive fencer is reached by a rating condition, not a rank one."
     }
   },
   "preview": {

@@ -1,3 +1,4 @@
+from collections.abc import Callable, Sequence
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Response
@@ -8,6 +9,7 @@ from app import (
     exportsummary,
     exporttables,
     hr_sync,
+    qualification,
     rosterprint,
     rules,
     sheet,
@@ -15,9 +17,10 @@ from app import (
 )
 from app.auth import require_console_access, require_published, require_role
 from app.i18n import catalog
-from app.models import DisciplineKind, Role
+from app.models import DisciplineCriterion, DisciplineKind, Role
 from app.routers.tournaments import FencerDep, SessionDep, TournamentDep
 from app.schemas import (
+    CriterionOut,
     ExportBandTabOut,
     ExportReconciliationLineOut,
     ExportRevenueBlockOut,
@@ -112,12 +115,69 @@ def export_table(
         if row.get("_team") is None and (hr_id := row.get("hr_id")) is not None
     }
     coverage = hr_sync.snapshot_coverage(session, tournament)
+    discipline = next(d for d in exporttables.band_disciplines(tournament) if d.slug == tab.key)
+    code = discipline.taxonomy_code
+    keyword = hr_sync.category_keyword(tournament, code)
+    conditions = qualification.in_force(tournament, discipline)
+    failing, accepted = _judge(
+        rows,
+        discipline.slug,
+        conditions,
+        lambda hr_id: coverage.asked_for(hr_id, code, keyword),
+    )
     return ExportTableOut(
         **tab.__dict__,
         rows=rows,
         ratings_fetched_at=coverage.taken_at,
-        ratings_missing=coverage.missing(bound),
+        ratings_missing=coverage.missing(bound, code, keyword),
+        qualification=[CriterionOut.model_validate(c) for c in conditions],
+        qualification_failing=failing,
+        qualification_accepted=accepted,
     )
+
+
+def _judge(
+    rows: list[dict],
+    slug: str,
+    conditions: Sequence[DisciplineCriterion],
+    asked: Callable[[int], bool],
+) -> tuple[int, int]:
+    """Attach to each row of a discipline tab its judgement against the
+    discipline's HEMA Ratings conditions, and count the rows that fail and are
+    not accepted, and those accepted (spec qualification-check).
+
+    Only where such a condition is in force: free text is never judged, and a
+    team discipline never carries a measurable condition. The counts are over
+    the rows as listed — seated and queued, unfiltered by the reader's switch.
+    The judgement stays on this answer alone: the clipboard, the spreadsheet
+    and the print read their own fields (design check-qualification-criteria
+    D1)."""
+    if not any(c.kind in qualification.RATINGS_KINDS for c in conditions):
+        return 0, 0
+    failing = accepted = 0
+    for row in rows:
+        if row.get("_team") is not None:
+            continue
+        hr_id = row.get("hr_id")
+        judgement = qualification.qualify(row, slug, conditions, hr_id is not None and asked(hr_id))
+        failed = list(judgement.failed) if isinstance(judgement, qualification.Fails) else []
+        is_accepted = bool(failed) and slug in (row.get("qualification_accepted") or [])
+        row["qualification"] = {
+            "state": (
+                "waiting"
+                if isinstance(judgement, qualification.Waiting)
+                else "fails"
+                if failed
+                else "meets"
+            ),
+            "failed": failed,
+            "accepted": is_accepted,
+        }
+        if is_accepted:
+            accepted += 1
+        elif failed:
+            failing += 1
+    return failing, accepted
 
 
 @router.get("/{slug}/export/summary", response_model=ExportSummaryOut)

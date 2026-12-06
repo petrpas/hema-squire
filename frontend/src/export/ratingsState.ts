@@ -6,12 +6,17 @@ import type { TFunction } from "i18next";
  *  tab's fighters bound to a profile have no fetched rating yet. Without it an
  *  empty rating cell reads as a fault, when it means the refresh has not been
  *  run since that fighter was bound. Null where there is nothing to say: no
- *  snapshot and nobody bound. */
+ *  snapshot and nobody bound.
+ *
+ *  Where the discipline states HEMA Ratings conditions (`judged`), the missing
+ *  count adds that the conditions are not checked for those fencers: they are
+ *  waiting, not amateurs (spec qualification-check). */
 export function ratingsState(
   t: TFunction,
   language: string,
   fetchedAt: string | null,
   missing: number,
+  judged = false,
 ): string | null {
   const parts: string[] = [];
   if (fetchedAt === null) {
@@ -20,7 +25,10 @@ export function ratingsState(
   } else {
     parts.push(t("export.ratingsState.fetched", { moment: moment(fetchedAt, language) }));
   }
-  if (missing > 0) parts.push(t("export.ratingsState.missing", { count: missing }));
+  if (missing > 0) {
+    const count = t("export.ratingsState.missing", { count: missing });
+    parts.push(judged ? `${count} — ${t("export.ratingsState.unchecked")}` : count);
+  }
   return parts.join(" · ");
 }
 

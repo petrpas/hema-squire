@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   ApiError,
   api,
+  type Criterion,
   type ExportBandTab,
   type LapsedTeam,
   type Queue,
@@ -55,6 +56,9 @@ export default function QueuePhase({
   const [exportTabs, setExportTabs] = useState<ExportBandTab[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [rows, setRows] = useState<SheetRow[]>([]);
+  // the open discipline's qualification conditions in force, which a row's
+  // judgement names by position (spec qualification-check)
+  const [conditions, setConditions] = useState<Criterion[]>([]);
   const [teamRows, setTeamRows] = useState<QueueTeam[]>([]);
   // the open team discipline's teams gone with their registrations, listed
   // below the waitlist and counted in nothing
@@ -98,7 +102,10 @@ export default function QueuePhase({
       void api.queueLapsedTeams(slug, openSlug).then(setLapsedTeams);
       return;
     }
-    void api.exportTable(slug, "discipline", openSlug).then((table) => setRows(table.rows));
+    void api.exportTable(slug, "discipline", openSlug).then((table) => {
+      setRows(table.rows);
+      setConditions(table.qualification);
+    });
   }, [slug, openSlug, openKind]);
 
   useEffect(loadRows, [loadRows, revision]);
@@ -144,6 +151,19 @@ export default function QueuePhase({
   const giveBack = (registrationId: number) => {
     if (openSlug === undefined) return;
     void act("queue.returnToQueue", () => api.returnToQueue(slug, registrationId, openSlug));
+  };
+  // an acceptance made here is the Export phase's, beside the typed ratings,
+  // whichever view it was made from (spec qualification-check)
+  const accept = (row: SheetRow) => {
+    if (openSlug === undefined) return;
+    void act("export.qualification.accept", () =>
+      api.createRule(slug, {
+        phase: "export",
+        kind: "qualification_accept",
+        target: row.id,
+        payload: { discipline: openSlug },
+      }),
+    );
   };
   const admitTeam = (team: QueueTeam) =>
     void act("queue.admitTeam", () => api.admitTeam(slug, team.registration_id, team.team_id));
@@ -215,6 +235,8 @@ export default function QueuePhase({
             busy={busy}
             onPromote={promote}
             onReturn={giveBack}
+            conditions={conditions}
+            onAccept={accept}
           />
         ) : null}
       </main>

@@ -5290,6 +5290,40 @@ tr.export-line td {
   font-style: italic;
 }
 
+/* A figure that fails its discipline's qualification conditions (spec
+   qualification-check): the stamp colour on the text and nothing else — no
+   fill, no weight, no icon. Beside a typed rating it keeps the edit's italic. */
+.cell-alert {
+  color: var(--stamp);
+}
+
+/* A failing row the organizer accepted: the manual-edit mark in faded ink, so
+   the figure reads as a decision taken rather than an alarm. */
+.cell-accepted {
+  color: var(--ink-faded);
+}
+
+/* A marked cell and its accept control on one line. The control stands beside
+   the value rather than inside it, so on the rating cell accepting never opens
+   the edit; the value keeps the cell's width and alignment. */
+.cell-marked {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+td.col-number .cell-marked {
+  justify-content: flex-end;
+}
+
+.cell-marked > .cell-editable {
+  flex: 1;
+}
+
+.cell-accept {
+  flex: none;
+}
+
 /* The detail page's Entrants tab (spec public-entrants): a band of the
    tournament's disciplines over one roster at a time, drawn as the Export
    tab's table so the public roster and the organizer's read alike. The table

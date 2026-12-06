@@ -254,6 +254,26 @@ def _apply_rating_override(rows: dict[str, Row], target: str, payload: dict):
     return [(target, f"rating:{slug}", before, rating)]
 
 
+def _apply_qualification_accept(rows: dict[str, Row], target: str, payload: dict):
+    """The organizer accepts a row that fails its discipline's qualification
+    conditions (spec qualification-check, The organizer may accept a marked
+    row).
+
+    It accepts the row in that discipline, not a figure, so it stands across
+    refreshes and changes of the conditions, and replay lays it over every
+    fresh seed as it does a typed rating. The audit field is
+    `qualification:<slug>`, which the manual-edits log names the discipline by
+    (design check-qualification-criteria D4)."""
+    row = rows[target]
+    slug = payload["discipline"]
+    accepted = list(row.get("qualification_accepted") or [])
+    before = True if slug in accepted else None
+    if slug not in accepted:
+        accepted.append(slug)
+    row["qualification_accepted"] = accepted
+    return [(target, f"{QUALIFICATION_FIELD}{slug}", before, True)]
+
+
 def _apply_opaque(rows: dict[str, Row], target: str, payload: dict):
     """Kinds consumed by domain engines (e.g. payment links), not by the sheet."""
     return []
@@ -267,6 +287,7 @@ HANDLERS: dict[str, Handler] = {
     "match_resolution": _apply_match_resolution,
     "registration_amendment": _apply_registration_amendment,
     "rating_override": _apply_rating_override,
+    "qualification_accept": _apply_qualification_accept,
     "payment_link": _apply_opaque,
     "dedup_decision": _apply_dedup_decision,
 }
@@ -421,17 +442,25 @@ def _reseed(row: Row, target: str, ratings: RatingLookup, audit: list[AppliedCha
     """Seed the row for its HR ID and lay the organizer's corrections back over
     it — only those made since the seat last changed hands. A substitute does
     not inherit the rating of the fencer they replaced (spec
-    fencer-substitution), typed or fetched."""
-    row["ratings"], row["ranks"] = ratings(row.get("hr_id"))
+    fencer-substitution), typed or fetched, nor the qualification acceptance
+    the replaced fencer was given (spec qualification-check)."""
+    row["ratings"], row["ranks"], row["inactive"] = ratings(row.get("hr_id"))
     corrections: dict[str, Any] = {}
+    accepted: list[str] = []
     for change in audit:
         if change.target != target:
             continue
         if change.field == "_substituted":
             corrections.clear()
+            accepted.clear()
         elif change.field.startswith("rating:"):
             corrections[change.field.removeprefix("rating:")] = change.after
+        elif change.field.startswith(QUALIFICATION_FIELD):
+            slug = change.field.removeprefix(QUALIFICATION_FIELD)
+            if slug not in accepted:
+                accepted.append(slug)
     row["ratings"].update(corrections)
+    row["qualification_accepted"] = accepted
 
 
 def _journal(session: Session, rule: Rule, action: str, actor: Fencer) -> None:
@@ -454,6 +483,11 @@ def _journal(session: Session, rule: Rule, action: str, actor: Fencer) -> None:
 AMENDMENT = "registration_amendment"
 
 RATING_OVERRIDE = "rating_override"
+
+QUALIFICATION_ACCEPT = "qualification_accept"
+
+# the audit field of an acceptance, followed by the discipline's slug
+QUALIFICATION_FIELD = "qualification:"
 
 SUBSTITUTION = "row_substitute"
 
@@ -603,6 +637,28 @@ def _check_rating_override(tournament: Tournament, payload: dict) -> None:
         raise HTTPException(status_code=422, detail="rating_must_be_a_number_or_null")
 
 
+def _check_qualification_accept(tournament: Tournament, payload: dict) -> None:
+    """An acceptance names an individual discipline of this tournament.
+
+    It is not checked that the row currently fails: the judgement is as of
+    now, the console offers the control only on a failing row, and an
+    acceptance that has gone stale is harmless (design
+    check-qualification-criteria D4)."""
+    if not isinstance(payload, dict) or "discipline" not in payload:
+        raise HTTPException(status_code=422, detail="payload_requires_discipline")
+    offered = {
+        discipline.slug
+        for discipline in tournament.disciplines
+        if discipline.kind is DisciplineKind.INDIVIDUAL
+    }
+    slug = payload["discipline"]
+    if not isinstance(slug, str) or slug not in offered:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "unknown_discipline_slug", "slugs": [slug]},
+        )
+
+
 def create_rule(
     session: Session,
     tournament: Tournament,
@@ -632,6 +688,8 @@ def create_rule(
         raise HTTPException(status_code=422, detail="field_is_not_amendable")
     if kind == RATING_OVERRIDE:
         _check_rating_override(tournament, payload)
+    if kind == QUALIFICATION_ACCEPT:
+        _check_qualification_accept(tournament, payload)
     if kind == SUBSTITUTION:
         validate_substitution(tournament, payload)
     if payload.get("field") in AMENDABLE_FIELDS and kind in ("field_edit", AMENDMENT):
@@ -740,8 +798,9 @@ def delete_rule(session: Session, rule: Rule, actor: Fencer) -> None:
 
 
 # The rules that describe the person on a row rather than the seat: which HR
-# profile they are, and what their rating is.
-PERSON_KINDS = ("match_resolution", RATING_OVERRIDE)
+# profile they are, what their rating is, and whether their failing the
+# discipline's conditions was accepted.
+PERSON_KINDS = ("match_resolution", RATING_OVERRIDE, QUALIFICATION_ACCEPT)
 
 
 def _person_rules_since(session: Session, substitution: Rule) -> list[Rule]:

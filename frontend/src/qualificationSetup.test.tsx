@@ -164,6 +164,14 @@ describe("what the dialog offers", () => {
     expect(dialog.textContent).toContain(t("setup.qualification.category", { category: CATEGORY }));
   });
 
+  it("says wherever HEMA Rank is offered that it reaches only the active", () => {
+    mount(setupDetail([discipline()]));
+    const dialog = openDialog();
+    addCondition(dialog);
+    expect(kindOptions(dialog)).toContain("hr_rank");
+    expect(dialog.textContent).toContain(t("setup.qualification.rankActive"));
+  });
+
   it("offers only free text on a team discipline, and says why", () => {
     mount(
       setupDetail([
@@ -181,6 +189,7 @@ describe("what the dialog offers", () => {
     addCondition(dialog);
     expect(kindOptions(dialog)).toEqual(["text"]);
     expect(dialog.textContent).toContain(t("setup.qualification.textOnly.team"));
+    expect(dialog.textContent).not.toContain(t("setup.qualification.rankActive"));
   });
 
   it("offers only free text on a knife discipline, and says why", () => {
@@ -189,6 +198,7 @@ describe("what the dialog offers", () => {
     addCondition(dialog);
     expect(kindOptions(dialog)).toEqual(["text"]);
     expect(dialog.textContent).toContain(t("setup.qualification.textOnly.unrated"));
+    expect(dialog.textContent).not.toContain(t("setup.qualification.rankActive"));
   });
 });
 

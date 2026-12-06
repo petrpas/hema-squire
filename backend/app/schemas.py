@@ -2224,6 +2224,15 @@ class ExportTableOut(ExportTabOut):
     # holds no fetch for. Zero and null on every other tab.
     ratings_fetched_at: datetime.datetime | None = None
     ratings_missing: int = 0
+    # a discipline tab whose HEMA Ratings conditions are in force (spec
+    # qualification-check, The rail card states the conditions and who misses
+    # them): the discipline's conditions in force, in order — which a row's
+    # `qualification.failed` names by position — how many of its rows, as
+    # listed and unfiltered, fail and are not accepted, and how many are
+    # accepted. Empty and zero on every other tab.
+    qualification: list[CriterionOut] = []
+    qualification_failing: int = 0
+    qualification_accepted: int = 0
 
 
 class ExportSummaryLineOut(BaseModel):

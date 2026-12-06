@@ -1916,6 +1916,11 @@ class HRRatingSnapshot(Base):
     # unrated in a category is told from one never asked (design
     # team-export-layouts D8); None on a snapshot taken before it was recorded
     hr_ids: Mapped[list[int] | None] = mapped_column(JSON)
+    # taxonomy code -> the category keyword it was read under, so a code the
+    # snapshot never read, or read under another keyword, counts its fighters
+    # as not asked (design check-qualification-criteria D2); None on a
+    # snapshot taken before it was recorded
+    codes: Mapped[dict[str, str] | None] = mapped_column(JSON)
 
     ratings: Mapped[list[HRSnapshotRating]] = relationship(back_populates="snapshot")
 
