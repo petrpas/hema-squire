@@ -34,8 +34,12 @@
 
 ## 3. Rollout (each host step on the owner's go-ahead)
 
-- [ ] 3.1 Push (owner). On the host: `git pull --ff-only`, then restart the `litestream` service
-      only
+- [x] 3.1 Push (owner). On the host: `git pull --ff-only`, then restart the `litestream` service
+      only.
+      Done 2026-12-17 20:41 UTC: owner pushed `545e645`; the host pulled it and only `litestream`
+      restarted (`app` and `web` kept running). The daemon starts a level-1 monitor at 1h and the
+      L0 retention monitor at 1h, with no L2/L3 monitors. Listings are still refused, as expected
+      before the 00:00 UTC cap reset
 - [ ] 3.2 After the next 00:00 UTC cap reset: `replica sync` lines with `txid.replica` equal to
       `txid.db`, a `compaction complete level=1` line within the hour, `l0 retention enforced` with
       the November backlog deleted, no `Transaction cap` line, and `check-replica.sh` answering `ok`
