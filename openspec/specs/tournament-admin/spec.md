@@ -19,7 +19,7 @@ A discipline's identity â€” its kind, material, weapon, gender, name, and slug â
 
 The discipline row SHALL present the name and the slug as text rather than as controls, and SHALL offer as editable controls only the capacity, the unit prices, and the row's own optional fields. A discipline whose identity is not frozen (`discipline-identity`) SHALL offer a control that reopens the dialog on it. A discipline whose identity is frozen SHALL offer no such control, and the console SHALL determine which case applies from the discipline's reported frozen state rather than by attempting an edit. Editing a discipline's slug SHALL be counted among the tab's unsaved changes and SHALL be written to the discipline it was made on, notwithstanding that the slug is what identifies the discipline to the server.
 
-Subtitle, logo, description, qualification, disciplines (including their slug, classification, kind, roster bounds, schedule and ruleset fields) and titular organizers SHALL be editable in the console Setup phase, disciplines and organizers as row tables with add and remove. The communication language SHALL NOT be editable in Setup: it is assigned when the tournament is created and thereafter governs fencer emails without being offered as a settings field. The Setup section carrying the tournament's own identity fields SHALL NOT be given a section heading of its own, and SHALL present those fields in this order: display name, subtitle, logo, short code, date, city, address, description, qualification statement, registration opens, registration closes, registration instructions.
+Subtitle, logo, description, qualification, disciplines (including their slug, classification, kind, roster bounds, schedule and ruleset fields) and titular organizers SHALL be editable in the console Setup phase, disciplines and organizers as row tables with add and remove. The communication language SHALL be assigned when the tournament is created, as fixed by `localization`, and SHALL thereafter be editable in Setup by the tournament owner only, on `TOURNAMENT` as its own section after the titular organizers and written by that tab's save control (`setup-navigation`). It is not an identity field and does not take a place in their order. The Setup section carrying the tournament's own identity fields SHALL NOT be given a section heading of its own, and SHALL present those fields in this order: display name, subtitle, logo, short code, date, city, address, description, qualification statement, registration opens, registration closes, registration instructions.
 
 #### Scenario: Organizer configures disciplines
 - **WHEN** the organizer adds an open longsword and a women's sabre through the discipline dialog, giving each a capacity and a unit price in its row
@@ -105,13 +105,13 @@ Subtitle, logo, description, qualification, disciplines (including their slug, c
 - **WHEN** the organizer opens the `TOURNAMENT` tab
 - **THEN** the identity fields read top to bottom as display name, subtitle, logo, short code, date, city, address, description, qualification statement, registration opens, registration closes, registration instructions
 
-#### Scenario: Communication language not offered
-- **WHEN** the organizer looks through every Setup tab
-- **THEN** no field offers the tournament's communication language, and the language stored at creation is unchanged by any save
+#### Scenario: Communication language offered to the owner
+- **WHEN** the tournament owner opens `TOURNAMENT`
+- **THEN** the communication language is offered below the titular organizers, and a save that does not change it leaves the stored language as it was
 
 #### Scenario: Emails still follow the stored language
 - **WHEN** a fencer registers for a tournament created with Czech as its communication language
-- **THEN** the confirmation email is Czech, exactly as before the field left Setup
+- **THEN** the confirmation email is Czech wherever the fencer's own language is not one Squire writes mail in
 
 #### Scenario: Subtitle and logo optional
 - **WHEN** a tournament is saved with a subtitle and a logo, and another is saved with neither
