@@ -67,11 +67,22 @@
 
 ## 5. Rollout on the production host (each step on the owner's go-ahead)
 
-- [ ] 5.1 Write the two files from 1.1 on the host, `systemctl daemon-reload`, and confirm
-      `systemctl list-timers apt-daily-upgrade.timer` shows 02:00 UTC
-- [ ] 5.2 `sudo unattended-upgrade --dry-run --debug`: the Docker origin is listed as allowed and
+- [x] 5.1 Write the two files from 1.1 on the host, `systemctl daemon-reload`, and confirm
+      `systemctl list-timers apt-daily-upgrade.timer` shows 02:00 UTC.
+      Done 2026-12-17 ~19:40 UTC on the owner's go-ahead: both files are byte for byte the
+      `cloud-init.yaml` content, `apt-config dump` reads the pattern and both reboot settings, and
+      the timer's next run is Fri 2026-12-18 02:00:00 UTC
+- [x] 5.2 `sudo unattended-upgrade --dry-run --debug`: the Docker origin is listed as allowed and
       the Docker packages that are behind are selected. If `archive=` does not match, change the
-      pattern in 1.1 as well and repeat
+      pattern in 1.1 as well and repeat.
+      Done: "Allowed origins are: ... origin=Docker,archive=resolute"; the run would upgrade
+      containerd.io, docker-ce, docker-ce-cli, docker-ce-rootless-extras, docker-buildx-plugin,
+      docker-compose-plugin and docker-model-plugin, and no Ubuntu package (no security update
+      pending; resolute-updates is outside the stock origins, as before). `archive=` matches.
+      Consequence: the first real run, 2026-12-18 02:00 UTC, upgrades Docker, and
+      `/var/run/reboot-required` has stood since August, so the host is expected to reboot at
+      02:30 UTC (03:30 Prague). No tournament opens registration that night (one opened
+      2026-12-16, without a time)
 - [ ] 5.3 One-off `docker builder prune -f --max-used-space 5GB`; record `docker system df` and
       `df -h /` before and after
 - [ ] 5.4 Add `DISK_HEARTBEAT_URL` to the server's `deploy/.env` (and the password-manager copy),
