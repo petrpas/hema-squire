@@ -28,7 +28,7 @@ Not in scope: photo storage (object storage, its own change when it comes), the 
 
 ## Impact
 
-**New** (`deploy/`): `Dockerfile`, `docker-compose.yml`, `Caddyfile`, `litestream.yml`, `cloud-init.yaml`, `deploy.sh`, `restore.sh`, `.env.example`.
+**New** (`deploy/`): `Dockerfile`, `docker-compose.yml`, `Caddyfile`, `litestream.yml`, `cloud-init.yaml`, `deploy.sh`, `restore.sh`, `verify-replica.sh` (checks the bucket before Litestream is pointed at it), `check-replica.sh` (the daily replica-position check, task 5.2), `.env.example`, `README` (file map and restore-drill log); repository root: `.dockerignore`.
 
 **Backend** (`backend/app/`): `db.py` (`apply_sqlite_pragmas`, applied to the application engine and to the test fixtures so enforcement is not production-only), `main.py` (startup guard, limiter wiring), `routers/auth.py` (throttle on login/signup), `mail.py` (`SmtpMailer`, config-selected), `config.py` (SMTP settings, `debug` flag); `tests/conftest.py` (pragmas on the fixture engine, debug flag so the new startup guard does not fail the suite); new `backend/tests/test_tenant_isolation.py`.
 

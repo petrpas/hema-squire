@@ -244,7 +244,7 @@
       passes IPv6 at all is still untested, and its rules carry explicit source
       CIDRs. See deployment_state.md, "Docker does answer on IPv6".
 
-- [ ] 3.5 Mail provider and sender domain. **Due before the next deploy (4.4).**
+- [x] 3.5 Mail provider and sender domain. **Due before the next deploy (4.4).**
       Pick an EU transactional SMTP provider that offers STARTTLS on 587 (Brevo, Mailjet,
       Scaleway TEM, or SES in an EU region); create SMTP credentials scoped to sending only.
       Verify `hemasquire.eu` with it and publish in DNS: the provider's SPF include (one SPF
@@ -292,6 +292,10 @@
       policy on that project answers the same way as a wrong one. The durable outbox held both
       messages for retry rather than dropping them, and sent both on their fifth attempt at
       20:11 once login succeeded (`sent_at` set, `raw` null). mail-tester then scored **10/10**
+      **Closed 2026-10-29** (ticked 2026-12-17; the box had been left open). One part of the text
+      above is not done and does not hold this task open: tightening DMARC to `quarantine`. It
+      needs reports someone reads, and `_dmarc` carries no `rua=` since Brevo left, so it waits
+      for a report-reading service
 
 ## 4. First deploy
 

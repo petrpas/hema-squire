@@ -133,12 +133,27 @@ host's. Otherwise the rehearsal quietly depends on the thing whose loss it is re
 The same reasoning applies to detection: a Litestream that dies, or meets a rotated key, fails
 silently — the app keeps serving and the host keeps idling, so neither the uptime monitor nor the
 CPU alert moves, and "loss bounded by seconds" degrades to "loss bounded by whenever someone last
-looked". Replication therefore gets its own check on the age of the newest generation.
+looked". Replication therefore gets its own check, and it compares positions rather than ages:
+the age of the newest replica file cannot tell a stalled replica from a quiet day, since a database
+with no writes produces no new file either (measured on 0.5.16, task 5.2). `deploy/check-replica.sh`
+reads the database's position from `litestream status` and the replica's from `litestream ltx`,
+alerts when the replica cannot be listed or stays behind, and reports to a dead-man's switch, so a
+check that stops running alarms too.
 
 ## Deploys and rollback
 
-`deploy.sh` is `git pull && docker compose up -d --build` over SSH: reproducible, seconds of
-downtime, rollback = check out the previous tag and rerun. Alembic migrations run in the app
-container entrypoint before uvicorn starts, so a deploy is atomic from the operator's view. The
-one operational rule this imposes: don't deploy during a tournament's opening minutes — which is a
-calendar entry, not a technology.
+`deploy.sh` runs over SSH: `git pull --ff-only`, then `docker compose up -d --build` for `app` and
+`web`, plus `litestream` only when `.env` names a replica. It then waits for the app's healthcheck
+and exits non-zero if the app does not come up healthy, so a failed deploy is a failed command, and
+finally prunes dangling images. Downtime is seconds. Alembic migrations run in the app container
+entrypoint before uvicorn starts, so a deploy is atomic from the operator's view.
+
+Rollback means checking out the previous commit on the server and rerunning; there are no release
+tags. The previous image has been pruned, so a rollback rebuilds from that commit's source. It
+does not cross a migration: the older code does not know the newer revision, so `alembic upgrade
+head` refuses and the app does not start. A rollback past a migration first undoes it — `alembic
+downgrade`, run with the newer code, where that migration's downgrade is sound — or restores the
+replica to a point before the deploy, which loses the writes made since.
+
+The one operational rule this imposes: don't deploy during a tournament's opening minutes — which
+is a calendar entry, not a technology.
