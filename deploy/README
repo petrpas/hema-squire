@@ -8,7 +8,8 @@ Files
   Dockerfile          three stages: frontend build, backend, Caddy with the SPA
   docker-compose.yml  app + web + litestream; only `app` sees the full .env
   Caddyfile           TLS, SPA fallback, /api/* proxied
-  litestream.yml      continuous WAL replication, 28-day retention
+  litestream.yml      continuous WAL replication, 28-day retention; one hourly
+                      compaction level so listings stay inside B2's free tier
   cloud-init.yaml     host bootstrap (SSH hardening, Docker, unattended upgrades
                       with a night reboot when required and Docker's repository
                       included, upgrade run moved to 02:00 UTC). The live host

@@ -187,7 +187,9 @@
       Done 2026-11-01: `verify-replica.sh` passed on the server (write and read back, anonymous GET
       401, key sees no other bucket) and `litestream` was started with `--no-deps`, so the changed
       `.env` did not recreate `app`. Still to confirm: a day on, that retired files left no hidden
-      versions, since B2 holds a hidden version for a day before deleting it
+      versions, since B2 holds a hidden version for a day before deleting it.
+      **2026-12-17:** retention never ran. B2's transaction cap has refused Litestream's listings
+      since 2026-11-01, see change fit-replica-in-b2-free-tier, whose task 3.5 makes this check
 - [x] 3.2 Create the CX23 (Falkenstein/Nuremberg) with `cloud-init.yaml` as user data.
       Done, with two deviations on the record. The location is `hel1-dc2` — Helsinki, not
       Falkenstein or Nuremberg; still Hetzner, still the EU, so nothing in Decision 1 or the
@@ -425,6 +427,8 @@
       the uptime and CPU alerts exist. The cron is installed on the server (05:17 UTC) and its
       first run on 2026-11-01 answered `ok` with both positions at `...0002` and pinged. The
       `6fece8d` deploy then gave the first real write: migration `e5a7c9b1d3f6` moved the database
-      to `...0004` and the replica followed without Litestream being restarted
+      to `...0004` and the replica followed without Litestream being restarted.
+      **2026-12-17:** the check has failed every day since 2026-11-02 (B2 transaction cap) and
+      nobody received the alarm; see change fit-replica-in-b2-free-tier
 - [ ] 5.3 Add a calendar rule, not a technical control: no deploys during a tournament's opening
       window

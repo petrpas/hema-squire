@@ -1,0 +1,38 @@
+## 1. Configuration
+
+- [x] 1.1 Measure listings per day of the production config and of a time-scaled candidate,
+      locally against a logging S3 server with the pinned 0.5.16 image (design Context table).
+      Done 2026-12-17: about 21 000 a day with the defaults, and about 150 for one hourly level with
+      an hourly L0-retention check
+- [x] 1.2 Probe the new keys with invalid values against the pinned image: `levels[].interval` and
+      `l0-retention-check-interval` both fail to parse at `1x`, and `interval: 0s` is refused by
+      name, so both are read
+- [x] 1.3 Restore from the candidate's replica locally: `integrity_check` ok, 18 of 18 rows
+- [x] 1.4 `deploy/litestream.yml`: add `levels: [{interval: 1h}]` and
+      `l0-retention-check-interval: 1h` with a comment giving the B2 Class C allowance, the
+      measured rates, and why one level suffices (design D1–D3)
+- [x] 1.5 `deploy/README`: the `litestream.yml` line in the file map names the hourly
+      compaction and the reason; add-deployment tasks 3.1 and 5.2 get a one-line pointer to this
+      change
+
+## 2. Alarm delivery (owner)
+
+- [ ] 2.1 In healthchecks.io, point the replica check, and the disk check when it exists, at a
+      channel the owner reads
+- [ ] 2.2 Ping the replica check's `/fail` on purpose; the owner confirms the notification arrived.
+      Then let the next real run, or a manual `check-replica.sh`, turn it green again
+
+## 3. Rollout (each host step on the owner's go-ahead)
+
+- [ ] 3.1 Push (owner). On the host: `git pull --ff-only`, then restart the `litestream` service
+      only
+- [ ] 3.2 After the next 00:00 UTC cap reset: `replica sync` lines with `txid.replica` equal to
+      `txid.db`, a `compaction complete level=1` line within the hour, `l0 retention enforced` with
+      the November backlog deleted, no `Transaction cap` line, and `check-replica.sh` answering `ok`
+- [ ] 3.3 A full day later: B2 Caps & Alerts shows Class C for that day well under 2 500 (owner
+      reads the console)
+- [ ] 3.4 Restore drill from the production replica on the workstation with the password-manager
+      `.env`; record it in `deploy/README`'s drill log
+- [ ] 3.5 About two days after 3.2: the bucket holds no file older than 28 days and no hidden
+      versions of the deleted backlog (closes add-deployment 3.1's open check as well)
+- [ ] 3.6 Then close keep-production-patched 5.5, whose only failed criterion was Litestream

@@ -10,6 +10,20 @@ snapshot:
   interval: 24h
   retention: 672h
 
+# Kept inside B2's free 2 500 bucket listings (Class C) a day (change
+# fit-replica-in-b2-free-tier). The defaults compact into L1/L2/L3 every
+# 30s/5m/1h and check L0 retention every 15s; measured against a logging S3
+# server that is ~21 000 listings a day. B2's cap then refuses every listing,
+# which stopped compaction and retention from 2026-11-01 and halts replication
+# whenever the daemon restarts. One hourly level plus an hourly retention check
+# measured ~150 a day. Uploads are not affected: sync-interval below still
+# sends every commit within a second. L2/L3 only pay off with thousands of
+# 30-second L1 files; hourly L1 is 24 files a day. A configured list replaces
+# the default levels (verified: no L2/L3 listings once this is set).
+levels:
+  - interval: 1h
+l0-retention-check-interval: 1h
+
 # Reports gaps or unsorted transaction files to the log. The alert that actually
 # pages is check-replica.sh; this catches quieter corruption.
 validation:
