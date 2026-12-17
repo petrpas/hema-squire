@@ -1,0 +1,80 @@
+## 1. Host patch policy in the repository
+
+- [ ] 1.1 `deploy/cloud-init.yaml`: `write_files` for
+      `/etc/apt/apt.conf.d/52squire-unattended` (`Origins-Pattern` with
+      `origin=Docker,archive=${distro_codename}`, `Automatic-Reboot "true"`,
+      `Automatic-Reboot-Time "02:30"`) and
+      `/etc/systemd/system/apt-daily-upgrade.timer.d/override.conf` (`OnCalendar=` reset, then
+      `*-*-* 02:00`, `RandomizedDelaySec=0`); `systemctl daemon-reload` in `runcmd` after Docker is
+      installed. Comment each with why (design D1–D3). `cloud-init schema --config-file` must still
+      report the file valid
+- [ ] 1.2 `deploy/README`: add the two files to the file map's description of `cloud-init.yaml`,
+      and a line saying the live host carries the same two files, written by hand, and is not
+      edited apart from the repository
+
+## 2. Disk headroom
+
+- [ ] 2.1 On the host, read-only: check that `docker builder prune --max-used-space` keeps the most
+      recently used records and frees the rest (`--help` plus `docker buildx du` before and after
+      a dry comparison). Record the size of one build's cache to confirm the 5 GB ceiling (D5)
+- [ ] 2.2 `deploy/deploy.sh`: after the healthcheck passes, `docker builder prune -f
+      --max-used-space 5GB` beside `docker image prune -f`, with a comment that a failed deploy
+      keeps its cache for the retry
+- [ ] 2.3 New `deploy/check-disk.sh` on the pattern of `check-replica.sh`: reads `.env` for
+      `DISK_HEARTBEAT_URL`, measures use of the filesystem holding `/var/lib/docker`, pings the
+      URL under 80 % and `/fail` at or above it, and exits non-zero without a URL. Exercise it with
+      a stubbed `df` for under, over and missing URL
+- [ ] 2.4 `deploy/.env.example`: `DISK_HEARTBEAT_URL=` beside `REPLICA_HEARTBEAT_URL`, with the same
+      warning that whoever knows it can silence the alarm; `deploy/README` file map gains
+      `check-disk.sh`
+
+## 3. Weekly dependency audit
+
+- [ ] 3.1 New `.github/workflows/audit-weekly.yml`: `schedule` Monday 05:00 UTC and
+      `workflow_dispatch`. A `runtime` job that fails: `uv export --frozen --no-dev
+      --no-emit-project --format requirements-txt -o runtime.txt`, then `uv run pip-audit -r
+      runtime.txt --require-hashes --disable-pip`; `npm ci` and `npm audit --omit=dev`. A `full`
+      job with `continue-on-error`: `uv run pip-audit` and `npm audit`. A header comment explaining
+      why runtime fails and dev only reports, and where an `--ignore-vuln` goes with its reason and
+      recheck date (design D7)
+- [ ] 3.2 Confirm locally that the runtime export excludes dev-only packages (no `virtualenv`,
+      `werkzeug`, `pytest` in `runtime.txt`) and that `pip-audit --disable-pip` accepts it
+
+## 4. Update routine and Litestream rule
+
+- [ ] 4.1 `deploy/README`: a "Patching" section stating what patches each layer (design Context
+      table, corrected), the routine on a red audit and the quarterly refresh (D8), the
+      Litestream three-part rule (D9), and the 60-day scheduled-workflow note (D7)
+- [ ] 4.2 `openspec/changes/add-deployment/design.md` Decision 5: rewrite the
+      `unattended-upgrades` and "image versions are bumped at deploy time" sentences as design D10
+      says, pointing at this change
+- [ ] 4.3 Owner: a recurring calendar entry for the quarterly refresh (first week of January, April,
+      July, October)
+
+## 5. Rollout on the production host (each step on the owner's go-ahead)
+
+- [ ] 5.1 Write the two files from 1.1 on the host, `systemctl daemon-reload`, and confirm
+      `systemctl list-timers apt-daily-upgrade.timer` shows 02:00 UTC
+- [ ] 5.2 `sudo unattended-upgrade --dry-run --debug`: the Docker origin is listed as allowed and
+      the Docker packages that are behind are selected. If `archive=` does not match, change the
+      pattern in 1.1 as well and repeat
+- [ ] 5.3 One-off `docker builder prune -f --max-used-space 5GB`; record `docker system df` and
+      `df -h /` before and after
+- [ ] 5.4 Add `DISK_HEARTBEAT_URL` to the server's `deploy/.env` (and the password-manager copy),
+      create the check on healthchecks.io with a one-day period, install the `check-disk.sh` line in
+      the `squire` crontab, run it once by hand and see the ping arrive
+- [ ] 5.5 Manual reboot outside any registration window. Afterwards: `uname -r` reports the newest
+      installed kernel, `/var/run/reboot-required` is gone, `/api/health` is ok, all three containers
+      are up, and a `replica sync` line shows Litestream following
+- [ ] 5.6 The next morning after the first automatic run: read
+      `/var/log/unattended-upgrades/unattended-upgrades.log` (with sudo) for the Docker packages and
+      check that the containers restarted cleanly
+- [ ] 5.7 Deploy once with the new `deploy.sh`, then deploy again; the cache stays under the
+      ceiling and the second build reuses the `npm ci` and `uv sync` layers
+
+## 6. First audit run
+
+- [ ] 6.1 Run `audit-weekly.yml` by `workflow_dispatch` and read it. It is expected to fail on the
+      runtime findings known on 2026-12-17; confirm the failure mail reaches the owner
+- [ ] 6.2 Owner decides when the first routine run (the library upgrades) starts. It is its own work
+      and not a task of this change
