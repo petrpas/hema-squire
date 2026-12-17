@@ -23,8 +23,12 @@
       healthchecks.io notifies once, when a check goes down, and is silent while it stays down, so
       46 red days produced a single message. The fix is daily reminders while any check is down
       (Account Settings → Email Reports), so one missed mail is not the end of it
-- [ ] 2.2 Ping the replica check's `/fail` on purpose; the owner confirms the notification arrived.
-      Then let the next real run, or a manual `check-replica.sh`, turn it green again
+- [x] 2.2 Ping the replica check's `/fail` on purpose; the owner confirms the notification arrived.
+      Then let the next real run, or a manual `check-replica.sh`, turn it green again.
+      Done 2026-12-17 with a Telegram integration added for the purpose; its test message
+      arrived. The WhatsApp integration's test failed with "Monthly message limit exceeded":
+      WhatsApp and SMS share a small monthly quota on the free plan, so they are not the alarm
+      channel. Telegram and e-mail have no such quota
 
 ## 3. Rollout (each host step on the owner's go-ahead)
 
