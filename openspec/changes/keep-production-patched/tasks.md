@@ -1,51 +1,65 @@
 ## 1. Host patch policy in the repository
 
-- [ ] 1.1 `deploy/cloud-init.yaml`: `write_files` for
+- [x] 1.1 `deploy/cloud-init.yaml`: `write_files` for
       `/etc/apt/apt.conf.d/52squire-unattended` (`Origins-Pattern` with
       `origin=Docker,archive=${distro_codename}`, `Automatic-Reboot "true"`,
       `Automatic-Reboot-Time "02:30"`) and
       `/etc/systemd/system/apt-daily-upgrade.timer.d/override.conf` (`OnCalendar=` reset, then
       `*-*-* 02:00`, `RandomizedDelaySec=0`); `systemctl daemon-reload` in `runcmd` after Docker is
       installed. Comment each with why (design D1–D3). `cloud-init schema --config-file` must still
-      report the file valid
-- [ ] 1.2 `deploy/README`: add the two files to the file map's description of `cloud-init.yaml`,
+      report the file valid.
+      Done; `cloud-init schema` (26.2 on Ubuntu 24.04, in a throwaway container) reports it valid.
+      `runcmd` also restarts the timer so the drop-in takes effect on first boot
+- [x] 1.2 `deploy/README`: add the two files to the file map's description of `cloud-init.yaml`,
       and a line saying the live host carries the same two files, written by hand, and is not
       edited apart from the repository
 
 ## 2. Disk headroom
 
-- [ ] 2.1 On the host, read-only: check that `docker builder prune --max-used-space` keeps the most
+- [x] 2.1 On the host, read-only: check that `docker builder prune --max-used-space` keeps the most
       recently used records and frees the rest (`--help` plus `docker buildx du` before and after
-      a dry comparison). Record the size of one build's cache to confirm the 5 GB ceiling (D5)
-- [ ] 2.2 `deploy/deploy.sh`: after the healthcheck passes, `docker builder prune -f
+      a dry comparison). Record the size of one build's cache to confirm the 5 GB ceiling (D5).
+      Done 2026-12-17, read-only: Buildx 0.38.1 offers `--max-used-space` ("maximum amount of
+      disk space allowed to keep for cache"). Of the 16.76 GB in 387 records, the build of that
+      afternoon touched 28 records worth 1.52 GB, so 5 GB holds about three builds. The
+      keep-most-recent behaviour itself is observed in 5.7, not assumed
+- [x] 2.2 `deploy/deploy.sh`: after the healthcheck passes, `docker builder prune -f
       --max-used-space 5GB` beside `docker image prune -f`, with a comment that a failed deploy
       keeps its cache for the retry
-- [ ] 2.3 New `deploy/check-disk.sh` on the pattern of `check-replica.sh`: reads `.env` for
+- [x] 2.3 New `deploy/check-disk.sh` on the pattern of `check-replica.sh`: reads `.env` for
       `DISK_HEARTBEAT_URL`, measures use of the filesystem holding `/var/lib/docker`, pings the
       URL under 80 % and `/fail` at or above it, and exits non-zero without a URL. Exercise it with
-      a stubbed `df` for under, over and missing URL
-- [ ] 2.4 `deploy/.env.example`: `DISK_HEARTBEAT_URL=` beside `REPLICA_HEARTBEAT_URL`, with the same
+      a stubbed `df` for under, over and missing URL.
+      Done: under (58 %) pings the URL and exits 0; at 80 % and on a `df` error it pings `/fail`
+      with the reason and exits 1; an empty URL exits 2 without pinging. `df -P /var/lib/docker`
+      works for `squire` on the host although the directory is `root` 710. Cron at 05:47 UTC,
+      half an hour after `check-replica.sh`
+- [x] 2.4 `deploy/.env.example`: `DISK_HEARTBEAT_URL=` beside `REPLICA_HEARTBEAT_URL`, with the same
       warning that whoever knows it can silence the alarm; `deploy/README` file map gains
       `check-disk.sh`
 
 ## 3. Weekly dependency audit
 
-- [ ] 3.1 New `.github/workflows/audit-weekly.yml`: `schedule` Monday 05:00 UTC and
+- [x] 3.1 New `.github/workflows/audit-weekly.yml`: `schedule` Monday 05:00 UTC and
       `workflow_dispatch`. A `runtime` job that fails: `uv export --frozen --no-dev
       --no-emit-project --format requirements-txt -o runtime.txt`, then `uv run pip-audit -r
       runtime.txt --require-hashes --disable-pip`; `npm ci` and `npm audit --omit=dev`. A `full`
       job with `continue-on-error`: `uv run pip-audit` and `npm audit`. A header comment explaining
       why runtime fails and dev only reports, and where an `--ignore-vuln` goes with its reason and
       recheck date (design D7)
-- [ ] 3.2 Confirm locally that the runtime export excludes dev-only packages (no `virtualenv`,
-      `werkzeug`, `pytest` in `runtime.txt`) and that `pip-audit --disable-pip` accepts it
+- [x] 3.2 Confirm locally that the runtime export excludes dev-only packages (no `virtualenv`,
+      `werkzeug`, `pytest` in `runtime.txt`) and that `pip-audit --disable-pip` accepts it.
+      Done: 72 pinned packages, none of the dev-only ones; pip-audit reads it and exits 1 on the
+      runtime findings (pillow, pydantic-ai-slim, httpx2/httpcore2, pyasn1, urllib3, oauthlib,
+      opentelemetry-api, dnspython, cryptography, certifi). `npm audit --omit=dev` exits 1 on
+      dompurify, i18next and react-router. So 6.1 is expected red on both halves
 
 ## 4. Update routine and Litestream rule
 
-- [ ] 4.1 `deploy/README`: a "Patching" section stating what patches each layer (design Context
+- [x] 4.1 `deploy/README`: a "Patching" section stating what patches each layer (design Context
       table, corrected), the routine on a red audit and the quarterly refresh (D8), the
       Litestream three-part rule (D9), and the 60-day scheduled-workflow note (D7)
-- [ ] 4.2 `openspec/changes/add-deployment/design.md` Decision 5: rewrite the
+- [x] 4.2 `openspec/changes/add-deployment/design.md` Decision 5: rewrite the
       `unattended-upgrades` and "image versions are bumped at deploy time" sentences as design D10
       says, pointing at this change
 - [ ] 4.3 Owner: a recurring calendar entry for the quarterly refresh (first week of January, April,

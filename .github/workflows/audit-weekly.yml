@@ -1,0 +1,77 @@
+name: Weekly dependency audit
+
+# Change keep-production-patched (spec production-patching). The `audit` job in
+# ci.yml runs on push and never fails, and nobody read it: by 2026-12 the lock
+# files pinned 44 backend and 17 frontend findings. This one runs whether or not
+# anything was pushed, and a finding in what ships to production fails it.
+# GitHub mails a failed scheduled run to whoever last changed its cron line, the
+# owner. Without a mail, nobody hears of the finding.
+#
+# It gates nothing: an advisory against a transitive dependency is a reason to
+# look, not a reason a fix cannot be deployed. What to do when it goes red is
+# the routine in deploy/README, "Patching".
+#
+# GitHub disables scheduled workflows in a public repository after 60 days
+# without activity. If the Monday mails stop arriving, look there first.
+
+on:
+  schedule:
+    - cron: "0 5 * * 1" # Monday 05:00 UTC
+  workflow_dispatch:
+
+jobs:
+  # Fails on any finding. Audits the lock files' runtime closure rather than an
+  # installed environment, so the development tooling (pip-audit's own
+  # dependencies, pre-commit's virtualenv) cannot fail it.
+  #
+  # A backend advisory with no fixed release yet, or one that cannot apply to
+  # this deployment, may be ignored with `--ignore-vuln <ID>` on the pip-audit
+  # line below, beside a comment giving the reason and a date to look again.
+  # npm audit has no ignore list: a frontend advisory without a fix keeps the
+  # run red until one is published, or until an `overrides` entry in
+  # package.json pins a patched transitive version.
+  runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: backend runtime dependencies
+        working-directory: backend
+        run: |
+          uv export --frozen --no-dev --no-emit-project --format requirements-txt -o runtime.txt
+          uv run pip-audit -r runtime.txt --require-hashes --disable-pip
+      # !cancelled(): the frontend half runs even when the backend step failed,
+      # so one red run reports both. npm audit reads the lock file alone; no
+      # npm ci is needed.
+      - uses: actions/setup-node@v4
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: frontend production dependencies
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: npm audit --omit=dev
+
+  # Reports everything, development and build tooling included, and never fails:
+  # a vulnerable test runner is worth knowing about, not worth a mail.
+  full:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --dev
+        working-directory: backend
+      - run: uv run pip-audit
+        working-directory: backend
+      - uses: actions/setup-node@v4
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - if: ${{ !cancelled() }}
+        run: npm audit
+        working-directory: frontend

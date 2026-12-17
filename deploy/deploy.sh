@@ -90,5 +90,15 @@ while :; do
 done
 
 docker image prune -f
+# The image prune above leaves BuildKit's cache alone, and that cache grew to
+# 16.8 GB in four months on the disk the database writes to (change
+# keep-production-patched). Cap it, keeping the most recently used records:
+# one build of both targets uses about 1.5 GB, so 5 GB keeps the npm ci and
+# uv sync layers of the last few builds and an ordinary deploy stays fast.
+# Only after a healthy deploy: a failed one keeps its cache for the retry. The
+# app is already serving by now, so a failed prune is a warning, not a failed
+# deploy.
+docker builder prune -f --max-used-space 5GB >/dev/null ||
+  echo "warning: build cache prune failed; check docker system df" >&2
 echo "Deployed $(git rev-parse --short HEAD)"
 REMOTE

@@ -73,7 +73,14 @@ not directed attack. Accordingly:
   matters because Docker's published ports bypass host-level ufw by rewriting iptables; an external
   firewall is immune to that class of surprise.
 - SSH is key-only, no root login, via cloud-init — misconfiguration is prevented, not remembered.
-- `unattended-upgrades` patches the OS; image versions are bumped at deploy time.
+- `unattended-upgrades` installs OS security updates daily, and since keep-production-patched it
+  also reboots at night when an update needs a reboot to take effect, and covers Docker's own
+  repository. Before that change it installed and never rebooted, so kernel and libc fixes stayed
+  inert from 2026-08 to 2026-12, and it skipped Docker. Base images are referenced by release
+  line, and BuildKit re-resolves each line against the registry on every build, so every deploy
+  carries the current patch of each; nothing bumps them by hand. Application libraries are pinned
+  by the lock files and move by the routine in `deploy/README`, "Patching". See
+  keep-production-patched for all of it.
 - Inside the application, the two realistic leak vectors get systemic guards: the published dev
   `secret_key` cannot boot in production (startup refusal), and the multitenant boundary is held by
   a parameterized test rather than per-router discipline.

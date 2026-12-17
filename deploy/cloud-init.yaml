@@ -48,10 +48,47 @@ write_files:
       PermitRootLogin no
       KbdInteractiveAuthentication no
 
+  # Patch policy (change keep-production-patched). The live host carries these
+  # same two files, written by hand: cloud-init runs only at creation, so an
+  # edit here must be repeated there, and the host is not edited apart from
+  # this file.
+  #
+  # unattended-upgrades installs fixes but by default never reboots, so a kernel
+  # or libc fix stays inert until someone does (the host ran from 2026-08-23 to
+  # 2026-12 on its first kernel). Reboot only when /var/run/reboot-required
+  # exists, at 02:30 UTC — 03:30 in Prague in winter, 04:30 in summer. The host
+  # stays on UTC so the replica cron and the logs keep their times.
+  #
+  # Docker comes from download.docker.com, which the stock Allowed-Origins does
+  # not name, so without the pattern the runtime is never patched. The pattern
+  # adds to Allowed-Origins rather than replacing it. Docker's Release file has
+  # a Suite and no Codename, hence archive= and not codename=.
+  - path: /etc/apt/apt.conf.d/52squire-unattended
+    content: |
+      Unattended-Upgrade::Origins-Pattern {
+        "origin=Docker,archive=${distro_codename}";
+      };
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "02:30";
+  # The upgrade run moves from 06:00 UTC plus up to an hour of random delay to
+  # 02:00 sharp: a Docker upgrade restarts the containers, which belongs at
+  # night, and a fix that needs a reboot then gets it half an hour later rather
+  # than almost a day later. The empty OnCalendar= clears the stock schedule;
+  # without it the two would both fire.
+  - path: /etc/systemd/system/apt-daily-upgrade.timer.d/override.conf
+    content: |
+      [Timer]
+      OnCalendar=
+      OnCalendar=*-*-* 02:00
+      RandomizedDelaySec=0
+
 runcmd:
   - curl -fsSL https://get.docker.com | sh
   - systemctl enable --now docker
   - dpkg-reconfigure -f noninteractive unattended-upgrades
+  # picks up the timer drop-in written above
+  - systemctl daemon-reload
+  - systemctl restart apt-daily-upgrade.timer
   - systemctl restart ssh
   # left empty: task 4.1 clones into it, and git refuses a non-empty target
   - mkdir -p /opt/hema-squire && chown squire:squire /opt/hema-squire

@@ -102,7 +102,7 @@ not to make them.
 to the existing `docker image prune -f`. It runs after the healthcheck because a failed deploy
 should keep its cache for the retry. The ceiling keeps the most recently used layers, so the
 `npm ci` and `uv sync` layers of the last build stay cached and an ordinary deploy does not get
-slower. One build of both targets uses about 2–3 GB of cache. The flag's semantics are checked on
+slower. One build of both targets touched 1.5 GB of cache on 2026-12-17, so the ceiling holds about three builds. The flag's semantics are checked on
 the host's Buildx before the line is committed.
 
 *Alternatives:* `--all` with no ceiling, which rebuilds both dependency layers from nothing on
@@ -112,7 +112,7 @@ today.
 
 ### D6. A separate daily disk check, with its own heartbeat
 
-`deploy/check-disk.sh` runs from the `squire` crontab, pings `DISK_HEARTBEAT_URL` when the
+`deploy/check-disk.sh` runs from the `squire` crontab at 05:47 UTC, pings `DISK_HEARTBEAT_URL` when the
 filesystem holding Docker's data is under 80 % used, and pings its `/fail` endpoint above that. A
 day without a ping alarms by itself, as with `check-replica.sh`. It has its own heartbeat rather
 than sharing the replica's because a red heartbeat should name its cause; one shared URL would make

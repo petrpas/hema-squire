@@ -1,22 +1,76 @@
 Production deployment for HEMA Squire — a single Hetzner CX23 running the app,
 Caddy and Litestream under docker compose. The reasoning behind that shape is in
 openspec/changes/add-deployment/design.md; the operational steps are in tasks.md
-of the same directory.
+of the same directory. How each layer is kept patched is in
+openspec/changes/keep-production-patched.
 
 Files
   Dockerfile          three stages: frontend build, backend, Caddy with the SPA
   docker-compose.yml  app + web + litestream; only `app` sees the full .env
   Caddyfile           TLS, SPA fallback, /api/* proxied
   litestream.yml      continuous WAL replication, 28-day retention
-  cloud-init.yaml     host bootstrap (SSH hardening, Docker, unattended upgrades)
+  cloud-init.yaml     host bootstrap (SSH hardening, Docker, unattended upgrades
+                      with a night reboot when required and Docker's repository
+                      included, upgrade run moved to 02:00 UTC). The live host
+                      carries the same two patch-policy files, written by hand;
+                      change them here first, then there, never only there
   deploy.sh           git pull && docker compose up -d --build, over SSH;
-                      brings up litestream only when .env names a replica
+                      brings up litestream only when .env names a replica;
+                      caps the build cache at 5 GB after a healthy deploy
   restore.sh          restore from the replica (drill and real recovery)
   check-replica.sh    daily cron on the host: replica position against the
                       database, reported to a dead-man's switch
+  check-disk.sh       daily cron on the host: disk use of Docker's filesystem
+                      (the database's too), alarm at 80 %, own dead-man's switch
+  verify-replica.sh   checks a new bucket before Litestream is pointed at it
   .env.example        every variable; the filled copy also lives in a password
                       manager, because a new host needs it to come up
   secrets/            service-account JSON for the Sheets export; may be empty
+
+Host crontab (user squire)
+  17 5 * * * /opt/hema-squire/deploy/check-replica.sh 2>&1 | logger -t check-replica
+  47 5 * * * /opt/hema-squire/deploy/check-disk.sh 2>&1 | logger -t check-disk
+
+Patching
+  What patches each layer:
+    host OS and kernel   unattended-upgrades at 02:00 UTC; reboot at 02:30 UTC
+                         only when /var/run/reboot-required exists
+    Docker runtime       the same run (Docker's apt origin is allowed); its
+                         upgrade restarts the containers for a few seconds
+    base images          every build: BuildKit re-resolves python:3.14-slim,
+                         node:22-slim, caddy:2-alpine and uv:latest, so a
+                         deploy is also an image update
+    libraries            the routine below; uv.lock and package-lock.json pin
+                         them until someone moves them
+    Litestream           pinned exactly; see the last rule below
+
+  When the weekly audit goes red (.github/workflows/audit-weekly.yml, mailed
+  to the owner on Mondays):
+    1. Backend: `uv lock --upgrade-package <name>` for each reported package.
+       Frontend: `npm audit fix`, never with --force; a fix that needs a major
+       version is `npm install <pkg>@<major>` by hand.
+    2. Every bump that crosses a major version is a commit of its own, so a
+       regression points at one bump and reverts alone.
+    3. Run the full checks: backend ruff, basedpyright and pytest; frontend
+       typecheck, check, test and build.
+    4. Deploy as usual. Rerun the workflow by hand to see it green.
+    An advisory with no fixed release yet: backend, `--ignore-vuln <ID>` in
+    the workflow with the reason and a date to look again; frontend, an
+    `overrides` entry in package.json if a patched transitive exists, else
+    the run stays red until one does.
+
+  Once a quarter (calendar: first week of January, April, July, October):
+    `uv lock --upgrade` and `npm update`, minor and patch releases in one
+    commit, each major in its own, the same checks, then deploy. This keeps a
+    later security fix from landing on top of months of drift.
+
+  Changing the Litestream version is three things together: the tag in
+  docker-compose.yml and in restore.sh; every key in litestream.yml probed
+  with an invalid value against the new image, since 0.5.x ignores unknown
+  keys silently; and a restore drill on the new version, recorded below.
+
+  If the Monday mails stop: GitHub disables scheduled workflows in a public
+  repository after 60 days without activity. Re-enable it under Actions.
 
 Restore drill log
   A restore is a hypothesis until it has been performed on a machine other than
