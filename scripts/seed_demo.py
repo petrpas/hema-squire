@@ -146,6 +146,11 @@ def main() -> None:
     except urllib.error.HTTPError:
         token = sign_up(email, password, name)
     _grant_role(email, Role.ORGANIZER)  # creation requires the global Organizer role
+    # An owner who has not accepted the current organizer data terms is refused
+    # every console write with 403 organizer_terms_due (spec privacy-baseline,
+    # bound at the server since d5b6d41). The app asks for this acceptance in
+    # the console; the seed gives it the same way, and it is idempotent.
+    call("POST", "/api/account/organizer-terms", token)
 
     slugs = [t["slug"] for t in call("GET", "/api/tournaments", token)]
     if SLUG in slugs:
@@ -208,13 +213,14 @@ def main() -> None:
                     {"name": name, "category": category, "price": price, "max_qty": max_qty})
         extra_items[name] = item["id"]
 
-    # the four flags default off and are given together (spec
-    # tournament-features). The demo uses extra services and reconciles a bank
-    # statement, so those two are on; it schedules nothing and has no team
-    # discipline.
+    # the flags default off and are given together (spec tournament-features).
+    # The demo uses extra services and reconciles a bank statement, so those two
+    # are on; it schedules nothing, has no team discipline and sets no
+    # qualification criteria.
     call("PATCH", f"/api/tournaments/{SLUG}/features", token, {
         "feature_schedule": False, "feature_payments": True,
         "feature_teams": False, "feature_extras": True,
+        "feature_qualification": False,
     })
 
     # registration is refused until the tournament is published (design D4), so
