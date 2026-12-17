@@ -62,8 +62,8 @@
 - [x] 4.2 `openspec/changes/add-deployment/design.md` Decision 5: rewrite the
       `unattended-upgrades` and "image versions are bumped at deploy time" sentences as design D10
       says, pointing at this change
-- [ ] 4.3 Owner: a recurring calendar entry for the quarterly refresh (first week of January, April,
-      July, October)
+- [x] 4.3 Owner: a recurring calendar entry for the quarterly refresh (first week of January, April,
+      July, October). Created by the owner 2026-12-17
 
 ## 5. Rollout on the production host (each step on the owner's go-ahead)
 
