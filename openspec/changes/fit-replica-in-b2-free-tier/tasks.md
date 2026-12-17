@@ -17,12 +17,14 @@
 
 ## 2. Alarm delivery (owner)
 
-- [ ] 2.1 In healthchecks.io, point the replica check, and the disk check when it exists, at a
+- [x] 2.1 In healthchecks.io, point the replica check, and the disk check when it exists, at a
       channel the owner reads.
       Finding 2026-12-17: the channel works, the e-mail did arrive, and the owner did not notice it.
       healthchecks.io notifies once, when a check goes down, and is silent while it stays down, so
       46 red days produced a single message. The fix is daily reminders while any check is down
-      (Account Settings → Email Reports), so one missed mail is not the end of it
+      (Account Settings → Email Reports), so one missed mail is not the end of it.
+      Done 2026-12-17 (owner): Telegram is enabled on the replica check and daily reminders are
+      on. The disk check joins it when keep-production-patched 5.4 creates it
 - [x] 2.2 Ping the replica check's `/fail` on purpose; the owner confirms the notification arrived.
       Then let the next real run, or a manual `check-replica.sh`, turn it green again.
       Done 2026-12-17 with a Telegram integration added for the purpose; its test message
