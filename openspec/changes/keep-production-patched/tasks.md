@@ -109,8 +109,13 @@
 - [ ] 5.6 The next morning after the first automatic run: read
       `/var/log/unattended-upgrades/unattended-upgrades.log` (with sudo) for the Docker packages and
       check that the containers restarted cleanly
-- [ ] 5.7 Deploy once with the new `deploy.sh`, then deploy again; the cache stays under the
-      ceiling and the second build reuses the `npm ci` and `uv sync` layers
+- [x] 5.7 Deploy once with the new `deploy.sh`, then deploy again; the cache stays under the
+      ceiling and the second build reuses the `npm ci` and `uv sync` layers.
+      2026-12-17 21:36 UTC, 4a345b1 with the library upgrades: first deploy 1 m 37 s (app healthy
+      after 12 s), second 5 s with every build step CACHED. Cache 6.09 GB / 104 records after
+      the first, 6.04 GB after the second (prune keeps ~5 GB of reclaimable plus what images
+      use); disk stays at 30 %. The running app reports anthropic 2.22.0, Pillow 13.0.0,
+      cryptography 51.0.1, pydantic-ai 2.82.0, oauthlib 4.0.1
 
 ## 6. First audit run
 
