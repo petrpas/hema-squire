@@ -160,6 +160,7 @@ export default function SetupPanel({
               registry={registry}
               suggestions={suggestions}
             />
+            <LanguageSection slug={slug} detail={detail} isOwner={isOwner} registry={registry} />
           </div>
           <div
             className="setup-tabpanel"
@@ -254,7 +255,6 @@ export default function SetupPanel({
               hidden={selected !== "other"}
             >
               <SettingsSection detail={detail} onApplied={onSaved} />
-              <LanguageSection slug={slug} detail={detail} onApplied={onSaved} />
               <TeamSection slug={slug} />
               <DangerZoneSection
                 slug={slug}

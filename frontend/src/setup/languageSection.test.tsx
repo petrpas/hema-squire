@@ -3,12 +3,14 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { api, type TournamentDetail } from "../api";
+import { ApiError, api, type TournamentDetail } from "../api";
+import i18n from "../i18n";
 import { LanguageSection } from "./LanguageSection";
+import { SaverRegistry } from "./shared";
 
-// The communication language on `OTHER`: the stored value shown, and a change
-// applied by the section itself, with no tab save (spec setup-navigation, The
-// communication language has its own control).
+// The communication language on `TOURNAMENT`: a pick is a pending change of
+// the tab, written only by its save control; a non-owner is told the language
+// and offered no control (spec setup-navigation, Section allocation to tabs).
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -20,32 +22,87 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mount(language: string, onApplied: () => void) {
+function mount(isOwner: boolean) {
   host = document.createElement("div");
   document.body.append(host);
-  const detail = { slug: "cup", language } as unknown as TournamentDetail;
+  const registry = new SaverRegistry();
+  const detail = {
+    slug: "cup",
+    language: "cs",
+    registrations_kept_by: "squire",
+    feature_payments: true,
+    feature_extras: false,
+    feature_teams: false,
+    feature_qualification: false,
+  } as unknown as TournamentDetail;
   act(() =>
-    createRoot(host!).render(<LanguageSection slug="cup" detail={detail} onApplied={onApplied} />),
+    createRoot(host!).render(
+      <LanguageSection slug="cup" detail={detail} isOwner={isOwner} registry={registry} />,
+    ),
   );
-  return host.querySelector("select")!;
+  const pending = () =>
+    registry.forTab("tournament").reduce((sum, entry) => sum + entry.saver.pendingCount, 0);
+  const flush = () => registry.forTab("tournament")[0]!.saver.flush();
+  return { registry, pending, flush };
 }
 
-it("shows the stored language", () => {
-  expect(mount("cs", vi.fn()).value).toBe("cs");
+function pick(value: string) {
+  const select = host!.querySelector("select")!;
+  act(() => {
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
+it("a pick writes nothing and is a pending change of the tab", () => {
+  const update = vi.spyOn(api, "updateTournament");
+  const { pending } = mount(true);
+
+  pick("en");
+
+  expect(update).not.toHaveBeenCalled();
+  expect(pending()).toBe(1);
 });
 
-it("sends a change at once and refetches", async () => {
+it("picking the stored language again leaves nothing to save", () => {
+  const { pending } = mount(true);
+
+  pick("en");
+  pick("cs");
+
+  expect(pending()).toBe(0);
+});
+
+it("the save sends the language alone", async () => {
   const update = vi
     .spyOn(api, "updateTournament")
     .mockResolvedValue({} as unknown as TournamentDetail);
-  const onApplied = vi.fn();
-  const select = mount("cs", onApplied);
+  const { flush } = mount(true);
 
-  await act(async () => {
-    select.value = "en";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  pick("en");
+  const outcomes = await flush();
 
   expect(update).toHaveBeenCalledWith("cup", { language: "en" });
-  expect(onApplied).toHaveBeenCalledOnce();
+  expect(outcomes).toEqual([{ change: "language", section: "language", error: null }]);
+});
+
+it("a refusal over a missing item names it and the tab it is supplied on", async () => {
+  vi.spyOn(api, "updateTournament").mockRejectedValue(
+    new ApiError(422, { reason: "setup_incomplete", missing: ["bank_account_holder"] }),
+  );
+  const { flush } = mount(true);
+
+  pick("en");
+  const [outcome] = await flush();
+
+  expect(outcome?.error).toContain(i18n.t("setup.missing.bank_account_holder"));
+  expect(outcome?.error).toContain(i18n.t("setup.tabs.payments"));
+});
+
+it("a non-owner is told the language and offered no control", () => {
+  const { pending } = mount(false);
+
+  expect(host!.querySelector("select")).toBeNull();
+  expect(host!.textContent).toContain("Čeština");
+  expect(pending()).toBe(0);
 });

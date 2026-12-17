@@ -816,7 +816,7 @@
       "title": "Jazyk komunikace",
       "label": "Jazyk",
       "hint": "Jazyk e-mailů pro šermíře, jejichž vlastní jazyk Squire nezná. Ostatním píše v jazyce, který si zvolili. Už odeslané e-maily se nemění.",
-      "failed": "Jazyk se nepodařilo změnit."
+      "ownerOnly": "Jazyk komunikace mění jen vlastník turnaje."
     },
     "danger": {
       "title": "Nebezpečná zóna",
