@@ -83,8 +83,11 @@
       `/var/run/reboot-required` has stood since August, so the host is expected to reboot at
       02:30 UTC (03:30 Prague). No tournament opens registration that night (one opened
       2026-12-16, without a time)
-- [ ] 5.3 One-off `docker builder prune -f --max-used-space 5GB`; record `docker system df` and
-      `df -h /` before and after
+- [x] 5.3 One-off `docker builder prune -f --max-used-space 5GB`; record `docker system df` and
+      `df -h /` before and after.
+      Done 2026-12-17 on the owner's go-ahead: build cache 16.76 GB in 387 records → 5.97 GB in
+      118 (10.79 GB reclaimed; the ceiling is approximate, ~6 GB kept for a 5 GB cap), disk
+      58 % → 30 % (21 GB → 11 GB used of 38 GB)
 - [ ] 5.4 Add `DISK_HEARTBEAT_URL` to the server's `deploy/.env` (and the password-manager copy),
       create the check on healthchecks.io with a one-day period, install the `check-disk.sh` line in
       the `squire` crontab, run it once by hand and see the ping arrive
@@ -111,7 +114,17 @@
 
 ## 6. First audit run
 
-- [ ] 6.1 Run `audit-weekly.yml` by `workflow_dispatch` and read it. It is expected to fail on the
-      runtime findings known on 2026-12-17; confirm the failure mail reaches the owner
-- [ ] 6.2 Owner decides when the first routine run (the library upgrades) starts. It is its own work
-      and not a task of this change
+- [x] 6.1 Run `audit-weekly.yml` by `workflow_dispatch` and read it. It is expected to fail on the
+      runtime findings known on 2026-12-17; confirm the failure mail reaches the owner.
+      Run 50153828482, 2026-12-17, dispatched with the owner's go-ahead: `runtime` failed in both
+      the backend and the frontend step (the frontend ran after the backend failed, as designed),
+      and `full` reported its findings without failing the run. Whether GitHub's failure mail
+      arrived is for the owner to confirm
+- [x] 6.2 Owner decides when the first routine run (the library upgrades) starts. It is its own work
+      and not a task of this change.
+      Started the same evening on the owner's word: backend 87fdfe1 (patch/minor), 047f345
+      (pydantic-ai 2.82 + anthropic 2.x), 37d3fca (Pillow 13), f589df6 (cryptography 51), c929ac0
+      (oauthlib 4); frontend 4bd42b8 (dompurify, react-router), b49df0e (i18next 26). Runtime audits
+      of both halves are clean afterwards. Development tooling (vite 6 → 7+, vitest 2 → 5) is left
+      for the quarterly refresh: its critical finding needs a dev server exposed to the network,
+      and ours listens on localhost only
