@@ -90,7 +90,19 @@
       the `squire` crontab, run it once by hand and see the ping arrive
 - [ ] 5.5 Manual reboot outside any registration window. Afterwards: `uname -r` reports the newest
       installed kernel, `/var/run/reboot-required` is gone, `/api/health` is ok, all three containers
-      are up, and a `replica sync` line shows Litestream following
+      are up, and a `replica sync` line shows Litestream following.
+      Rebooted by hand 2026-12-17 19:24:02 UTC on the owner's word (they preferred seeing it now to
+      02:30). Up at 19:24:12, `/api/health` ok 37 s after the command. `uname -r` is
+      `7.0.0-48-generic`, `/var/run/reboot-required` gone, host glibc 2.43-2ubuntu2.8, all three
+      containers up and `app` healthy. **Not passed: Litestream.** It cannot list the bucket:
+      B2 answers `403 Transaction cap exceeded` to every ListObjectsV2. This is not caused by the
+      reboot. The cap was first hit 2026-11-01 19:21, hours after the replica went live, and
+      `check-replica.sh` has reported "replica cannot be listed" every day since 2026-11-02.
+      Before the reboot, uploads still went through (`txid.replica` equal to `txid.db` at 19:24:02)
+      because a running daemon already knows its position, but compaction and retention
+      enforcement have failed throughout. After the restart the daemon must list to learn its
+      position, so replication is halted until the daily cap resets. Left open; the finding needs
+      its own change
 - [ ] 5.6 The next morning after the first automatic run: read
       `/var/log/unattended-upgrades/unattended-upgrades.log` (with sudo) for the Docker packages and
       check that the containers restarted cleanly
