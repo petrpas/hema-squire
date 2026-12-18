@@ -57,8 +57,15 @@
       run on days the cap allowed it early enough
 - [ ] 3.3 A full day later: B2 Caps & Alerts shows Class C for that day well under 2 500 (owner
       reads the console)
-- [ ] 3.4 Restore drill from the production replica on the workstation with the password-manager
+- [x] 3.4 Restore drill from the production replica on the workstation with the password-manager
       `.env`; record it in `deploy/README`'s drill log
+      Done 2026-12-18 19:05 UTC on the production host instead, on the owner's go-ahead: the host
+      holds the keys, and the point was the new single-level layout (hourly L1 + daily L9), not
+      the password-manager copy, which the 2026-11-01 drill already proved. `restore.sh` into a
+      temp dir (6 s, Litestream's post-restore integrity check passed); the copy against the live
+      database: integrity ok, 0 FK errors, alembic f3a9c1e7b5d2 on both, 41 tables and 21 434
+      rows on both, 10 tournaments and 62 registrations on both. Temp dir removed. Logged in
+      `deploy/README`
 - [ ] 3.5 About two days after 3.2: the bucket holds no file older than 28 days and no hidden
       versions of the deleted backlog (closes add-deployment 3.1's open check as well).
       2026-12-18: Litestream's own listing already shows nothing older than the window (3.2).

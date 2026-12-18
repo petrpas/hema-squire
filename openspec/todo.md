@@ -1,0 +1,49 @@
+# Todo
+
+Stav k 2026-12-17 večer. Podrobnosti jsou v `tasks.md` uvedené změny.
+
+## Zítra ráno (18. 12.)
+
+- [x] **Replika po resetu limitu B2** (hotovo 18. 12.) (fit-replica-in-b2-free-tier 3.2): v logu Litestreamu
+  `txid.replica` = `txid.db`, první hodinové slučování, mazání nahromaděných souborů, žádné
+  „Transaction cap“; `check-replica.sh` v 05:17 UTC hlásí ok a Telegram pošle „UP“.
+  Spustí se slovy „zkontroluj repliku“.
+- [x] **První noční aktualizace Dockeru** (hotovo 18. 12.) (keep-production-patched 5.6): log unattended-upgrades
+  ze 02:00 UTC, verze Dockeru, kontejnery běží, restart jen pokud byl potřeba.
+
+## Owner
+
+- [x] **Zrušit starý Anthropic klíč** (Revoke v Console) — hotovo 18. 12. Nový klíč ve workspace běží od
+  17. 12., ověřeno živým voláním.
+- [x] **Kontrola disku** (keep-production-patched 5.4, hotovo 18. 12.): na healthchecks.io založit kontrolu
+  „disk“ (perioda 1 den, tolerance 2 h, Telegram), URL zapsat do `deploy/.env` na serveru
+  (`DISK_HEARTBEAT_URL`) a do správce hesel. Pak Claude nainstaluje cron a skript jednou spustí.
+- [ ] **Počet výpisů v B2** (fit-replica 3.3): den po 3.2 se podívat do B2 Caps & Alerts,
+  Class C za ten den má být hluboko pod 2 500.
+- [ ] **E-mail o selhání auditu**: potvrdit, že od GitHubu přišel mail o červeném běhu
+  Weekly dependency audit (keep-production-patched 6.1).
+
+## Další dny
+
+- [x] **Restore drill z produkční repliky** (fit-replica 3.4) — hotovo 18. 12. na serveru,
+  kopie shodná s živou databází.
+- [ ] **Skryté verze v bucketu** (fit-replica 3.5): starší soubory než 28 dní už Litestream
+  nevidí (ověřeno 18. 12.); zbývá v B2 konzoli zapnout „show file versions“ a zkontrolovat, že
+  nezůstaly skryté verze smazaných souborů (zároveň uzavírá add-deployment 3.1).
+- [ ] **Snapshot úrovně 9**: 18. 12. v 00:00 jednou selhal („invalid argument“) přesně v okamžiku
+  resetu limitu, po restartu ve 02:00 prošel. Ověřit, že další denní snapshot (~02:00 UTC) projde.
+- [ ] **Uzavřít keep-production-patched 5.5** (fit-replica 3.6): jediné nesplněné kritérium
+  restartu byl Litestream.
+- [ ] Po dokončení obou změn je archivovat.
+
+## Otevřené z add-deployment
+
+- [ ] 5.2 Uptime monitor na `/api/health` a CPU alert v Hetzner konzoli.
+- [ ] 5.3 Kalendářní pravidlo: nedeployovat při otevírání registrací turnaje.
+- [ ] DMARC na `quarantine`, až bude služba, která čte reporty (`_dmarc` zatím nemá `rua=`).
+
+## Čtvrtletní aktualizace (první týden ledna, v kalendáři)
+
+- [ ] Plná aktualizace knihoven; major verze každá zvlášť.
+- [ ] Vývojové nástroje: vite 6 → 7+, vitest 2 → 5 (kritický nález platí jen pro dev server
+  vystavený do sítě, náš poslouchá na localhostu).

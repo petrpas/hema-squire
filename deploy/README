@@ -82,3 +82,6 @@ Restore drill log
   ----------  -------------  ------------  ---------------------------------
   2026-11-01  owner, Claude   workstation   ok: 4 registrations, integrity ok,
                                            app booted at 44cdd02, no FK errors
+  2026-12-18  Claude         prod host,    ok: new layout (hourly L1, daily L9),
+                             temp dir      integrity ok, 0 FK errors, every
+                                           table's row count equal to live
