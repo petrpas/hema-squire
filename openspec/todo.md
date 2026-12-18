@@ -30,7 +30,7 @@ Stav k 2026-12-17 večer. Podrobnosti jsou v `tasks.md` uvedené změny.
 - [ ] **Skryté verze v bucketu** (fit-replica 3.5): starší soubory než 28 dní už Litestream
   nevidí (ověřeno 18. 12.); zbývá v B2 konzoli zapnout „show file versions“ a zkontrolovat, že
   nezůstaly skryté verze smazaných souborů (zároveň uzavírá add-deployment 3.1).
-- [ ] **Smazat osiřelé složky `0002` a `0003` v bucketu** (fit-replica 3.7): po změně
+- [x] **Smazat osiřelé složky `0002` a `0003` v bucketu** (fit-replica 3.7, hotovo 18. 12.): po změně
   konfigurace je už nic nemaže a drží data starší než 28 dní. Potom znovu obnova do dočasné
   složky a porovnání s živou databází.
 - [ ] **Snapshot úrovně 9**: 18. 12. v 00:00 jednou selhal („invalid argument“) přesně v okamžiku

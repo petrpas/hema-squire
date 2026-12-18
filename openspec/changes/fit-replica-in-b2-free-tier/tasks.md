@@ -79,9 +79,14 @@
       file`; bucket 70.4 MB; `hema-squire/` holds 0000 (7.8 MB), 0001 (7.4 MB), 0002 (1.9 MB, last
       upload 12-17 01:05), 0003 (1.9 MB, 12-17 02:00), 0009 (51.3 MB). Versions not yet shown.
       Not passed while 0002 and 0003 hold files past the window (3.7)
-- [ ] 3.7 Delete the orphaned `hema-squire/0002/` and `hema-squire/0003/` from the bucket: no
+- [x] 3.7 Delete the orphaned `hema-squire/0002/` and `hema-squire/0003/` from the bucket: no
       configured level reads or prunes them, and their oldest files are past 28 days, so they
       break the retention the privacy notice states. Restore needs only L9 + L1 + L0 (the latest
       snapshot is at 0x6c2 and L1 reaches the head), so after the delete a restore into a temp
       dir must still match the live database as in 3.4
+      Done 2026-12-18: the owner deleted both directories in the B2 console. Litestream then lists
+      L0 1, L1 33, L2 0, L3 0, L9 21 files, and logs no error. Restore at 19:40 UTC into a temp
+      dir: post-restore integrity check passed; against live, integrity ok, 0 FK errors, alembic
+      f3a9c1e7b5d2, 41 tables and 21 434 rows on both. Temp dir removed. Their hidden versions
+      go with the lifecycle rule's next pass, which 3.5 reads
 - [ ] 3.6 Then close keep-production-patched 5.5, whose only failed criterion was Litestream
