@@ -119,5 +119,10 @@ reads, then ping `/fail` on purpose and see the notification arrive.
 4. A restore drill from the production replica on the workstation with the password-manager
    `.env`, recorded in `deploy/README`.
 
+Removing a level leaves its directory behind: Litestream compacts and prunes only the levels its
+configuration names, so the old L2 and L3 files stay in the bucket, past the retention window,
+until someone deletes them (found 2026-12-18, task 3.7). Any later change that drops a level
+deletes that level's directory as part of its rollout.
+
 Rollback: revert `litestream.yml` and restart the container. The replica format does not change,
 because levels are directories of LTX files that any configuration can read.

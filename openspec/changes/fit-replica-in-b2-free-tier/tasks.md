@@ -55,6 +55,10 @@
       `litestream ltx -level 1|9`: L1 32 files from 2026-11-20 00:00, L9 21 snapshots from
       2026-11-21 00:00 — the backlog older than the 28-day window is already gone; compaction had
       run on days the cap allowed it early enough
+      **Corrected 2026-12-18 evening:** that held for L1 and L9 only. L2 (25 files from 2026-11-18
+      00:05 to 2026-12-17 00:05) and L3 (24 files, 2026-11-18 01:00 to 2026-12-17 01:00) are still
+      in the bucket: the new `levels:` list has no L2 or L3 monitor, so nothing compacts or
+      deletes them any more. See 3.7
 - [ ] 3.3 A full day later: B2 Caps & Alerts shows Class C for that day well under 2 500 (owner
       reads the console)
 - [x] 3.4 Restore drill from the production replica on the workstation with the password-manager
@@ -71,4 +75,13 @@
       2026-12-18: Litestream's own listing already shows nothing older than the window (3.2).
       Hidden versions are not visible to Litestream: still to be read in the B2 console (bucket →
       show file versions) or with the b2 CLI
+      2026-12-18 evening, owner in the console: lifecycle is `Keep only the last version of the
+      file`; bucket 70.4 MB; `hema-squire/` holds 0000 (7.8 MB), 0001 (7.4 MB), 0002 (1.9 MB, last
+      upload 12-17 01:05), 0003 (1.9 MB, 12-17 02:00), 0009 (51.3 MB). Versions not yet shown.
+      Not passed while 0002 and 0003 hold files past the window (3.7)
+- [ ] 3.7 Delete the orphaned `hema-squire/0002/` and `hema-squire/0003/` from the bucket: no
+      configured level reads or prunes them, and their oldest files are past 28 days, so they
+      break the retention the privacy notice states. Restore needs only L9 + L1 + L0 (the latest
+      snapshot is at 0x6c2 and L1 reaches the head), so after the delete a restore into a temp
+      dir must still match the live database as in 3.4
 - [ ] 3.6 Then close keep-production-patched 5.5, whose only failed criterion was Litestream
