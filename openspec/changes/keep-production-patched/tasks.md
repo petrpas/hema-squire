@@ -88,9 +88,13 @@
       Done 2026-12-17 on the owner's go-ahead: build cache 16.76 GB in 387 records → 5.97 GB in
       118 (10.79 GB reclaimed; the ceiling is approximate, ~6 GB kept for a 5 GB cap), disk
       58 % → 30 % (21 GB → 11 GB used of 38 GB)
-- [ ] 5.4 Add `DISK_HEARTBEAT_URL` to the server's `deploy/.env` (and the password-manager copy),
+- [x] 5.4 Add `DISK_HEARTBEAT_URL` to the server's `deploy/.env` (and the password-manager copy),
       create the check on healthchecks.io with a one-day period, install the `check-disk.sh` line in
       the `squire` crontab, run it once by hand and see the ping arrive
+      Done 2026-12-18: the owner created the check (period 1 day, grace 2 h, Telegram) and wrote the
+      URL into `deploy/.env` through a hidden prompt; the crontab carries
+      `47 5 * * * … check-disk.sh 2>&1 | logger -t check-disk` beside the replica line. A run by
+      hand at 19:03:24 UTC logged `ok: disk 30% used, 25 GB left`.
 - [ ] 5.5 Manual reboot outside any registration window. Afterwards: `uname -r` reports the newest
       installed kernel, `/var/run/reboot-required` is gone, `/api/health` is ok, all three containers
       are up, and a `replica sync` line shows Litestream following.
