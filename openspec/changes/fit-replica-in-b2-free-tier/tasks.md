@@ -40,13 +40,28 @@
       restarted (`app` and `web` kept running). The daemon starts a level-1 monitor at 1h and the
       L0 retention monitor at 1h, with no L2/L3 monitors. Listings are still refused, as expected
       before the 00:00 UTC cap reset
-- [ ] 3.2 After the next 00:00 UTC cap reset: `replica sync` lines with `txid.replica` equal to
+- [x] 3.2 After the next 00:00 UTC cap reset: `replica sync` lines with `txid.replica` equal to
       `txid.db`, a `compaction complete level=1` line within the hour, `l0 retention enforced` with
-      the November backlog deleted, no `Transaction cap` line, and `check-replica.sh` answering `ok`
+      the November backlog deleted, no `Transaction cap` line, and `check-replica.sh` answering `ok`.
+      Read 2026-12-18 17:05 UTC. No `Transaction cap` since 00:00 UTC (the last at 2026-12-17
+      23:55). Level-1 compaction hourly from 00:00:01 (`compaction complete level=1`), L0
+      retention deleting the compacted L0 files each hour (24 at the first run), one L0 file left.
+      `replica sync` at 17:05 with txid.replica = txid.db = 0x6fc. `check-replica.sh` at 05:17:
+      `ok: replica at 00000000000006c2, database was at 00000000000006c2`, the first ok since
+      2026-11-01. One error: `compaction failed level=9 error="invalid argument"` at 00:00:00.2,
+      the moment of the reset; the snapshot then completed at 02:00:39 when the nightly Docker
+      upgrade restarted the container (the 24 h level-9 monitor restarts with it). Watch the
+      next level-9 run.
+      `litestream ltx -level 1|9`: L1 32 files from 2026-11-20 00:00, L9 21 snapshots from
+      2026-11-21 00:00 — the backlog older than the 28-day window is already gone; compaction had
+      run on days the cap allowed it early enough
 - [ ] 3.3 A full day later: B2 Caps & Alerts shows Class C for that day well under 2 500 (owner
       reads the console)
 - [ ] 3.4 Restore drill from the production replica on the workstation with the password-manager
       `.env`; record it in `deploy/README`'s drill log
 - [ ] 3.5 About two days after 3.2: the bucket holds no file older than 28 days and no hidden
-      versions of the deleted backlog (closes add-deployment 3.1's open check as well)
+      versions of the deleted backlog (closes add-deployment 3.1's open check as well).
+      2026-12-18: Litestream's own listing already shows nothing older than the window (3.2).
+      Hidden versions are not visible to Litestream: still to be read in the B2 console (bucket →
+      show file versions) or with the b2 CLI
 - [ ] 3.6 Then close keep-production-patched 5.5, whose only failed criterion was Litestream

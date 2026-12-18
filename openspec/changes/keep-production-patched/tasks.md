@@ -106,9 +106,13 @@
       enforcement have failed throughout. After the restart the daemon must list to learn its
       position, so replication is halted until the daily cap resets. Left open; the finding needs
       its own change
-- [ ] 5.6 The next morning after the first automatic run: read
+- [x] 5.6 The next morning after the first automatic run: read
       `/var/log/unattended-upgrades/unattended-upgrades.log` (with sudo) for the Docker packages and
-      check that the containers restarted cleanly
+      check that the containers restarted cleanly.
+      2026-12-18: the 02:00 UTC run upgraded containerd.io, docker-ce, -cli, -rootless-extras and
+      the buildx, compose and model plugins (02:00:14 → `All upgrades installed` 02:01:00).
+      Engine 29.10.2, containerd 2.4.3. All three containers came back on their own around
+      02:00:38 (app healthy); no reboot was required, so none happened; the site answers
 - [x] 5.7 Deploy once with the new `deploy.sh`, then deploy again; the cache stays under the
       ceiling and the second build reuses the `npm ci` and `uv sync` layers.
       2026-12-17 21:36 UTC, 4a345b1 with the library upgrades: first deploy 1 m 37 s (app healthy
