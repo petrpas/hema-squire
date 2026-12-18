@@ -133,6 +133,11 @@
       the backend and the frontend step (the frontend ran after the backend failed, as designed),
       and `full` reported its findings without failing the run. Whether GitHub's failure mail
       arrived is for the owner to confirm
+      Confirmed 2026-12-18: "Run failed: Weekly dependency audit - main (545e645)" reached the
+      owner's inbox at 21:47 CET, a minute after the run. The mail lists `full` as failed too:
+      job-level `continue-on-error` keeps a job's own failure from failing the run, not from
+      showing. With the runtime findings fixed since, a run where only `full` finds something
+      ends green and sends no mail, as designed
 - [x] 6.2 Owner decides when the first routine run (the library upgrades) starts. It is its own work
       and not a task of this change.
       Started the same evening on the owner's word: backend 87fdfe1 (patch/minor), 047f345

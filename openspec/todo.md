@@ -20,7 +20,7 @@ Stav k 2026-12-17 večer. Podrobnosti jsou v `tasks.md` uvedené změny.
   (`DISK_HEARTBEAT_URL`) a do správce hesel. Pak Claude nainstaluje cron a skript jednou spustí.
 - [ ] **Počet výpisů v B2** (fit-replica 3.3): den po 3.2 se podívat do B2 Caps & Alerts,
   Class C za ten den má být hluboko pod 2 500.
-- [ ] **E-mail o selhání auditu**: potvrdit, že od GitHubu přišel mail o červeném běhu
+- [x] **E-mail o selhání auditu** (hotovo 18. 12., dorazil 17. 12. ve 21:47): potvrdit, že od GitHubu přišel mail o červeném běhu
   Weekly dependency audit (keep-production-patched 6.1).
 
 ## Další dny
