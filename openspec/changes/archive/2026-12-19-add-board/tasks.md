@@ -125,5 +125,5 @@
       shared third, correct a nationality, upload a corrected table and see the
       correction survive and the picks dropped, publish, read `/t/<slug>/results/<d>` as a
       visitor, withdraw
-- [ ] 10.4 Narrow screen: Board's rail and panel drawer, the public Výsledky table at
+- [x] 10.4 Narrow screen: Board's rail and panel drawer, the public Výsledky table at
       390 px

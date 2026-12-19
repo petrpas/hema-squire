@@ -18,11 +18,16 @@ SHALL always name the screen on display. The scheme SHALL be:
 | `/t/:slug/entrants` | that page on its Entrants tab, at the first discipline | public |
 | `/t/:slug/entrants/:discipline` | that page on its Entrants tab, at that discipline's roster | public |
 | `/t/:slug/entrants/events/:item` | that page on its Entrants tab, at that side event's roster | public |
+| `/t/:slug/results` | that page on its Výsledky tab, at the first published discipline | public |
+| `/t/:slug/results/:discipline` | that page on its Výsledky tab, at that discipline's standing | public |
 | `/t/:slug/manage#<key>` | that page on its registration tab, managing the guest registration the key names | the key |
 | `/verify#<key>` | finishing a signup: the account is created and the fencer signed in | the key |
 | `/organizer` | the tournament picker | required |
 | `/organizer/:slug/console` | that tournament's console, Load phase | required |
 | `/organizer/:slug/console/:phase` | that tournament's console on that phase | required |
+| `/organizer/:slug/board` | that tournament's Board, on its default tab | required |
+| `/organizer/:slug/board/:tab` | that tournament's Board on that tab | required |
+| `/organizer/:slug/board/:tab/:discipline` | that tournament's Board on that tab, on that discipline | required |
 | `/admin` | the admin panel | required |
 | `/profile` | the profile page | required |
 
@@ -69,6 +74,18 @@ screen and never the not-found screen.
 #### Scenario: A verification link opened on another device
 - **WHEN** a fencer who signed up on a laptop opens the verification link on a phone
 - **THEN** the account is created and the phone is signed in, landing where the signup was started from
+
+#### Scenario: A standing's address
+- **WHEN** a visitor holding no credential types `/t/spring-open-2026/results/sabre-open` into a fresh tab
+- **THEN** that tournament's detail page opens on its Výsledky tab at the Sabre Open standing
+
+#### Scenario: An unpublished standing's address
+- **WHEN** a visitor opens `/t/spring-open-2026/results/sabre-open` while Sabre Open's results are not published
+- **THEN** the not-found screen is shown
+
+#### Scenario: Board's address
+- **WHEN** a logged-in organizer opens `/organizer/spring-open-2026/board/people`
+- **THEN** Board opens on its Osoby tab
 
 ### Requirement: Back, forward, and refresh
 Screen-to-screen transitions SHALL push browser history entries, so that Back returns to the

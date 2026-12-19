@@ -336,11 +336,11 @@ The tournament detail page SHALL carry a header holding the tournament's display
 
 Below 768px that header SHALL be laid out on two rows instead: the display name on its own row with the close control at its right, and the tab control below it as one full-width scrolling band. The close control SHALL remain level with the display name.
 
-The tab control SHALL offer a `Tournament` tab, always present, holding the information screen, and after it an `Entrants` tab, always present on a published tournament, holding the tournament's rosters (`public-entrants`). It SHALL offer a registration tab after these whenever the account holds a registration for that tournament or registration is available to it: labelled `Registered` when a registration is held — active, substituted, or cancelled — and `Register` when none is held and registration is available. When neither condition holds, the tab control SHALL offer the `Tournament` and `Entrants` tabs alone, and the reason registration is unavailable SHALL be stated on the information screen as it is today.
+The tab control SHALL offer a `Tournament` tab, always present, holding the information screen, and after it an `Entrants` tab, always present on a published tournament, holding the tournament's rosters (`public-entrants`). It SHALL offer a `Results` tab ("Výsledky") after these once any of the tournament's disciplines has published results (`board-publication`), standing where the registration tab stands. It SHALL offer a registration tab after these whenever the account holds a registration for that tournament or registration is available to it: labelled `Registered` when a registration is held — active, substituted, or cancelled — and `Register` when none is held and registration is available. When neither condition holds and no results are published, the tab control SHALL offer the `Tournament` and `Entrants` tabs alone, and the reason registration is unavailable SHALL be stated on the information screen as it is today.
 
 The tab control SHALL offer a further tab, `Teams`, exactly when the account holds an active registration for that tournament carrying at least one team and the tournament has not yet been held. It SHALL NOT be offered to an account with no registration, with a cancelled or expired registration, or with a registration holding no team, nor on a tournament dated before today, whose rosters are no longer editable. It SHALL stand last in the tab control, after the registration tab. WHEN the `Teams` tab is offered, the registration tab reads `Registered`, since a team is held only through a held registration.
 
-The page SHALL open on the `Tournament` tab from every entry point, including a URL followed directly, except the Entrants address (`routing`), which SHALL open on the `Entrants` tab at the discipline it names, or at the first discipline where it names none. The `Entrants` tab and each discipline within it SHALL be links to their own addresses, so that a roster can be linked to and Back returns from it. Leaving the `Entrants` tab for another tab SHALL return the URL to the tournament's own address. No other tab SHALL be carried in the URL, and selecting one SHALL NOT push a browser history entry. WHEN a tab in the control ceases to be offered while it is selected, the page SHALL fall back to the `Tournament` tab rather than show a tab that no longer exists.
+The page SHALL open on the `Tournament` tab from every entry point, including a URL followed directly, except the Entrants and Results addresses (`routing`), which SHALL open on their tab at the discipline they name, or at the first discipline where they name none. The `Entrants` and `Results` tabs and each discipline within them SHALL be links to their own addresses, so that a roster or a standing can be linked to and Back returns from it. Leaving either tab for another tab SHALL return the URL to the tournament's own address. No other tab SHALL be carried in the URL, and selecting one SHALL NOT push a browser history entry. WHEN a tab in the control ceases to be offered while it is selected, the page SHALL fall back to the `Tournament` tab rather than show a tab that no longer exists.
 
 Amending an existing registration SHALL open the amendment form on the `Registered` tab, in place of the registration it amends, and SHALL return to that registration when it is submitted or abandoned. No further tab SHALL be introduced for it, and leaving the `Registered` tab — for the `Tournament` tab or the `Teams` tab alike — SHALL abandon an amendment in progress as it does today.
 
@@ -433,6 +433,14 @@ Organizer-authored prose on any tab SHALL wrap rather than overflow its column, 
 #### Scenario: Other tabs stay unaddressed
 - **WHEN** a fencer selects the `Register` tab
 - **THEN** the address bar is left as it was and no history entry is pushed
+
+#### Scenario: Results stand where registration stood
+- **WHEN** a fencer who held a registration opens a held tournament with Longsword's results published
+- **THEN** the tab control offers `Tournament`, `Entrants`, `Results` and `Registered` in that order, resting on `Tournament`
+
+#### Scenario: No results tab before publication
+- **WHEN** a visitor opens a held tournament with no published results
+- **THEN** the tab control offers `Tournament` and `Entrants` alone
 
 ### Requirement: Tournament detail shares the home heading
 The tournament detail page SHALL carry the top bar unchanged — the same title, the same identity block and account menu, in the same order — so that opening a tournament reads as the same page rather than a different one.

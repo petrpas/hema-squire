@@ -364,9 +364,10 @@ fetched from a third party, and no emoji SHALL draw one.
 The flag of Russia SHALL be drawn in greyscale, not in its colors; it is otherwise drawn
 and named as every other flag.
 
-The flag SHALL NOT reach any other screen or output: the organizer console, the Export
-tables, the data export and the printed roster (`roster-print`) SHALL keep stating the
-nationality as they do.
+The flag SHALL reach one other screen, the public results (`board-publication`), drawn there
+under every rule of this requirement. It SHALL NOT reach any other screen or output: the
+organizer console, Board's console, the Export tables, the data export and the printed
+roster (`roster-print`) SHALL keep stating the nationality as they do.
 
 #### Scenario: A Czech fencer
 - **WHEN** a visitor reading Czech opens a roster holding a fencer whose nationality is "CZ"
@@ -391,6 +392,10 @@ nationality as they do.
 #### Scenario: The console keeps codes
 - **WHEN** the organizer opens the Export tab of the discipline whose public roster shows flags
 - **THEN** its Nat. column states the codes, and no flag is drawn
+
+#### Scenario: The results draw the same flag
+- **WHEN** a fencer whose nationality reads "Poland" is placed in a published standing
+- **THEN** the public Výsledky row shows the Polish flag, while Board's Pořadí tab states the nationality as text
 
 ### Requirement: A roster fits a phone
 Below 768px wide (`responsive-layout`), a roster SHALL fit the screen's width with no
