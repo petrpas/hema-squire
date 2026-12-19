@@ -365,9 +365,12 @@ The flag of Russia SHALL be drawn in greyscale, not in its colors; it is otherwi
 and named as every other flag.
 
 The flag SHALL reach one other screen, the public results (`board-publication`), drawn there
-under every rule of this requirement. It SHALL NOT reach any other screen or output: the
-organizer console, Board's console, the Export tables, the data export and the printed
-roster (`roster-print`) SHALL keep stating the nationality as they do.
+under every rule of this requirement. The same flags SHALL also name the countries of the
+nationality picker the account form and the Profile page share (`fencer-accounts`), where a
+flag names a country being chosen rather than stating a fencer's nationality; it is drawn
+there at the same size and framing, the flag of Russia in greyscale. It SHALL NOT reach any
+other screen or output: the organizer console, Board's console, the Export tables, the data
+export and the printed roster (`roster-print`) SHALL keep stating the nationality as they do.
 
 #### Scenario: A Czech fencer
 - **WHEN** a visitor reading Czech opens a roster holding a fencer whose nationality is "CZ"
@@ -396,6 +399,10 @@ roster (`roster-print`) SHALL keep stating the nationality as they do.
 #### Scenario: The results draw the same flag
 - **WHEN** a fencer whose nationality reads "Poland" is placed in a published standing
 - **THEN** the public Výsledky row shows the Polish flag, while Board's Pořadí tab states the nationality as text
+
+#### Scenario: The picker draws the roster's flags
+- **WHEN** a fencer opens the nationality picker of the account form and the roster shows a Slovak fencer
+- **THEN** the picker's Slovakia and the roster's Nat. cell draw the same flag file at the same size and framing
 
 ### Requirement: A roster fits a phone
 Below 768px wide (`responsive-layout`), a roster SHALL fit the screen's width with no
