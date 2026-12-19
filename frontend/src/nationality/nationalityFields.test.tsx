@@ -103,9 +103,9 @@ describe("the nationality picker", () => {
       i18n.t("nationality.none"),
       "Česko",
       "Slovensko",
-      "Německo",
       "Polsko",
       "Rakousko",
+      "Německo",
     ]);
     expect(names).toHaveLength(1 + 249);
     // the rule sits on the first country after the five

@@ -259,7 +259,7 @@ export const COUNTRY_CODES: readonly string[] = [
 /** The countries listed first, above a rule, in this order: where most of
  *  Squire's fencers come from (spec fencer-accounts, Nationality is chosen from
  *  a list of flags). */
-export const LEADING_COUNTRIES: readonly string[] = ["CZ", "SK", "DE", "PL", "AT"];
+export const LEADING_COUNTRIES: readonly string[] = ["CZ", "SK", "PL", "AT", "DE"];
 
 /** A region's name in one language, or the code where the runtime knows none. */
 function regionName(code: string, language: string): string {

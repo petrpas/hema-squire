@@ -392,7 +392,7 @@ country of ISO 3166-1; the value held SHALL be its alpha-2 code.
 Closed, the picker SHALL show the chosen country's flag and its alpha-2 code, its
 accessible name being the country's name in the form's language; with nothing chosen it
 SHALL show an empty state. Opened, it SHALL list each country as its flag followed by its
-name in the form's language, in this order: Czechia, Slovakia, Germany, Poland, Austria;
+name in the form's language, in this order: Czechia, Slovakia, Poland, Austria, Germany;
 then a horizontal rule; then every other country, ordered alphabetically by its name in
 the form's language under that language's collation. An entry stating no nationality
 SHALL head the list, so a chosen country can be cleared.
@@ -423,7 +423,7 @@ or none, and SHALL refuse anything else as a field error.
 
 #### Scenario: The leading five
 - **WHEN** a fencer reading Czech opens the nationality picker
-- **THEN** the list shows the empty entry, then Česko, Slovensko, Německo, Polsko, Rakousko, then a rule, then every other country in Czech alphabetical order, each with its flag
+- **THEN** the list shows the empty entry, then Česko, Slovensko, Polsko, Rakousko, Německo, then a rule, then every other country in Czech alphabetical order, each with its flag
 
 #### Scenario: Typing narrows the list
 - **WHEN** a fencer reading English types "slo" into the filter
