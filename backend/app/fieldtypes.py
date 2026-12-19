@@ -382,7 +382,9 @@ def _iso_country(value: object) -> object:
     return code
 
 
-NationalityCode = Annotated[str, BeforeValidator(_iso_country)]
+# Two letters, declared as such so the published schema states the field's bound
+# like every other editable string's; `_iso_country` refuses anything else first
+NationalityCode = Annotated[str, BeforeValidator(_iso_country), Field(min_length=2, max_length=2)]
 
 _ALLOWED_URL_SCHEMES = {"http", "https"}
 
