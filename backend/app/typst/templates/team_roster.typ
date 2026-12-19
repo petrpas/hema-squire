@@ -9,6 +9,7 @@
 //                Rank, Paid
 //   last_in      1-based row the heavier rule falls under
 //   paper        "a4" for the printed PDF, "long" for the one-image PNG
+//   font         the tournament's print face (app.typstprint.face_for)
 //   team_starts  0-based rows a team begins at; a thin rule stands above each
 //                but the first
 
@@ -19,7 +20,7 @@
 #let a4 = input.at("paper", default: "long") == "a4"
 #set page(margin: 0.7cm, height: auto, width: 48em) if not a4
 #set page(paper: "a4", margin: 0.7cm) if a4
-#set text(font: "GFS Neohellenic", size: 12pt)
+#set text(font: input.font, size: 12pt)
 #let data = input.rows
 
 #place(

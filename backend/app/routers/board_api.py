@@ -8,7 +8,7 @@ from typing import Annotated, Any, NamedTuple
 from fastapi import APIRouter, Depends, Form, HTTPException, Response, UploadFile
 from sqlalchemy import select
 
-from app import importer
+from app import importer, typstprint
 from app.auth import require_console_access
 from app.board import columns, printout, sources, standing, store
 from app.board.schemas import (
@@ -487,6 +487,7 @@ def _printout(
         [catalog.translate(f"board.print.{key}", locale) for key in _PRINT_HEADERS],
         [printout.team_row(entry) if team else printout.result_row(entry) for entry in placed],
         fmt,
+        typstprint.face_for(tournament),
         team,
     )
     return target, files

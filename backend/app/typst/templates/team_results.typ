@@ -31,9 +31,13 @@
     if members == "" {
       line
     } else {
+      // Typst measures a line from baseline to cap height, so the name's
+      // descenders and the members' accented capitals reach into the gap
+      // between them; in Crimson Pro they met. The members' own top inset
+      // keeps a gap there in either face (owner's review).
       line + (
         [],
-        table.cell(inset: (x: 0.4em, top: 0pt, bottom: 0.45em), text(0.8em, members)),
+        table.cell(inset: (x: 0.4em, top: 0.3em, bottom: 0.45em), text(0.8em, members)),
       )
     }
   }).flatten(),

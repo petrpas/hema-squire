@@ -3,8 +3,11 @@
 import io
 import re
 
+import pytest
 from PIL import Image
 
+from app import rosterprint
+from app.config import settings
 from tests.test_export_tables import organizer_with_tournament
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -177,3 +180,26 @@ def test_the_rows_are_capped(client, auth_headers):
     response = print_roster(client, organizer, rows=roster_rows(1001))
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("listed", "face"),
+    [("organizer@example.com", "GFS Neohellenic"), ("someone@example.com", "Crimson Pro")],
+)
+def test_the_roster_is_set_in_the_owners_face(client, auth_headers, monkeypatch, listed, face):
+    """The house face only where the tournament's owner is listed (spec
+    roster-print, The print face follows the tournament's owner)."""
+    monkeypatch.setattr(settings, "house_font_owners", listed)
+    seen: list[str] = []
+
+    def fake(title, headers, rows, last_in, fmt, face, template="discipline", team_starts=None):
+        seen.append(face)
+        return b"%PDF-fake"
+
+    monkeypatch.setattr(rosterprint, "render", fake)
+    organizer = organizer_with_tournament(client, auth_headers)
+
+    response = print_roster(client, organizer, "pdf")
+
+    assert response.status_code == 200, response.text
+    assert seen == [face]

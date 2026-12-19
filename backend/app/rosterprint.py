@@ -3,7 +3,8 @@
 The rows arrive formatted, exactly as the Export tab shows them; this module
 only typesets them. The template reads them from `sys.inputs` as JSON, so no
 name or club ever becomes Typst source (design D2), and the fonts it is set in
-ship beside it, so the output does not depend on the host (design D3).
+ship beside it, so the output does not depend on the host (design D3). It is
+set in the face the caller chose for the tournament (`typstprint.face_for`).
 """
 
 import json
@@ -28,6 +29,7 @@ def render(
     rows: list[list[str]],
     last_in: int,
     fmt: RosterFormat,
+    face: typstprint.PrintFace,
     template: RosterTemplate = "discipline",
     team_starts: list[int] | None = None,
 ) -> bytes:
@@ -47,6 +49,7 @@ def render(
             "last_in": last_in,
             "team_starts": team_starts or [],
             "paper": "a4" if fmt == "pdf" else "long",
+            "font": face,
         }
     )
     pages = typstprint.compile_pages(_TEMPLATES[template], fmt, {"roster": roster})

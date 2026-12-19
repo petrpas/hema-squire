@@ -10,6 +10,7 @@ from PIL import Image
 
 from app.board import printout
 from app.board.standing import Entry
+from app.config import settings
 from app.models import Role
 from tests.test_board_api import ROLES, setup, upload
 
@@ -55,8 +56,8 @@ def captured(monkeypatch):
     """What the endpoint hands the typesetter, without typesetting it."""
     seen: dict[str, object] = {}
 
-    def fake(heading, headers, rows, fmt, team=False):
-        seen.update(heading=heading, headers=headers, rows=rows, fmt=fmt, team=team)
+    def fake(heading, headers, rows, fmt, face, team=False):
+        seen.update(heading=heading, headers=headers, rows=rows, fmt=fmt, face=face, team=team)
         return [b"%PDF-fake"]
 
     monkeypatch.setattr(printout, "render", fake)
@@ -222,7 +223,9 @@ def test_teams_split_sixteen_to_a_page_and_twenty_to_an_image(fmt, count, sizes)
 def test_a_team_pdf_holds_a_page_per_sixteen_teams():
     teams = [[str(i), f"Tým {i}", "Petr Paščenko, Jan Blažek, Karel Daneš"] for i in range(1, 18)]
 
-    (pdf,) = printout.render(("Cup", "Final Standings", "LST"), [], teams, "pdf", team=True)
+    (pdf,) = printout.render(
+        ("Cup", "Final Standings", "LST"), [], teams, "pdf", "Crimson Pro", team=True
+    )
 
     assert pdf_pages(pdf) == 2
 
@@ -232,9 +235,11 @@ def test_a_team_name_in_typst_syntax_prints_as_text():
     plain = [["1", "Wolves", "Jan"]]
 
     (hostile_png,) = printout.render(
-        ("Cup", "Final Standings", "LST"), [], hostile, "png", team=True
+        ("Cup", "Final Standings", "LST"), [], hostile, "png", "Crimson Pro", team=True
     )
-    (plain_png,) = printout.render(("Cup", "Final Standings", "LST"), [], plain, "png", team=True)
+    (plain_png,) = printout.render(
+        ("Cup", "Final Standings", "LST"), [], plain, "png", "Crimson Pro", team=True
+    )
 
     assert Image.open(io.BytesIO(hostile_png)).width == Image.open(io.BytesIO(plain_png)).width
 
@@ -246,7 +251,11 @@ def rows(count: int, club: str = "HEMA Brno") -> list[list[str]]:
 @pytest.mark.parametrize(("count", "pages"), [(37, 2), (70, 2), (71, 3)])
 def test_the_pdf_holds_a_page_per_thirty_five(count, pages):
     files = printout.render(
-        ("Cup", "Final Standings", "LS"), ["No.", "Fencer", "Nat.", "Club"], rows(count), "pdf"
+        ("Cup", "Final Standings", "LS"),
+        ["No.", "Fencer", "Nat.", "Club"],
+        rows(count),
+        "pdf",
+        "Crimson Pro",
     )
 
     assert len(files) == 1
@@ -261,7 +270,11 @@ def test_wrapped_clubs_still_fit_their_page():
     ]
 
     files = printout.render(
-        ("Cup", "Final Standings", "LS"), ["No.", "Fencer", "Nat.", "Club"], standing, "pdf"
+        ("Cup", "Final Standings", "LS"),
+        ["No.", "Fencer", "Nat.", "Club"],
+        standing,
+        "pdf",
+        "Crimson Pro",
     )
 
     # 70 rows, a third of them on two lines: still two pages, none spilled
@@ -273,10 +286,18 @@ def test_typst_syntax_prints_as_text():
     plain = rows(3)
 
     (hostile_png,) = printout.render(
-        ("Cup", "Final Standings", "LS"), ["No.", "Fencer", "Nat.", "Club"], hostile, "png"
+        ("Cup", "Final Standings", "LS"),
+        ["No.", "Fencer", "Nat.", "Club"],
+        hostile,
+        "png",
+        "Crimson Pro",
     )
     (plain_png,) = printout.render(
-        ("Cup", "Final Standings", "LS"), ["No.", "Fencer", "Nat.", "Club"], plain, "png"
+        ("Cup", "Final Standings", "LS"),
+        ["No.", "Fencer", "Nat.", "Club"],
+        plain,
+        "png",
+        "Crimson Pro",
     )
 
     # the page keeps its 48em width: the club never became a set rule
@@ -305,10 +326,12 @@ def test_full_pages_are_filled_in_one_size_and_wrapping_sets_it_smaller():
     ]
 
     plain_sizes = text_sizes(
-        printout.render(("Cup", "Final Standings", "LS"), headers, plain, "pdf")[0]
+        printout.render(("Cup", "Final Standings", "LS"), headers, plain, "pdf", "Crimson Pro")[0]
     )
     wrapping_sizes = text_sizes(
-        printout.render(("Cup", "Final Standings", "LS"), headers, wrapping, "pdf")[0]
+        printout.render(("Cup", "Final Standings", "LS"), headers, wrapping, "pdf", "Crimson Pro")[
+            0
+        ]
     )
 
     # the rows and the heading: one size each across both pages, the short
@@ -349,9 +372,33 @@ def test_a_narrow_team_list_is_a_narrower_image():
     teams = [[str(i), f"Tým {i}", "Petr Paščenko, Jan Blažek, Karel Daneš"] for i in range(1, 17)]
     fencers = rows(16)
 
-    (team_png,) = printout.render(("Cup", "Final Standings", "LST"), [], teams, "png", team=True)
+    (team_png,) = printout.render(
+        ("Cup", "Final Standings", "LST"), [], teams, "png", "Crimson Pro", team=True
+    )
     (fencer_png,) = printout.render(
-        ("Cup", "Final Standings", "LS"), ["No.", "Fencer", "Nat.", "Club"], fencers, "png"
+        ("Cup", "Final Standings", "LS"),
+        ["No.", "Fencer", "Nat.", "Club"],
+        fencers,
+        "png",
+        "Crimson Pro",
     )
 
     assert Image.open(io.BytesIO(team_png)).width < Image.open(io.BytesIO(fencer_png)).width
+
+
+@pytest.mark.parametrize(
+    ("listed", "face"),
+    [("organizer@example.com", "GFS Neohellenic"), ("someone@example.com", "Crimson Pro")],
+)
+def test_the_standing_is_set_in_the_owners_face(
+    client, auth_headers, captured, monkeypatch, listed, face
+):
+    """The house face only where the tournament's owner is listed (spec
+    results-print, The printout's look)."""
+    monkeypatch.setattr(settings, "house_font_owners", listed)
+    organizer = loaded(client, auth_headers)
+
+    response = print_pdf(client, organizer)
+
+    assert response.status_code == 200, response.text
+    assert captured["face"] == face

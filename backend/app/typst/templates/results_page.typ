@@ -14,6 +14,8 @@
 //              its own, opening with the heading
 //   paper      "a4" for the printed PDF, "long" for the posted PNG, whose
 //              every page is exactly as tall as its part
+//   font       the tournament's print face, "GFS Neohellenic" or "Crimson Pro"
+//              (app.typstprint.face_for)
 
 // whether a row placed `place` (a string, "" for none) prints in bold
 #let on-top(input, place) = place != "" and int(place) <= input.top_place
@@ -37,7 +39,7 @@
   let a4 = input.paper == "a4"
   set page(paper: "a4", margin: (x: 1.4cm, y: 1.2cm)) if a4
   set page(margin: 0.7cm, height: auto, width: 48em) if not a4
-  set text(font: "GFS Neohellenic", size: 12pt)
+  set text(font: input.font, size: 12pt)
 
   // one part, its heading and rows all set at `size`
   let part(rows, size) = text(size, block(width: 100%, {

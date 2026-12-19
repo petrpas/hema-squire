@@ -14,6 +14,7 @@ from app import (
     rules,
     sheet,
     sheets_export,
+    typstprint,
 )
 from app.auth import require_console_access, require_published, require_role
 from app.i18n import catalog
@@ -277,6 +278,7 @@ def export_roster(
         body.rows,
         last_in,
         fmt,
+        typstprint.face_for(tournament),
         template="team" if is_team else "discipline",
         team_starts=body.team_starts if is_team else None,
     )

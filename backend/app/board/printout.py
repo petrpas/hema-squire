@@ -85,6 +85,7 @@ def render(
     headers: list[str],
     rows: list[ResultRow],
     fmt: PrintFormat,
+    face: typstprint.PrintFace,
     team: bool = False,
 ) -> list[bytes]:
     """The printout as files of `fmt`: one PDF holding every page, or one PNG
@@ -102,6 +103,7 @@ def render(
             "top_place": TOP_PLACES,
             "parts": split(rows, fmt, team),
             "paper": "a4" if fmt == "pdf" else "long",
+            "font": face,
         }
     )
     return typstprint.compile_pages(_TEMPLATES[team], fmt, {"results": results})
