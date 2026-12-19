@@ -2492,10 +2492,15 @@ tr.row-deleted td.col-actions {
    with visible space between them — .setup-panel is the console's own
    fixed-header pattern and sets no gap of its own, which is why sections
    used to sit flush against one another here. */
+/* The scrollbar's room is held whether or not it is drawn: a roster's team
+   unfolding past the card's height would otherwise bring the scrollbar in,
+   narrow the body under the pointer that opened it, and reshare every
+   column. */
 .page-card-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -6185,19 +6190,4 @@ td.col-number .cell-marked {
 
 .board-message {
   padding: 1rem 0;
-}
-
-/* the public results: a place as data, wide enough for its heading, a
-   team's members under it */
-.entrants-table.results-table .col-w-gutter {
-  width: 3.75rem;
-}
-
-.results-place {
-  font-family: var(--font-data);
-}
-
-.results-member td {
-  font-size: var(--label-size);
-  border-top: none;
 }

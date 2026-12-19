@@ -172,62 +172,64 @@ function PlacedRow({
       </td>
       <td className="col-club">{entry.club}</td>
       <td className="col-nat">{entry.nationality}</td>
-      <td className="row-actions">
-        <button
-          type="button"
-          className="row-action"
-          disabled={busy || first}
-          title={t("board.standing.up")}
-          aria-label={named("board.standing.upNamed")}
-          onClick={onUp}
-        >
-          <IconArrowUp size={16} stroke={1.5} />
-        </button>
-        <button
-          type="button"
-          className="row-action"
-          disabled={busy || last}
-          title={t("board.standing.down")}
-          aria-label={named("board.standing.downNamed")}
-          onClick={onDown}
-        >
-          <IconArrowDown size={16} stroke={1.5} />
-        </button>
-        <button
-          type="button"
-          className={entry.shares ? "row-action active" : "row-action"}
-          disabled={busy || first}
-          title={entry.shares ? t("board.standing.unshare") : t("board.standing.share")}
-          aria-label={named(
-            entry.shares ? "board.standing.unshareNamed" : "board.standing.shareNamed",
-          )}
-          aria-pressed={entry.shares}
-          onClick={onShare}
-        >
-          <IconEqual size={16} stroke={1.5} />
-        </button>
-        <button
-          type="button"
-          className="row-action"
-          disabled={busy}
-          title={t("board.standing.unplace")}
-          aria-label={named("board.standing.unplaceNamed")}
-          onClick={onUnplace}
-        >
-          <IconCornerDownRight size={16} stroke={1.5} />
-        </button>
-        {onRemove && (
+      <td className="col-actions">
+        <div className="row-actions">
+          <button
+            type="button"
+            className="row-action"
+            disabled={busy || first}
+            title={t("board.standing.up")}
+            aria-label={named("board.standing.upNamed")}
+            onClick={onUp}
+          >
+            <IconArrowUp size={16} stroke={1.5} />
+          </button>
+          <button
+            type="button"
+            className="row-action"
+            disabled={busy || last}
+            title={t("board.standing.down")}
+            aria-label={named("board.standing.downNamed")}
+            onClick={onDown}
+          >
+            <IconArrowDown size={16} stroke={1.5} />
+          </button>
+          <button
+            type="button"
+            className={entry.shares ? "row-action active" : "row-action"}
+            disabled={busy || first}
+            title={entry.shares ? t("board.standing.unshare") : t("board.standing.share")}
+            aria-label={named(
+              entry.shares ? "board.standing.unshareNamed" : "board.standing.shareNamed",
+            )}
+            aria-pressed={entry.shares}
+            onClick={onShare}
+          >
+            <IconEqual size={16} stroke={1.5} />
+          </button>
           <button
             type="button"
             className="row-action"
             disabled={busy}
-            title={t("board.standing.remove")}
-            aria-label={named("board.standing.removeNamed")}
-            onClick={onRemove}
+            title={t("board.standing.unplace")}
+            aria-label={named("board.standing.unplaceNamed")}
+            onClick={onUnplace}
           >
-            <IconTrash size={16} stroke={1.5} />
+            <IconCornerDownRight size={16} stroke={1.5} />
           </button>
-        )}
+          {onRemove && (
+            <button
+              type="button"
+              className="row-action"
+              disabled={busy}
+              title={t("board.standing.remove")}
+              aria-label={named("board.standing.removeNamed")}
+              onClick={onRemove}
+            >
+              <IconTrash size={16} stroke={1.5} />
+            </button>
+          )}
+        </div>
       </td>
     </tr>
   );

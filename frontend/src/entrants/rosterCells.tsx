@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 
+import NationalityCell from "./NationalityCell";
+
 /** What a roster's Paid cell says: yes or no where the server stated one,
  *  and nothing where it claims nothing — a queued row, or an entrant the
  *  organizer has not ticked on a tournament Squire does not collect for. */
@@ -72,4 +74,26 @@ export function HrIdCell({ hrId }: { hrId: number | null }) {
       )}
     </td>
   );
+}
+
+/** The value every member shares, or nothing: a team row states a
+ *  nationality or club only where it speaks for the whole team. A member
+ *  with none recorded breaks the agreement. */
+export function shared(values: (string | null)[]): string | null {
+  const first = values[0];
+  if (!first) return null;
+  return values.every((value) => value === first) ? first : null;
+}
+
+/** The team row's Nat. cell: the nationality every member shares, drawn as
+ *  its flag where a country is read from it. Members agreeing on the
+ *  nationality agree on its country, so the first member's speaks for all. */
+export function SharedNationality({
+  members,
+}: {
+  members: { nationality: string | null; country: string | null }[];
+}) {
+  const nationality = shared(members.map((member) => member.nationality));
+  const country = nationality === null ? null : (members[0]?.country ?? null);
+  return <NationalityCell nationality={nationality} country={country} />;
 }

@@ -251,9 +251,9 @@ Board's tabs, in rail order:
 
 | tab | work | Operace · panel |
 |---|---|---|
-| `sources` Zdroje | per discipline: the current source (kind, label, who, when, row count), earlier sources | take the roster, upload a table |
+| `sources` Zdroj dat pro výsledky | per discipline: the current source (kind, label, who, when, row count), earlier sources | take the roster, upload a table |
 | `standing` Pořadí (default) | the discipline strip, placed list left and unplaced list right; per row: up, down, shares, unplace | publish / withdraw, add a fencer, drop the hand order |
-| `people` Osoby | every person of the tournament: name, club, nationality, HR ID, disciplines; editable cells; orphaned rules | the journal of Board's rules |
+| `people` Detail osob a týmů | every person of the tournament: name, club, nationality, HR ID, disciplines; editable cells; orphaned rules | the journal of Board's rules |
 
 "Drop the hand order" soft-deletes the discipline's ordering rules without a new source.
 That is the undo for a bad afternoon of picking.

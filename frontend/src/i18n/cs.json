@@ -2216,9 +2216,9 @@
     "disciplines": "Disciplíny",
     "tabs": {
       "label": "Výsledky",
-      "sources": "Zdroje",
+      "sources": "Zdroj dat pro výsledky",
       "standing": "Pořadí",
-      "people": "Osoby"
+      "people": "Detail osob a týmů"
     },
     "error": {
       "failed": "Nepodařilo se to. Zkus to prosím znovu.",

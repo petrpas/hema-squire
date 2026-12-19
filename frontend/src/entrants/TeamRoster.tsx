@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import type { EntrantTeam, Roster } from "../api";
 import NationalityCell from "./NationalityCell";
-import { CapacityLine, PaidCell, TwoLengthHeader } from "./rosterCells";
+import { CapacityLine, PaidCell, SharedNationality, shared, TwoLengthHeader } from "./rosterCells";
 
 type TeamRosterData = Extract<Roster, { kind: "team" }>;
 
@@ -60,31 +60,13 @@ export default function TeamRoster({ roster }: { roster: TeamRosterData }) {
   );
 }
 
-/** The value every member shares, or nothing: a team row states a
- *  nationality or club only where it speaks for the whole team. A member
- *  with none recorded breaks the agreement. */
-function shared(values: (string | null)[]): string | null {
-  const first = values[0];
-  if (!first) return null;
-  return values.every((value) => value === first) ? first : null;
-}
-
-/** The team row's Nat. cell: the nationality every member shares, drawn as
- *  its flag where a country is read from it. Members agreeing on the
- *  nationality agree on its country, so the first member's speaks for all. */
-function SharedNationality({ members }: { members: EntrantTeam["members"] }) {
-  const nationality = shared(members.map((member) => member.nationality));
-  const country = nationality === null ? null : (members[0]?.country ?? null);
-  return <NationalityCell nationality={nationality} country={country} />;
-}
-
 function TeamLines({ team }: { team: EntrantTeam }) {
   const [open, setOpen] = useState(false);
   const faded = team.faded ? "muted" : undefined;
   const composed = team.members.length > 0;
   const Chevron = open ? IconChevronDown : IconChevronRight;
-  // a club the team's row states is every member's; a member's row states
-  // one only where the team's row cannot (spec public-entrants)
+  // the team's row states the club every member shares; each member's row
+  // states its own as well, as it states its flag (spec public-entrants)
   const teamClub = shared(team.members.map((member) => member.club));
   return (
     // one team is one row group: the hairline falls between teams, not
@@ -118,7 +100,7 @@ function TeamLines({ team }: { team: EntrantTeam }) {
             <td className="col-gutter" />
             <td className="entrant-member">{member.name}</td>
             <NationalityCell nationality={member.nationality} country={member.country} />
-            <td className="col-club">{teamClub === null ? member.club : null}</td>
+            <td className="col-club">{member.club}</td>
             <td className="col-paid" />
           </tr>
         ))}

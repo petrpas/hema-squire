@@ -503,9 +503,10 @@ describe("a team roster", () => {
     expect(toggle?.getAttribute("aria-expanded")).toBe("true");
     expect(rows(page).slice(0, 3)).toEqual([
       `1|Draci||Klub X|${i18n.t("export.yes")}`,
-      // the club the team's row states is not repeated on its members' rows
-      "|Eva|||",
-      "|Jan|||",
+      // each member states their club even where the team's row states it,
+      // as each draws their own flag
+      "|Eva||Klub X|",
+      "|Jan||Klub X|",
     ]);
 
     // each member's nationality is drawn as their own flag

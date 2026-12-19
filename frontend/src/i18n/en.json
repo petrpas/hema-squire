@@ -2160,9 +2160,9 @@
     "disciplines": "Disciplines",
     "tabs": {
       "label": "Results",
-      "sources": "Sources",
+      "sources": "Results data source",
       "standing": "Standing",
-      "people": "People"
+      "people": "People and teams"
     },
     "error": {
       "failed": "That did not work. Please try again.",

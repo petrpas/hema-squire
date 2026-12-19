@@ -185,9 +185,10 @@ the console's projection where a row stands for the member. Each team SHALL open
 folded, its members hidden until the visitor opens it, and SHALL fold again on a second
 activation. A team's own row SHALL state a nationality where every member records the
 same one, and a club where every member records the same one; where they differ, or a
-member records none, that cell SHALL be empty. A member's row SHALL state a club only
-where the team's row states none: a club the team's row states is every member's, and
-repeating it on each member's row says nothing more. A team's Paid cell SHALL state its entering registration under
+member records none, that cell SHALL be empty. A member's row SHALL state the member's
+own nationality and club wherever the roster records them, whether or not the team's row
+states the same: nationality and club behave alike, and an opened team reads the same
+whichever of its members share. A team's Paid cell SHALL state its entering registration under
 the rules of the Paid column, and an unpaid team SHALL be drawn faded where Squire
 collects the money and that registration's money is due.
 
@@ -226,9 +227,9 @@ it SHALL list no waitlisted team and draw no line.
 - **WHEN** a roster member was entered with one HEMA Ratings identifier and the organizer bound that member to another profile
 - **THEN** the public roster names the member as the organizer's verdict states, and states no identifier for them
 
-#### Scenario: Members sharing the team's club do not repeat it
+#### Scenario: Members sharing the team's club still state it
 - **WHEN** a visitor opens a team whose four members all fence for "Duelanti od Svatého Rocha"
-- **THEN** the team's row states the club and no member's row does
+- **THEN** the team's row states the club and each member's row states it too, as each states its flag
 
 #### Scenario: A member from another club states theirs
 - **WHEN** a visitor opens a team of three from "Klub X" and one from "Klub Y"

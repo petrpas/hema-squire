@@ -1,3 +1,4 @@
+import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -5,7 +6,7 @@ import { Link } from "react-router-dom";
 import { isRejectedCredential } from "../api";
 import { boardApi, type ResultEntry, type Results } from "../board/boardApi";
 import NationalityCell from "../entrants/NationalityCell";
-import { HrIdCell } from "../entrants/rosterCells";
+import { HrIdCell, SharedNationality, shared } from "../entrants/rosterCells";
 import NotFound from "../NotFound";
 import { results as resultsPath } from "../routes";
 import { useCredential } from "../session";
@@ -60,7 +61,7 @@ export default function ResultsTab({
         ))}
       </nav>
       <div className="sheet-scroll entrants-scroll">
-        <table className="sheet-table entrants-table results-table">
+        <table className="sheet-table entrants-table">
           <colgroup>
             <col className="col-w-gutter" />
             <col />
@@ -70,43 +71,85 @@ export default function ResultsTab({
           </colgroup>
           <thead>
             <tr>
-              <th className="col-gutter">{t("results.place")}</th>
-              <th>{shown.team ? t("entrants.team") : t("export.column.name")}</th>
+              <th className="col-gutter" aria-label={t("results.place")} />
+              <th className={shown.team ? "col-team" : undefined}>
+                {shown.team ? t("entrants.team") : t("export.column.name")}
+              </th>
               <th className="col-nat">{t("export.column.nat")}</th>
               <th>{t("export.column.club")}</th>
               {!shown.team && <th className="col-number col-hr">{t("entrants.column.hrShort")}</th>}
             </tr>
           </thead>
-          <tbody>
-            {shown.standing.map((entry) => (
-              <ResultLine key={entry.name} entry={entry} team={shown.team} />
-            ))}
-          </tbody>
+          {shown.team ? (
+            shown.standing.map((entry) => <TeamResultLines key={entry.name} entry={entry} />)
+          ) : (
+            <tbody>
+              {shown.standing.map((entry) => (
+                <ResultLine key={entry.name} entry={entry} />
+              ))}
+            </tbody>
+          )}
         </table>
       </div>
     </section>
   );
 }
 
-function ResultLine({ entry, team }: { entry: ResultEntry; team: boolean }) {
+function ResultLine({ entry }: { entry: ResultEntry }) {
   return (
-    <>
+    <tr>
+      <td className="col-gutter">{entry.place}</td>
+      <td>{entry.name}</td>
+      <NationalityCell nationality={entry.nationality} country={entry.country} />
+      <td className="col-club">{entry.club}</td>
+      <HrIdCell hrId={entry.hr_id} />
+    </tr>
+  );
+}
+
+/** A team's place drawn as the entrants roster draws a team: its name,
+ *  folded, opening onto the members beneath it, the hairline between teams
+ *  and never between a team and its own members. The team's row states the
+ *  nationality and club every member shares; each member's row states its
+ *  own (spec public-entrants). */
+function TeamResultLines({ entry }: { entry: ResultEntry }) {
+  const [open, setOpen] = useState(false);
+  const members = entry.members ?? [];
+  const composed = members.length > 0;
+  const Chevron = open ? IconChevronDown : IconChevronRight;
+  const teamClub = shared(members.map((member) => member.club));
+  return (
+    <tbody className="entrant-team-block">
       <tr>
-        <td className="col-gutter results-place">{entry.place}</td>
-        <td>{entry.name}</td>
-        <NationalityCell nationality={entry.nationality} country={entry.country} />
-        <td className="col-club">{entry.club}</td>
-        {!team && <HrIdCell hrId={entry.hr_id} />}
+        <td className="col-gutter">{entry.place}</td>
+        <td className="col-team">
+          {composed ? (
+            <button
+              type="button"
+              className="entrant-team-toggle"
+              aria-expanded={open}
+              onClick={() => setOpen((was) => !was)}
+            >
+              <Chevron size={12} stroke={1.5} aria-hidden />
+              <strong className="entrant-team">{entry.name}</strong>
+            </button>
+          ) : (
+            <strong className="entrant-team">{entry.name}</strong>
+          )}
+        </td>
+        <SharedNationality members={members} />
+        <td className="col-club">{teamClub}</td>
       </tr>
-      {team &&
-        (entry.members ?? []).map((member) => (
-          <tr key={`${entry.name}-${member.name}`} className="results-member">
+      {open &&
+        members.map((member, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a read-only standing rebuilt from props; position is the only identity a member has
+          <tr key={index}>
             <td className="col-gutter" />
-            <td className="muted">{member.name}</td>
+            <td className="entrant-member">{member.name}</td>
             <NationalityCell nationality={member.nationality} country={member.country} />
-            <td className="col-club muted">{member.club}</td>
+            <td className="col-club">{member.club}</td>
           </tr>
         ))}
-    </>
+    </tbody>
   );
 }
