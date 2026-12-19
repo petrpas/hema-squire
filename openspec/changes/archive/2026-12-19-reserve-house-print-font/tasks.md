@@ -28,5 +28,5 @@
 
 - [x] 5.1 From `backend/`: `uv run ruff check .` and `uv run basedpyright` pass
 - [x] 5.2 Render by hand, in Crimson Pro, a 60-row discipline roster PNG, a 90-row roster PDF and a full A4 standings page. Check that rows wrap within their cells and the A4 page is filled to its foot; set the house face beside them for comparison
-- [ ] 5.3 Before the deploy: the owner adds `HEMA_SQUIRE_HOUSE_FONT_OWNERS` with their event account's address to the production `.env`. Deploy inside a window from `deploy/upcoming-openings.sh`, then download one roster from one of the owner's tournaments and one from another organizer's
+- [x] 5.3 Before the deploy: the owner adds `HEMA_SQUIRE_HOUSE_FONT_OWNERS` with their event account's address to the production `.env`. Deploy inside a window from `deploy/upcoming-openings.sh`, then download one roster from one of the owner's tournaments and one from another organizer's
 - [x] 5.4 Team results (`team_results.typ`): a gap between a team's name and its members' line in either face. In Crimson Pro the name's descenders met the members' accented capitals (owner's review)

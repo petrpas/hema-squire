@@ -2,7 +2,6 @@
 
 ## Purpose
 Typeset a discipline tab of the Export phase to PDF and PNG, as the organizer posts it before a tournament: which rows, order and columns it prints, where the capacity rule falls, its title and language, the template and font it is set in, and how the file is named and offered.
-
 ## Requirements
 ### Requirement: A discipline roster prints to PDF and PNG
 A discipline tab of the Export phase SHALL offer two actions, **PDF** and **PNG**,
@@ -70,8 +69,9 @@ written.
 - **THEN** its title reads Na Duel! 2026 — Sabre Open
 
 ### Requirement: The roster keeps its established look
-The roster SHALL be typeset by Typst from a template carried in Squire, set in GFS
-Neohellenic from font files carried in Squire, in the layout the organizer's
+The roster SHALL be typeset by Typst from a template carried in Squire, set in the
+tournament's print face ("The print face follows the tournament's owner") from font
+files carried in Squire, in the layout the organizer's
 existing `disciplines.typ` fixes: a bold title above a framed table, and
 horizontal rules only under the header, under the last row in and under the last
 row. The PDF SHALL be set on A4 pages, since it is printed, with the table's header
@@ -103,8 +103,8 @@ The PNG SHALL be one image, however long the roster.
 - **THEN** the PDF holds A4 pages, each opening with the header row
 
 #### Scenario: The same on every host
-- **WHEN** the roster is rendered on a host with no GFS Neohellenic installed
-- **THEN** it is set in GFS Neohellenic
+- **WHEN** the roster is rendered on a host with neither GFS Neohellenic nor Crimson Pro installed
+- **THEN** it is set in the tournament's print face
 
 ### Requirement: A team discipline prints as a flat roster
 A team discipline's roster SHALL carry the columns No., Team, Fencer, Nat., Club,
@@ -158,3 +158,52 @@ team above the line, and a thin rule SHALL separate each team from the next.
 #### Scenario: An English team roster
 - **WHEN** the organizer ticks English and prints a team discipline
 - **THEN** its headers read No., Team, Fencer, Nat., Club, HRID, Rank, Paid
+
+### Requirement: The print face follows the tournament's owner
+Every printout Squire typesets for a tournament (its rosters here, its final
+standings in `results-print`) SHALL be set in one of two faces Squire carries:
+**GFS Neohellenic**, the house face, or **Crimson Pro**, the face of every other
+tournament.
+
+A tournament SHALL print in the house face when its Tournament Owner's account
+address is one of the addresses the deployment setting `house_font_owners` lists.
+Squire SHALL compare addresses without regard to letter case or surrounding
+whitespace. Every other tournament SHALL print in Crimson Pro. That includes a
+tournament with no owner, one whose owner's account has no address, and every
+tournament on a deployment whose setting is empty.
+
+The face SHALL be decided at each download from the owner the tournament has at
+that moment, and SHALL NOT be stored. A tournament transferred to another owner
+prints in that owner's face from its next download, and a change to the setting
+applies to every tournament, past ones included, once the deployment restarts.
+The face SHALL NOT depend on who downloads the printout: a console team member of
+a house tournament gets the house face, and the owner downloading from someone
+else's tournament gets Crimson Pro.
+
+The addresses SHALL live only in the deployment's configuration and SHALL NOT
+appear in the repository.
+
+#### Scenario: A house tournament
+- **WHEN** the setting lists `owner@example.org` and that account owns the tournament
+- **THEN** its rosters and its final standings print in GFS Neohellenic
+
+#### Scenario: Another organizer's tournament
+- **WHEN** the setting lists `owner@example.org` and another account owns the tournament
+- **THEN** its rosters and its final standings print in Crimson Pro
+
+#### Scenario: Letter case does not matter
+- **WHEN** the setting lists `Owner@Example.org ` and the owner's address is `owner@example.org`
+- **THEN** the tournament prints in GFS Neohellenic
+
+#### Scenario: An empty setting
+- **WHEN** the deployment sets no `house_font_owners`
+- **THEN** every tournament prints in Crimson Pro
+
+#### Scenario: The downloader does not choose the face
+- **WHEN** a console team member who is not on the list downloads a roster of a tournament whose owner is on it
+- **THEN** the roster prints in GFS Neohellenic
+
+#### Scenario: A transferred tournament
+- **WHEN** a house tournament is transferred to an owner not on the list
+- **THEN** its next roster download prints in Crimson Pro
+

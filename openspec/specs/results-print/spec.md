@@ -2,7 +2,6 @@
 
 ## Purpose
 Typeset a Board standing to PDF and PNG, as the organizer prints it for the venue and posts it after the day: which rows print and how they are numbered, the three-part heading and its language, the individual columns and the team template, the paging of the PDF and the split of the PNG, and how the files are named and offered.
-
 ## Requirements
 ### Requirement: A discipline's standing prints to PDF and PNG
 Pořadí's operations panel SHALL offer, for the discipline chosen, an export card with
@@ -101,9 +100,10 @@ as they are written.
 - **THEN** its Nat. cell reads CZ
 
 ### Requirement: The printout's look
-The printout SHALL be typeset by Typst from a template carried in Squire, set in GFS
-Neohellenic from the font files `roster-print` carries. The output SHALL NOT depend on
-fonts installed on the host.
+The printout SHALL be typeset by Typst from a template carried in Squire, set in the
+tournament's print face, GFS Neohellenic or Crimson Pro as `roster-print` decides it
+("The print face follows the tournament's owner"), from the font files
+`roster-print` carries. The output SHALL NOT depend on fonts installed on the host.
 
 **The table.** The heading SHALL be bold, at 1.4 times the rows' size but never
 larger than 19pt. The header row SHALL be bold and centred, with
@@ -138,8 +138,12 @@ syntax SHALL print as the characters it is.
 - **THEN** the printout prints `#set page(width: 1cm)` in the club column and renders at its usual width
 
 #### Scenario: The same on every host
-- **WHEN** the printout is rendered on a host with no GFS Neohellenic installed
-- **THEN** it is set in GFS Neohellenic
+- **WHEN** the printout is rendered on a host with neither GFS Neohellenic nor Crimson Pro installed
+- **THEN** it is set in the tournament's print face
+
+#### Scenario: Another organizer's standings
+- **WHEN** a tournament whose owner is not on `house_font_owners` downloads its final standings
+- **THEN** the printout is set in Crimson Pro, and its pages still hold 35 rows each, filled to their foot
 
 ### Requirement: The PDF is paged at 35 rows, the PNG at most 50
 The **PDF** SHALL be set on A4 pages holding 35 rows each, the last page holding the
