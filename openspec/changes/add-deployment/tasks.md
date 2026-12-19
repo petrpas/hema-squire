@@ -430,5 +430,9 @@
       to `...0004` and the replica followed without Litestream being restarted.
       **2026-12-17:** the check has failed every day since 2026-11-02 (B2 transaction cap) and
       nobody received the alarm; see change fit-replica-in-b2-free-tier
-- [ ] 5.3 Add a calendar rule, not a technical control: no deploys during a tournament's opening
+- [x] 5.3 Add a calendar rule, not a technical control: no deploys during a tournament's opening
       window
+      Done 2026-12-19 on the owner's word: `deploy/README` › Deploy windows states it (no deploy,
+      manual restart or reboot from two hours before an opening until an hour after at least),
+      and `deploy/upcoming-openings.sh` lists the next 14 days' openings read-only from the live
+      database; first run on the host answered `0 opening(s) in the next 14 days`

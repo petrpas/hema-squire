@@ -23,6 +23,7 @@ Files
                       database, reported to a dead-man's switch
   check-disk.sh       daily cron on the host: disk use of Docker's filesystem
                       (the database's too), alarm at 80 %, own dead-man's switch
+  upcoming-openings.sh  read-only: registration openings in the next 14 days
   verify-replica.sh   checks a new bucket before Litestream is pointed at it
   .env.example        every variable; the filled copy also lives in a password
                       manager, because a new host needs it to come up
@@ -31,6 +32,16 @@ Files
 Host crontab (user squire)
   17 5 * * * /opt/hema-squire/deploy/check-replica.sh 2>&1 | logger -t check-replica
   47 5 * * * /opt/hema-squire/deploy/check-disk.sh 2>&1 | logger -t check-disk
+
+Deploy windows
+  A rule, not a control: no deploy, manual restart or reboot on the day a
+  tournament opens registration, from two hours before the opening until the
+  first rush has passed (an hour after at least). An opening is the one moment
+  many people press the button at once, and a deploy is seconds of refused
+  requests. Before deploying, run deploy/upcoming-openings.sh on the host.
+  The nightly reboot at 02:30 UTC is the exception the owner accepted: it only
+  runs when a patch needs it, and an opening at 03:30/04:30 Prague is unlikely;
+  an opening set in that hour is the one case to hold the reboot by hand.
 
 Patching
   What patches each layer:

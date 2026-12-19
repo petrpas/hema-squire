@@ -42,7 +42,7 @@ Stav k 2026-12-17 večer. Podrobnosti jsou v `tasks.md` uvedené změny.
 ## Otevřené z add-deployment
 
 - [ ] 5.2 Uptime monitor na `/api/health` a CPU alert v Hetzner konzoli.
-- [ ] 5.3 Kalendářní pravidlo: nedeployovat při otevírání registrací turnaje.
+- [x] 5.3 Kalendářní pravidlo (hotovo 19. 12.: README › Deploy windows, `deploy/upcoming-openings.sh`).
 - [ ] DMARC na `quarantine`, až bude služba, která čte reporty (`_dmarc` zatím nemá `rua=`).
 
 ## Čtvrtletní aktualizace (první týden ledna, v kalendáři)
