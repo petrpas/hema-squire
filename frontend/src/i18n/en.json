@@ -2267,7 +2267,7 @@
       "isPublic": "Published. Anyone can read the standing on the tournament's page.",
       "isPrivate": "Not published. Only the tournament's team reads the standing.",
       "publish": "Publish results",
-      "withdraw": "Withdraw results",
+      "withdraw": "Unpublish",
       "dropOrder": "Drop the hand order",
       "dropTitle": "Drop the hand order of {{discipline}}?",
       "dropBody_one": "{{count}} hand change to the order is deleted, and the standing is the source's again.",
@@ -2315,6 +2315,20 @@
         "add": "{{discipline}}: {{name}} added",
         "placeNext": "{{discipline}}: {{name}} placed next"
       }
+    },
+    "print": {
+      "title": "Export: {{discipline}}",
+      "english": "Export in English",
+      "pdf": "PDF",
+      "png": "PNG",
+      "hints": {
+        "pdf": "Downloads the standing as a PDF to print on A4 pages. The unplaced are not printed.",
+        "png": "Downloads the standing as a PNG image for social media. A long standing is split into images of equal size, each downloaded on its own."
+      },
+      "images_one": "Downloaded {{count}} image.",
+      "images_other": "Downloaded {{count}} images.",
+      "nothingPlaced": "Printing waits for the first placed row.",
+      "failed": "The results could not be typeset."
     }
   },
   "results": {

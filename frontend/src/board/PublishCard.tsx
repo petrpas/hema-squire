@@ -45,7 +45,7 @@ export default function PublishCard({
         {discipline.published ? (
           <button
             type="button"
-            className="secondary param-save"
+            className="btn-danger param-save"
             disabled={busy}
             onClick={() => void act(() => boardApi.withdraw(slug, discipline.slug))}
           >

@@ -141,3 +141,21 @@ class ResultDisciplineOut(BaseModel):
 
 class ResultsOut(BaseModel):
     disciplines: list[ResultDisciplineOut]
+
+
+class ResultsPrintIn(BaseModel):
+    """What the results printout is asked for beyond the standing it reads:
+    only its language (spec results-print)."""
+
+    english: bool = False
+
+
+class ResultsImageOut(BaseModel):
+    filename: str
+    # the PNG's bytes, base64-encoded, so several images travel in one answer
+    # and one press downloads them all (design add-results-print D7)
+    data: str
+
+
+class ResultsImagesOut(BaseModel):
+    files: list[ResultsImageOut]

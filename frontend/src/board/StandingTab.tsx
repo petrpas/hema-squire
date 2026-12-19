@@ -12,6 +12,7 @@ import { TabLayout } from "../console/TabLayout";
 import AddFencerCard from "./AddFencerCard";
 import { type BoardEntry, boardApi, type DisciplineBoard, type OrderOp } from "./boardApi";
 import PublishCard from "./PublishCard";
+import ResultsPrintCard from "./ResultsPrintCard";
 import { refusalText } from "./refusal";
 
 /** Pořadí: the chosen discipline's standing on the left and its unplaced rows
@@ -51,6 +52,7 @@ export default function StandingTab({
   const panel = (
     <>
       <PublishCard slug={slug} discipline={discipline} onChanged={onChanged} />
+      <ResultsPrintCard slug={slug} discipline={discipline} />
       <AddFencerCard slug={slug} discipline={discipline} onChanged={onChanged} />
     </>
   );

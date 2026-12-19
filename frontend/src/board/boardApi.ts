@@ -1,4 +1,4 @@
-import { request, upload } from "../api";
+import { request, requestBlob, upload } from "../api";
 
 /** Board's server answers (backend `app/board/schemas.py`). Kept beside Board
  *  rather than in `api.ts`, so the results console is one directory. */
@@ -132,6 +132,12 @@ export interface Results {
   disciplines: { slug: string; name: string; team: boolean; standing: ResultEntry[] }[];
 }
 
+/** The results printout's images: one per part of at most 50 rows, each as
+ *  base64, so one press downloads them all (spec results-print). */
+export interface ResultsImages {
+  files: { filename: string; data: string }[];
+}
+
 const base = (slug: string) => `/api/tournaments/${slug}/board`;
 const post = (body?: unknown): RequestInit => ({
   method: "POST",
@@ -172,5 +178,9 @@ export const boardApi = {
     request<void>(`${base(slug)}/${discipline}/publish`, post()),
   withdraw: (slug: string, discipline: string) =>
     request<void>(`${base(slug)}/${discipline}/withdraw`, post()),
+  resultsPdf: (slug: string, discipline: string, english: boolean) =>
+    requestBlob(`${base(slug)}/${discipline}/results.pdf`, { english }),
+  resultsPng: (slug: string, discipline: string, english: boolean) =>
+    request<ResultsImages>(`${base(slug)}/${discipline}/results.png`, post({ english })),
   results: (slug: string) => request<Results>(`/api/tournaments/${slug}/results`),
 };

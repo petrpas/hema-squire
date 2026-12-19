@@ -2329,7 +2329,7 @@
       "isPublic": "Zveřejněno. Pořadí vidí každý na stránce turnaje.",
       "isPrivate": "Nezveřejněno. Pořadí vidí jen tým turnaje.",
       "publish": "Zveřejnit výsledky",
-      "withdraw": "Stáhnout výsledky",
+      "withdraw": "Zrušit publikaci",
       "dropOrder": "Zahodit ruční pořadí",
       "dropTitle": "Zahodit ruční pořadí pro {{discipline}}?",
       "dropBody_one": "Smaže se {{count}} ruční úprava pořadí a pořadí bude takové, jaké dal zdroj.",
@@ -2379,6 +2379,22 @@
         "add": "{{discipline}}: přidán {{name}}",
         "placeNext": "{{discipline}}: {{name}} zařazen na další místo"
       }
+    },
+    "print": {
+      "title": "Export: {{discipline}}",
+      "english": "Export v angličtině",
+      "pdf": "PDF",
+      "png": "PNG",
+      "hints": {
+        "pdf": "Stáhne pořadí jako PDF k vytištění na stránky A4. Neumístění se netisknou.",
+        "png": "Stáhne pořadí jako obrázek PNG pro sociální sítě. Dlouhé pořadí rozdělí na několik stejně velkých obrázků a každý stáhne zvlášť."
+      },
+      "images_one": "Stažen {{count}} obrázek.",
+      "images_few": "Staženy {{count}} obrázky.",
+      "images_many": "Staženo {{count}} obrázků.",
+      "images_other": "Staženo {{count}} obrázků.",
+      "nothingPlaced": "Tisk čeká na prvního umístěného.",
+      "failed": "Výsledky se nepodařilo vysázet."
     }
   },
   "results": {

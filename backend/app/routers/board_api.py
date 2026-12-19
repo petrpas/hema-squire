@@ -1,15 +1,16 @@
 """Board's API: the organizer's results board and the public results (design add-board)."""
 
+import base64
 import json
 from datetime import UTC, datetime
 from typing import Annotated, Any, NamedTuple
 
-from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Response, UploadFile
 from sqlalchemy import select
 
 from app import importer
 from app.auth import require_console_access
-from app.board import columns, sources, standing, store
+from app.board import columns, printout, sources, standing, store
 from app.board.schemas import (
     BoardOut,
     ColumnOut,
@@ -25,11 +26,15 @@ from app.board.schemas import (
     ReplacingOut,
     ResultDisciplineOut,
     ResultEntryOut,
+    ResultsImageOut,
+    ResultsImagesOut,
     ResultsOut,
+    ResultsPrintIn,
     SourceOut,
 )
 from app.fieldtypes import RowId
 from app.hr_index import HRIndex, country_code, get_hr_index
+from app.i18n import catalog
 from app.models import (
     BoardPublication,
     BoardSource,
@@ -449,6 +454,84 @@ def withdraw(
         publication.withdrawn_at = now
         publication.withdrawn_by = fencer.id
     session.commit()
+
+
+# the printout's columns, in the template's order (spec results-print)
+_PRINT_HEADERS = ("no", "fencer", "nat", "club")
+
+
+def _printout(
+    session,
+    tournament: Tournament,
+    fencer: Fencer,
+    discipline: str,
+    english: bool,
+    fmt: printout.PrintFormat,
+) -> tuple[Discipline, list[bytes]]:
+    """The discipline's placed rows typeset to `fmt`, headed in the console's
+    language or in English (spec results-print). Rows come from the replayed
+    standing, never from the client (design D1)."""
+    _board_access(session, tournament, fencer)
+    target = _discipline(tournament, discipline)
+    placed = store.load(session, tournament).standings[target.slug].placed
+    if not placed:
+        raise HTTPException(status_code=409, detail="nothing_placed")
+    locale = "en" if english else fencer.language
+    team = target.kind is DisciplineKind.TEAM
+    files = printout.render(
+        (
+            tournament.display_name,
+            catalog.translate("board.print.results", locale),
+            target.name or target.slug,
+        ),
+        [catalog.translate(f"board.print.{key}", locale) for key in _PRINT_HEADERS],
+        [printout.team_row(entry) if team else printout.result_row(entry) for entry in placed],
+        fmt,
+        team,
+    )
+    return target, files
+
+
+@router.post("/board/{discipline}/results.pdf")
+def results_pdf(
+    discipline: str,
+    body: ResultsPrintIn,
+    tournament: TournamentDep,
+    session: SessionDep,
+    fencer: FencerDep,
+) -> Response:
+    """The standing as one A4 PDF, 35 rows to a page."""
+    target, files = _printout(session, tournament, fencer, discipline, body.english, "pdf")
+    filename = f"{tournament.slug}-{target.slug}-results.pdf"
+    return Response(
+        content=files[0],
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/board/{discipline}/results.png", response_model=ResultsImagesOut)
+def results_png(
+    discipline: str,
+    body: ResultsPrintIn,
+    tournament: TournamentDep,
+    session: SessionDep,
+    fencer: FencerDep,
+) -> ResultsImagesOut:
+    """The standing as PNG images of at most 50 rows, split evenly, in one
+    answer so one press downloads them all (design D7). A single image keeps
+    the plain name; several are numbered in standing order."""
+    target, files = _printout(session, tournament, fencer, discipline, body.english, "png")
+    stem = f"{tournament.slug}-{target.slug}-results"
+    return ResultsImagesOut(
+        files=[
+            ResultsImageOut(
+                filename=f"{stem}.png" if len(files) == 1 else f"{stem}-{index}.png",
+                data=base64.b64encode(image).decode("ascii"),
+            )
+            for index, image in enumerate(files, start=1)
+        ]
+    )
 
 
 @router.get("/results", response_model=ResultsOut)

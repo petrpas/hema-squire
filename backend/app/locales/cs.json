@@ -298,5 +298,14 @@
       "enteredBy": "přihlásil {name}",
       "members": "{members}/{min}–{max} na soupisce"
     }
+  },
+  "board": {
+    "print": {
+      "results": "Konečné pořadí",
+      "no": "Č.",
+      "fencer": "Šermíř",
+      "nat": "Nár.",
+      "club": "Klub"
+    }
   }
 }

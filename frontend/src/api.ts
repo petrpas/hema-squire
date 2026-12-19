@@ -88,7 +88,7 @@ export async function upload<T>(
 
 /** A POST answered by a file rather than JSON: the body goes as JSON, the
  *  answer comes back as a Blob for the caller to offer as a download. */
-async function requestBlob(path: string, body: unknown): Promise<Blob> {
+export async function requestBlob(path: string, body: unknown): Promise<Blob> {
   const token = getToken();
   const response = await fetch(path, {
     method: "POST",

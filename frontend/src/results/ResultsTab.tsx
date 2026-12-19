@@ -95,11 +95,18 @@ export default function ResultsTab({
   );
 }
 
+/** The places whose place and name are drawn strong, as the printout prints
+ *  them (spec board-publication): 1 to 4, so two sharing fourth are both. */
+const TOP_PLACES = 4;
+
+const onTop = (entry: ResultEntry) => entry.place <= TOP_PLACES;
+
 function ResultLine({ entry }: { entry: ResultEntry }) {
+  const top = onTop(entry);
   return (
     <tr>
-      <td className="col-gutter">{entry.place}</td>
-      <td>{entry.name}</td>
+      <td className="col-gutter">{top ? <strong>{entry.place}</strong> : entry.place}</td>
+      <td>{top ? <strong>{entry.name}</strong> : entry.name}</td>
       <NationalityCell nationality={entry.nationality} country={entry.country} />
       <td className="col-club">{entry.club}</td>
       <HrIdCell hrId={entry.hr_id} />
@@ -121,7 +128,9 @@ function TeamResultLines({ entry }: { entry: ResultEntry }) {
   return (
     <tbody className="entrant-team-block">
       <tr>
-        <td className="col-gutter">{entry.place}</td>
+        <td className="col-gutter">
+          {onTop(entry) ? <strong>{entry.place}</strong> : entry.place}
+        </td>
         <td className="col-team">
           {composed ? (
             <button

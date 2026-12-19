@@ -311,5 +311,14 @@
     "places": "{count} places",
     "and_more": "and {count} more",
     "open_event": "Open event"
+  },
+  "board": {
+    "print": {
+      "results": "Final Standings",
+      "no": "No.",
+      "fencer": "Fencer",
+      "nat": "Nat.",
+      "club": "Club"
+    }
   }
 }
