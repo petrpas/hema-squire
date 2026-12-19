@@ -101,7 +101,7 @@ office console's rail is. Its title reads "Operace · <tab label>".
 | Tab | Its operations panel |
 |---|---|
 | `sources` | taking the office roster; uploading a table; both for the discipline chosen |
-| `standing` | publishing or withdrawing the discipline; adding a fencer by hand; dropping the hand order |
+| `standing` | publishing or withdrawing the discipline; printing its results to PDF or PNG (`results-print`); adding a fencer by hand; dropping the hand order |
 | `people` | the journal of Board's rules |
 
 An action on one row SHALL stay in that row: moving it up or down, sharing a place,
@@ -112,6 +112,10 @@ On a narrow screen the panel SHALL open as a drawer with its own close control.
 #### Scenario: Publishing stands in the panel
 - **WHEN** the organizer opens Pořadí at Longsword
 - **THEN** the panel titled "Operace · Pořadí" holds the publish action for Longsword
+
+#### Scenario: Printing stands beside publishing
+- **WHEN** the organizer opens Pořadí at Longsword
+- **THEN** the panel holds Longsword's export card, with PDF, PNG and the English tick, below the publish card
 
 #### Scenario: A row's action stays in the row
 - **WHEN** the organizer moves a fencer one place up

@@ -52,5 +52,5 @@
 
 ## 7. Check by eye
 
-- [ ] 7.1 Print a real Board standing to PDF and PNG and compare with the NaDuel! 26 reference: heading, columns, the single rule, 35 rows per page; with over 50 placed, confirm Chrome downloads every image from one click
-- [ ] 7.2 Open Pořadí on a narrow screen and confirm the card is in the panel's drawer
+- [x] 7.1 Print a real Board standing to PDF and PNG and compare with the NaDuel! 26 reference: heading, columns, the single rule, 35 rows per page; with over 50 placed, confirm Chrome downloads every image from one click
+- [x] 7.2 Open Pořadí on a narrow screen and confirm the card is in the panel's drawer
