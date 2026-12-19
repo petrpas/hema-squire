@@ -33,7 +33,7 @@ Stav k 2026-12-17 večer. Podrobnosti jsou v `tasks.md` uvedené změny.
 - [x] **Smazat osiřelé složky `0002` a `0003` v bucketu** (fit-replica 3.7, hotovo 18. 12.): po změně
   konfigurace je už nic nemaže a drží data starší než 28 dní. Potom znovu obnova do dočasné
   složky a porovnání s živou databází.
-- [ ] **Snapshot úrovně 9**: 18. 12. v 00:00 jednou selhal („invalid argument“) přesně v okamžiku
+- [x] **Snapshot úrovně 9** (hotovo 19. 12., prošel v 00:00:03 UTC): 18. 12. v 00:00 jednou selhal („invalid argument“) přesně v okamžiku
   resetu limitu, po restartu ve 02:00 prošel. Ověřit, že další denní snapshot (~02:00 UTC) projde.
 - [ ] **Uzavřít keep-production-patched 5.5** (fit-replica 3.6): jediné nesplněné kritérium
   restartu byl Litestream.

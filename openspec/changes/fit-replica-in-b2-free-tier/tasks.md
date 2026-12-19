@@ -52,6 +52,9 @@
       the moment of the reset; the snapshot then completed at 02:00:39 when the nightly Docker
       upgrade restarted the container (the 24 h level-9 monitor restarts with it). Watch the
       next level-9 run.
+      2026-12-19: the next run passed on its own, `snapshot complete … txid=0000000000000709` at
+      00:00:03 UTC, with no error since; check-replica ok at 05:17; the window moved a day (L1
+      from 11-21, L9 from 11-22), so pruning runs daily.
       `litestream ltx -level 1|9`: L1 32 files from 2026-11-20 00:00, L9 21 snapshots from
       2026-11-21 00:00 — the backlog older than the 28-day window is already gone; compaction had
       run on days the cap allowed it early enough
