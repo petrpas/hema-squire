@@ -737,4 +737,11 @@ COLUMN_HANDLING: dict[str, tuple[str, str]] = {
     "roster_changes.after": ("kept", "a member's field as the roster listed it"),
     "roster_changes.field": ("none", "a field's name"),
     "roster_changes.kind": ("none", "operational"),
+    # Board's sources: a published result names people as rosters do, and
+    # stays (owner decision: names stay on rosters); no address is ever read in
+    "board_sources.layer": ("none", "operational"),
+    "board_sources.kind": ("none", "operational"),
+    "board_sources.label": ("none", "a file's name"),
+    "board_sources.rows": ("kept", "a result, naming people as the source listed them"),
+    "board_sources.roles": ("none", "column roles"),
 }

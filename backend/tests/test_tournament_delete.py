@@ -17,6 +17,8 @@ from app.main import app
 from app.models import (
     BankTransaction,
     Base,
+    BoardPublication,
+    BoardSource,
     CreditOrigin,
     CreditSource,
     CriterionKind,
@@ -224,6 +226,21 @@ def populate(session, tournament: Tournament, registration: Registration, actor:
     session.add(ManualRow(tournament_id=tid, name="Hand", registered_at=now, created_by=actor.id))
     session.add(SheetRowNumber(tournament_id=tid, row_id="r1", number=999))
     session.add(Operation(tournament_id=tid, kind=OperationKind.PARSE, started_by=actor.id))
+    session.add(
+        BoardSource(
+            tournament_id=tid,
+            discipline_id=discipline.id,
+            layer="standing",
+            kind="table",
+            label="ls.csv",
+            rows=[],
+            roles={},
+            loaded_by=actor.id,
+        )
+    )
+    session.add(
+        BoardPublication(tournament_id=tid, discipline_id=discipline.id, published_by=actor.id)
+    )
     session.commit()
 
 

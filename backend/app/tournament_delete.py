@@ -18,6 +18,8 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     BankTransaction,
+    BoardPublication,
+    BoardSource,
     Discipline,
     DisciplineCriterion,
     DisciplineExclusion,
@@ -91,6 +93,8 @@ def delete_tournament(session: Session, tournament: Tournament) -> None:
     session.execute(delete(ImportBatch).where(ImportBatch.tournament_id == tid))
     session.execute(delete(RuleJournalEntry).where(RuleJournalEntry.tournament_id == tid))
     session.execute(delete(Rule).where(Rule.tournament_id == tid))
+    session.execute(delete(BoardSource).where(BoardSource.tournament_id == tid))
+    session.execute(delete(BoardPublication).where(BoardPublication.tournament_id == tid))
     session.execute(delete(ManualRow).where(ManualRow.tournament_id == tid))
     # the numbers those rows held; a tournament being deleted keeps none of them
     session.execute(delete(SheetRowNumber).where(SheetRowNumber.tournament_id == tid))

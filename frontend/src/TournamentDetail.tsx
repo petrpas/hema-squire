@@ -33,7 +33,15 @@ import OpeningNotice from "./OpeningNotice";
 import { amendmentOpen, registrationStatus } from "./openingMoment";
 import PaidStamp from "./PaidStamp";
 import PaymentPanel from "./PaymentPanel";
-import { consolePath, detail as detailPath, entrants, home, manage } from "./routes";
+import ResultsTab from "./results/ResultsTab";
+import {
+  consolePath,
+  detail as detailPath,
+  entrants,
+  home,
+  manage,
+  results as resultsPath,
+} from "./routes";
 import TeamsTab from "./TeamsTab";
 import {
   DisciplinesInfo,
@@ -405,6 +413,8 @@ export default function TournamentDetail() {
   // can be linked to (spec fencer-home): the route, not local state, says
   // whether it is selected
   const onEntrants = useMatch("/t/:slug/entrants/*") !== null;
+  // Výsledky has addresses of its own as Entrants does (spec fencer-home)
+  const onResults = useMatch("/t/:slug/results/*") !== null;
   // A guest's manage link: the registration its key names, managed through
   // the key and not through any account (spec `guest-registration`). The key
   // is read from the fragment, which no request line carries.
@@ -432,7 +442,10 @@ export default function TournamentDetail() {
   // value: the page is remounted and the navigation carrying the hint lands in
   // the commit after it, so an initializer would read the location it left.
 
-  const shown = onEntrants ? "entrants" : tab;
+  const shown = onEntrants ? "entrants" : onResults ? "results" : tab;
+  // offered once any discipline's results are published, in the registration
+  // tab's place (spec fencer-home, board-publication)
+  const resultsTabOffered = detail?.has_results === true;
   // keeps the selected tab visible when the tabs scroll below 768px
   const band = useTabBand(shown);
   const [amending, setAmending] = useState(false);
@@ -564,9 +577,9 @@ export default function TournamentDetail() {
       clearResume();
       // a sign-in reached from the Entrants address returns to the tab it
       // was reaching for, which has no address of its own
-      if (onEntrants) navigate(detailPath(slug), { replace: true });
+      if (onEntrants || onResults) navigate(detailPath(slug), { replace: true });
     }
-  }, [resume, secondTabOffered, clearResume, onEntrants, navigate, slug]);
+  }, [resume, secondTabOffered, clearResume, onEntrants, onResults, navigate, slug]);
 
   /** Leaving the registration tab abandons any amendment in progress — the
    *  page introduces no separate cancel control for it (design D3); this
@@ -574,9 +587,9 @@ export default function TournamentDetail() {
   function selectTab(next: "tournament" | "registration" | "teams") {
     if (next !== "registration") setAmending(false);
     setTab(next);
-    // no other tab is carried in the URL: leaving Entrants returns it to the
-    // tournament's own address, replacing rather than stacking history
-    if (onEntrants) navigate(detailPath(slug), { replace: true });
+    // no other tab is carried in the URL: leaving Entrants or Výsledky returns
+    // it to the tournament's own address, replacing rather than stacking history
+    if (onEntrants || onResults) navigate(detailPath(slug), { replace: true });
   }
 
   if (notFound) return <NotFound />;
@@ -608,6 +621,15 @@ export default function TournamentDetail() {
                   onClick={() => setAmending(false)}
                 >
                   {t("detail.tabs.entrants")}
+                </Link>
+              )}
+              {resultsTabOffered && (
+                <Link
+                  to={resultsPath(slug)}
+                  className={shown === "results" ? "active" : ""}
+                  onClick={() => setAmending(false)}
+                >
+                  {t("detail.tabs.results")}
                 </Link>
               )}
               {secondTabOffered && (
@@ -650,7 +672,9 @@ export default function TournamentDetail() {
             <p>{t("common.loading")}</p>
           ) : (
             <div className="page-card-body">
-              {shown === "entrants" ? (
+              {shown === "results" ? (
+                <ResultsTab slug={slug} discipline={discipline} />
+              ) : shown === "entrants" ? (
                 <EntrantsTab
                   slug={slug}
                   discipline={discipline}

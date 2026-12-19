@@ -140,7 +140,12 @@ def _settle_amendments(
 
 def _get_rule(session, tournament, rule_id: int) -> Rule:
     rule = session.get(Rule, rule_id)
-    if rule is None or rule.tournament_id != tournament.id or rule.deleted_at is not None:
+    if (
+        rule is None
+        or rule.tournament_id != tournament.id
+        or rule.deleted_at is not None
+        or rule.phase == rules.BOARD_PHASE  # Board's own, changed through Board
+    ):
         raise HTTPException(status_code=404, detail="rule_not_found")
     return rule
 
@@ -190,7 +195,8 @@ def rule_journal(tournament: TournamentDep, session: SessionDep, fencer: FencerD
     require_console_access(session, tournament, fencer)
     entries = session.scalars(
         select(RuleJournalEntry)
-        .where(RuleJournalEntry.tournament_id == tournament.id)
+        .join(Rule, Rule.id == RuleJournalEntry.rule_id)
+        .where(RuleJournalEntry.tournament_id == tournament.id, Rule.phase != rules.BOARD_PHASE)
         .order_by(RuleJournalEntry.id)
     ).all()
     return [

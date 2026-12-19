@@ -1,0 +1,171 @@
+import { request, upload } from "../api";
+
+/** Board's server answers (backend `app/board/schemas.py`). Kept beside Board
+ *  rather than in `api.ts`, so the results console is one directory. */
+
+export interface BoardEntry {
+  key: string;
+  place: number | null;
+  shares: boolean;
+  name: string;
+  source_name: string;
+  club: string | null;
+  nationality: string | null;
+  hr_id: number | null;
+  members: { name: string; club: string | null; nationality: string | null }[] | null;
+  /** The rule that brought a hand-added row. */
+  added_by: number | null;
+}
+
+export interface BoardSource {
+  id: number;
+  kind: "office" | "table";
+  label: string;
+  rows: number;
+  loaded_by: string;
+  loaded_at: string;
+  superseded_at: string | null;
+}
+
+export interface DisciplineBoard {
+  slug: string;
+  name: string;
+  team: boolean;
+  source: BoardSource | null;
+  earlier: BoardSource[];
+  published: boolean;
+  placed: BoardEntry[];
+  unplaced: BoardEntry[];
+  order_rules: number;
+}
+
+export type PersonField = "name" | "club" | "nationality" | "hr_id";
+
+export interface BoardPerson {
+  key: string;
+  team: boolean;
+  source_names: string[];
+  disciplines: string[];
+  /** Every value the person's rows carry; more than one where sources disagree. */
+  values: Record<PersonField, (string | number | null)[]>;
+  corrected: string[];
+  /** The live correction on each field, by rule id, for undoing it. */
+  rules: Partial<Record<PersonField, number>>;
+}
+
+export interface Orphan {
+  rule_id: number;
+  key: string;
+  field: PersonField;
+  value: string | number | null;
+}
+
+export interface Board {
+  disciplines: DisciplineBoard[];
+  persons: BoardPerson[];
+  orphaned: Orphan[];
+}
+
+export interface Replacing {
+  has_source: boolean;
+  order_rules: number;
+  published: boolean;
+}
+
+export type ColumnRole =
+  | "place"
+  | "name"
+  | "first_name"
+  | "last_name"
+  | "club"
+  | "nationality"
+  | "hr_id"
+  | "ignore";
+
+export const COLUMN_ROLES: ColumnRole[] = [
+  "place",
+  "name",
+  "first_name",
+  "last_name",
+  "club",
+  "nationality",
+  "hr_id",
+  "ignore",
+];
+
+export interface Preview {
+  columns: { header: string; role: ColumnRole; samples: string[] }[];
+  rows: number;
+}
+
+export type OrderOp =
+  | { op: "place"; key: string; position?: number }
+  | { op: "share"; key: string; on: boolean }
+  | { op: "unplace"; key: string }
+  | { op: "add"; name: string; club: string | null; nationality: string | null };
+
+export interface JournalEntry {
+  rule_id: number;
+  action: "created" | "deleted" | "updated";
+  actor: string;
+  at: string;
+  kind: "board_order" | "board_person_field";
+  target: string;
+  payload: Record<string, unknown>;
+}
+
+export interface ResultEntry {
+  place: number;
+  name: string;
+  club: string | null;
+  nationality: string | null;
+  country: string | null;
+  hr_id: number | null;
+  members:
+    | { name: string; club: string | null; nationality: string | null; country: string | null }[]
+    | null;
+}
+
+export interface Results {
+  disciplines: { slug: string; name: string; team: boolean; standing: ResultEntry[] }[];
+}
+
+const base = (slug: string) => `/api/tournaments/${slug}/board`;
+const post = (body?: unknown): RequestInit => ({
+  method: "POST",
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+
+export const boardApi = {
+  board: (slug: string) => request<Board>(base(slug)),
+  replacing: (slug: string, discipline: string) =>
+    request<Replacing>(`${base(slug)}/${discipline}/replacing`),
+  takeRoster: (slug: string, discipline: string) =>
+    request<{ rows: number }>(`${base(slug)}/${discipline}/roster`, post()),
+  preview: (slug: string, file: File) => upload<Preview>(`${base(slug)}/preview`, file),
+  loadTable: (
+    slug: string,
+    discipline: string,
+    file: File,
+    roles: Record<string, ColumnRole>,
+    surnameFirst: boolean,
+  ) =>
+    upload<{ rows: number }>(`${base(slug)}/${discipline}/table`, file, {
+      roles: JSON.stringify(roles),
+      surname_first: String(surnameFirst),
+    }),
+  order: (slug: string, discipline: string, op: OrderOp) =>
+    request<{ rule: number }>(`${base(slug)}/${discipline}/order`, post(op)),
+  dropOrder: (slug: string, discipline: string) =>
+    request<{ dropped: number }>(`${base(slug)}/${discipline}/drop-order`, post()),
+  correct: (slug: string, key: string, field: PersonField, value: string | number | null) =>
+    request<{ rule: number }>(`${base(slug)}/persons`, post({ key, field, value })),
+  deleteRule: (slug: string, rule: number) =>
+    request<void>(`${base(slug)}/rules/${rule}`, { method: "DELETE" }),
+  journal: (slug: string) => request<JournalEntry[]>(`${base(slug)}/journal`),
+  publish: (slug: string, discipline: string) =>
+    request<void>(`${base(slug)}/${discipline}/publish`, post()),
+  withdraw: (slug: string, discipline: string) =>
+    request<void>(`${base(slug)}/${discipline}/withdraw`, post()),
+  results: (slug: string) => request<Results>(`/api/tournaments/${slug}/results`),
+};

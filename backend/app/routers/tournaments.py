@@ -49,12 +49,14 @@ from app.availability import (
     taken_team_slots,
     team_queue_length,
 )
+from app.board import store as board_store
 from app.db import get_session
 from app.errors import FieldValidationError
 from app.fieldtypes import RowId
 from app.logo_tint import logo_hue_band
 from app.models import (
     ACTION_CATEGORIES,
+    BoardSource,
     Currency,
     Discipline,
     DisciplineKind,
@@ -689,6 +691,7 @@ def fencer_tournament_detail(
     require_public(tournament)
     out = FencerTournamentOut.model_validate(tournament)
     out.accepts_discount_codes = discount_codes.accepts_codes(session, tournament)
+    out.has_results = bool(board_store.published_ids(session, tournament))
     # only the conditions in force: with the feature off a fencer's client
     # receives none at all (spec qualification-criteria)
     for discipline, discipline_out in zip(tournament.disciplines, out.disciplines, strict=True):
@@ -1332,7 +1335,8 @@ def _discipline_referenced(session: Session, discipline: Discipline) -> bool:
     """Whether any registration already references this discipline, individual
     or team — a discipline's kind is frozen once this is true (design
     team-disciplines: "A discipline's kind SHALL NOT change once any
-    registration references it")."""
+    registration references it"). A source loaded into Board references it
+    too: Board's rules name the discipline by its slug (design add-board D5)."""
     return (
         session.scalar(
             select(RegistrationDiscipline.id)
@@ -1341,6 +1345,10 @@ def _discipline_referenced(session: Session, discipline: Discipline) -> bool:
         )
         is not None
         or session.scalar(select(Team.id).where(Team.discipline_id == discipline.id).limit(1))
+        is not None
+        or session.scalar(
+            select(BoardSource.id).where(BoardSource.discipline_id == discipline.id).limit(1)
+        )
         is not None
     )
 
@@ -1353,14 +1361,26 @@ def _disciplines_frozen(session: Session, tournament: Tournament) -> dict[int, b
     discipline_ids = [d.id for d in tournament.disciplines]
     if not discipline_ids:
         return {}
-    referenced = set(
-        session.scalars(
-            select(RegistrationDiscipline.discipline_id).where(
-                RegistrationDiscipline.discipline_id.in_(discipline_ids)
+    referenced = (
+        set(
+            session.scalars(
+                select(RegistrationDiscipline.discipline_id).where(
+                    RegistrationDiscipline.discipline_id.in_(discipline_ids)
+                )
             )
         )
-    ) | set(
-        session.scalars(select(Team.discipline_id).where(Team.discipline_id.in_(discipline_ids)))
+        | set(
+            session.scalars(
+                select(Team.discipline_id).where(Team.discipline_id.in_(discipline_ids))
+            )
+        )
+        | set(
+            session.scalars(
+                select(BoardSource.discipline_id).where(
+                    BoardSource.discipline_id.in_(discipline_ids)
+                )
+            )
+        )
     )
     return {discipline_id: discipline_id in referenced for discipline_id in discipline_ids}
 

@@ -363,10 +363,21 @@ def net_changes(audit: list[AppliedChange]) -> list[NetChange]:
     return sorted(net, key=lambda change: change.rule_ids[-1])
 
 
+# Board's rules share these tables and their journal, but are replayed by Board
+# alone (spec edit-rules, Office and Board each replay their own rules): every
+# Office read goes through `active_rules`, which leaves them out.
+BOARD_PHASE = "board"
+
+
 def active_rules(session: Session, tournament: Tournament, kind: str | None = None) -> list[Rule]:
+    """The Office's live rules in creation order; Board's are never among them."""
     query = (
         select(Rule)
-        .where(Rule.tournament_id == tournament.id, Rule.deleted_at.is_(None))
+        .where(
+            Rule.tournament_id == tournament.id,
+            Rule.deleted_at.is_(None),
+            Rule.phase != BOARD_PHASE,
+        )
         .order_by(Rule.id)
     )
     if kind is not None:
@@ -478,6 +489,11 @@ def _journal(session: Session, rule: Rule, action: str, actor: Fencer) -> None:
             },
         )
     )
+
+
+def journal(session: Session, rule: Rule, action: str, actor: Fencer) -> None:
+    """Journal a rule's lifecycle event; Board's rules go through it too."""
+    _journal(session, rule, action, actor)
 
 
 AMENDMENT = "registration_amendment"
@@ -671,6 +687,9 @@ def create_rule(
 ) -> Rule:
     if kind not in HANDLERS:
         raise HTTPException(status_code=422, detail="unknown_rule_kind")
+    if phase == BOARD_PHASE:
+        # an Office kind under Board's phase would vanish from both replays
+        raise HTTPException(status_code=422, detail="board_rule_elsewhere")
     if kind == "row_delete":
         # A deletion tidies what the table holds; a live registration is a
         # person holding a seat. Hiding its row left the seat held and its

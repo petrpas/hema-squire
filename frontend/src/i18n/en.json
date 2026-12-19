@@ -434,7 +434,11 @@
     },
     "awaitsPublication_event": "This event is not published and does no data work yet.",
     "unpriced_rental_problem_event": "This event lends nothing called {{items}}, so nothing is billed for it.",
-    "unpriced_rental_event": "This event lends nothing by that name, so nothing is billed for it."
+    "unpriced_rental_event": "This event lends nothing by that name, so nothing is billed for it.",
+    "ops": {
+      "open": "Operations",
+      "close": "Close"
+    }
   },
   "row": {
     "absorbed": "Merged into this row"
@@ -1338,7 +1342,8 @@
       "registered": "Registered",
       "teams": "Teams",
       "entrants": "Entrants",
-      "tournament_event": "Event"
+      "tournament_event": "Event",
+      "results": "Results"
     },
     "close": "Close",
     "otherActions": "Other actions",
@@ -2149,5 +2154,159 @@
         "short_of": "HEMA Rank outside the top {{threshold}}"
       }
     }
+  },
+  "board": {
+    "loadFailed": "The results could not be loaded.",
+    "disciplines": "Disciplines",
+    "tabs": {
+      "label": "Results",
+      "sources": "Sources",
+      "standing": "Standing",
+      "people": "People"
+    },
+    "error": {
+      "failed": "That did not work. Please try again.",
+      "no_name_column": "The table needs a name column, or a first name and a last name.",
+      "samePersonRows": "Rows {{rows}} are the same person by name. Tell them apart in the file.",
+      "samePersonNames": "The roster holds the same person twice: {{names}}.",
+      "roster_empty": "This discipline's roster is empty: nobody holds a place in it.",
+      "unsupported_format": "The table must be a CSV or an XLSX.",
+      "unreadable_file": "The file could not be read.",
+      "empty_table": "The table holds no row with a name.",
+      "file_too_large": "The file is too large.",
+      "role_twice": "Each role can go to one column only.",
+      "unknown_role": "Unknown column role.",
+      "nothing_placed": "Nothing to publish: nobody is placed.",
+      "already_listed": "This fencer is already in the discipline.",
+      "name_required": "A name is required.",
+      "hr_id_unknown": "The index knows no such HR ID.",
+      "first_cannot_share": "The first place cannot share the place above.",
+      "entry_not_found": "The row is no longer in the standing. Reload the page.",
+      "rule_not_found": "That correction no longer stands. Reload the page.",
+      "person_not_found": "The person is in no source any more. Reload the page.",
+      "not_placed": "The fencer is not in the standing.",
+      "hr_id_invalid": "An HR ID is a number.",
+      "too_long": "The value is too long."
+    },
+    "sources": {
+      "load": "Source for {{discipline}}",
+      "loadHint": "Taking the roster or uploading a table replaces the current source. The hand order is dropped; corrections of people stay.",
+      "takeRoster": "Take the roster",
+      "uploadTable": "Upload a table…",
+      "current": "Current source",
+      "none": "No source yet. Take the roster of entrants, or upload a table with the standing.",
+      "earlier": "Earlier sources",
+      "rosterConfirm": "Take the roster for {{discipline}}?",
+      "rows_one": "{{count}} row",
+      "rows_other": "{{count}} rows",
+      "loadedBy": "{{who}}, {{when}}",
+      "kind": {
+        "office": "Roster",
+        "table": "Table"
+      }
+    },
+    "preview": {
+      "title": "Preview of {{file}}",
+      "hint_one": "{{count}} row. Check what each column holds and correct it where needed.",
+      "hint_other": "{{count}} rows. Check what each column holds and correct it where needed.",
+      "roleOf": "What column {{column}} holds",
+      "surnameFirst": "Names have the surname first",
+      "load": "Load"
+    },
+    "role": {
+      "place": "Place",
+      "name": "Name",
+      "first_name": "First name",
+      "last_name": "Last name",
+      "club": "Club",
+      "nationality": "Nationality",
+      "hr_id": "HR ID",
+      "ignore": "ignore"
+    },
+    "replace": {
+      "drops_one": "{{count}} hand change to the order will be dropped.",
+      "drops_other": "{{count}} hand changes to the order will be dropped.",
+      "keeps": "Corrections of people (club, nationality, name, HR ID) stay.",
+      "public": "The results are published: the public standing changes at once."
+    },
+    "standing": {
+      "placed": "Standing",
+      "unplaced": "Unplaced",
+      "pickHint": "Click a fencer to place them next. Whoever stays here is not in the results.",
+      "pick": "Place next",
+      "nonePlaced": "Nobody yet.",
+      "noneUnplaced": "Everybody is placed.",
+      "noSource": "The discipline has no source yet. Load one on the Sources tab.",
+      "liveNotice": "This discipline's results are published. Every edit shows publicly at once.",
+      "up": "One place up",
+      "upNamed": "{{name}} one place up",
+      "down": "One place down",
+      "downNamed": "{{name}} one place down",
+      "share": "Shares the place above",
+      "shareNamed": "{{name}} shares the place above",
+      "unshare": "Does not share",
+      "unshareNamed": "{{name}} no longer shares the place above",
+      "unplace": "Take out of the standing",
+      "unplaceNamed": "Take out of the standing: {{name}}",
+      "remove": "Remove the hand-added row",
+      "removeNamed": "Remove: {{name}}"
+    },
+    "publish": {
+      "title": "Results: {{discipline}}",
+      "isPublic": "Published. Anyone can read the standing on the tournament's page.",
+      "isPrivate": "Not published. Only the tournament's team reads the standing.",
+      "publish": "Publish results",
+      "withdraw": "Withdraw results",
+      "dropOrder": "Drop the hand order",
+      "dropTitle": "Drop the hand order of {{discipline}}?",
+      "dropBody_one": "{{count}} hand change to the order is deleted, and the standing is the source's again.",
+      "dropBody_other": "{{count}} hand changes to the order are deleted, and the standing is the source's again.",
+      "dropConfirm": "Drop"
+    },
+    "add": {
+      "title": "Add a fencer",
+      "titleTeam": "Add a team",
+      "name": "Name",
+      "club": "Club",
+      "nationality": "Nationality",
+      "submit": "Add to the unplaced"
+    },
+    "people": {
+      "name": "Name",
+      "club": "Club",
+      "nationality": "Nationality",
+      "hr_id": "HR ID",
+      "disciplines": "Disciplines",
+      "none": "Nobody here yet. People arrive with the disciplines' sources.",
+      "disagree": "sources differ",
+      "undo": "Undo the correction",
+      "undoField": "Undo the correction: {{field}}",
+      "lookup": "Look up on HEMA Ratings",
+      "lookupNamed": "Look up on HEMA Ratings: {{name}}",
+      "lookupTitle": "HR ID for {{name}}",
+      "sourceName": "in the source: {{names}}",
+      "orphaned": "Corrections without a person",
+      "orphanedHint": "These corrections found nobody in any source. They apply again if the person appears in a source.",
+      "orphan": "{{key}}: {{field}} → {{value}}",
+      "deleteOrphan": "Delete"
+    },
+    "journal": {
+      "title": "Journal of changes",
+      "empty": "No changes yet.",
+      "created": "made",
+      "deleted": "deleted",
+      "updated": "changed",
+      "person": "{{name}}: {{field}} → {{value}}",
+      "order": {
+        "place": "{{discipline}}: {{name}} to place {{position}}",
+        "share": "{{discipline}}: {{name}} shares a place",
+        "unplace": "{{discipline}}: {{name}} taken out of the standing",
+        "add": "{{discipline}}: {{name}} added",
+        "placeNext": "{{discipline}}: {{name}} placed next"
+      }
+    }
+  },
+  "results": {
+    "place": "Place"
   }
 }

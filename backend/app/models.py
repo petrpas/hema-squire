@@ -1906,6 +1906,61 @@ class RuleJournalEntry(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class BoardSource(Base):
+    """One source loaded into Board for one discipline: frozen rows, kept when
+    a later source supersedes it (design add-board D2).
+
+    `rows` are what the source said, never corrected: the organizer's
+    corrections are Board rules replayed over them. A row is
+    `{ref, place, name, club, nationality, hr_id, members}`, `place` None
+    where the source gives no order (the office roster)."""
+
+    __tablename__ = "board_sources"
+    __table_args__ = (
+        Index("ix_board_sources_tournament_id_discipline_id", "tournament_id", "discipline_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tournament_id: Mapped[int] = mapped_column(ForeignKey("tournaments.id"))
+    discipline_id: Mapped[int] = mapped_column(ForeignKey("disciplines.id"))
+    # 'standing' (L3); 'bouts' arrives with the bouts change
+    layer: Mapped[str] = mapped_column(String(20))
+    kind: Mapped[str] = mapped_column(String(20))  # office | table
+    label: Mapped[str] = mapped_column(String(200))
+    rows: Mapped[list] = mapped_column(JSON)
+    # the column roles the organizer confirmed in the preview; {} for the roster
+    roles: Mapped[dict] = mapped_column(JSON, default=dict)
+    loaded_by: Mapped[int] = mapped_column(ForeignKey("fencers.id"))
+    loaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    loader: Mapped[Fencer] = relationship(foreign_keys=[loaded_by])
+
+
+class BoardPublication(Base):
+    """One publication of a discipline's standing, append-only: withdrawing
+    stamps it rather than deleting it, so the table is its own history
+    (design add-board D8)."""
+
+    __tablename__ = "board_publication"
+    __table_args__ = (
+        Index("ix_board_publication_tournament_id_discipline_id", "tournament_id", "discipline_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tournament_id: Mapped[int] = mapped_column(ForeignKey("tournaments.id"))
+    discipline_id: Mapped[int] = mapped_column(ForeignKey("disciplines.id"))
+    published_by: Mapped[int] = mapped_column(ForeignKey("fencers.id"))
+    published_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    withdrawn_by: Mapped[int | None] = mapped_column(ForeignKey("fencers.id"))
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    publisher: Mapped[Fencer] = relationship(foreign_keys=[published_by])
+    withdrawer: Mapped[Fencer | None] = relationship(foreign_keys=[withdrawn_by])
+
+
 class HRFighter(Base):
     """One fighter from the hemaratings.com index. Global per deployment;
     the whole table is replaced by a successful refresh."""

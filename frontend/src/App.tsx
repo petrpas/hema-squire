@@ -1,6 +1,7 @@
 import { Route, Routes } from "react-router-dom";
 
 import AdminPanel from "./AdminPanel";
+import BoardRoute from "./board/BoardRoute";
 import ConfirmEmail from "./ConfirmEmail";
 import ConsoleRoute from "./ConsoleRoute";
 import FencerHome from "./FencerHome";
@@ -30,6 +31,8 @@ export default function App() {
         <Route path="t/:slug/entrants" element={<TournamentDetail />} />
         <Route path="t/:slug/entrants/:discipline" element={<TournamentDetail />} />
         <Route path="t/:slug/entrants/events/:event" element={<TournamentDetail />} />
+        <Route path="t/:slug/results" element={<TournamentDetail />} />
+        <Route path="t/:slug/results/:discipline" element={<TournamentDetail />} />
         {/* a guest registration's management, its key in the fragment: the
             detail page on its registration tab (spec guest-registration) */}
         <Route path="t/:slug/manage" element={<TournamentDetail />} />
@@ -50,6 +53,9 @@ export default function App() {
         <Route path="organizer" element={<TournamentPicker />} />
         <Route path="organizer/:slug/console" element={<ConsoleRoute />} />
         <Route path="organizer/:slug/console/:phase" element={<ConsoleRoute />} />
+        <Route path="organizer/:slug/board" element={<BoardRoute />} />
+        <Route path="organizer/:slug/board/:tab" element={<BoardRoute />} />
+        <Route path="organizer/:slug/board/:tab/:discipline" element={<BoardRoute />} />
         <Route path="admin" element={<AdminPanel />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>

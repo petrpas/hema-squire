@@ -1,3 +1,4 @@
+import type { BoardTab } from "./board/tabs";
 import type { Phase } from "./Console";
 import type { HomeTab } from "./FencerShell";
 
@@ -92,4 +93,18 @@ export function profile(tab?: "privacy"): string {
 /** The public privacy notice (spec `privacy`). */
 export function privacy(): string {
   return "/privacy";
+}
+
+/** The detail page's Výsledky tab, at one discipline's standing or, naming
+ *  none, at the first published one (spec board-publication, routing). */
+export function results(slug: string, discipline?: string): string {
+  return discipline ? `/t/${slug}/results/${discipline}` : `/t/${slug}/results`;
+}
+
+/** The results board, Board, on a tab and at a discipline (spec board-console). */
+export function boardPath(slug: string, tab?: BoardTab, discipline?: string): string {
+  if (!tab) return `/organizer/${slug}/board`;
+  return discipline
+    ? `/organizer/${slug}/board/${tab}/${discipline}`
+    : `/organizer/${slug}/board/${tab}`;
 }

@@ -46,6 +46,8 @@ from app.constraints import DEFAULT_TIMEZONE
 from app.hr_index import country_code
 from app.models import (
     BankTransaction,
+    BoardPublication,
+    BoardSource,
     CreditSource,
     CriterionBound,
     CriterionKind,
@@ -77,7 +79,7 @@ from app.models import (
 )
 from app.routers.tournaments import _lowest_free_series
 
-SCHEMA_VERSION = 26
+SCHEMA_VERSION = 27
 
 _TOURNAMENT_FIELDS = [
     "slug",
@@ -369,6 +371,21 @@ def export_tournament(session: Session, tournament: Tournament) -> dict:
         .options(selectinload(Rule.author))
         .order_by(Rule.id)
     ).all()
+    board_sources = session.scalars(
+        select(BoardSource)
+        .where(BoardSource.tournament_id == tournament.id)
+        .options(selectinload(BoardSource.loader))
+        .order_by(BoardSource.id)
+    ).all()
+    board_publications = session.scalars(
+        select(BoardPublication)
+        .where(BoardPublication.tournament_id == tournament.id)
+        .options(
+            selectinload(BoardPublication.publisher), selectinload(BoardPublication.withdrawer)
+        )
+        .order_by(BoardPublication.id)
+    ).all()
+    slug_by_id = {d.id: d.slug for d in tournament.disciplines}
 
     row_numbers = session.scalars(
         select(SheetRowNumber)
@@ -619,6 +636,29 @@ def export_tournament(session: Session, tournament: Tournament) -> dict:
             }
             for r in rules
         ],
+        # Board (v27): every source, superseded ones too, and every
+        # publication; its rules travel above under phase `board`
+        "board": {
+            "sources": [
+                {
+                    "discipline": slug_by_id[b.discipline_id],
+                    **_record(b, ["layer", "kind", "label", "rows", "roles", "loaded_at"]),
+                    "superseded_at": _plain(b.superseded_at),
+                    "loaded_by_email": b.loader.email,
+                }
+                for b in board_sources
+            ],
+            "published": [
+                {
+                    "discipline": slug_by_id[p.discipline_id],
+                    "published_at": _plain(p.published_at),
+                    "published_by_email": p.publisher.email,
+                    "withdrawn_at": _plain(p.withdrawn_at),
+                    "withdrawn_by_email": p.withdrawer.email if p.withdrawer else None,
+                }
+                for p in board_publications
+            ],
+        },
     }
 
 
@@ -1246,5 +1286,64 @@ def restore_tournament(session: Session, data: dict, actor: Fencer) -> Tournamen
             )
         )
 
+    _restore_board(session, tournament, disciplines, data.get("board") or {}, fencers, actor)
+
     session.commit()
     return tournament
+
+
+def _restore_board(
+    session: Session,
+    tournament: Tournament,
+    disciplines: dict[str, Discipline],
+    board: dict,
+    fencers: dict[object, Fencer],
+    actor: Fencer,
+) -> None:
+    """Board's sources and publications (v27). A document before v27 carries
+    none, and the restored tournament has no Board data. A discipline the
+    document does not hold refuses the restore, as other slug references do."""
+
+    def who(email: str | None) -> Fencer:
+        if email is None:
+            return actor
+        return (
+            fencers.get(email)
+            or session.scalar(select(Fencer).where(Fencer.email == email))
+            or actor
+        )
+
+    def discipline_id(slug: str) -> int:
+        if slug not in disciplines:
+            raise HTTPException(status_code=422, detail="unknown_discipline")
+        return disciplines[slug].id
+
+    for entry in board.get("sources", []):
+        session.add(
+            BoardSource(
+                tournament_id=tournament.id,
+                discipline_id=discipline_id(entry["discipline"]),
+                layer=entry["layer"],
+                kind=entry["kind"],
+                label=entry["label"],
+                rows=entry["rows"],
+                roles=entry.get("roles") or {},
+                loaded_by=who(entry.get("loaded_by_email")).id,
+                loaded_at=_parse_dt(entry["loaded_at"]),
+                superseded_at=_parse_dt(entry["superseded_at"])
+                if entry.get("superseded_at")
+                else None,
+            )
+        )
+    for entry in board.get("published", []):
+        withdrawn = entry.get("withdrawn_at")
+        session.add(
+            BoardPublication(
+                tournament_id=tournament.id,
+                discipline_id=discipline_id(entry["discipline"]),
+                published_by=who(entry.get("published_by_email")).id,
+                published_at=_parse_dt(entry["published_at"]),
+                withdrawn_by=who(entry.get("withdrawn_by_email")).id if withdrawn else None,
+                withdrawn_at=_parse_dt(withdrawn) if withdrawn else None,
+            )
+        )

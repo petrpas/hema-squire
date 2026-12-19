@@ -1184,6 +1184,9 @@ class FencerTournamentOut(BaseModel):
     discounts: list[DiscountIn]
     # whether a usable discount code exists, and nothing about any of them
     accepts_discount_codes: bool = False
+    # whether any discipline's standing is published: the detail offers its
+    # Výsledky tab exactly then (spec fencer-home, board-publication)
+    has_results: bool = False
     local_currency: Currency
     eur_payments_enabled: bool
     # derived from the pair above, as on TournamentOut

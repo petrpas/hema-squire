@@ -63,7 +63,6 @@ import useOperations from "./useOperations";
 import { checkNumeric, checkString, type FieldError } from "./validation";
 import WaivedBalance from "./WaivedBalance";
 
-const STAGES = ["pre", "in", "post"] as const;
 // Setup is step 0, ahead of the fencer-list phases (spec: etl-console).
 // Teams stands immediately after Fencers because the two are read together:
 // Fencers lists who will fight, Teams lists the entries those fighters fight
@@ -1146,17 +1145,23 @@ export default function Console({
           <Link className="logo-button" to={routes.home()} title={t("app.title")}>
             <span className="logo">{t("app.title")}</span>
           </Link>
+          {/* Před turnajem is here; Po turnaji leads to Board where there is one,
+              a tournament with disciplines; Turnaj waits for the day's console
+              (spec board-console, The stage control leads between the modules) */}
           <nav className="stage-control">
-            {STAGES.map((stage) => (
-              <button
-                type="button"
-                key={stage}
-                className={stage === "pre" ? "active" : ""}
-                disabled={stage !== "pre"}
-              >
-                {t(`stage.${stage}`)}
+            <button type="button" className="active" aria-current="page">
+              {t(tournament.is_event ? "stage.pre_event" : "stage.pre")}
+            </button>
+            <button type="button" disabled>
+              {t(tournament.is_event ? "stage.in_event" : "stage.in")}
+            </button>
+            {tournament.is_event ? (
+              <button type="button" disabled>
+                {t("stage.post_event")}
               </button>
-            ))}
+            ) : (
+              <Link to={routes.boardPath(tournament.slug)}>{t("stage.post")}</Link>
+            )}
           </nav>
           <div className="tournament-info">
             <div className="tournament-name">{tournament.display_name}</div>

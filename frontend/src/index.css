@@ -5827,3 +5827,377 @@ td.col-number .cell-marked {
 .deletion-pending {
   margin-top: 12px;
 }
+
+/* ===== icon-rail consoles (Board; Floor adopts the same on merge) =====
+   The office console's top bar across the full width, the tabs as a rail of
+   outline icons down the left edge, the work beside the tab's operations
+   panel, the office's `.rail` (spec board-console). Taken from the floor
+   branch with generic names. Tokens only; no shadow, no transition. */
+
+.icon-console-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.icon-rail {
+  flex: none;
+  width: 48px;
+  border-right: var(--border-w) solid var(--hairline);
+  background: var(--paper);
+  /* the hints reach out over the work; the rail itself never scrolls them */
+  overflow: visible;
+  position: relative;
+  z-index: 2;
+}
+
+.icon-rail-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0.4rem 0;
+  gap: 2px;
+}
+
+.icon-rail button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* a finger's 44px on both axes (responsive-layout) */
+  min-height: 44px;
+  width: 100%;
+  border: none;
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-faded);
+  padding: 0;
+}
+
+.icon-rail button:hover {
+  color: var(--ink);
+  background: var(--paper-shade);
+}
+
+/* the current tab: a rule and the ink, not a colour of its own */
+.icon-rail button.active {
+  color: var(--ink);
+  border-left-color: var(--ink);
+  background: var(--paper-shade);
+}
+
+.icon-rail button:focus-visible {
+  outline: var(--focus);
+  outline-offset: -2px;
+}
+
+.icon-rail-badge {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius);
+  background: var(--stamp);
+}
+
+/* the tab's name: shown on hover and keyboard focus only, static */
+.icon-rail-hint {
+  display: none;
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 50%;
+  translate: 0 -50%;
+  padding: 0.25rem 0.55rem;
+  white-space: nowrap;
+  font-size: var(--label-size);
+  letter-spacing: 0.06em;
+  color: var(--paper);
+  background: var(--ink);
+  border-radius: var(--radius);
+  pointer-events: none;
+}
+
+.icon-rail button:hover .icon-rail-hint,
+.icon-rail button:focus-visible .icon-rail-hint {
+  display: block;
+}
+
+.icon-workspace {
+  min-width: 0;
+}
+
+.tab-work {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* the head of the work: the discipline strip, and on a narrow screen the
+   control opening the operations drawer */
+.tab-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem 1rem;
+}
+
+.tab-head-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.ops-panel-open {
+  flex: none;
+  min-height: 44px;
+}
+
+.ops-panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+/* A tab's disciplines as tabs. The current one is ruled and inked, never
+   coloured; a strip too long for the width scrolls within itself. */
+.discipline-strip {
+  display: flex;
+  overflow-x: auto;
+  border-bottom: var(--border-w) solid var(--hairline);
+  max-width: 100%;
+}
+
+.discipline-strip button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-faded);
+  white-space: nowrap;
+  font: inherit;
+}
+
+.discipline-strip button:hover {
+  color: var(--ink);
+  background: var(--paper-shade);
+}
+
+.discipline-strip button.active {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.discipline-strip button:focus-visible {
+  outline: var(--focus);
+  outline-offset: -2px;
+}
+
+/* The operations panel as a drawer on a narrow screen: the native dialog,
+   its content against the right edge over the work, at once and with no
+   shadow; the dim is the dialogs' own backdrop. */
+.modal-drawer {
+  justify-content: flex-end;
+  align-items: stretch;
+}
+
+.modal-drawer .rail {
+  width: min(300px, calc(100vw - 3rem));
+  height: 100dvh;
+}
+
+/* ---- Board (spec board-console) ---------------------------------------- */
+
+.board-body {
+  padding: 1rem 1.25rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.board-section h2,
+.board-standing h2 {
+  font-size: var(--label-size);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  margin: 0 0 0.5rem;
+}
+
+.board-section h3 {
+  font-size: var(--label-size);
+  color: var(--ink-faded);
+  margin: 1rem 0 0.4rem;
+}
+
+.board-history,
+.board-journal {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.board-history li,
+.board-journal li {
+  padding: 0.3rem 0;
+  border-bottom: var(--border-w) solid var(--hairline);
+}
+
+.board-journal li {
+  font-size: var(--label-size);
+}
+
+.board-notice {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: var(--border-w) solid var(--hairline-strong);
+  background: var(--paper-raised);
+}
+
+.board-warning {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 2px solid var(--stamp);
+  background: var(--paper-raised);
+}
+
+.board-warning p {
+  margin: 0.2rem 0;
+}
+
+/* the standing on the left, the rows still to place on the right; one column
+   on a narrow screen, the unplaced after the standing */
+.board-standing {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 768px) {
+  .board-standing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.board-table {
+  width: 100%;
+}
+
+.board-place {
+  font-family: var(--font-data);
+  text-align: right;
+}
+
+.board-members {
+  font-size: var(--label-size);
+}
+
+.board-unplaced {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.board-unplaced li {
+  display: flex;
+  align-items: center;
+  border-bottom: var(--border-w) solid var(--hairline);
+}
+
+.board-pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: 0.4rem 0.5rem;
+  min-height: 44px;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: pointer;
+}
+
+.board-pick:hover:not(:disabled) {
+  background: var(--paper-shade);
+}
+
+.board-pick .muted {
+  font-size: var(--label-size);
+}
+
+.row-action.active {
+  color: var(--ink);
+  background: var(--paper-shade);
+}
+
+.board-add label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-bottom: 0.5rem;
+  font-size: var(--label-size);
+}
+
+.board-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.board-cell .muted,
+.board-source-name {
+  font-size: var(--label-size);
+}
+
+/* where two sources disagree the cell says so in words and a rule, not colour */
+.board-disagree {
+  border-left: 2px solid var(--hairline-strong);
+}
+
+.modal.board-preview {
+  width: min(60rem, 92vw);
+}
+
+.board-preview select {
+  width: 100%;
+  margin-top: 0.3rem;
+}
+
+.board-preview-header {
+  font-family: var(--font-data);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.board-message {
+  padding: 1rem 0;
+}
+
+/* the public results: a place as data, wide enough for its heading, a
+   team's members under it */
+.entrants-table.results-table .col-w-gutter {
+  width: 3.75rem;
+}
+
+.results-place {
+  font-family: var(--font-data);
+}
+
+.results-member td {
+  font-size: var(--label-size);
+  border-top: none;
+}

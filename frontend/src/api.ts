@@ -68,9 +68,14 @@ async function refusal(response: Response, sent: string | null): Promise<ApiErro
 /** A multipart upload. Its own function rather than an option on `request`,
  *  which sets a JSON content type the browser must choose itself for a
  *  FormData body — the boundary is the browser's to write. */
-async function upload<T>(path: string, file: File): Promise<T> {
+export async function upload<T>(
+  path: string,
+  file: File,
+  fields: Record<string, string> = {},
+): Promise<T> {
   const body = new FormData();
   body.append("file", file);
+  for (const [name, value] of Object.entries(fields)) body.append(name, value);
   const token = getToken();
   const response = await fetch(path, {
     method: "POST",
@@ -112,7 +117,7 @@ async function uploadImage(path: string, file: File): Promise<TournamentDetail> 
   return response.json();
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getToken();
   const response = await fetch(path, {
     ...options,
@@ -675,6 +680,9 @@ export type FencerTournament = FencerTournamentFace & {
   /** Whether the caller may manage this tournament; absent without an
    *  account behind the request (spec public-browsing). */
   organized?: boolean;
+  /** Whether any discipline's results are published: the detail offers its
+   *  Výsledky tab exactly then (spec fencer-home, board-publication). */
+  has_results?: boolean;
 };
 
 type FencerTournamentFace = Pick<

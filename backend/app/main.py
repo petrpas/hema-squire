@@ -22,6 +22,7 @@ from app.routers import (
     accounts,
     admin,
     auth,
+    board_api,
     discount_codes_api,
     export_api,
     guests,
@@ -216,6 +217,7 @@ def create_app() -> FastAPI:
     app.include_router(guests.router)
     app.include_router(payments.router)
     app.include_router(rules_api.router)
+    app.include_router(board_api.router)
     app.include_router(import_api.router)
     app.include_router(import_api.operations_router)
     app.include_router(manual_api.router)

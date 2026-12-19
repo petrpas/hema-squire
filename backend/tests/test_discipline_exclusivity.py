@@ -588,7 +588,7 @@ def test_pairs_round_trip(client, auth_headers):
     assert put_pairs(client, organizer, [["Basic", "Elite"]]).status_code == 200
 
     document = exported(client, organizer)
-    assert document["schema_version"] == SCHEMA_VERSION == 26
+    assert document["schema_version"] == SCHEMA_VERSION >= 26
     assert document["exclusive_pairs"] == [["Basic", "Elite"]]
 
     restored = post_restore(client, organizer, renamed(document, "copy"))

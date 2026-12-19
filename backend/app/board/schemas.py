@@ -1,0 +1,139 @@
+"""Board's API shapes."""
+
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from app.board.columns import Role
+
+
+class EntryOut(BaseModel):
+    key: str
+    place: int | None
+    shares: bool
+    name: str
+    source_name: str
+    club: str | None
+    nationality: str | None
+    hr_id: int | None
+    members: list[dict[str, Any]] | None
+    # the rule that brought a hand-added row, so the row can be taken away
+    added_by: int | None
+
+
+class SourceOut(BaseModel):
+    id: int
+    kind: str
+    label: str
+    rows: int
+    loaded_by: str
+    loaded_at: datetime
+    superseded_at: datetime | None
+
+
+class DisciplineBoardOut(BaseModel):
+    slug: str
+    name: str
+    team: bool
+    source: SourceOut | None
+    earlier: list[SourceOut]
+    published: bool
+    placed: list[EntryOut]
+    unplaced: list[EntryOut]
+    order_rules: int
+
+
+class PersonOut(BaseModel):
+    key: str
+    team: bool
+    source_names: list[str]
+    disciplines: list[str]
+    values: dict[str, list[Any]]
+    corrected: list[str]
+    # the live correction rules on this person, by field, for undoing one
+    rules: dict[str, int]
+
+
+class OrphanOut(BaseModel):
+    rule_id: int
+    key: str
+    field: str
+    value: Any
+
+
+class BoardOut(BaseModel):
+    disciplines: list[DisciplineBoardOut]
+    persons: list[PersonOut]
+    orphaned: list[OrphanOut]
+
+
+class ReplacingOut(BaseModel):
+    has_source: bool
+    order_rules: int
+    published: bool
+
+
+class ColumnOut(BaseModel):
+    header: str
+    role: Role
+    samples: list[str]
+
+
+class PreviewOut(BaseModel):
+    columns: list[ColumnOut]
+    rows: int
+
+
+class OrderIn(BaseModel):
+    op: Literal["place", "share", "unplace", "add"]
+    key: str | None = None
+    position: int | None = Field(default=None, ge=1, le=10_000)
+    on: bool | None = None
+    name: str | None = Field(default=None, max_length=200)
+    club: str | None = Field(default=None, max_length=200)
+    nationality: str | None = Field(default=None, max_length=100)
+    hr_id: int | None = Field(default=None, ge=1, le=10_000_000)
+
+
+class PersonFieldIn(BaseModel):
+    key: str = Field(max_length=500)
+    field: Literal["name", "club", "nationality", "hr_id"]
+    value: str | int | None = None
+
+
+class DroppedOut(BaseModel):
+    dropped: int
+
+
+class JournalEntryOut(BaseModel):
+    rule_id: int
+    action: str
+    actor: str
+    at: datetime
+    kind: str
+    target: str
+    payload: dict[str, Any]
+
+
+class ResultEntryOut(BaseModel):
+    place: int
+    name: str
+    club: str | None
+    nationality: str | None
+    # the country read from the nationality, ISO alpha-2, for the flag
+    # (spec public-entrants, Nationality is stated as a flag)
+    country: str | None
+    hr_id: int | None
+    members: list[dict[str, Any]] | None
+
+
+class ResultDisciplineOut(BaseModel):
+    slug: str
+    name: str
+    team: bool
+    standing: list[ResultEntryOut]
+
+
+class ResultsOut(BaseModel):
+    disciplines: list[ResultDisciplineOut]

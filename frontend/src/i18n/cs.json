@@ -452,7 +452,11 @@
     },
     "awaitsPublication_event": "Akce není zveřejněná a nezpracovává zatím žádná data.",
     "unpriced_rental_problem_event": "Akce nepůjčuje: {{items}} — nic se za to neúčtuje.",
-    "unpriced_rental_event": "Tuhle položku akce nepůjčuje, takže za ni nic neúčtuje."
+    "unpriced_rental_event": "Tuhle položku akce nepůjčuje, takže za ni nic neúčtuje.",
+    "ops": {
+      "open": "Operace",
+      "close": "Zavřít"
+    }
   },
   "row": {
     "absorbed": "Sloučeno do tohoto řádku"
@@ -1370,7 +1374,8 @@
       "registered": "Registrace",
       "teams": "Týmy",
       "entrants": "Přihlášení",
-      "tournament_event": "Akce"
+      "tournament_event": "Akce",
+      "results": "Výsledky"
     },
     "close": "Zavřít",
     "otherActions": "Další aktivity",
@@ -2205,5 +2210,167 @@
         "short_of": "HEMA Rank mimo top {{threshold}}"
       }
     }
+  },
+  "board": {
+    "loadFailed": "Výsledky se nepodařilo načíst.",
+    "disciplines": "Disciplíny",
+    "tabs": {
+      "label": "Výsledky",
+      "sources": "Zdroje",
+      "standing": "Pořadí",
+      "people": "Osoby"
+    },
+    "error": {
+      "failed": "Nepodařilo se to. Zkus to prosím znovu.",
+      "no_name_column": "Tabulka potřebuje sloupec se jménem, nebo křestní jméno a příjmení.",
+      "samePersonRows": "Řádky {{rows}} jsou podle jména tentýž člověk. Rozliš je v souboru.",
+      "samePersonNames": "Soupiska obsahuje dvakrát téhož člověka: {{names}}.",
+      "roster_empty": "Soupiska této disciplíny je prázdná: nikdo v ní nemá místo.",
+      "unsupported_format": "Tabulka musí být CSV nebo XLSX.",
+      "unreadable_file": "Soubor se nepodařilo přečíst.",
+      "empty_table": "Tabulka neobsahuje žádný řádek se jménem.",
+      "file_too_large": "Soubor je příliš velký.",
+      "role_twice": "Každou roli může mít jen jeden sloupec.",
+      "unknown_role": "Neznámá role sloupce.",
+      "nothing_placed": "Není co zveřejnit: v pořadí nikdo není.",
+      "already_listed": "Tento šermíř už v disciplíně je.",
+      "name_required": "Jméno je povinné.",
+      "hr_id_unknown": "Takové HR ID index nezná.",
+      "first_cannot_share": "První místo nemůže dělit místo s předchozím.",
+      "entry_not_found": "Řádek už v pořadí není. Načti stránku znovu.",
+      "rule_not_found": "Úprava už neplatí. Načti stránku znovu.",
+      "person_not_found": "Osoba už není v žádném zdroji. Načti stránku znovu.",
+      "not_placed": "Šermíř není v pořadí.",
+      "hr_id_invalid": "HR ID musí být číslo.",
+      "too_long": "Hodnota je příliš dlouhá."
+    },
+    "sources": {
+      "load": "Zdroj pro {{discipline}}",
+      "loadHint": "Převzetí soupisky nebo nahrání tabulky nahradí současný zdroj. Ruční pořadí se zahodí, opravy osob zůstanou.",
+      "takeRoster": "Převzít soupisku",
+      "uploadTable": "Nahrát tabulku…",
+      "current": "Současný zdroj",
+      "none": "Zatím žádný zdroj. Převezmi soupisku přihlášených, nebo nahraj tabulku s pořadím.",
+      "earlier": "Dřívější zdroje",
+      "rosterConfirm": "Převzít soupisku pro {{discipline}}?",
+      "rows_one": "{{count}} řádek",
+      "rows_few": "{{count}} řádky",
+      "rows_many": "{{count}} řádků",
+      "rows_other": "{{count}} řádků",
+      "loadedBy": "{{who}}, {{when}}",
+      "kind": {
+        "office": "Soupiska",
+        "table": "Tabulka"
+      }
+    },
+    "preview": {
+      "title": "Náhled tabulky {{file}}",
+      "hint_one": "{{count}} řádek. Zkontroluj, co který sloupec obsahuje, a případně to oprav.",
+      "hint_few": "{{count}} řádky. Zkontroluj, co který sloupec obsahuje, a případně to oprav.",
+      "hint_many": "{{count}} řádků. Zkontroluj, co který sloupec obsahuje, a případně to oprav.",
+      "hint_other": "{{count}} řádků. Zkontroluj, co který sloupec obsahuje, a případně to oprav.",
+      "roleOf": "Co obsahuje sloupec {{column}}",
+      "surnameFirst": "Ve jménech je příjmení první",
+      "load": "Nahrát"
+    },
+    "role": {
+      "place": "Místo",
+      "name": "Jméno",
+      "first_name": "Křestní jméno",
+      "last_name": "Příjmení",
+      "club": "Klub",
+      "nationality": "Národnost",
+      "hr_id": "HR ID",
+      "ignore": "ignorovat"
+    },
+    "replace": {
+      "drops_one": "Zahodí se {{count}} ruční úprava pořadí.",
+      "drops_few": "Zahodí se {{count}} ruční úpravy pořadí.",
+      "drops_many": "Zahodí se {{count}} ručních úprav pořadí.",
+      "drops_other": "Zahodí se {{count}} ručních úprav pořadí.",
+      "keeps": "Opravy osob (klub, národnost, jméno, HR ID) zůstanou.",
+      "public": "Výsledky jsou zveřejněné: veřejné pořadí se změní okamžitě."
+    },
+    "standing": {
+      "placed": "Pořadí",
+      "unplaced": "Nezařazení",
+      "pickHint": "Kliknutím zařadíš šermíře na další místo. Kdo zůstane tady, ve výsledcích není.",
+      "pick": "Zařadit na další místo",
+      "nonePlaced": "Zatím nikdo.",
+      "noneUnplaced": "Všichni jsou zařazení.",
+      "noSource": "Disciplína zatím nemá zdroj. Najdeš ho v záložce Zdroje.",
+      "liveNotice": "Výsledky této disciplíny jsou zveřejněné. Každá úprava se projeví veřejně okamžitě.",
+      "up": "O místo výš",
+      "upNamed": "{{name}} o místo výš",
+      "down": "O místo níž",
+      "downNamed": "{{name}} o místo níž",
+      "share": "Dělí místo s předchozím",
+      "shareNamed": "{{name}} dělí místo s předchozím",
+      "unshare": "Nedělí místo",
+      "unshareNamed": "{{name}} nedělí místo s předchozím",
+      "unplace": "Vyřadit z pořadí",
+      "unplaceNamed": "Vyřadit z pořadí: {{name}}",
+      "remove": "Odebrat ručně přidaného",
+      "removeNamed": "Odebrat: {{name}}"
+    },
+    "publish": {
+      "title": "Výsledky: {{discipline}}",
+      "isPublic": "Zveřejněno. Pořadí vidí každý na stránce turnaje.",
+      "isPrivate": "Nezveřejněno. Pořadí vidí jen tým turnaje.",
+      "publish": "Zveřejnit výsledky",
+      "withdraw": "Stáhnout výsledky",
+      "dropOrder": "Zahodit ruční pořadí",
+      "dropTitle": "Zahodit ruční pořadí pro {{discipline}}?",
+      "dropBody_one": "Smaže se {{count}} ruční úprava pořadí a pořadí bude takové, jaké dal zdroj.",
+      "dropBody_few": "Smažou se {{count}} ruční úpravy pořadí a pořadí bude takové, jaké dal zdroj.",
+      "dropBody_many": "Smaže se {{count}} ručních úprav pořadí a pořadí bude takové, jaké dal zdroj.",
+      "dropBody_other": "Smaže se {{count}} ručních úprav pořadí a pořadí bude takové, jaké dal zdroj.",
+      "dropConfirm": "Zahodit"
+    },
+    "add": {
+      "title": "Přidat šermíře",
+      "titleTeam": "Přidat tým",
+      "name": "Jméno",
+      "club": "Klub",
+      "nationality": "Národnost",
+      "submit": "Přidat mezi nezařazené"
+    },
+    "people": {
+      "name": "Jméno",
+      "club": "Klub",
+      "nationality": "Národnost",
+      "hr_id": "HR ID",
+      "disciplines": "Disciplíny",
+      "none": "Zatím tu nikdo není. Osoby přibudou se zdroji disciplín.",
+      "disagree": "zdroje se liší",
+      "undo": "Vrátit opravu",
+      "undoField": "Vrátit opravu: {{field}}",
+      "lookup": "Dohledat v HEMA Ratings",
+      "lookupNamed": "Dohledat v HEMA Ratings: {{name}}",
+      "lookupTitle": "HR ID pro {{name}}",
+      "sourceName": "ve zdroji: {{names}}",
+      "orphaned": "Opravy bez osoby",
+      "orphanedHint": "Tyto opravy nenašly nikoho v žádném zdroji. Uplatní se znovu, pokud se osoba ve zdroji objeví.",
+      "orphan": "{{key}}: {{field}} → {{value}}",
+      "deleteOrphan": "Smazat"
+    },
+    "journal": {
+      "title": "Žurnál úprav",
+      "empty": "Zatím žádné úpravy.",
+      "created": "vytvořeno",
+      "deleted": "smazáno",
+      "updated": "změněno",
+      "person": "{{name}}: {{field}} → {{value}}",
+      "order": {
+        "place": "{{discipline}}: {{name}} na místo {{position}}",
+        "share": "{{discipline}}: {{name}} dělí místo",
+        "unplace": "{{discipline}}: {{name}} vyřazen z pořadí",
+        "add": "{{discipline}}: přidán {{name}}",
+        "placeNext": "{{discipline}}: {{name}} zařazen na další místo"
+      }
+    }
+  },
+  "results": {
+    "place": "Místo"
   }
 }
