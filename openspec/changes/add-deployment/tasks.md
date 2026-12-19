@@ -400,7 +400,7 @@
       refresh and SMTP off: alembic at head `d4f6a8c1e3b5`, `/api/health` ok, `foreign_key_check`
       empty, and 8 tournaments, 5 fencers, 4 registrations, 8 mails, matching production. The known
       registration was checked by count, not by name. All restored copies were then deleted
-- [ ] 5.2 Register `/api/health` with an uptime monitor; add a Hetzner console CPU alert (sustained
+- [x] 5.2 Register `/api/health` with an uptime monitor; add a Hetzner console CPU alert (sustained
       high load on an idle-by-design machine is the compromise signature); and add a replication
       check — a Litestream that dies or meets a rotated key fails silently, and neither uptime nor
       CPU moves. "Silently" is literal, and worse than the sentence assumed: with an unreachable
@@ -439,6 +439,10 @@
       (period 15 min, grace 30 min, Telegram) and wrote `LOAD_HEARTBEAT_URL` through a hidden
       prompt; the host pulled b7bc2a8, the crontab carries the `*/15` line, and a run by hand at
       12:37:39 UTC logged `ok: 15-minute load 0.00`. Still open: the uptime monitor
+      **Uptime monitor, 2026-12-19:** the owner set up UptimeRobot (HTTP(s) on
+      `https://hemasquire.eu/api/health`, 5-minute interval, alert contact tested) and reports it
+      up. Not visible from the host: Caddy keeps no access log and the app does not log health
+      requests, so the monitor's own dashboard is the record
 - [x] 5.3 Add a calendar rule, not a technical control: no deploys during a tournament's opening
       window
       Done 2026-12-19 on the owner's word: `deploy/README` › Deploy windows states it (no deploy,

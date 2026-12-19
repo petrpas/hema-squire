@@ -41,7 +41,7 @@ Stav k 2026-12-17 večer. Podrobnosti jsou v `tasks.md` uvedené změny.
 
 ## Otevřené z add-deployment
 
-- [ ] 5.2 Uptime monitor na `/api/health` (UptimeRobot nebo Better Stack → Telegram).
+- [x] 5.2 Uptime monitor na `/api/health` (hotovo 19. 12., UptimeRobot) (UptimeRobot nebo Better Stack → Telegram).
 - [x] 5.2 Kontrola zátěže (hotovo 19. 12.): na healthchecks.io kontrola „load“ (perioda 15 min, tolerance 30 min,
   Telegram), URL do `deploy/.env` jako `LOAD_HEARTBEAT_URL`; pak Claude `git pull` a cron
   `*/15` s `check-load.sh`. Hetzner konzole upozornění na CPU nemá.
