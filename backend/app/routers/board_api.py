@@ -2,7 +2,7 @@
 
 import json
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, NamedTuple
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 from sqlalchemy import select
@@ -108,7 +108,6 @@ def board(tournament: TournamentDep, session: SessionDep, fencer: FencerDep) -> 
                 name=discipline.name,
                 team=discipline.kind is DisciplineKind.TEAM,
                 source=_source_out(current) if current is not None else None,
-                earlier=[_source_out(s) for s in reversed(mine) if s.superseded_at is not None],
                 published=discipline.id in published,
                 placed=[_entry_out(e) for e in played.placed],
                 unplaced=[_entry_out(e) for e in played.unplaced],
@@ -172,33 +171,55 @@ def take_roster(
     return {"source": source.id, "rows": len(rows)}
 
 
-async def _read(file: UploadFile) -> list[dict[str, str]]:
+class _Table(NamedTuple):
+    rows: list[dict[str, str]]
+    # the workbook's sheets, and the one the rows were read from; a CSV has none
+    sheets: list[str]
+    sheet: str | None
+
+
+async def _read(file: UploadFile, sheet: str | None) -> _Table:
+    """The table's rows, from `sheet` of a workbook when one is named, else
+    from the sheet the workbook opens on."""
     data = await file.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
         raise HTTPException(status_code=413, detail="file_too_large")
+    filename = file.filename or "upload.csv"
     try:
-        rows = importer.read_table(file.filename or "upload.csv", data)
+        sheets, opened = importer.workbook_sheets(filename, data)
+        rows = importer.read_table(filename, data, sheet)
     except importer.UnsupportedFormatError:
         raise HTTPException(status_code=422, detail="unsupported_format") from None
+    except importer.UnknownSheetError:
+        raise HTTPException(status_code=422, detail="unknown_sheet") from None
     except UnicodeDecodeError, ValueError, KeyError, OSError:
         raise HTTPException(status_code=422, detail="unreadable_file") from None
     if not rows:
         raise HTTPException(status_code=422, detail="empty_table")
-    return rows
+    return _Table(rows, sheets, sheet if sheets and sheet is not None else opened)
 
 
 @router.post("/board/preview", response_model=PreviewOut)
 async def preview(
-    file: UploadFile, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
+    file: UploadFile,
+    tournament: TournamentDep,
+    session: SessionDep,
+    fencer: FencerDep,
+    sheet: Annotated[str | None, Form(max_length=200)] = None,
 ) -> PreviewOut:
-    """The table's columns under their proposed roles. Stores nothing."""
+    """The table's columns under their proposed roles, from the sheet asked
+    for or the one the workbook opens on, and the workbook's sheets to choose
+    among. Stores nothing."""
     _board_access(session, tournament, fencer)
-    rows = await _read(file)
+    table = await _read(file, sheet)
     return PreviewOut(
         columns=[
-            ColumnOut(header=c.header, role=c.role, samples=c.samples) for c in columns.guess(rows)
+            ColumnOut(header=c.header, role=c.role, samples=c.samples)
+            for c in columns.guess(table.rows)
         ],
-        rows=len(rows),
+        rows=len(table.rows),
+        sheets=table.sheets,
+        sheet=table.sheet,
     )
 
 
@@ -211,6 +232,7 @@ async def load_table(
     session: SessionDep,
     fencer: FencerDep,
     surname_first: Annotated[bool, Form()] = False,
+    sheet: Annotated[str | None, Form(max_length=200)] = None,
 ) -> dict[str, int]:
     """The table as the discipline's source, under the roles the organizer
     confirmed in the preview."""
@@ -222,9 +244,9 @@ async def load_table(
         raise HTTPException(status_code=422, detail="unknown_role") from None
     if not isinstance(confirmed, dict):
         raise HTTPException(status_code=422, detail="unknown_role")
-    rows = await _read(file)
+    table = await _read(file, sheet)
     loaded = columns.rows_for(
-        rows,
+        table.rows,
         {str(header): role for header, role in confirmed.items()},
         surname_first,
         target.kind is DisciplineKind.TEAM,
@@ -237,11 +259,19 @@ async def load_table(
         target,
         fencer,
         sources.TABLE,
-        file.filename or "upload",
+        _label(file.filename or "upload", table),
         loaded,
-        {"roles": confirmed, "surname_first": surname_first},
+        {"roles": confirmed, "surname_first": surname_first, "sheet": table.sheet},
     )
     return {"source": source.id, "rows": len(loaded)}
+
+
+def _label(filename: str, table: _Table) -> str:
+    """A table source's name: its file, and the sheet it came from where the
+    workbook had more than one to choose among."""
+    if len(table.sheets) > 1 and table.sheet is not None:
+        return f"{filename} · {table.sheet}"
+    return filename
 
 
 @router.post("/board/{discipline}/order", status_code=201)

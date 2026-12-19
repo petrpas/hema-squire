@@ -2173,6 +2173,7 @@
       "unsupported_format": "The table must be a CSV or an XLSX.",
       "unreadable_file": "The file could not be read.",
       "empty_table": "The table holds no row with a name.",
+      "unknown_sheet": "The workbook has no such sheet.",
       "file_too_large": "The file is too large.",
       "role_twice": "Each role can go to one column only.",
       "unknown_role": "Unknown column role.",
@@ -2195,7 +2196,6 @@
       "uploadTable": "Upload a table…",
       "current": "Current source",
       "none": "No source yet. Take the roster of entrants, or upload a table with the standing.",
-      "earlier": "Earlier sources",
       "rosterConfirm": "Take the roster for {{discipline}}?",
       "rows_one": "{{count}} row",
       "rows_other": "{{count}} rows",
@@ -2209,6 +2209,7 @@
       "title": "Preview of {{file}}",
       "hint_one": "{{count}} row. Check what each column holds and correct it where needed.",
       "hint_other": "{{count}} rows. Check what each column holds and correct it where needed.",
+      "sheet": "Sheet",
       "roleOf": "What column {{column}} holds",
       "surnameFirst": "Names have the surname first",
       "load": "Load"

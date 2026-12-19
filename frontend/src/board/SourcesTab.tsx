@@ -15,8 +15,8 @@ import ImportPreview from "./ImportPreview";
 import ReplaceWarning from "./ReplaceWarning";
 import { momentText, refusalText } from "./refusal";
 
-/** Zdroje: where the chosen discipline's standing comes from, what it
- *  replaced, and the two ways to load one — the office roster or a table
+/** Zdroje: where the chosen discipline's standing comes from now, and the
+ *  two ways to load one — the office roster or a table
  *  (spec board-sources). */
 export default function SourcesTab({
   slug,
@@ -77,12 +77,33 @@ export default function SourcesTab({
     setTable({ file, preview, replacing });
   }
 
+  async function chooseSheet(sheet: string) {
+    if (table === null) return;
+    setBusy(true);
+    setTableError(null);
+    try {
+      const preview = await boardApi.preview(slug, table.file, sheet);
+      setTable({ ...table, preview });
+    } catch (failure) {
+      setTableError(refusalText(t, failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function loadTable(roles: Record<string, ColumnRole>, surnameFirst: boolean) {
     if (table === null) return;
     setBusy(true);
     setTableError(null);
     try {
-      await boardApi.loadTable(slug, discipline.slug, table.file, roles, surnameFirst);
+      await boardApi.loadTable(
+        slug,
+        discipline.slug,
+        table.file,
+        roles,
+        surnameFirst,
+        table.preview.sheet,
+      );
       setTable(null);
       onChanged();
     } catch (failure) {
@@ -137,18 +158,6 @@ export default function SourcesTab({
           ) : (
             <SourceLine source={discipline.source} />
           )}
-          {discipline.earlier.length > 0 && (
-            <>
-              <h3>{t("board.sources.earlier")}</h3>
-              <ul className="board-history">
-                {discipline.earlier.map((source) => (
-                  <li key={source.id}>
-                    <SourceLine source={source} />
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
         </div>
 
         {rosterConfirm !== null && (
@@ -169,11 +178,14 @@ export default function SourcesTab({
         )}
         {table !== null && (
           <ImportPreview
+            // another sheet has other columns, so the roles start over from its own guess
+            key={table.preview.sheet ?? ""}
             fileName={table.file.name}
             preview={table.preview}
             replacing={table.replacing}
             error={tableError}
             busy={busy}
+            onSheet={(sheet) => void chooseSheet(sheet)}
             onConfirm={(roles, surnameFirst) => void loadTable(roles, surnameFirst)}
             onClose={() => setTable(null)}
           />

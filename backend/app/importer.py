@@ -53,6 +53,10 @@ class UnsupportedFormatError(ValueError):
     pass
 
 
+class UnknownSheetError(ValueError):
+    """A sheet asked for by name that the workbook does not hold."""
+
+
 def _table_rows(header: Iterable, rows: Iterable[Iterable]) -> list[dict[str, str]]:
     """Header-keyed rows of strings, from any table reader's cells.
 
@@ -108,8 +112,23 @@ def sniff_delimiter(sample: str) -> str:
     return max(DELIMITERS, key=lambda d: len(next(csv.reader([sample], delimiter=d), [])))
 
 
-def read_table(filename: str, data: bytes) -> list[dict[str, str]]:
-    """Read an uploaded CSV or XLSX into a list of header-keyed row dicts."""
+def workbook_sheets(filename: str, data: bytes) -> tuple[list[str], str | None]:
+    """The sheets of an uploaded XLSX in workbook order, and the one it opens
+    on — the one `read_table` reads when none is named. A CSV has neither."""
+    if not filename.lower().endswith(".xlsx"):
+        return [], None
+    import openpyxl
+
+    workbook = openpyxl.load_workbook(io.BytesIO(data), read_only=True)
+    opened = workbook.active
+    return list(workbook.sheetnames), None if opened is None else opened.title
+
+
+def read_table(filename: str, data: bytes, sheet: str | None = None) -> list[dict[str, str]]:
+    """Read an uploaded CSV or XLSX into a list of header-keyed row dicts.
+
+    An XLSX is read from `sheet` when one is named, else from the sheet the
+    workbook opens on. A CSV has no sheets, so a name given with one is ignored."""
     name = filename.lower()
     if name.endswith(".csv"):
         text = data.decode("utf-8-sig")
@@ -121,10 +140,12 @@ def read_table(filename: str, data: bytes) -> list[dict[str, str]]:
         import openpyxl
 
         workbook = openpyxl.load_workbook(io.BytesIO(data), read_only=True)
-        sheet = workbook.active
-        if sheet is None:  # a workbook carrying no sheet at all
+        if sheet is not None and sheet not in workbook.sheetnames:
+            raise UnknownSheetError(sheet)
+        worksheet = workbook.active if sheet is None else workbook[sheet]
+        if worksheet is None:  # a workbook carrying no sheet at all
             return []
-        rows_iter = sheet.iter_rows(values_only=True)
+        rows_iter = worksheet.iter_rows(values_only=True)
         header = next(rows_iter, None)
         return [] if header is None else _table_rows(header, rows_iter)
     raise UnsupportedFormatError(filename)

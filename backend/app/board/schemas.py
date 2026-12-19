@@ -36,8 +36,9 @@ class DisciplineBoardOut(BaseModel):
     slug: str
     name: str
     team: bool
+    # the current source only: a superseded one is kept for the export and
+    # stated nowhere in the console (spec board-sources)
     source: SourceOut | None
-    earlier: list[SourceOut]
     published: bool
     placed: list[EntryOut]
     unplaced: list[EntryOut]
@@ -83,6 +84,9 @@ class ColumnOut(BaseModel):
 class PreviewOut(BaseModel):
     columns: list[ColumnOut]
     rows: int
+    # a workbook's sheets in workbook order, and the one previewed; a CSV has none
+    sheets: list[str] = []
+    sheet: str | None = None
 
 
 class OrderIn(BaseModel):

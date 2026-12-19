@@ -32,7 +32,6 @@ export interface DisciplineBoard {
   name: string;
   team: boolean;
   source: BoardSource | null;
-  earlier: BoardSource[];
   published: boolean;
   placed: BoardEntry[];
   unplaced: BoardEntry[];
@@ -96,6 +95,9 @@ export const COLUMN_ROLES: ColumnRole[] = [
 export interface Preview {
   columns: { header: string; role: ColumnRole; samples: string[] }[];
   rows: number;
+  /** A workbook's sheets in workbook order, and the one previewed; a CSV has none. */
+  sheets: string[];
+  sheet: string | null;
 }
 
 export type OrderOp =
@@ -142,17 +144,20 @@ export const boardApi = {
     request<Replacing>(`${base(slug)}/${discipline}/replacing`),
   takeRoster: (slug: string, discipline: string) =>
     request<{ rows: number }>(`${base(slug)}/${discipline}/roster`, post()),
-  preview: (slug: string, file: File) => upload<Preview>(`${base(slug)}/preview`, file),
+  preview: (slug: string, file: File, sheet: string | null = null) =>
+    upload<Preview>(`${base(slug)}/preview`, file, sheet === null ? {} : { sheet }),
   loadTable: (
     slug: string,
     discipline: string,
     file: File,
     roles: Record<string, ColumnRole>,
     surnameFirst: boolean,
+    sheet: string | null,
   ) =>
     upload<{ rows: number }>(`${base(slug)}/${discipline}/table`, file, {
       roles: JSON.stringify(roles),
       surname_first: String(surnameFirst),
+      ...(sheet === null ? {} : { sheet }),
     }),
   order: (slug: string, discipline: string, op: OrderOp) =>
     request<{ rule: number }>(`${base(slug)}/${discipline}/order`, post(op)),

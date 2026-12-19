@@ -86,8 +86,9 @@ board_publication                one row per publication, append-only
 ```
 
 The current source of a discipline is its newest non-superseded row. A superseded row is
-kept. It is how the Zdroje tab answers what was loaded before, and with the rule journal
-it makes the history whole.
+kept, and travels in the export, so that with the rule journal the history stays whole.
+The console does not list it (owner decision 2026-12-19): it cannot be returned to, and a
+list that offers nothing to do only raises the question why it is there.
 
 A source's `rows` are frozen at load. Everything the organizer then sees is a function of
 two things: `replay(current source rows of every discipline, board rules)`.
@@ -194,8 +195,12 @@ is refused without a name, or a first and last name. Without a place column the 
 is the order, and nobody shares. The organizer confirms the preview, and only then is the
 source stored. The roles chosen are kept in the source row for the record.
 
-Files are read by Office's `importer.read_table()`: CSV (delimiter sniffed) or XLSX (its
-active sheet). A Google Sheet is downloaded as either, as for Office's import.
+Files are read by Office's `importer.read_table()`: CSV (delimiter sniffed) or XLSX. A
+workbook is read from the sheet the organizer picks in the preview, which opens on the
+workbook's active sheet; the preview names the sheets (`importer.workbook_sheets()`) and
+is asked again for another one. The sheet read is kept with the roles, and named in the
+source's label where there was a choice. Office's own import still reads the active sheet.
+A Google Sheet is downloaded as either, as for Office's import.
 
 ### D8. Publication is live, per discipline, any time
 
@@ -251,7 +256,7 @@ Board's tabs, in rail order:
 
 | tab | work | Operace · panel |
 |---|---|---|
-| `sources` Zdroj dat pro výsledky | per discipline: the current source (kind, label, who, when, row count), earlier sources | take the roster, upload a table |
+| `sources` Zdroj dat pro výsledky | per discipline: the current source (kind, label, who, when, row count) | take the roster, upload a table |
 | `standing` Pořadí (default) | the discipline strip, placed list left and unplaced list right; per row: up, down, shares, unplace | publish / withdraw, add a fencer, drop the hand order |
 | `people` Detail osob a týmů | every person of the tournament: name, club, nationality, HR ID, disciplines; editable cells; orphaned rules | the journal of Board's rules |
 

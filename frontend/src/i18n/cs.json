@@ -2229,6 +2229,7 @@
       "unsupported_format": "Tabulka musí být CSV nebo XLSX.",
       "unreadable_file": "Soubor se nepodařilo přečíst.",
       "empty_table": "Tabulka neobsahuje žádný řádek se jménem.",
+      "unknown_sheet": "Takový list sešit nemá.",
       "file_too_large": "Soubor je příliš velký.",
       "role_twice": "Každou roli může mít jen jeden sloupec.",
       "unknown_role": "Neznámá role sloupce.",
@@ -2251,7 +2252,6 @@
       "uploadTable": "Nahrát tabulku…",
       "current": "Současný zdroj",
       "none": "Zatím žádný zdroj. Převezmi soupisku přihlášených, nebo nahraj tabulku s pořadím.",
-      "earlier": "Dřívější zdroje",
       "rosterConfirm": "Převzít soupisku pro {{discipline}}?",
       "rows_one": "{{count}} řádek",
       "rows_few": "{{count}} řádky",
@@ -2269,6 +2269,7 @@
       "hint_few": "{{count}} řádky. Zkontroluj, co který sloupec obsahuje, a případně to oprav.",
       "hint_many": "{{count}} řádků. Zkontroluj, co který sloupec obsahuje, a případně to oprav.",
       "hint_other": "{{count}} řádků. Zkontroluj, co který sloupec obsahuje, a případně to oprav.",
+      "sheet": "List",
       "roleOf": "Co obsahuje sloupec {{column}}",
       "surnameFirst": "Ve jménech je příjmení první",
       "load": "Nahrát"

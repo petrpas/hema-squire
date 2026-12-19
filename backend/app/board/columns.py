@@ -28,9 +28,14 @@ ROLES: tuple[Role, ...] = (
     "ignore",
 )
 
-# "3", "3.", "3=" — a place as tables write one
-_PLACE = re.compile(r"^\s*(\d{1,4})\s*[.=]?\s*$")
-_INT = re.compile(r"^\s*(\d{1,7})\s*$")
+# A whole number may arrive as "3.0": an XLSX cell holds a number as a float
+# (a Google Sheet exports every one so) and `importer.read_table` passes it on
+# as its str(). It is read here rather than there, because Office's import and
+# the bank statements fingerprint those strings.
+_WHOLE = r"(\d{1,%d})(?:\.0+)?"
+# "3", "3.", "3=", "3.0" — a place as tables write one
+_PLACE = re.compile(r"^\s*" + _WHOLE % 4 + r"\s*[.=]?\s*$")
+_INT = re.compile(r"^\s*" + _WHOLE % 7 + r"\s*$")
 
 # folded heading words, consulted only to break a tie
 _HINTS: dict[str, tuple[str, ...]] = {
@@ -261,7 +266,7 @@ def rows_for(
                 detail={"code": "same_person_twice", "rows": [seen[key], line], "name": name},
             )
         seen[key] = line
-        hr_text = cell("hr_id")
+        hr_match = _INT.match(cell("hr_id"))
         place: int | None
         if "place" in by_role:
             place = _place(cell("place"))
@@ -274,7 +279,7 @@ def rows_for(
                 "name": name,
                 "club": cell("club") or None,
                 "nationality": cell("nationality") or None,
-                "hr_id": int(hr_text) if _INT.match(hr_text) else None,
+                "hr_id": int(hr_match.group(1)) if hr_match else None,
                 "members": None,
             }
         )

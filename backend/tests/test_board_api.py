@@ -5,7 +5,11 @@ board-sources, board-standing, board-publication, edit-rules)."""
 import io
 import json
 
-from app.models import Role
+from sqlalchemy import select
+
+from app.db import get_session
+from app.main import app
+from app.models import BoardSource, Role
 from tests.conftest import post_restore, publish
 from tests.test_export_json import fresh_deployment
 
@@ -86,6 +90,96 @@ def test_the_preview_proposes_roles_and_stores_nothing(client, auth_headers):
     assert discipline(board(client, organizer), "LS")["source"] is None
 
 
+def two_sheet_workbook() -> bytes:
+    """A workbook that opens on its roster sheet, with the results on a second."""
+    import openpyxl
+
+    workbook = openpyxl.Workbook()
+    roster = workbook.active
+    assert roster is not None
+    roster.title = "Fencers"
+    roster.append(["Name", "Club"])
+    roster.append(["Eva Malá", "HEMA Brno"])
+    results = workbook.create_sheet("Elim results")
+    results.append(["#", "Name", "Nat."])
+    results.append([1.0, "Jan Novák", "CZ"])
+    results.append([2.0, "Franta Vomáčka", "CZ"])
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    return buffer.getvalue()
+
+
+def test_a_workbook_is_read_from_the_sheet_chosen(client, auth_headers):
+    organizer = auth_headers()
+    setup(client, organizer)
+    data = two_sheet_workbook()
+
+    def send(path, fields):
+        return client.post(
+            f"/api/tournaments/cup/board/{path}",
+            files={"file": ("naduel.xlsx", io.BytesIO(data), "application/octet-stream")},
+            data=fields,
+            headers=organizer,
+        )
+
+    opened = send("preview", {}).json()
+    assert opened["sheets"] == ["Fencers", "Elim results"]
+    assert opened["sheet"] == "Fencers" and opened["rows"] == 1
+
+    chosen = send("preview", {"sheet": "Elim results"}).json()
+    assert chosen["sheet"] == "Elim results" and chosen["rows"] == 2
+    # a place an XLSX holds as a float, "1.0", is still recognised as a place
+    assert {c["header"]: c["role"] for c in chosen["columns"]}["#"] == "place"
+    assert send("preview", {"sheet": "Pools"}).json()["detail"] == "unknown_sheet"
+
+    roles = {"#": "place", "Name": "name", "Nat.": "nationality"}
+    loaded = send("LS/table", {"roles": json.dumps(roles), "sheet": "Elim results"})
+    assert loaded.status_code == 201, loaded.text
+    ls = discipline(board(client, organizer), "LS")
+    assert ls["source"]["label"] == "naduel.xlsx · Elim results"
+    assert [e["name"] for e in ls["placed"]] == ["Jan Novák", "Franta Vomáčka"]
+
+
+def test_places_stored_as_numbers_in_a_workbook_give_the_order(client, auth_headers):
+    """An XLSX holds a whole number as a float, which reads as "2.0"; the place
+    column still orders the standing, not the rows' order in the file."""
+    import openpyxl
+
+    organizer = auth_headers()
+    setup(client, organizer)
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.append(["#", "Name", "HR_ID"])
+    sheet.append([2.0, "Franta Vomáčka", 4823.0])
+    sheet.append([1.0, "Jan Novák", 582.0])
+    sheet.append([3.0, "Eva Malá", 13317.0])
+    sheet.append([3.0, "Petr Svoboda", 8930.0])
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+
+    def send(path, fields):
+        return client.post(
+            f"/api/tournaments/cup/board/{path}",
+            files={"file": ("ls.xlsx", io.BytesIO(buffer.getvalue()), "application/octet-stream")},
+            data=fields,
+            headers=organizer,
+        )
+
+    proposed = {c["header"]: c["role"] for c in send("preview", {}).json()["columns"]}
+    assert proposed["HR_ID"] == "hr_id"
+    # out of order, so not proposed as a place: the organizer chooses it
+    chosen = {**proposed, "#": "place"}
+    assert send("LS/table", {"roles": json.dumps(chosen)}).status_code == 201
+    placed = discipline(board(client, organizer), "LS")["placed"]
+    assert [(e["place"], e["name"], e["shares"], e["hr_id"]) for e in placed] == [
+        (1, "Jan Novák", False, 582),
+        (2, "Franta Vomáčka", False, 4823),
+        (3, "Eva Malá", False, 13317),
+        (3, "Petr Svoboda", True, 8930),
+    ]
+
+
 def test_a_new_table_drops_the_hand_order_and_keeps_corrections(client, auth_headers):
     organizer = auth_headers()
     setup(client, organizer)
@@ -125,7 +219,10 @@ def test_a_new_table_drops_the_hand_order_and_keeps_corrections(client, auth_hea
         (2, "Vomáčka Franta", "SK"),
     ]
     assert ls["order_rules"] == 0
-    assert [s["label"] for s in ls["earlier"]] == ["ls.csv"]
+    # the replaced table is kept, superseded, though the console states it nowhere
+    document = client.get("/api/tournaments/cup/export/json", headers=organizer).json()
+    kept = [(s["label"], s["superseded_at"] is not None) for s in document["board"]["sources"]]
+    assert kept == [("ls.csv", True), ("ls.csv", False)]
 
     journal = client.get("/api/tournaments/cup/board/journal", headers=organizer).json()
     assert [(j["kind"], j["action"]) for j in journal][:1] == [("board_order", "deleted")]
@@ -274,11 +371,21 @@ def test_a_board_round_trips_through_the_export(client, auth_headers):
         return (
             [(e["place"], e["name"], e["nationality"]) for e in ls["placed"]],
             ls["published"],
-            [s["label"] for s in ls["earlier"]],
             ls["source"]["label"],
         )
 
+    def sources(document):
+        return [(s["label"], s["superseded_at"] is not None) for s in document["board"]["sources"]]
+
     assert comparable(after) == comparable(before)
+    # the restored tournament is a draft, which exports nothing, so its kept
+    # sources are read where they are kept
+    session = next(app.dependency_overrides[get_session]())
+    restored = [
+        (s.label, s.superseded_at is not None)
+        for s in session.scalars(select(BoardSource).order_by(BoardSource.id))
+    ]
+    assert restored == sources(document) == [("first.csv", True), ("ls.csv", False)]
     assert comparable(after)[0][1] == (1, "Franta Vomáčka", "SK")
 
 

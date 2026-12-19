@@ -43,6 +43,13 @@
       `board_order` rules journaled with the loader as actor, keep person rules, in one
       transaction; a dry-run answer counts the rules to drop and says whether the
       discipline is published (design D6)
+- [x] 3.6 Sheet choice for a workbook: the preview names the sheets and opens on the
+      active one, is asked again for another; the load reads the chosen sheet, keeps it
+      with the roles and names it in the label; an unknown sheet is refused. Test: a
+      two-sheet workbook previewed and loaded from its second sheet
+- [x] 3.7 A whole number an XLSX holds as a float ("2.0") reads as a place and as an HR ID,
+      in recognition and in the load; read in `columns`, not in `importer`, whose strings
+      the bank statements fingerprint. Test: places out of row order give the order
 
 ## 4. Publication and the public answer
 
@@ -80,7 +87,7 @@
 
 ## 7. Board tabs
 
-- [x] 7.1 Zdroje: current and earlier sources per discipline; panel actions "Převzít
+- [x] 7.1 Zdroje: the current source per discipline, a replaced one kept but not listed; panel actions "Převzít
       soupisku" (empty roster stated) and "Nahrát tabulku"
 - [x] 7.2 Import preview (a `Modal`): first rows under proposed roles, a role select per
       column with "ignorovat", "příjmení je první", refusal reasons; the replace

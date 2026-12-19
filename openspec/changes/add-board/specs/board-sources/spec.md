@@ -9,8 +9,11 @@ one of:
 The Zdroje tab SHALL state, per discipline:
 - the current source's kind and label (the file name, or "Soupiska");
 - who loaded it and when;
-- its number of rows;
-- the sources it replaced, with the same facts.
+- its number of rows.
+
+**A replaced source is kept, and not offered.** A source that a newer one replaced SHALL
+be kept, with the same facts, and SHALL travel in the tournament export (`data-export`).
+The console SHALL NOT list it: nothing can be done with it, since no source is restored.
 
 A source's rows SHALL be frozen when it is loaded. Nothing that later happens in the
 office or in the file SHALL change them.
@@ -18,6 +21,10 @@ office or in the file SHALL change them.
 #### Scenario: A source is stated
 - **WHEN** the organizer uploaded `longsword.xlsx` with 42 rows for Longsword
 - **THEN** Zdroje states for Longsword: a table, `longsword.xlsx`, who uploaded it and when, 42 rows
+
+#### Scenario: A replaced source is not listed
+- **WHEN** the organizer loaded the office roster for Sabre and then a table over it
+- **THEN** Zdroje states only the table for Sabre, and the tournament export still holds both
 
 #### Scenario: The office changes after the snapshot
 - **WHEN** a registration for Sabre is cancelled after Sabre's roster was taken
@@ -45,8 +52,8 @@ roster is empty, and no source is made.
 - **THEN** the source holds 6 team rows, each with its members
 
 ### Requirement: An uploaded table's columns are recognised by their content
-The organizer SHALL be able to upload a CSV or an XLSX (its first sheet) as a
-discipline's standing; a Google Sheet is uploaded as either, as Office's import takes one. Its columns SHALL be recognised by what their cells hold. A
+The organizer SHALL be able to upload a CSV or an XLSX (one of its sheets, `A table is
+loaded only through its preview`) as a discipline's standing; a Google Sheet is uploaded as either, as Office's import takes one. Its columns SHALL be recognised by what their cells hold. A
 column heading SHALL only break a tie between roles its content fits equally. It SHALL
 NOT override the content.
 
@@ -75,9 +82,15 @@ nationality, never as club, whatever its heading.
 Before a table becomes a source, the organizer SHALL see a preview:
 - its first rows under the proposed roles;
 - for each column, a choice of its role, including "ignorovat";
-- a switch, "příjmení je první", to read names surname first.
+- a switch, "příjmení je první", to read names surname first;
+- for a workbook of more than one sheet, a choice of the sheet, "List".
 
 The table SHALL become a source only when the organizer confirms the preview.
+
+**Sheets.** The preview SHALL open on the sheet the workbook opens on. Choosing another
+sheet SHALL preview that sheet afresh, its roles proposed from its own content. The
+source SHALL be read from the sheet chosen, and where the workbook had more than one
+sheet its label SHALL name the file and the sheet.
 
 **What a table needs.** A table with neither a name column nor a first-and-last pair
 SHALL be refused with that reason.
@@ -91,6 +104,10 @@ A person is their normalized name) SHALL be refused, naming both rows.
 #### Scenario: Reassigning a column
 - **WHEN** the preview proposes the third column as club and the organizer sets it to "ignorovat"
 - **THEN** the loaded rows carry no club
+
+#### Scenario: Results on another sheet
+- **WHEN** the organizer uploads a workbook that opens on its sheet "Fencers" and chooses its sheet "Elim results"
+- **THEN** the preview shows that sheet's columns, and the loaded source holds its rows, labelled `<file> · Elim results`
 
 #### Scenario: No place column
 - **WHEN** a table holding names and clubs only is loaded

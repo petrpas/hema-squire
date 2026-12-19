@@ -8,13 +8,16 @@ import ReplaceWarning from "./ReplaceWarning";
 /** An uploaded table's columns under their proposed roles, before anything is
  *  stored: each role can be reassigned or the column ignored, and names can be
  *  read surname first (spec board-sources, A table is loaded only through its
- *  preview). Loading over a source states what it costs. */
+ *  preview). A workbook of several sheets offers them to choose among; the
+ *  caller previews the chosen one afresh and remounts this with it. Loading
+ *  over a source states what it costs. */
 export default function ImportPreview({
   fileName,
   preview,
   replacing,
   error,
   busy,
+  onSheet,
   onConfirm,
   onClose,
 }: {
@@ -23,6 +26,7 @@ export default function ImportPreview({
   replacing: Replacing | null;
   error: string | null;
   busy: boolean;
+  onSheet: (sheet: string) => void;
   onConfirm: (roles: Record<string, ColumnRole>, surnameFirst: boolean) => void;
   onClose: () => void;
 }) {
@@ -40,6 +44,22 @@ export default function ImportPreview({
     <Modal onClose={onClose}>
       <div className="modal board-preview">
         <h2>{t("board.preview.title", { file: fileName })}</h2>
+        {preview.sheets.length > 1 && (
+          <label className="form-field">
+            <span>{t("board.preview.sheet")}</span>
+            <select
+              value={preview.sheet ?? ""}
+              disabled={busy}
+              onChange={(event) => onSheet(event.target.value)}
+            >
+              {preview.sheets.map((sheet) => (
+                <option key={sheet} value={sheet}>
+                  {sheet}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <p className="rail-hint">{t("board.preview.hint", { count: preview.rows })}</p>
         <div className="sheet-scroll">
           <table className="sheet-table">
