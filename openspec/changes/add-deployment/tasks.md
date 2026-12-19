@@ -430,6 +430,13 @@
       to `...0004` and the replica followed without Litestream being restarted.
       **2026-12-17:** the check has failed every day since 2026-11-02 (B2 transaction cap) and
       nobody received the alarm; see change fit-replica-in-b2-free-tier
+      **2026-12-19, CPU alert:** Hetzner's console has none (owner), so the owner chose a host check
+      over an off-host poller of the metrics API (design, Detection). `deploy/check-load.sh`, cron
+      every 15 minutes, reads the 15-minute load average and pings `/fail` after three readings
+      over 1.5 in a row (sysstat 2026-12-11..19: idle ~0.14, highest 0.51 on the deploy day).
+      Exercised with stubs: ok, 1/3 and 2/3 high, reset by a normal reading, the alarm at 3/3 and
+      past it, recovery, unparsable load, empty URL. Still open: its healthchecks.io check and
+      cron on the host, then the uptime monitor
 - [x] 5.3 Add a calendar rule, not a technical control: no deploys during a tournament's opening
       window
       Done 2026-12-19 on the owner's word: `deploy/README` › Deploy windows states it (no deploy,

@@ -96,7 +96,12 @@ not directed attack. Accordingly:
   has no business holding the token-signing key.
 
 Detection is proportionate: an uptime monitor on the public endpoint and a CPU alert (a miner's
-signature is sustained load on a machine that idles 95% of the time).
+signature is sustained load on a machine that idles 95% of the time). Hetzner's console draws CPU
+graphs but sends no alerts (owner, 2026-12-19), so the CPU alert is a host cron,
+`deploy/check-load.sh`, reporting to a dead-man's switch of its own. Whoever holds root can make
+it lie; killing it or its cron goes silent, which alarms by itself. An off-host poller of
+Hetzner's metrics API from GitHub Actions was weighed and not taken: public run logs, delayed
+schedules, and a token to keep, for an attacker careful enough to forge a heartbeat.
 
 ## Decision 6: Email becomes real, minimally
 

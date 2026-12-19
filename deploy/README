@@ -23,6 +23,8 @@ Files
                       database, reported to a dead-man's switch
   check-disk.sh       daily cron on the host: disk use of Docker's filesystem
                       (the database's too), alarm at 80 %, own dead-man's switch
+  check-load.sh       cron every 15 minutes: 15-minute load average, alarm after
+                      three readings over 1.5 in a row, own dead-man's switch
   upcoming-openings.sh  read-only: registration openings in the next 14 days
   verify-replica.sh   checks a new bucket before Litestream is pointed at it
   .env.example        every variable; the filled copy also lives in a password
@@ -32,6 +34,7 @@ Files
 Host crontab (user squire)
   17 5 * * * /opt/hema-squire/deploy/check-replica.sh 2>&1 | logger -t check-replica
   47 5 * * * /opt/hema-squire/deploy/check-disk.sh 2>&1 | logger -t check-disk
+  */15 * * * * /opt/hema-squire/deploy/check-load.sh 2>&1 | logger -t check-load
 
 Deploy windows
   A rule, not a control: no deploy, manual restart or reboot on the day a
