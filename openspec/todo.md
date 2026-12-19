@@ -18,7 +18,7 @@ Stav k 2026-12-17 večer. Podrobnosti jsou v `tasks.md` uvedené změny.
 - [x] **Kontrola disku** (keep-production-patched 5.4, hotovo 18. 12.): na healthchecks.io založit kontrolu
   „disk“ (perioda 1 den, tolerance 2 h, Telegram), URL zapsat do `deploy/.env` na serveru
   (`DISK_HEARTBEAT_URL`) a do správce hesel. Pak Claude nainstaluje cron a skript jednou spustí.
-- [ ] **Počet výpisů v B2** (fit-replica 3.3): den po 3.2 se podívat do B2 Caps & Alerts,
+- [x] **Počet výpisů v B2** (hotovo 19. 12.: 65 do 11:40 UTC, tedy ~135 za den) (fit-replica 3.3): den po 3.2 se podívat do B2 Caps & Alerts,
   Class C za ten den má být hluboko pod 2 500.
 - [x] **E-mail o selhání auditu** (hotovo 18. 12., dorazil 17. 12. ve 21:47): potvrdit, že od GitHubu přišel mail o červeném běhu
   Weekly dependency audit (keep-production-patched 6.1).

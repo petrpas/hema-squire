@@ -62,8 +62,12 @@
       00:05 to 2026-12-17 00:05) and L3 (24 files, 2026-11-18 01:00 to 2026-12-17 01:00) are still
       in the bucket: the new `levels:` list has no L2 or L3 monitor, so nothing compacts or
       deletes them any more. See 3.7
-- [ ] 3.3 A full day later: B2 Caps & Alerts shows Class C for that day well under 2 500 (owner
+- [x] 3.3 A full day later: B2 Caps & Alerts shows Class C for that day well under 2 500 (owner
       reads the console)
+      2026-12-19, owner in Caps & Alerts: `Today: 65 (2,500 max per day)` at about 11:40 UTC, so
+      about 135 for a whole day on this pace, in line with the ~150 measured in the design and some
+      18× under the cap. Read on 12-19 instead of 12-18: 12-18 carried the two restores and
+      the level listings of 3.4 and 3.7, and 12-19 is the first day with nothing but Litestream
 - [x] 3.4 Restore drill from the production replica on the workstation with the password-manager
       `.env`; record it in `deploy/README`'s drill log
       Done 2026-12-18 19:05 UTC on the production host instead, on the owner's go-ahead: the host
