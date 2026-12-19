@@ -96,4 +96,4 @@
       dir: post-restore integrity check passed; against live, integrity ok, 0 FK errors, alembic
       f3a9c1e7b5d2, 41 tables and 21 434 rows on both. Temp dir removed. Their hidden versions
       go with the lifecycle rule's next pass, which 3.5 reads
-- [ ] 3.6 Then close keep-production-patched 5.5, whose only failed criterion was Litestream
+- [x] 3.6 Then close keep-production-patched 5.5, whose only failed criterion was Litestream

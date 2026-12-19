@@ -35,7 +35,7 @@ Stav k 2026-12-17 večer. Podrobnosti jsou v `tasks.md` uvedené změny.
   složky a porovnání s živou databází.
 - [x] **Snapshot úrovně 9** (hotovo 19. 12., prošel v 00:00:03 UTC): 18. 12. v 00:00 jednou selhal („invalid argument“) přesně v okamžiku
   resetu limitu, po restartu ve 02:00 prošel. Ověřit, že další denní snapshot (~02:00 UTC) projde.
-- [ ] **Uzavřít keep-production-patched 5.5** (fit-replica 3.6): jediné nesplněné kritérium
+- [x] **Uzavřít keep-production-patched 5.5** (hotovo 19. 12.) (fit-replica 3.6): jediné nesplněné kritérium
   restartu byl Litestream.
 - [ ] Po dokončení obou změn je archivovat.
 

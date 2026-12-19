@@ -95,7 +95,7 @@
       URL into `deploy/.env` through a hidden prompt; the crontab carries
       `47 5 * * * … check-disk.sh 2>&1 | logger -t check-disk` beside the replica line. A run by
       hand at 19:03:24 UTC logged `ok: disk 30% used, 25 GB left`.
-- [ ] 5.5 Manual reboot outside any registration window. Afterwards: `uname -r` reports the newest
+- [x] 5.5 Manual reboot outside any registration window. Afterwards: `uname -r` reports the newest
       installed kernel, `/var/run/reboot-required` is gone, `/api/health` is ok, all three containers
       are up, and a `replica sync` line shows Litestream following.
       Rebooted by hand 2026-12-17 19:24:02 UTC on the owner's word (they preferred seeing it now to
@@ -110,6 +110,10 @@
       enforcement have failed throughout. After the restart the daemon must list to learn its
       position, so replication is halted until the daily cap resets. Left open; the finding needs
       its own change
+      Closed 2026-12-19 through fit-replica-in-b2-free-tier: after its config went live, the first
+      cap reset brought `txid.replica` = `txid.db` with no cap error (its 3.2), Class C runs
+      ~135 a day (3.3), and a restore from the new layout matched live (3.4, 3.7). Every
+      criterion of this task now holds
 - [x] 5.6 The next morning after the first automatic run: read
       `/var/log/unattended-upgrades/unattended-upgrades.log` (with sudo) for the Docker packages and
       check that the containers restarted cleanly.
