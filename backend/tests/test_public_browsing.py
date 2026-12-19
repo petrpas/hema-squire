@@ -240,6 +240,8 @@ FENCER_DETAIL_KEYS = {
     "extra_items",
     "discounts",
     "accepts_discount_codes",
+    # whether the detail offers its Výsledky tab (spec board-publication)
+    "has_results",
     "local_currency",
     "eur_payments_enabled",
     "currency_mode",

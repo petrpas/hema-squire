@@ -28,6 +28,7 @@ from app.board.schemas import (
     ResultsOut,
     SourceOut,
 )
+from app.fieldtypes import RowId
 from app.hr_index import HRIndex, country_code, get_hr_index
 from app.models import (
     BoardPublication,
@@ -355,7 +356,7 @@ def correct_person(
 
 @router.delete("/board/rules/{rule_id}", status_code=204)
 def delete_rule(
-    rule_id: int, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
+    rule_id: RowId, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
 ) -> None:
     _board_access(session, tournament, fencer)
     store.delete_rule(session, store.get_rule(session, tournament, rule_id), fencer)
