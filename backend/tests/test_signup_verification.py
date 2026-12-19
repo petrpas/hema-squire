@@ -177,4 +177,44 @@ def test_takeover_binds_the_signups_profile_where_the_record_has_none(
     client.post("/api/auth/verify", json={"key": verification_key(mailbox.sent[-1])})
     record = db_session().scalar(select(Fencer).where(Fencer.email == "jan@example.com"))
     assert record.hr_id == 10234
-    assert record.nationality == "CZE"
+    assert record.nationality == "CZ"
+
+
+# a roster-issued record, as an automatic tournament could take one before
+# `manual-entry-registers`
+@pytest.mark.usefixtures("before_manual_entry_registers")
+def test_takeover_writes_the_stated_country_and_club(client, auth_headers, mailbox):
+    organizer = auth_headers()
+    setup(client, organizer)
+    import_roster(client, organizer, [row("Eva Malá", BODY["email"])])
+    issue(client, organizer)
+    session = db_session()
+    record = session.scalar(select(Fencer).where(Fencer.email == BODY["email"]))
+    record.club = "Old club"
+    record.nationality = None
+    session.commit()
+
+    sign_up(client, nationality="PL", club="Krakow HEMA")
+    client.post("/api/auth/verify", json={"key": verification_key(mailbox.sent[-1])})
+    session = db_session()
+    taken = session.scalar(select(Fencer).where(Fencer.email == BODY["email"]))
+    assert (taken.nationality, taken.club) == ("PL", "Krakow HEMA")
+    audited = {e.field for e in session.scalars(select(FencerProfileAudit)).all()}
+    assert {"nationality", "club"} <= audited
+
+
+@pytest.mark.usefixtures("before_manual_entry_registers")
+def test_takeover_leaves_what_the_signup_left_empty(client, auth_headers, mailbox):
+    organizer = auth_headers()
+    setup(client, organizer)
+    import_roster(client, organizer, [row("Eva Malá", BODY["email"])])
+    issue(client, organizer)
+    session = db_session()
+    record = session.scalar(select(Fencer).where(Fencer.email == BODY["email"]))
+    record.club, record.nationality = "Old club", "SK"
+    session.commit()
+
+    sign_up(client)
+    client.post("/api/auth/verify", json={"key": verification_key(mailbox.sent[-1])})
+    taken = db_session().scalar(select(Fencer).where(Fencer.email == BODY["email"]))
+    assert (taken.nationality, taken.club) == ("SK", "Old club")

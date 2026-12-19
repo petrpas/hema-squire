@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { HRProfile } from "./api";
 import HRSearchPicker from "./HRSearch";
-import HRSearchStep from "./HRSearchStep";
+import ScreenStep from "./ScreenStep";
 import { useWideViewport } from "./useWideViewport";
 
 /** The account form's optional HEMA Ratings step: the search, the ownership
@@ -96,7 +96,7 @@ export default function SignupHrStep({
          step unmounts nothing: e-mail, password, name and language are all
          still held by the form and survive the round trip. A route of its
          own would discard them. */
-      <HRSearchStep
+      <ScreenStep
         title={t("profile.hr.title")}
         /* The picker is locked to the form's name field and shows no query
            input, so the step has to say what it is searching for. */
@@ -105,7 +105,7 @@ export default function SignupHrStep({
         onBack={() => onShowSearch(false)}
       >
         {picker}
-      </HRSearchStep>
+      </ScreenStep>
     );
   }
   return (

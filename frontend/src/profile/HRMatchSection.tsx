@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { type Account, api, type HRProfile } from "../api";
 import HRSearchPicker from "../HRSearch";
-import HRSearchStep from "../HRSearchStep";
+import ScreenStep from "../ScreenStep";
 import useEscape from "../useEscape";
 import { useWideViewport } from "../useWideViewport";
 
@@ -88,13 +88,13 @@ export default function HRMatchSection({
            and the step passes that difference through rather than flattening
            it. The step's own back control is the way out: this call site
            gives HRSearchPicker no onCancel, so it renders none of its own. */
-        <HRSearchStep
+        <ScreenStep
           title={t("profile.hr.title")}
           backLabel={t("profile.hr.stepBack")}
           onBack={() => setSearching(false)}
         >
           {picker}
-        </HRSearchStep>
+        </ScreenStep>
       ) : (
         <>
           <p className="rail-hint">{t("profile.hr.unboundHint")}</p>

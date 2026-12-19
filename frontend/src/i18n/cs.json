@@ -296,6 +296,16 @@
     "hint": "Na e-mail pošleme odkaz; účet vznikne, až ho otevřete.",
     "sent": "Na {{email}} jsme poslali odkaz. Otevřením odkazu založení účtu dokončíte."
   },
+  "nationality": {
+    "label": "Národnost",
+    "none": "Neuvedeno",
+    "filter": "Hledat zemi",
+    "noMatch": "Žádná země tomu neodpovídá."
+  },
+  "club": {
+    "label": "Klub",
+    "offered": "Kluby z HEMA Ratings"
+  },
   "languages": {
     "cs": "Čeština",
     "en": "English"

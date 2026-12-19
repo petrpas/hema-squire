@@ -7,13 +7,13 @@ FastAPI dependency `get_hr_index` is the single swap point.
 """
 
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from difflib import SequenceMatcher
 from typing import Annotated, NamedTuple, Protocol
 
 import pycountry
 from fastapi import Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -29,6 +29,14 @@ class HRProfile(BaseModel):
     # true when some account already binds this hr_id (design D1); filled in
     # by the /api/hr/search endpoint, not by HRIndex itself.
     claimed: bool = False
+
+    @computed_field
+    @property
+    def country(self) -> str | None:
+        """The country the index's spelling names, as its alpha-2 code: what the
+        account form's nationality picker is filled with on confirmation
+        (design add-signup-nationality-club D1)."""
+        return country_code(self.nationality)
 
 
 class HRRating(BaseModel):
@@ -59,6 +67,8 @@ class HRIndex(Protocol):
     def by_name_key(self, name: str) -> list[HRProfile]: ...
 
     def nationalities(self) -> list[str]: ...
+
+    def clubs(self, country: str) -> list[str]: ...
 
 
 def fold(text: str) -> str:
@@ -101,6 +111,16 @@ _COUNTRY_ALIASES = {
 }
 
 
+def iso_alpha2(text: str) -> str | None:
+    """The text as the alpha-2 code of an ISO 3166-1 country, upper-cased, or
+    None where it is not one. Strict, unlike `country_code`: this is for a
+    value chosen from the list of countries, not a spelling to be read."""
+    code = text.strip().upper()
+    if len(code) != 2 or pycountry.countries.get(alpha_2=code) is None:
+        return None
+    return code
+
+
 def country_code(text: str | None) -> str | None:
     """The ISO 3166 alpha-2 of a country named in any vocabulary — either code,
     English name, or official name — or None where the text names no country we
@@ -117,6 +137,33 @@ def country_code(text: str | None) -> str | None:
         except LookupError:
             pass
     return _COUNTRY_ALIASES.get(folded)
+
+
+def profile_nationality(profile: HRProfile) -> str | None:
+    """A profile's nationality as an account stores it: the alpha-2 code where a
+    country can be read from the index's spelling, the spelling itself where
+    none can (design add-signup-nationality-club D1)."""
+    return country_code(profile.nationality) or profile.nationality
+
+
+def rank_clubs(rows: Iterable[tuple[str | None, str | None, int]], country: str) -> list[str]:
+    """The clubs of one country, most fighters first, from `(nationality, club,
+    fighters)` rows in whatever spellings the index uses (spec hr-integration,
+    Clubs of a country). A spelling is read as a country once, not once per
+    row; a club is compared as written after trimming, and an empty one is
+    nobody's club."""
+    readings: dict[str, str | None] = {}
+    counts: dict[str, int] = {}
+    for nationality, club, fighters in rows:
+        if not nationality or not club or not club.strip():
+            continue
+        if nationality not in readings:
+            readings[nationality] = country_code(nationality)
+        if readings[nationality] != country:
+            continue
+        name = club.strip()
+        counts[name] = counts.get(name, 0) + fighters
+    return sorted(counts, key=lambda name: (-counts[name], name))
 
 
 def evidence_fields(profile: HRProfile | None) -> dict[str, str | None]:
@@ -203,6 +250,14 @@ class DbHRIndex:
         # the `isnot(None)` above already excluded them; the filter says so
         return [nationality for nationality in rows if nationality is not None]
 
+    def clubs(self, country: str) -> list[str]:
+        rows = self._session.execute(
+            select(HRFighter.nationality, HRFighter.club, func.count()).group_by(
+                HRFighter.nationality, HRFighter.club
+            )
+        )
+        return rank_clubs(((n, c, k) for n, c, k in rows.tuples()), country)
+
     def count(self) -> int:
         return self._session.scalar(select(func.count(HRFighter.hr_id))) or 0
 
@@ -235,6 +290,9 @@ class StubHRIndex:
 
     def nationalities(self) -> list[str]:
         return sorted({p.nationality for p in self._profiles if p.nationality})
+
+    def clubs(self, country: str) -> list[str]:
+        return rank_clubs(((p.nationality, p.club, 1) for p in self._profiles), country)
 
 
 STUB_PROFILES = [

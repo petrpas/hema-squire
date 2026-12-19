@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app import guests, managekey
-from app.hr_index import HRIndex, get_hr_index
+from app.hr_index import HRIndex, get_hr_index, profile_nationality
 from app.outgoing import QueuedMailerDep
 from app.ratelimit import limiter
 from app.routers.registrations import create_registration, registration_out, send_confirmation
@@ -33,12 +33,16 @@ def guest_register(
         profile = hr.get(guest.hr_id)
         if profile is None:
             raise HTTPException(status_code=404, detail="hr_profile_not_found")
-        name, nationality = profile.name, profile.nationality
-        club = guest.club if guest.club is not None else profile.club
+        name = profile.name
+        # as at signup: the form's word where it said one, the profile's only
+        # where the field was not sent (design add-signup-nationality-club D5)
+        stated = guest.model_fields_set
+        nationality = guest.nationality if "nationality" in stated else profile_nationality(profile)
+        club = guest.club if "club" in stated else profile.club
     else:
         if guest.display_name is None:
             raise HTTPException(status_code=422, detail="display_name_required")
-        name, nationality, club = guest.display_name, None, guest.club
+        name, nationality, club = guest.display_name, guest.nationality, guest.club
 
     identity = guests.Identity(
         email=guest.email,

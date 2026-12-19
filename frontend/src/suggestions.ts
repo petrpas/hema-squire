@@ -1,4 +1,5 @@
 import type { Organizer, SetupSuggestions } from "./api";
+import { foldName } from "./nameSearch";
 
 /** One offered value. `value` is what lands in the field when it is chosen and
  *  what the typed text is matched against; `secondary` is shown beneath it —
@@ -36,10 +37,29 @@ export function organizerEntries(organizers: Organizer[]): SuggestionEntry[] {
  *
  *  An empty query offers everything: the list opens on focus with the whole
  *  short history, which is the common case for a field being filled fresh. */
-export function filterSuggestions(entries: SuggestionEntry[], query: string): SuggestionEntry[] {
-  const needle = query.trim().toLowerCase();
-  if (needle === "") return entries;
-  return entries.filter((entry) => entry.value.toLowerCase().includes(needle));
+export function filterSuggestions(
+  entries: SuggestionEntry[],
+  query: string,
+  matches: SuggestionMatcher = typedAsWritten,
+): SuggestionEntry[] {
+  if (query.trim() === "") return entries;
+  return entries.filter((entry) => matches(entry.value, query));
+}
+
+/** Whether an offered value answers what was typed. */
+export type SuggestionMatcher = (value: string, query: string) => boolean;
+
+/** Setup's rule: case-insensitive substring, diacritics as typed. */
+function typedAsWritten(value: string, query: string): boolean {
+  return value.toLowerCase().includes(query.trim().toLowerCase());
+}
+
+/** A club field's rule: substring with case and diacritics folded. The club is
+ *  somebody else's spelling — the fighters index's — so "sermir" has to reach
+ *  "Šermíř" (spec fencer-accounts, The club field offers the clubs of the
+ *  chosen country). */
+export function foldedSubstring(value: string, query: string): boolean {
+  return foldName(value).includes(foldName(query.trim()));
 }
 
 /** Nothing is offered when the only candidate is what the field already holds —

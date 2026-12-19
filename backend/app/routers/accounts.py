@@ -16,7 +16,7 @@ from app.auth import (
     verify_password,
 )
 from app.db import get_session
-from app.hr_index import HRIndex, HRProfile, get_hr_index
+from app.hr_index import HRIndex, HRProfile, get_hr_index, iso_alpha2, profile_nationality
 from app.models import (
     Fencer,
     FencerProfileAudit,
@@ -74,6 +74,18 @@ def hr_search(q: str, session: SessionDep, hr: HRIndexDep, nationality: str | No
 @router.get("/api/hr/nationalities", response_model=list[str])
 def hr_nationalities(hr: HRIndexDep):
     return hr.nationalities()
+
+
+@router.get("/api/hr/clubs", response_model=list[str])
+def hr_clubs(country: str, hr: HRIndexDep) -> list[str]:
+    """The clubs of one country as the fighters index lists them, names only:
+    what the account form's club field offers once a nationality is chosen.
+    Public, as the search is — it is asked before any account exists (spec
+    hr-integration, Clubs of a country)."""
+    code = iso_alpha2(country)
+    if code is None:
+        raise HTTPException(status_code=422, detail="unknown_country")
+    return hr.clubs(code)
 
 
 def account_out(session: Session, fencer: Fencer) -> AccountOut:
@@ -355,14 +367,15 @@ def confirm_email_change(
 
 
 def bind_profile(session: Session, fencer: Fencer, profile: HRProfile) -> None:
-    """Apply an HR profile to an account: canonical name, HR nationality, club if empty.
+    """Apply an HR profile to an account: canonical name, HR nationality (as its
+    alpha-2 code where one can be read), club if empty.
 
     Claims are non-exclusive (design D2): another account may already hold
     this hr_id; that is surfaced as a warning in HR search, not enforced here.
     """
     audit_change(session, fencer, "hr_id", profile.hr_id)
     audit_change(session, fencer, "display_name", profile.name)
-    audit_change(session, fencer, "nationality", profile.nationality)
+    audit_change(session, fencer, "nationality", profile_nationality(profile))
     if not fencer.club:
         audit_change(session, fencer, "club", profile.club)
 

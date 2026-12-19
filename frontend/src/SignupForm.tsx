@@ -4,6 +4,8 @@ import { ApiError, api, type GuestIdentity, type HRProfile } from "./api";
 import FieldError, { invalidProps } from "./FieldError";
 import HelpHint from "./HelpHint";
 import i18n from "./i18n";
+import ClubField from "./nationality/ClubField";
+import NationalityPicker from "./nationality/NationalityPicker";
 import PrivacyNotice from "./PrivacyNotice";
 import SignupHrStep from "./SignupHrStep";
 import useEscape from "./useEscape";
@@ -47,6 +49,8 @@ export default function SignupForm({
   const [email, setEmail] = useState(initial?.email ?? "");
   const [password, setPassword] = useState("");
   const [name, setName] = useState(initial?.display_name ?? "");
+  const [nationality, setNationality] = useState<string | null>(initial?.nationality ?? null);
+  const [club, setClub] = useState(initial?.club ?? "");
   const [language, setLanguage] = useState(initial?.language ?? "en");
 
   // The window carries its own language, which the selector below changes:
@@ -86,6 +90,11 @@ export default function SignupForm({
   function confirmHr(profile: HRProfile) {
     setHrProfile(profile);
     setName(profile.name);
+    // the profile fills the row and leaves it editable; what it does not
+    // state — no club, or a spelling no country is read from — leaves the
+    // field as the fencer had it (spec fencer-accounts)
+    if (profile.country) setNationality(profile.country);
+    if (profile.club) setClub(profile.club);
     setPendingHr(null);
     setShowHrSearch(false);
   }
@@ -111,6 +120,8 @@ export default function SignupForm({
           email,
           display_name: name,
           hr_id: hrProfile ? hrProfile.hr_id : undefined,
+          nationality,
+          club: club.trim() || null,
           language,
         });
         return;
@@ -120,6 +131,10 @@ export default function SignupForm({
         password,
         display_name: name,
         hr_id: hrProfile ? hrProfile.hr_id : undefined,
+        // both always sent, an empty one as null: what the form holds is what
+        // the account holds, even against a confirmed profile (design D5)
+        nationality,
+        club: club.trim() || null,
         language,
         return_to: variant.returnTo,
       });
@@ -238,16 +253,6 @@ export default function SignupForm({
         />
         <FieldError field="name" error={validation.errors.name} />
       </label>
-      <label>
-        {t("signup.language")}
-        <select value={language} onChange={(e) => setLanguage(e.target.value)}>
-          {IMPLEMENTED_LANGUAGES.map((code) => (
-            <option key={code} value={code}>
-              {t(`languages.${code}`)}
-            </option>
-          ))}
-        </select>
-      </label>
 
       <SignupHrStep
         name={name}
@@ -259,6 +264,33 @@ export default function SignupForm({
         onClear={clearHr}
         onShowSearch={setShowHrSearch}
       />
+
+      {/* one row: the country the club is offered from sits beside it */}
+      <div className="signup-nat-club">
+        <div className="signup-field">
+          <label htmlFor="signup-nationality">{t("nationality.label")}</label>
+          <NationalityPicker
+            id="signup-nationality"
+            label={t("nationality.label")}
+            value={nationality}
+            onChange={setNationality}
+          />
+        </div>
+        <div className="signup-field">
+          <label htmlFor="signup-club">{t("club.label")}</label>
+          <ClubField id="signup-club" country={nationality} value={club} onChange={setClub} />
+        </div>
+      </div>
+      <label>
+        {t("signup.language")}
+        <select value={language} onChange={(e) => setLanguage(e.target.value)}>
+          {IMPLEMENTED_LANGUAGES.map((code) => (
+            <option key={code} value={code}>
+              {t(`languages.${code}`)}
+            </option>
+          ))}
+        </select>
+      </label>
 
       {/* The slot is always in the layout, so a message arriving cannot push
           the submit button out from under a thumb already on its way down. */}

@@ -337,6 +337,161 @@ button.secondary:disabled {
   color: var(--ink-faded);
 }
 
+/* Nationality and club on one row (spec fencer-accounts): the picker takes
+   what its flag and code need, the club the rest. One row at every width —
+   the card is 22rem wide on a desktop too, and a code beside a club fits a
+   360px phone. */
+.signup-nat-club {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 1rem;
+  align-items: end;
+}
+
+.signup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.signup-field > label {
+  display: block;
+}
+
+/* The nationality picker: a button that reads like the form's other fields,
+   an ink rule beneath it, and opens a list of countries drawn with their
+   flags — the third place the flag carve-out names (design-system, Global
+   prohibitions). */
+.nat-picker {
+  position: relative;
+}
+
+.nat-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 5.5rem;
+  padding: 0.5rem 0;
+  border: none;
+  border-bottom: var(--border-w) solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  font: var(--field-size) var(--font-ui);
+  color: var(--ink);
+  text-align: left;
+  /* inside a Profile field, whose label is set in capitals */
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.nat-trigger:focus-visible {
+  outline: none;
+  border-bottom: 2px solid var(--stamp);
+}
+
+.nat-trigger-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 9rem;
+}
+
+/* the popup on a wide screen: the suggestion list's box, wide enough for a
+   country's name, scrolling within a bound */
+.nat-popup {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 0.2rem);
+  left: 0;
+  width: 17rem;
+  background: var(--paper-raised);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+}
+
+.nat-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.nat-popup .nat-list {
+  max-height: 18rem;
+}
+
+.screen-step-body .nat-list {
+  flex: 1;
+}
+
+.nat-list .nat-filter {
+  flex: none;
+  margin: 0.4rem 0.5rem;
+  padding: 0.4rem 0;
+  border: none;
+  border-bottom: var(--border-w) solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  font: var(--field-size) var(--font-ui);
+  color: var(--ink);
+}
+
+.nat-list .nat-filter:focus {
+  outline: none;
+  border-bottom: 2px solid var(--stamp);
+}
+
+.nat-options {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nat-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: default;
+}
+
+.nat-option + .nat-option {
+  border-top: 1px solid var(--hairline);
+}
+
+/* marked as the suggestion lists mark theirs: a rule on the leading edge */
+.nat-option.is-active {
+  border-left: 2px solid var(--stamp);
+  padding-left: calc(0.5rem - 2px);
+}
+
+.nat-option[aria-selected="true"] .nat-option-name {
+  font-weight: 500;
+}
+
+.nat-option-none,
+.nat-empty {
+  color: var(--ink-faded);
+}
+
+.nat-empty {
+  padding: 0.35rem 0.5rem;
+  font-size: 13px;
+}
+
+/* the line between the five listed first and every other country */
+.nat-option.nat-ruled {
+  border-top: 2px solid var(--rule-strong);
+}
+
 .login-card button[type="submit"] {
   border: none;
   background: var(--stamp);
@@ -4528,12 +4683,13 @@ label.checklist-row:not(.discount-row):has(> input:disabled) .checklist-price {
 }
 
 /* signup HR ownership confirmation */
-/* The HR picker lifted onto a screen of its own below 768px (HRSearchStep).
+/* A step lifted onto a screen of its own below 768px (ScreenStep): the HR
+   picker, and the nationality list.
    Fixed rather than absolute: it covers the form completely, so the fencer is
    answering one question and not scrolling a form they have lost their place
    in. Paper, one ink rule under the head — the same framing as any other
    sheet, no floating card and nothing that animates in. */
-.hr-step {
+.screen-step {
   position: fixed;
   inset: 0;
   z-index: 20;
@@ -4545,25 +4701,25 @@ label.checklist-row:not(.discount-row):has(> input:disabled) .checklist-price {
     calc(1rem + env(safe-area-inset-bottom, 0px));
 }
 
-.hr-step-head {
+.screen-step-head {
   flex: none;
   padding-bottom: 0.7rem;
   border-bottom: 2px solid var(--rule-strong);
 }
 
-.hr-step-head h2 {
+.screen-step-head h2 {
   font-family: var(--font-display);
   font-weight: var(--weight-display);
   font-size: 17px;
 }
 
-.hr-step-subtitle {
+.screen-step-subtitle {
   margin-top: 0.3rem;
   font-size: 12px;
   color: var(--ink-faded);
 }
 
-.hr-step-body {
+.screen-step-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -4575,12 +4731,12 @@ label.checklist-row:not(.discount-row):has(> input:disabled) .checklist-price {
 /* The picker caps its result list at 16rem so it cannot swallow the form it
    sits in. On a screen of its own there is no form to protect, and the cap
    would waste the room the step exists to provide. */
-.hr-step-body .match-results {
+.screen-step-body .match-results {
   max-height: none;
   overflow-y: visible;
 }
 
-.hr-step-foot {
+.screen-step-foot {
   flex: none;
   padding-top: 0.8rem;
   border-top: var(--border-w) solid var(--hairline);

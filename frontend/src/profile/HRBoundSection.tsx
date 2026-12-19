@@ -2,6 +2,9 @@ import { useTranslation } from "react-i18next";
 
 import type { Account } from "../api";
 
+/** The bound profile: its HRID, as the way to it, and the canonical name. The
+ *  club and the nationality are the account's and stated once, in the account
+ *  section, where they are edited (spec profile-page). */
 export default function HRBoundSection({ account }: { account: Account }) {
   const { t } = useTranslation();
   return (
@@ -25,14 +28,6 @@ export default function HRBoundSection({ account }: { account: Account }) {
         <div className="param-field">
           <span>{t("column.name")}</span>
           <strong>{account.display_name}</strong>
-        </div>
-        <div className="param-field">
-          <span>{t("column.club")}</span>
-          <strong>{account.club ?? "—"}</strong>
-        </div>
-        <div className="param-field">
-          <span>{t("column.nationality")}</span>
-          <strong>{account.nationality ?? "—"}</strong>
         </div>
       </div>
     </section>

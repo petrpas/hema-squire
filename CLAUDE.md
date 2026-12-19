@@ -24,8 +24,10 @@ This list takes precedence over everything else. The implementation NEVER uses:
 - any hex value outside `tokens.css`
 
 One carve-out from the last two, by name: a national flag stating a nationality
-on the public entrants roster or the public results carries its country's colors
-(specs `public-entrants`, `board-publication`). It is exempt from nothing else, and a flag anywhere else is
+on the public entrants roster or the public results, or naming a country in the
+nationality picker the account form and the Profile page share, carries its
+country's colors (specs `public-entrants`, `board-publication`,
+`fencer-accounts`). It is exempt from nothing else, and a flag anywhere else is
 a second saturated color.
 
 Everything else on this list binds both skins. The night skin is defined in

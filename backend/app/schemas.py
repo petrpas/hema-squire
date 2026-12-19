@@ -8,6 +8,7 @@ from pydantic import (
     ConfigDict,
     EmailStr,
     Field,
+    computed_field,
     field_serializer,
     field_validator,
     model_serializer,
@@ -44,6 +45,7 @@ from app.fieldtypes import (
     ManualEntryNameStr,
     ManualEntryNationalityStr,
     ManualEntryNotesStr,
+    NationalityCode,
     OptionValueStr,
     OrganizerLinkStr,
     OrganizerNameStr,
@@ -68,6 +70,7 @@ from app.fieldtypes import (
     TypedDiscountCodeStr,
     UtcInstant,
 )
+from app.hr_index import country_code
 from app.i18n import catalog
 from app.models import (
     CreditOrigin,
@@ -95,6 +98,10 @@ class SignupIn(BaseModel):
     password: str = Field(min_length=constraints.PASSWORD_MIN_LENGTH)
     display_name: DisplayNameStr | None = None
     hr_id: RowId | None = None
+    # Both optional, and both the fencer's word even where a profile was
+    # confirmed: set (null included) they are what the account holds; absent,
+    # the confirmed profile's stand in (design add-signup-nationality-club D5)
+    nationality: NationalityCode | None = None
     club: ClubStr | None = None
     language: str = "en"
     # the screen the signup was started from, where verification lands
@@ -195,6 +202,16 @@ class AccountOut(BaseModel):
     club: str | None
     language: str
     role: Role
+
+    @computed_field
+    @property
+    def country(self) -> str | None:
+        """The country the nationality names, as its alpha-2 code, whatever
+        spelling it is stored in; the picker shows this, so an HR spelling
+        stored before the picker existed reads as its country (design
+        add-signup-nationality-club D1)."""
+        return country_code(self.nationality)
+
     # computed from settings.owner_email, not stored (deployment Owner)
     is_deployment_owner: bool = False
     # how many non-cancelled tournaments this account may open the console of,
@@ -350,6 +367,7 @@ class AccountUpdate(BaseModel):
 
     email: EmailStr | None = None
     display_name: DisplayNameStr | None = None
+    nationality: NationalityCode | None = None
     club: ClubStr | None = None
     language: str | None = None
 
@@ -369,9 +387,9 @@ class AccountUpdate(BaseModel):
     #                           just cleared it. The 500 came later, from
     #                           `AccountOut` refusing to serialize it.
     #
-    # `club` is deliberately absent: its column is nullable and clearing it is
-    # a real edit, which `test_account_update_still_clears_a_nullable_field`
-    # holds to.
+    # `club` and `nationality` are deliberately absent: their columns are
+    # nullable and clearing either is a real edit, which
+    # `test_account_update_still_clears_a_nullable_field` holds to.
     _NOT_NULLABLE = ("display_name", "email", "language")
 
     @model_validator(mode="after")
@@ -2644,6 +2662,8 @@ class GuestIdentityIn(BaseModel):
     email: EmailStr
     display_name: DisplayNameStr | None = None
     hr_id: RowId | None = None
+    # as on SignupIn: set is the guest's word, absent lets a confirmed profile's stand
+    nationality: NationalityCode | None = None
     club: ClubStr | None = None
     language: str = "en"
 

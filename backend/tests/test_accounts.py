@@ -49,7 +49,8 @@ def test_signup_with_hr_binding_prefills_profile(client):
 
     account = client.get("/api/account", headers=headers_from(response)).json()
     assert account["display_name"] == "Jan Novák"  # HR canonical name
-    assert account["nationality"] == "CZE"
+    # stored as the country the index's spelling names
+    assert account["nationality"] == "CZ"
     assert account["club"] == "Prague HEMA"
     assert account["hr_id"] == 10234
 
@@ -59,6 +60,76 @@ def test_signup_may_adjust_club(client):
     account = client.get("/api/account", headers=headers_from(response)).json()
     assert account["club"] == "SK Brno"
     assert account["display_name"] == "Petr Svoboda"
+
+
+def test_signup_without_hr_states_a_country_and_a_club(client):
+    response = signup(client, nationality="sk", club="Fénix Bratislava")
+    account = client.get("/api/account", headers=headers_from(response)).json()
+    assert account["nationality"] == "SK"
+    assert account["country"] == "SK"
+    assert account["club"] == "Fénix Bratislava"
+    assert account["hr_id"] is None
+
+
+def test_the_form_overrides_a_confirmed_profiles_country_and_club(client):
+    response = signup(client, hr_id=10234, nationality="AT", club="Wiener Klingen")
+    account = client.get("/api/account", headers=headers_from(response)).json()
+    assert (account["nationality"], account["club"]) == ("AT", "Wiener Klingen")
+    assert account["hr_id"] == 10234
+
+
+def test_a_field_emptied_after_confirming_stays_empty(client):
+    response = signup(client, hr_id=10234, nationality=None, club=None)
+    account = client.get("/api/account", headers=headers_from(response)).json()
+    assert account["nationality"] is None
+    assert account["club"] is None
+
+
+def test_a_nationality_outside_the_list_is_a_field_error(client):
+    refused = signup(client, nationality="XX")
+    assert refused.status_code == 422
+    [error] = refused.json()["detail"]["errors"]
+    assert (error["field"], error["code"]) == ("nationality", "bad_enum")
+    assert signup(client, nationality="Czechia").status_code == 422
+
+
+def test_profile_sets_and_clears_the_country_and_club(client):
+    headers = headers_from(signup(client))
+    saved = client.patch(
+        "/api/account", json={"nationality": "SK", "club": "Fénix"}, headers=headers
+    ).json()
+    assert (saved["nationality"], saved["country"], saved["club"]) == ("SK", "SK", "Fénix")
+    cleared = client.patch(
+        "/api/account", json={"nationality": None, "club": None}, headers=headers
+    ).json()
+    assert (cleared["nationality"], cleared["club"]) == (None, None)
+
+
+def test_binding_later_keeps_a_stated_club_and_stores_a_code(client):
+    headers = headers_from(signup(client))
+    client.patch("/api/account", json={"club": "Šerm Brno"}, headers=headers)
+    bound = client.post("/api/account/hr-binding", json={"hr_id": 5567}, headers=headers).json()
+    assert (bound["nationality"], bound["club"]) == ("CZ", "Šerm Brno")
+
+
+def test_a_stored_spelling_reads_as_its_country(client):
+    from sqlalchemy import select
+
+    from app.models import Fencer
+    from tests.test_matching import db_session
+
+    headers = headers_from(signup(client))
+    # as a binding stored it before nationalities were stored as codes
+    session = db_session()
+    session.scalar(
+        select(Fencer).where(Fencer.email == "fencer@example.com")
+    ).nationality = "Czech Republic"
+    session.commit()
+    account = client.get("/api/account", headers=headers).json()
+    assert (account["nationality"], account["country"]) == ("Czech Republic", "CZ")
+    hits = client.get("/api/hr/search", params={"q": "novak"}).json()
+    assert hits[0]["nationality"] == "CZE"
+    assert hits[0]["country"] == "CZ"
 
 
 def test_claiming_an_already_claimed_hr_id_succeeds(client):
@@ -200,3 +271,27 @@ def test_account_update_still_clears_a_nullable_field(client):
     cleared = client.patch("/api/account", json={"club": None}, headers=headers)
     assert cleared.status_code == 200
     assert cleared.json()["club"] is None
+
+
+def test_clubs_of_a_country_most_fighters_first(client):
+    from app.hr_index import STUB_PROFILES, HRProfile, StubHRIndex, get_hr_index
+    from app.main import app
+
+    index = StubHRIndex(
+        [
+            *STUB_PROFILES,
+            HRProfile(hr_id=1, name="A", nationality="Czech Republic", club="Brno Sword Club"),
+            HRProfile(hr_id=2, name="B", nationality="Czechia", club=" Brno Sword Club "),
+            HRProfile(hr_id=3, name="C", nationality="Slovakia", club="Prague HEMA"),
+            HRProfile(hr_id=4, name="D", nationality="CZE", club="  "),
+        ]
+    )
+    app.dependency_overrides[get_hr_index] = lambda: index
+    # three spellings of one country, one club written with stray spaces; the
+    # Slovak fighter of a Prague club does not make it a Czech club twice
+    assert client.get("/api/hr/clubs", params={"country": "cz"}).json() == [
+        "Brno Sword Club",
+        "Prague HEMA",
+    ]
+    assert client.get("/api/hr/clubs", params={"country": "AT"}).json() == []
+    assert client.get("/api/hr/clubs", params={"country": "XX"}).status_code == 422

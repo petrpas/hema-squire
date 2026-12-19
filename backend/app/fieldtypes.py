@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 from pydantic import AfterValidator, BeforeValidator, Field
 
 from app import constraints
+from app.hr_index import iso_alpha2
 
 _GROUPING_CHARS = "   "
 _NUMBER_RE = re.compile(r"^-?\d+(?:[.,]\d+)?$")
@@ -368,6 +369,21 @@ TournamentRegistrationInstructionsStr = Annotated[
 ]
 
 
+def _iso_country(value: object) -> object:
+    """A nationality as the account form states it: the alpha-2 code of an ISO
+    3166-1 country, upper-cased. Anything else is `bad_enum` — the picker offers
+    exactly that list, so a value outside it was not chosen from it (spec
+    fencer-accounts, Nationality is chosen from a list of flags)."""
+    if not isinstance(value, str):
+        return value
+    code = iso_alpha2(value)
+    if code is None:
+        raise ValueError("bad_enum")
+    return code
+
+
+NationalityCode = Annotated[str, BeforeValidator(_iso_country)]
+
 _ALLOWED_URL_SCHEMES = {"http", "https"}
 
 
@@ -464,6 +480,7 @@ __all__ = [
     "ManualEntryNameStr",
     "ManualEntryNationalityStr",
     "ManualEntryNotesStr",
+    "NationalityCode",
     "Multiline",
     "OptionValueStr",
     "TypedDiscountCodeStr",

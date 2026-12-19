@@ -490,3 +490,52 @@ def test_a_fencer_cannot_send_links(client, auth_headers, mailbox):
     out = guest_register(client).json()
     stranger = auth_headers(email="x@example.com", name="Xaver Cizí")
     assert resend(client, stranger, rid(out)).status_code in (403, 404)
+
+
+def test_a_first_time_guest_states_a_country_and_a_club(client, auth_headers, mailbox):
+    organizer = auth_headers()
+    setup(client, organizer)
+    out = client.post(
+        "/api/tournaments/cup/guest-register",
+        json={
+            "disciplines": ["LS"],
+            "guest": {
+                "email": "jana@example.com",
+                "display_name": "Jana Malá",
+                "nationality": "DE",
+                "club": "Berlin Schwert",
+                "language": "cs",
+            },
+        },
+    )
+    assert out.status_code == 201, out.text
+    record = db_session().get(Registration, rid(out.json())).fencer
+    assert (record.nationality, record.club) == ("DE", "Berlin Schwert")
+
+
+def test_a_reused_guest_record_keeps_its_country_and_club(client, auth_headers, mailbox):
+    organizer = auth_headers()
+    setup(client, organizer)
+    setup(client, organizer, slug="open")
+    first = guest_register(client).json()
+    session = db_session()
+    record = session.get(Registration, rid(first)).fencer
+    record.nationality, record.club = "CZ", "Prague HEMA"
+    session.commit()
+
+    second = client.post(
+        "/api/tournaments/open/guest-register",
+        json={
+            "disciplines": ["LS"],
+            "guest": {
+                "email": "jana@example.com",
+                "display_name": "Jana Malá",
+                "nationality": "SK",
+                "club": "Fénix",
+                "language": "cs",
+            },
+        },
+    ).json()
+    again = db_session().get(Registration, rid(second)).fencer
+    assert again.id == record.id
+    assert (again.nationality, again.club) == ("CZ", "Prague HEMA")

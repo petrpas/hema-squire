@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app import emails
 from app.auth import create_token, hash_password, set_password, verify_password
 from app.db import get_session
-from app.hr_index import HRIndex, get_hr_index
+from app.hr_index import HRIndex, get_hr_index, profile_nationality
 from app.models import Fencer, PasswordReset, PendingSignup, Registration
 from app.outgoing import QueuedMailerDep
 from app.ratelimit import limiter
@@ -93,12 +93,17 @@ def signup(
         profile = hr.get(data.hr_id)
         if profile is None:
             raise HTTPException(status_code=404, detail="hr_profile_not_found")
-        display_name, nationality = profile.name, profile.nationality
-        club = data.club if data.club is not None else profile.club
+        display_name = profile.name
+        # the form's word where it said one, an emptied field included; the
+        # profile's only where the field was not sent at all (design
+        # add-signup-nationality-club D5)
+        stated = data.model_fields_set
+        nationality = data.nationality if "nationality" in stated else profile_nationality(profile)
+        club = data.club if "club" in stated else profile.club
     else:
         if data.display_name is None:
             raise HTTPException(status_code=422, detail="display_name_required")
-        display_name, nationality, club = data.display_name, None, data.club
+        display_name, nationality, club = data.display_name, data.nationality, data.club
 
     # one pending signup per address, the latest winning: an earlier one —
     # mistyped, or somebody else's — must not hold the address against its owner
@@ -134,6 +139,9 @@ def _take_over(session: Session, record: Fencer, pending: PendingSignup) -> None
     audit_change(session, record, "language", pending.language)
     if record.hr_id is None and pending.hr_id is not None:
         audit_change(session, record, "hr_id", pending.hr_id)
+    # what the signup stated replaces the record's; what it left empty leaves
+    # the record's standing (design add-signup-nationality-club D6)
+    if pending.nationality is not None:
         audit_change(session, record, "nationality", pending.nationality)
     if pending.club is not None:
         audit_change(session, record, "club", pending.club)

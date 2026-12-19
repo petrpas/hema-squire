@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { filterSuggestions, organizerEntries, plainEntries, worthOffering } from "./suggestions";
+import {
+  filterSuggestions,
+  foldedSubstring,
+  organizerEntries,
+  plainEntries,
+  worthOffering,
+} from "./suggestions";
 
 describe("filterSuggestions", () => {
   const entries = plainEntries(["Sokolovna Praha", "Tělocvična Brno", "Hala Ostrava"]);
@@ -72,5 +78,16 @@ describe("organizerEntries", () => {
     ]);
     expect(entries).toHaveLength(2);
     expect(entries.map((e) => e.secondary)).toEqual(["https://a.example", "https://b.example"]);
+  });
+});
+
+describe("foldedSubstring", () => {
+  it("reaches a club however its diacritics are typed, Setup's rule unchanged", () => {
+    const clubs = plainEntries(["Šermířský klub Brno", "Prague HEMA"]);
+    expect(filterSuggestions(clubs, "sermir", foldedSubstring)).toEqual([
+      { value: "Šermířský klub Brno" },
+    ]);
+    expect(filterSuggestions(clubs, "KLUB BR", foldedSubstring)).toHaveLength(1);
+    expect(filterSuggestions(clubs, "sermir")).toEqual([]);
   });
 });

@@ -148,6 +148,9 @@ export interface GuestIdentity {
   email: string;
   display_name: string;
   hr_id?: number;
+  /** an alpha-2 code; null states none, even against a confirmed profile */
+  nationality: string | null;
+  club: string | null;
   language: string;
 }
 
@@ -262,6 +265,9 @@ export interface Account {
   display_name: string;
   hr_id: number | null;
   nationality: string | null;
+  /** the country `nationality` names, as its alpha-2 code, whatever spelling
+   *  it is stored in; null where none can be read */
+  country: string | null;
   club: string | null;
   language: string;
   role: Role;
@@ -1854,6 +1860,9 @@ export const api = {
     password: string;
     display_name: string;
     hr_id?: number;
+    /** an alpha-2 code; null states none, even against a confirmed profile */
+    nationality: string | null;
+    club: string | null;
     language: string;
     return_to?: string;
   }) =>
@@ -2096,6 +2105,9 @@ export const api = {
         (nationality ? `&nationality=${encodeURIComponent(nationality)}` : ""),
     ),
   hrNationalities: () => request<string[]>("/api/hr/nationalities"),
+  /** The clubs of one country in the fighters index, most fighters first. */
+  hrClubs: (country: string) =>
+    request<string[]>(`/api/hr/clubs?country=${encodeURIComponent(country)}`),
   /** Records the batch and returns; the parse runs as an operation behind it,
    *  reported by `operations` (spec console-operations). A file whose rows are
    *  all already parsed starts no operation and comes back with its outcome. */
@@ -2228,7 +2240,12 @@ export const api = {
   acceptOrganizerTerms: () => request<Account>("/api/account/organizer-terms", { method: "POST" }),
   /** The address is not among these: it changes only through
    *  `requestEmailChange` and its mailed link. */
-  updateAccount: (patch: { display_name?: string; club?: string; language?: string }) =>
+  updateAccount: (patch: {
+    display_name?: string;
+    nationality?: string | null;
+    club?: string | null;
+    language?: string;
+  }) =>
     request<Account>("/api/account", {
       method: "PATCH",
       body: JSON.stringify(patch),
@@ -2711,4 +2728,6 @@ export interface HRProfile {
   nationality: string | null;
   club: string | null;
   claimed: boolean;
+  /** the country the index's spelling names, as its alpha-2 code */
+  country: string | null;
 }

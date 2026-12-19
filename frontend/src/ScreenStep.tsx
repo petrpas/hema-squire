@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
-/** The HR picker lifted onto its own screen.
+/** A step lifted onto its own screen below 768px: the HR picker, and the
+ *  nationality list.
  *
- *  Below 768px the picker cannot stay inline: on a 390px screen the signup
- *  form grows past three screens with a search field and its results in the
- *  middle, and the fencer loses track of what they were filling in. This is
- *  the layer that holds it instead.
+ *  Inline, on a 390px screen the signup form grows past three screens with a
+ *  search field and its results in the middle, and the fencer loses track of
+ *  what they were filling in. This is the layer that holds such a step instead.
  *
  *  It deliberately renders no picker of its own — the caller passes one in.
  *  The two call sites configure `HRSearchPicker` differently (signup searches
@@ -17,7 +17,7 @@ import type { ReactNode } from "react";
  *  component that owns the form state, so nothing unmounts while it is open
  *  and every value entered survives the round trip. Navigating to a screen of
  *  its own would discard them. */
-export default function HRSearchStep({
+export default function ScreenStep({
   title,
   subtitle,
   backLabel,
@@ -34,13 +34,13 @@ export default function HRSearchStep({
   children: ReactNode;
 }) {
   return (
-    <div className="hr-step" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="hr-step-head">
+    <div className="screen-step" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="screen-step-head">
         <h2>{title}</h2>
-        {subtitle !== undefined && <p className="hr-step-subtitle">{subtitle}</p>}
+        {subtitle !== undefined && <p className="screen-step-subtitle">{subtitle}</p>}
       </div>
-      <div className="hr-step-body">{children}</div>
-      <div className="hr-step-foot">
+      <div className="screen-step-body">{children}</div>
+      <div className="screen-step-foot">
         <button type="button" className="secondary" onClick={onBack}>
           {backLabel}
         </button>

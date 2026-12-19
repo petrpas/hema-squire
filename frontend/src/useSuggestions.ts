@@ -1,6 +1,11 @@
 import { useId, useState } from "react";
 
-import { filterSuggestions, type SuggestionEntry, worthOffering } from "./suggestions";
+import {
+  filterSuggestions,
+  type SuggestionEntry,
+  type SuggestionMatcher,
+  worthOffering,
+} from "./suggestions";
 
 /** Keyboard and open/close state for a field that recalls previously used
  *  values. The field's own input stays where it is — the section keeps
@@ -14,12 +19,21 @@ export function useSuggestions(
   candidates: SuggestionEntry[],
   query: string,
   onChoose: (entry: SuggestionEntry, index: number) => void,
+  {
+    match,
+    limit,
+  }: {
+    /** how typed text is matched; Setup's substring rule where omitted */
+    match?: SuggestionMatcher;
+    /** at most this many offered at once; all of them where omitted */
+    limit?: number;
+  } = {},
 ) {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
 
-  const matches = filterSuggestions(candidates, query);
+  const matches = filterSuggestions(candidates, query, match).slice(0, limit);
   // an empty match set renders nothing at all, so a field with no history is
   // indistinguishable from a field that never had the affordance
   const visible = open && worthOffering(matches, query);

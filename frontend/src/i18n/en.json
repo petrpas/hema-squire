@@ -288,6 +288,16 @@
     "hint": "We send a link to your e-mail; the account is created once you follow it.",
     "sent": "A link has been sent to {{email}}. Follow it to finish creating the account."
   },
+  "nationality": {
+    "label": "Nationality",
+    "none": "Not stated",
+    "filter": "Search countries",
+    "noMatch": "No country matches."
+  },
+  "club": {
+    "label": "Club",
+    "offered": "Clubs from HEMA Ratings"
+  },
   "languages": {
     "cs": "Čeština",
     "en": "English"
