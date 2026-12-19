@@ -39,7 +39,7 @@ Stav k 2026-12-17 večer. Podrobnosti jsou v `tasks.md` uvedené změny.
   restartu byl Litestream.
 - [ ] Po dokončení obou změn je archivovat.
 
-## Otevřené z add-deployment
+## Z add-deployment (archivováno 19. 12.)
 
 - [x] 5.2 Uptime monitor na `/api/health` (hotovo 19. 12., UptimeRobot) (UptimeRobot nebo Better Stack → Telegram).
 - [x] 5.2 Kontrola zátěže (hotovo 19. 12.): na healthchecks.io kontrola „load“ (perioda 15 min, tolerance 30 min,
