@@ -110,7 +110,7 @@ def window_line(tournament: Tournament, now: datetime.datetime) -> str | None:
     )
 
 
-def _count(unit: str, count: int) -> str:
+def count_text(unit: str, count: int) -> str:
     key = f"link_preview.{unit}" if count == 1 else f"link_preview.{unit}s"
     return t(key, LOCALE, count=count)
 
@@ -137,13 +137,13 @@ def capacity_rows(tournament: Tournament, program_items: Sequence[ExtraItem]) ->
         return [
             CapacityRow(
                 d.name,
-                _count("team" if d.kind is DisciplineKind.TEAM else "fencer", d.capacity),
+                count_text("team" if d.kind is DisciplineKind.TEAM else "fencer", d.capacity),
                 f"{rosters}/{quote(d.slug, safe='')}",
             )
             for d in tournament.disciplines
         ]
     return [
-        CapacityRow(item.name, _count("place", item.capacity), f"{rosters}/events/{item.id}")
+        CapacityRow(item.name, count_text("place", item.capacity), f"{rosters}/events/{item.id}")
         for item in program_items
         if item.capacity is not None
     ]

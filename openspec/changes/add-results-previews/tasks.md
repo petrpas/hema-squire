@@ -24,6 +24,8 @@
 - [x] 4.4 Write the limit and escaping scenarios: 120 rows are cut to at most 3000 bytes and keep the time line and button; at most 40 components; a club `**Best** club` stays literal; Russia reads `rus` with no emoji; the time line reads `As of 20.12.2026 at 18:30 CET` for 17:30 UTC.
 - [x] 4.5 Run `pytest tests/test_results_preview.py tests/test_link_preview.py -q`, `uv run ruff check .` and `uv run basedpyright` from `backend/`.
 
+- [x] 4.6 Add the field size to the `Final standings` line where the card lists one discipline (`42 fencers`, `6 teams`, unfiltered count), the line alone across several; test both and the filter leaving it unchanged.
+
 ## 5. Carve-out and rollout
 
 - [x] 5.1 Extend the flag carve-out paragraph in `CLAUDE.md` by name to the Discord results card (flag emoji, Russia as `rus`), matching the `design-system` delta.

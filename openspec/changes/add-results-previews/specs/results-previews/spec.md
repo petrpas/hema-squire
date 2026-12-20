@@ -134,13 +134,21 @@ Every results card listing rows SHALL end its text with the instant it was built
 - **THEN** it reads `As of 20.12.2026 at 18:30 CET`
 
 ### Requirement: The card's frame and its link
-The card SHALL be in English, the organizer's and the sources' text as written (`link-previews`). Its heading SHALL be the tournament's name, followed on the next line by the discipline's name on a discipline's card. A line `Final standings` SHALL follow. The tournament's card SHALL place each discipline's name, strong, above its rows.
+The card SHALL be in English, the organizer's and the sources' text as written (`link-previews`). Its heading SHALL be the tournament's name, followed on the next line by the discipline's name on a discipline's card. A line `Final standings` SHALL follow. Where the card lists one discipline, the line SHALL add ` — ` and that discipline's number of placed rows, `42 fencers` or `6 teams`, whatever the filter keeps. Where it lists several, the line SHALL stand alone, since one number would count a person who fights two disciplines twice. The tournament's card SHALL place each discipline's name, strong, above its rows.
 
 It SHALL end with one link button reading `Open results`. On a discipline's card the button SHALL lead to that discipline's public results, `/t/{slug}/results/{discipline}`, and on the tournament's card to `/t/{slug}/results`. The link SHALL never carry the filter.
 
 The card SHALL carry no image. Its Open Graph tags SHALL be `link-previews`' tags, with:
 - `og:title`: the tournament's name, followed by the discipline's name where there is one;
 - `og:description`: the listed rows joined by ` · `, the flags as on the card.
+
+#### Scenario: The field size beside the heading
+- **WHEN** Discord asks for `/t/cup/results/sabre?club=ostrava`, Sabre having 42 placed rows
+- **THEN** the heading's last line reads `Final standings — 42 fencers`
+
+#### Scenario: Several disciplines state no total
+- **WHEN** Discord asks for `/t/cup/results` and Sabre and Longsword are published
+- **THEN** the heading's last line reads `Final standings`
 
 #### Scenario: The button drops the filter
 - **WHEN** Discord asks for `/t/cup/results/longsword?club=ostrava`

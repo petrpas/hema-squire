@@ -36,6 +36,7 @@ from app.linkpreview import (
     TEXT,
     card_date,
     component_count,
+    count_text,
     discord_text,
     link_button,
     serialize,
@@ -311,7 +312,13 @@ def standings_embed(
         _Block(d, listing(d, query, podium_only=titled and not query.given)) for d in disciplines
     ]
     heading = _heading(tournament, disciplines[0].name if not titled and disciplines else None)
-    heading.append(t("link_preview.final_standings", LOCALE))
+    standings = t("link_preview.final_standings", LOCALE)
+    if len(disciplines) == 1:
+        # one discipline: its field size, its placed rows whatever the filter
+        # keeps; across several, one number would count a person twice
+        only = disciplines[0]
+        standings += f" — {count_text('team' if only.team else 'fencer', len(only.standing))}"
+    heading.append(standings)
     footer = [query.line()] if query.given else []
     footer.append(time_line(tournament, now))
     dropped_disciplines = 0

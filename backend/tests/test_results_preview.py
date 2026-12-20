@@ -251,9 +251,22 @@ def test_the_time_line():
     assert texts(component)[-1] == "-# As of 20.12.2026 at 18:30 CET"
 
 
+def test_the_field_size_stands_where_one_discipline_is_listed():
+    one_team = discipline([entry(1, "Draci")], slug="TLS", name="Teams", team=True)
+    _, component = card(one_team, slug="TLS")
+    assert texts(component)[0].endswith("Final standings — 1 team")
+    # the filter narrows the rows, never the field size
+    _, component = card(numbered(12, {7: "Ostrava"}), q=query(("club", "ostrava")))
+    assert texts(component)[0].endswith("Final standings — 12 fencers")
+    # across several disciplines one number would count a person twice
+    sabre = discipline([entry(1, "A")], slug="SA", name="Sabre")
+    _, component = card(numbered(3), sabre, slug=None)
+    assert texts(component)[0] == "## Brno Open\nFinal standings"
+
+
 def test_the_heading_and_the_button():
     _, component = card(numbered(3), q=query(("club", "x")))
-    assert texts(component)[0] == "## Brno Open\nLongsword\nFinal standings"
+    assert texts(component)[0] == "## Brno Open\nLongsword\nFinal standings — 3 fencers"
     buttons = [c for c in walk(component) if c["type"] == 2]
     assert [(b["label"], b["url"].endswith("/t/cup/results/LS")) for b in buttons] == [
         ("Open results", True)
