@@ -38,7 +38,9 @@ The owner wants a results link pasted into a club's Discord to show the results,
 
 Folding for the filter reuses `nameranking.normalise`: NFKD, combining marks dropped, standalone letters such as `ł` folded, lower case, split into tokens. Both the value and the text are folded, their tokens joined by single spaces, and then compared as substrings. `KHŠ  Ostrava` and `khs ostrava` therefore meet, and punctuation in club names stops mattering.
 
-**D5. Rows as Discord markdown in text displays.** A row is `**14.** 🇨🇿 Jan Novák · KHŠ Ostrava`, with the strong part only for places 1–4.
+**D5. Rows as Discord markdown in text displays.** A row is `14\. 🇨🇿 Jan Novák · KHŠ Ostrava`. The name is strong for places 1–4 and the place never is, since a strong digit is wider than a plain one. The full stop is escaped, because `14. ` at a line's start is an ordered list to Discord, which would renumber shared places.
+- Places 1–3 are the medal emoji 🥇 🥈 🥉, unpadded, and the carve-out names them (owner, 2026-12-20).
+- A later place is padded at its start with figure spaces (U+2007) to the width of the longest place its discipline lists, so flags and names stand in line under proportional type (owner, 2026-12-20, after the first live card). This relies on Discord's font setting digits at one width; task 5.3 checks it live.
 - Rows are joined with `\n` into one text display per discipline. A single display holds at most 4000 characters, which is above the 3000-byte budget, so one per discipline suffices.
 - The flag emoji is built from the alpha-2 code as two regional-indicator symbols (`chr(0x1F1E6 + ord(c) - ord("A"))`). Each symbol is 4 bytes, so a flag costs 8 bytes against the budget.
 - `RU` becomes `rus`. A nationality with no `country` is the escaped nationality text.

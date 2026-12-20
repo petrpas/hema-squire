@@ -35,7 +35,11 @@ That answer SHALL carry `Cache-Control: no-store`, so that a link pasted again a
 - **THEN** the card is the not-yet-available card under the tournament's name alone, and repeats nothing of the slug
 
 ### Requirement: A row states place, flag, name and club
-Each row SHALL read its place, then the nationality, then the name, then the club after ` · `. A row with no club SHALL end at the name. Rows sharing a place SHALL read the same place, as the public results do (`board-publication`). The place and name of a row placed 1 to 4 SHALL be strong, as on the public results.
+Each row SHALL read its place, then the nationality, then the name, then the club after ` · `. A row with no club SHALL end at the name. Rows sharing a place SHALL read the same place, as the public results do (`board-publication`). The name of a row placed 1 to 4 SHALL be strong, as on the public results; no place SHALL be strong, since a strong digit is wider than a plain one.
+
+**The podium as medals.** Places 1, 2 and 3 SHALL be written as the medal emoji 🥇, 🥈 and 🥉 in place of their numbers, rows sharing a place sharing its medal (spec `design-system`, the card's carve-out). The Open Graph description SHALL write them the same way.
+
+**Alignment.** Discord sets the card in proportional type and draws no columns. Each place from 4 on SHALL therefore be padded at its start with figure spaces (U+2007, a space as wide as a digit) to the width of the longest place its discipline lists, so that the flags and names of `9.` and `10.` stand in line. A medal SHALL not be padded.
 
 **The nationality.**
 - A nationality from which a country can be read, the way the entrants roster reads it (`public-entrants`), SHALL be drawn as that country's unicode flag emoji.
@@ -49,13 +53,21 @@ Each row SHALL read its place, then the nationality, then the name, then the clu
 - **WHEN** Jan Novák, nationality "CZE", club "KHŠ Ostrava", is placed 14th
 - **THEN** his row reads `14.`, the Czech flag emoji, `Jan Novák · KHŠ Ostrava`, and is not strong
 
+#### Scenario: Places padded to one width
+- **WHEN** a discipline's card lists places 1 to 12
+- **THEN** places 1 to 3 read 🥇, 🥈 and 🥉, places 4 to 9 each begin with one figure space, and 10 to 12 with none
+
+#### Scenario: A shared third place shares its medal
+- **WHEN** two rows are placed 3rd
+- **THEN** both read 🥉
+
 #### Scenario: Russia in words
 - **WHEN** a fencer whose nationality reads "Russia" is placed 7th
 - **THEN** the row carries `rus` where a flag would stand and no flag emoji
 
 #### Scenario: A team row
 - **WHEN** team "Draci", whose members' club is "Duelanti", is placed 2nd
-- **THEN** its row reads `2.` and `Draci`, strong, and names no member and no club
+- **THEN** its row reads 🥈 and `Draci`, the name strong, and names no member and no club
 
 ### Requirement: The podium always shows, then what the filter keeps
 A card for one discipline SHALL list rows in the standing's order, as follows.

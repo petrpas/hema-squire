@@ -46,10 +46,21 @@ from app.nameranking import normalise
 # what stands for rows left out between two listed rows, or after the last
 GAP = "…"
 
-# the rows every filtered card lists, and the rows written strong, as the
-# public results write them (spec board-publication)
+# the rows every filtered card lists, and the rows whose name is written
+# strong, as the public results write them (spec board-publication)
 _PODIUM = 3
 _STRONG = 4
+
+# A space as wide as a digit. Discord sets the card in proportional type and
+# has no columns; its digits are of one width, so a place padded with these to
+# the longest place listed puts every flag and name under the one above (owner,
+# 2026-12-20).
+FIGURE_SPACE = "\u2007"
+
+# The podium's places as medals, the one emoji besides a flag the card carries
+# (spec design-system, the Discord results card's carve-out). Rows sharing a
+# place share its medal. Not padded: a medal is no digit.
+MEDALS = {1: "\U0001f947", 2: "\U0001f948", 3: "\U0001f949"}
 
 # The filter line echoes the query, which the crawler's paster wrote; it may
 # not grow past what leaves room for the rows, nor be dropped (spec
@@ -169,16 +180,25 @@ def flag(entry: ResultEntryOut, *, markdown: bool = True) -> str:
     return ""
 
 
-def row(entry: ResultEntryOut, team: bool, *, markdown: bool = True) -> str:
+def row(entry: ResultEntryOut, team: bool, *, markdown: bool = True, width: int = 0) -> str:
     """One row: place, flag, name, ` · club`; a team's row place and name only,
-    whatever the source carried (spec results-previews). Places 1–4 strong."""
+    whatever the source carried (spec results-previews). Places 1–3 are
+    their medals; a later place is padded to `width` digits. The name of
+    places 1–4 is strong, the place never, so that a strong digit's extra
+    width cannot push its flag out of line."""
     text = discord_text if markdown else str
     name = text(entry.name)
-    # the full stop escaped: `14. Jan` at a line's start is an ordered list to
-    # Discord, which would number shared places 3, 4 rather than 3, 3
-    place = f"{entry.place}\\." if markdown else f"{entry.place}."
+    medal = MEDALS.get(entry.place)
+    if medal is not None:
+        place = medal
+    elif markdown:
+        # the full stop escaped: `14. Jan` at a line's start is an ordered
+        # list to Discord, which would renumber the places it reads
+        place = FIGURE_SPACE * (width - len(str(entry.place))) + f"{entry.place}\\."
+    else:
+        place = f"{entry.place}."
     if markdown and entry.place <= _STRONG:
-        place, name = f"**{place}**", f"**{name}**"
+        name = f"**{name}**"
     parts = [place]
     if not team:
         nationality = flag(entry, markdown=markdown)
@@ -217,7 +237,9 @@ class _Block:
         team = self.discipline.team
         out = [f"**{discord_text(self.discipline.name)}**"] if titled else []
         standing = self.discipline.standing
-        out += [GAP if i is None else row(standing[i], team) for i in self.lines]
+        # padded to the longest place this block lists, as cut
+        width = max((len(str(standing[i].place)) for i in self.lines if i is not None), default=0)
+        out += [GAP if i is None else row(standing[i], team, width=width) for i in self.lines]
         if self.dropped:
             out.append(t("link_preview.and_more", LOCALE, count=self.dropped))
         return "\n".join(out)

@@ -34,7 +34,8 @@ A second carve-out, also by name: on the Discord results card (spec
 `results-previews`), which Discord draws and not Squire, a flag stating a
 nationality is Discord's unicode flag emoji — the one place a flag is an
 emoji — and Russia is written `rus` instead, since an emoji cannot be
-greyscale. It reaches no screen Squire draws itself.
+greyscale. The same card writes places 1 to 3 as the medal emoji 🥇 🥈 🥉, the
+only other emoji it carries. Neither reaches any screen Squire draws itself.
 
 Everything else on this list binds both skins. The night skin is defined in
 `openspec/specs/design-system` (Requirement: Skins) and nowhere else.

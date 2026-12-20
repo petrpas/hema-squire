@@ -11,7 +11,15 @@ from datetime import UTC, date, datetime
 from app.board.schemas import ResultDisciplineOut, ResultEntryOut, ResultsOut
 from app.linkpreview import COMPONENT_BUDGET, PAYLOAD_BUDGET, component_count
 from app.models import Discipline, DisciplineKind, Tournament
-from app.resultspreview import GAP, Filter, listing, results_document, standings_embed
+from app.resultspreview import (
+    FIGURE_SPACE,
+    GAP,
+    MEDALS,
+    Filter,
+    listing,
+    results_document,
+    standings_embed,
+)
 from tests.test_board_api import ROLES, TABLE, upload
 from tests.test_board_api import setup as board_cup
 
@@ -183,11 +191,30 @@ def test_an_individual_row():
     assert texts(component)[1].splitlines()[-1] == f"14\\. {CZECH_FLAG} Jan Novák · KHŠ Ostrava"
 
 
-def test_places_one_to_four_are_strong():
+def test_names_one_to_four_are_strong_and_no_place_is():
     _, component = card(numbered(5))
     rows = texts(component)[1].splitlines()
-    assert rows[3] == "**4\\.** **Fencer 4** · Elsewhere"
+    assert rows[3] == "4\\. **Fencer 4** · Elsewhere"
     assert rows[4] == "5\\. Fencer 5 · Elsewhere"
+
+
+def test_the_podium_reads_medals_and_later_places_are_padded():
+    _, component = card(numbered(12))
+    rows = texts(component)[1].splitlines()
+    assert [r.split(" ")[0] for r in rows[:3]] == [MEDALS[1], MEDALS[2], MEDALS[3]]
+    assert rows[3].startswith(f"{FIGURE_SPACE}4\\. ")
+    assert rows[8].startswith(f"{FIGURE_SPACE}9\\. ")
+    assert rows[9].startswith("10\\. ")
+    # nothing past 9 listed: nothing padded
+    _, component = card(numbered(12, {5: "Ostrava"}), q=query(("club", "ostrava")))
+    assert texts(component)[1].splitlines()[4].startswith("5\\. ")
+
+
+def test_a_shared_place_shares_its_medal():
+    shared = discipline([entry(p, f"F{i}") for i, p in enumerate([1, 2, 3, 3, 5])])
+    _, component = card(shared)
+    rows = texts(component)[1].splitlines()
+    assert [r.split(" ")[0] for r in rows[2:4]] == [MEDALS[3], MEDALS[3]]
 
 
 def test_russia_in_words():
@@ -201,7 +228,7 @@ def test_russia_in_words():
 def test_an_unread_nationality_is_written_and_none_is_nothing():
     _, component = card(discipline([entry(1, "A", nationality="Bohemia"), entry(2, "B")]))
     rows = texts(component)[1].splitlines()
-    assert rows == ["**1\\.** Bohemia **A**", "**2\\.** **B**"]
+    assert rows == [f"{MEDALS[1]} Bohemia **A**", f"{MEDALS[2]} **B**"]
 
 
 def test_a_team_row_names_no_member_and_no_club():
@@ -213,7 +240,7 @@ def test_a_team_row_names_no_member_and_no_club():
         members=[{"name": "Jan", "club": "Duelanti", "country": "CZ"}],
     )
     _, component = card(discipline([entry(1, "A"), draci], team=True))
-    assert texts(component)[1].splitlines()[1] == "**2\\.** **Draci**"
+    assert texts(component)[1].splitlines()[1] == f"{MEDALS[2]} **Draci**"
 
 
 # ------------------------------------------------------------------ frame and limits
@@ -237,10 +264,10 @@ def test_a_long_standing_is_cut_at_its_end():
     text, component = card(numbered(120))
     assert len(text.encode()) <= PAYLOAD_BUDGET
     rows = texts(component)[1].splitlines()
-    assert rows[0].startswith("**1\\.**")
+    assert rows[0].startswith(MEDALS[1])
     shown = len(rows) - 1
     assert rows[-1] == f"and {120 - shown} more"
-    assert rows[-2].startswith(f"{shown}\\. ")
+    assert rows[-2].lstrip(FIGURE_SPACE).startswith(f"{shown}\\. ")
     assert texts(component)[-1].startswith("-# As of")
     assert any(c["type"] == 2 for c in walk(component))
 
@@ -258,7 +285,7 @@ def test_many_disciplines_stay_within_the_component_ceiling():
 
 def test_markup_in_a_club_stays_literal():
     _, component = card(discipline([entry(1, "A", "**Best** club")]))
-    assert texts(component)[1] == "**1\\.** **A** · \\*\\*Best\\*\\* club"
+    assert texts(component)[1] == f"{MEDALS[1]} **A** · \\*\\*Best\\*\\* club"
 
 
 def test_a_huge_filter_cannot_push_out_the_rest():
@@ -272,7 +299,7 @@ def test_open_graph_carries_the_rows():
     answer = results_document(cup(), ResultsOut(disciplines=[longsword]), "LS", Filter(), NOW)
     assert answer.listed
     assert '<meta property="og:title" content="Brno Open · Longsword">' in answer.document
-    assert f'content="1. {CZECH_FLAG} Jan · KHŠ"' in answer.document
+    assert f'content="{MEDALS[1]} {CZECH_FLAG} Jan · KHŠ"' in answer.document
 
 
 # ------------------------------------------------------------------ through the endpoint
