@@ -1,3 +1,10 @@
+# The link-preview crawlers (spec link-previews), named once and imported by
+# every matcher that answers them, so that the tournament card and the results
+# card cannot come to disagree on who is a crawler.
+(preview_crawlers) {
+	header_regexp User-Agent (?i)(Discordbot|facebookexternalhit|Facebot|WhatsApp|TelegramBot|Slackbot|Twitterbot|LinkedInBot)
+}
+
 # Canonical host. www resolves to this server, so without this block a visitor
 # typing www. reaches Caddy, finds no site for that name and gets a TLS error
 # rather than a redirect. Caddy obtains a certificate for this name too, which
@@ -40,9 +47,39 @@ www.{$SITE_ADDRESS:localhost} {
 	# This is a handle of its own rather than one nested in the fallback below:
 	# inside that block try_files would have rewritten /t/... to /index.html
 	# before a nested matcher looked at the path.
+	#
+	# A tournament's results are the one exception (spec results-previews):
+	# they get a card of their own, and the query reaches it, since a club's
+	# filter is written there. Two matchers, with and without a discipline,
+	# so that neither target holds an empty placeholder. Named matchers keep
+	# the order they are written in, so these are tried before @preview.
+	@results_discipline {
+		path_regexp results ^/t/([^/]+)/results/([^/]+)/?$
+		import preview_crawlers
+	}
+	handle @results_discipline {
+		rewrite * /api/tournaments/{re.results.1}/results-preview/{re.results.2}?{query}
+		reverse_proxy app:8000 {
+			# overwritten, not appended, for the reason given on /api/* above
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	@results_tournament {
+		path_regexp results ^/t/([^/]+)/results/?$
+		import preview_crawlers
+	}
+	handle @results_tournament {
+		rewrite * /api/tournaments/{re.results.1}/results-preview?{query}
+		reverse_proxy app:8000 {
+			# overwritten, not appended, for the reason given on /api/* above
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
 	@preview {
 		path_regexp slug ^/t/([^/]+)
-		header_regexp User-Agent (?i)(Discordbot|facebookexternalhit|Facebot|WhatsApp|TelegramBot|Slackbot|Twitterbot|LinkedInBot)
+		import preview_crawlers
 	}
 	handle @preview {
 		rewrite * /api/tournaments/{re.slug.1}/preview

@@ -48,7 +48,7 @@ COMPONENT_BUDGET = 40
 # section's thumbnail at the heading's side, and the logo belongs at the centre
 # of the cover image. A section carries each capacity row instead, its name at
 # the left and its link at the right (owner, 2026-12-02).
-_ACTION_ROW, _BUTTON, _SECTION, _TEXT, _GALLERY, _SEPARATOR, _CONTAINER = (
+ACTION_ROW, BUTTON, SECTION, TEXT, GALLERY, SEPARATOR, CONTAINER = (
     1,
     2,
     9,
@@ -57,7 +57,7 @@ _ACTION_ROW, _BUTTON, _SECTION, _TEXT, _GALLERY, _SEPARATOR, _CONTAINER = (
     14,
     17,
 )
-_LINK_STYLE = 5
+LINK_STYLE = 5
 
 # What a draft, a cancelled tournament and an unknown slug are all answered
 # with. A constant, so that the three cannot be told apart by anything the
@@ -165,8 +165,8 @@ def image_url(tournament: Tournament) -> str:
     return f"{settings.public_base_url}/api/tournaments/{tournament.slug}/{name}?v={version}"
 
 
-def _link(label: str, url: str) -> dict[str, object]:
-    return {"type": _BUTTON, "style": _LINK_STYLE, "label": label, "url": url}
+def link_button(label: str, url: str) -> dict[str, object]:
+    return {"type": BUTTON, "style": LINK_STYLE, "label": label, "url": url}
 
 
 def _payload(
@@ -180,50 +180,48 @@ def _payload(
     components: list[dict[str, object]] = []
     # the cover leads where there is one worth showing (app.cover.has_image)
     if cover.has_image(tournament):
-        components.append({"type": _GALLERY, "items": [{"media": {"url": image_url(tournament)}}]})
-    components.append({"type": _TEXT, "content": heading_text})
+        components.append({"type": GALLERY, "items": [{"media": {"url": image_url(tournament)}}]})
+    components.append({"type": TEXT, "content": heading_text})
     if rows or more:
-        components.append({"type": _SEPARATOR})
+        components.append({"type": SEPARATOR})
     # the name at the left, the capacity at the right as a link to the roster:
     # Discord sets a section's accessory at its right edge, which no spacing
     # in its proportional text could do
     components.extend(
         {
-            "type": _SECTION,
-            "components": [{"type": _TEXT, "content": discord_text(row.name)}],
-            "accessory": _link(row.capacity, row.roster),
+            "type": SECTION,
+            "components": [{"type": TEXT, "content": discord_text(row.name)}],
+            "accessory": link_button(row.capacity, row.roster),
         }
         for row in rows
     )
     if more:
-        components.append(
-            {"type": _TEXT, "content": t("link_preview.and_more", LOCALE, count=more)}
-        )
+        components.append({"type": TEXT, "content": t("link_preview.and_more", LOCALE, count=more)})
     components.append(
         {
-            "type": _ACTION_ROW,
+            "type": ACTION_ROW,
             "components": [
-                _link(t("link_preview.open_event", LOCALE), tournament_link(tournament))
+                link_button(t("link_preview.open_event", LOCALE), tournament_link(tournament))
             ],
         }
     )
-    return {"component": {"type": _CONTAINER, "components": components}}
+    return {"component": {"type": CONTAINER, "components": components}}
 
 
-def _component_count(component: dict[str, object]) -> int:
+def component_count(component: dict[str, object]) -> int:
     """Every component in the tree, accessories included, as Discord counts
     them against COMPONENT_BUDGET. Gallery items and media are not components."""
     children = component.get("components")
     accessory = component.get("accessory")
     count = 1
     if isinstance(children, list):
-        count += sum(_component_count(child) for child in children if isinstance(child, dict))
+        count += sum(component_count(child) for child in children if isinstance(child, dict))
     if isinstance(accessory, dict):
-        count += _component_count(accessory)
+        count += component_count(accessory)
     return count
 
 
-def _serialize(payload: dict[str, object]) -> str:
+def serialize(payload: dict[str, object]) -> str:
     # non-ASCII as itself: a `\u` escape costs Discord six bytes against the
     # budget where UTF-8 costs two. `<` escaped so no organizer text can end
     # the <script> element the payload sits in (design D3, D6)
@@ -263,10 +261,10 @@ def component_embed(
     kept = len(all_rows)
     while True:
         payload = _payload(tournament, name, facts, all_rows[:kept], len(all_rows) - kept)
-        text = _serialize(payload)
+        text = serialize(payload)
         component = payload["component"]
         fits = len(text.encode()) <= PAYLOAD_BUDGET
-        if fits and isinstance(component, dict) and _component_count(component) <= COMPONENT_BUDGET:
+        if fits and isinstance(component, dict) and component_count(component) <= COMPONENT_BUDGET:
             return text
         if kept > 0:
             kept -= 1

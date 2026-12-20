@@ -310,7 +310,14 @@
     "place": "{count} place",
     "places": "{count} places",
     "and_more": "and {count} more",
-    "open_event": "Open event"
+    "open_event": "Open event",
+    "final_standings": "Final standings",
+    "and_more_disciplines": "and {count} more disciplines",
+    "and_more_discipline": "and {count} more discipline",
+    "filter": "Filter: {values}",
+    "as_of": "As of {date} at {time} {zone}",
+    "open_results": "Open results",
+    "results_not_yet": "Results are not available yet. Paste the link again once they are published."
   },
   "board": {
     "print": {
