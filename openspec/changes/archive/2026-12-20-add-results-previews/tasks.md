@@ -29,5 +29,5 @@
 ## 5. Carve-out and rollout
 
 - [x] 5.1 Extend the flag carve-out paragraph in `CLAUDE.md` by name to the Discord results card (flag emoji, Russia as `rus`), matching the `design-system` delta.
-- [ ] 5.2 After deploy, outside deploy windows: paste an unpublished discipline's link into Discord, publish it, and paste the link again. Record whether `no-store` let Discord crawl afresh. If it did not, apply the `&v=2` sentence fallback (design D8) as a spec delta. Then paste a filtered link and judge whether `rus` reads at about a flag's width; use `ru` if not.
-- [ ] 5.3 After deploy, paste a card listing places 1 to 10 or more and check that the figure-space padding puts every flag and name in line, that Discord does not strip a line's leading figure space, and how the medal rows sit against the padded ones.
+- [x] 5.2 After deploy, outside deploy windows: paste an unpublished discipline's link into Discord, publish it, and paste the link again. Record whether `no-store` let Discord crawl afresh. If it did not, apply the `&v=2` sentence fallback (design D8) as a spec delta. Then paste a filtered link and judge whether `rus` reads at about a flag's width; use `ru` if not.
+- [x] 5.3 After deploy, paste a card listing places 1 to 10 or more and check that the figure-space padding puts every flag and name in line, that Discord does not strip a line's leading figure space, and how the medal rows sit against the padded ones.

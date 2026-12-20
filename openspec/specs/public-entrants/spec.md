@@ -368,7 +368,9 @@ The flag SHALL reach one other screen, the public results (`board-publication`),
 under every rule of this requirement. The same flags SHALL also name the countries of the
 nationality picker the account form and the Profile page share (`fencer-accounts`), where a
 flag names a country being chosen rather than stating a fencer's nationality; it is drawn
-there at the same size and framing, the flag of Russia in greyscale. It SHALL NOT reach any
+there at the same size and framing, the flag of Russia in greyscale. It SHALL reach one
+output, the Discord results card (`results-previews`), as Discord's unicode flag emoji for
+the same country, Russia written `rus`. It SHALL NOT reach any
 other screen or output: the organizer console, Board's console, the Export tables, the data
 export and the printed roster (`roster-print`) SHALL keep stating the nationality as they do.
 
@@ -403,6 +405,10 @@ export and the printed roster (`roster-print`) SHALL keep stating the nationalit
 #### Scenario: The picker draws the roster's flags
 - **WHEN** a fencer opens the nationality picker of the account form and the roster shows a Slovak fencer
 - **THEN** the picker's Slovakia and the roster's Nat. cell draw the same flag file at the same size and framing
+
+#### Scenario: The results card reads the same country
+- **WHEN** a fencer whose nationality reads "POL" is listed on the Discord results card
+- **THEN** the row carries the Polish flag emoji, the country read exactly as the roster reads it
 
 ### Requirement: A roster fits a phone
 Below 768px wide (`responsive-layout`), a roster SHALL fit the screen's width with no
