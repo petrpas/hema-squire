@@ -1379,6 +1379,19 @@
         "body": "Co ho používá, bude od příštího požadavku odmítnuto. Vrátit to nejde, místo něj vytvoříš nový.",
         "confirm": "Zrušit token",
         "failed": "Token se nepodařilo zrušit."
+      },
+      "connect": {
+        "title": "Připojení Claude Code",
+        "lead": "Token si ulož do proměnné prostředí HSQ_TOKEN, například v profilu shellu. Příkaz níže si ho odtud bere, takže token není v žádném konfiguračním souboru, a stejně ho použijí i stahování a nahrávání souborů, které agent spouští.",
+        "command": "Příkaz",
+        "copyCommand": "Zkopírovat příkaz",
+        "project": "Nebo do .mcp.json projektu",
+        "copyProject": "Zkopírovat záznam do .mcp.json",
+        "approval": "Claude Code se před každým voláním nástroje zeptá. Nástroje, které jen čtou, můžeš povolit natrvalo; ty, které zapisují, mažou nebo rozhodují o šermířích, nech potvrzovat pokaždé.",
+        "reference": "Popis API",
+        "copyReference": "Zkopírovat adresu",
+        "referenceHint": "Stejný token funguje i pro tvé vlastní skripty proti /api/v1, popsané tady.",
+        "copied": "Zkopírováno"
       }
     }
   },

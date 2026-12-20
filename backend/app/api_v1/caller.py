@@ -46,7 +46,7 @@ def loopback_client(root: Any) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=root), base_url="http://loopback")
 
 
-def _encoded(path: str) -> str:
+def encoded_path(path: str) -> str:
     """The path with every segment percent-encoded, so a path parameter is
     one segment of the console path and nothing else.
 
@@ -85,7 +85,7 @@ class Caller:
         credential = mint_loopback_credential(self.fencer_id, self.token_id)
         response = await self.client.request(
             method,
-            f"/api{_encoded(path)}",
+            f"/api{encoded_path(path)}",
             json=json,
             params={k: v for k, v in (params or {}).items() if v is not None},
             files=files,

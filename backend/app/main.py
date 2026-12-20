@@ -9,7 +9,7 @@ from fastapi.openapi.utils import get_openapi
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
-from app import api_v1
+from app import api_v1, mcp_server
 from app.config import DEV_FIO_TOKEN_KEY, DEV_SECRET_KEY, settings
 from app.errors import (
     FieldValidationError,
@@ -176,7 +176,9 @@ async def lifespan(app: FastAPI):
     if settings.hr_auto_refresh:
         # fresh deployment: fetch the fighters index in the background
         tasks.append(asyncio.create_task(asyncio.to_thread(_populate_hr_index_if_empty)))
-    yield
+    # the MCP server's session manager (design add-organizer-mcp D1)
+    async with mcp_server.running():
+        yield
     for task in tasks:
         task.cancel()
 
@@ -238,6 +240,9 @@ def create_app() -> FastAPI:
     # the public API: its own application, its own document, adapters over the
     # routes above (design add-public-api-v1 D1)
     api_v1.mount(app)
+    # the MCP server for organizers' agents, in front of v1 (design
+    # add-organizer-mcp D1)
+    mcp_server.mount(app)
     return app
 
 

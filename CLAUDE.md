@@ -137,6 +137,9 @@ Rules:
   and use that, rather than re-reading the attribute.
 - No blocking I/O inside an `async def` — no `requests`, no bare `open()`, no
   `time.sleep`. Ruff's `ASYNC` rules gate this.
+- The MCP layer (`app/mcp_server/`) holds no business logic: one tool, one v1
+  operation, input forwarded as set, answer returned as is. Anything a tool
+  would need to decide belongs in the console route or in v1.
 - No `assert` in `app/`. `-O` strips it, and every one of these guards is
   load-bearing; raise instead. `assert` in `tests/` is fine and expected.
 - Never commit a database dump or a `.env`. `.gitignore` covers both and

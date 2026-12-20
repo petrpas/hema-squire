@@ -199,4 +199,27 @@ describe("the API tab", () => {
     expect(page.textContent).toContain(i18n.t("profile.api.ended.revoked"));
     expect(page.textContent).not.toContain(i18n.t("profile.api.revoke"));
   });
+  it("copies the connection command with this deployment's address and no token", async () => {
+    vi.spyOn(api, "account").mockResolvedValue(ORGANIZER);
+    vi.spyOn(api, "apiTokens").mockResolvedValue([TOKEN]);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const page = await mount(profile("api"));
+
+    const copy = page.querySelector(
+      `button[aria-label="${i18n.t("profile.api.connect.copyCommand")}"]`,
+    ) as HTMLButtonElement;
+    await act(async () => copy.click());
+
+    const origin = window.location.origin;
+    expect(writeText).toHaveBeenCalledWith(
+      `claude mcp add --transport http hsq ${origin}/api/mcp --header 'Authorization: Bearer \${HSQ_TOKEN}'`,
+    );
+    const snippets = [...page.querySelectorAll(".api-snippet")].map((node) => node.textContent);
+    expect(snippets).toHaveLength(3);
+    for (const snippet of snippets) expect(snippet).not.toContain("hsq_pat_");
+    expect(page.querySelector(".api-snippet a")?.getAttribute("href")).toBe(
+      `${origin}/api/v1/docs`,
+    );
+  });
 });

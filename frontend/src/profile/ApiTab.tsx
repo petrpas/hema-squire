@@ -2,13 +2,15 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type Account, type ApiToken, api } from "../api";
+import ApiConnect from "./ApiConnect";
 import ApiTokenRow from "./ApiTokenRow";
 import NewTokenDialog from "./NewTokenDialog";
 import RevokeTokenDialog from "./RevokeTokenDialog";
 
 /** The account's personal access tokens (spec `profile-page`, The API tab
  *  manages personal access tokens): every one it still has, those that ended
- *  in the last 90 days included, a way to make one and a way to end one.
+ *  in the last 90 days included, a way to make one and a way to end one, and
+ *  below them how to use one (`ApiConnect`).
  *
  *  A token made here reaches the rest of this page only as its row: the full
  *  token lives in the creation dialog's own state and goes with it. */
@@ -56,6 +58,7 @@ export default function ApiTab({ account }: { account: Account }) {
           </ul>
         )}
       </section>
+      <ApiConnect />
       {creating && (
         <NewTokenDialog
           email={account.email}

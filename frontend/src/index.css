@@ -2788,6 +2788,34 @@ tr.row-deleted td.col-actions {
 
 /* the token, once: long and unbroken, so it wraps anywhere rather than
    pushing the dialog wider than the screen */
+/* how a token is used: each snippet set as data with its copy action beside
+   it, wrapping rather than scrolling, so a narrow screen still shows it whole */
+.api-connect h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 14px;
+}
+
+.api-snippet {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.api-snippet pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.api-snippet code,
+.api-snippet a {
+  font-family: var(--font-data);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 .api-token-secret {
   display: flex;
   align-items: center;

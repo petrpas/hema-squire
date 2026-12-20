@@ -12,6 +12,7 @@ API need this?".
 classification so that the two cannot disagree.
 """
 
+import enum
 from dataclasses import dataclass
 
 from app.models import TokenArea, TokenLevel
@@ -86,6 +87,98 @@ OPERATIONS: dict[str, tuple[TokenArea, TokenLevel]] = {
     "list_uncredited_payments": DATA_READ,
     "list_order_lines": DATA_READ,
     "list_discount_code_redemptions": DATA_READ,
+}
+
+
+class Effect(enum.Enum):
+    """What calling an MCP tool does, which its annotations state (design
+    add-organizer-mcp D5)."""
+
+    READ = "read"
+    """Reads and changes nothing."""
+    WRITE = "write"
+    """Adds or starts something; changes nothing already there."""
+    UPDATE = "update"
+    """Sets the values given; calling it again with them changes nothing more."""
+    DESTRUCTIVE = "destructive"
+    """Deletes, or decides about people (spec organizer-mcp, Reads, writes and
+    decisions about people are told apart). The agent proposes first."""
+    FILE = "file"
+    """Answers the address and a `curl` command; the agent's shell does the rest
+    (design add-organizer-mcp D6)."""
+
+
+@dataclass(frozen=True)
+class Tool:
+    """The MCP tool that stands for a v1 operation."""
+
+    name: str
+    effect: Effect
+
+
+@dataclass(frozen=True)
+class NoTool:
+    """A v1 operation the MCP server does not offer, and why."""
+
+    reason: str
+
+
+R, W, U, D, F = Effect.READ, Effect.WRITE, Effect.UPDATE, Effect.DESTRUCTIVE, Effect.FILE
+
+# Every v1 operation's MCP tool, or why it has none (spec organizer-mcp, A tool
+# stands for one v1 operation and does nothing else). `tests/mcp_server/
+# test_mcp_registry.py` fails on an operation without an entry, on an entry
+# without an operation, and on a tool the server lists without an entry here.
+MCP_TOOLS: dict[str, Tool | NoTool] = {
+    # setup
+    "list_tournaments": Tool("list_tournaments", R),
+    "create_tournament": Tool("create_draft", W),
+    "read_tournament": Tool("get_setup", R),
+    "update_tournament": Tool("update_tournament", U),
+    "read_features": Tool("get_features", R),
+    "update_features": Tool("update_features", U),
+    "set_mode": Tool("set_mode", U),
+    "set_discipline_exclusions": Tool("set_discipline_exclusions", U),
+    "add_discipline": Tool("add_discipline", W),
+    "update_discipline": Tool("update_discipline", U),
+    "delete_discipline": Tool("delete_discipline", D),
+    "add_extra_item": Tool("add_extra_item", W),
+    "update_extra_item": Tool("update_extra_item", U),
+    "delete_extra_item": Tool("delete_extra_item", D),
+    "list_discount_codes": Tool("list_discount_codes", R),
+    "create_discount_code": Tool("add_discount_code", W),
+    "update_discount_code": Tool("replace_discount_code", U),
+    "delete_discount_code": Tool("delete_discount_code", D),
+    "read_discipline_taxonomy": Tool("get_discipline_taxonomy", R),
+    "read_setup_suggestions": Tool("get_setup_suggestions", R),
+    # fencer data
+    "list_fencers": Tool("list_fencers", R),
+    "list_export_tables": Tool("list_export_tables", R),
+    "read_export_table": Tool("get_export_table", R),
+    "read_export_summary": Tool("get_export_summary", R),
+    "read_export_revenue": Tool("get_export_revenue", R),
+    "download_export_json": Tool("export_json", F),
+    "download_roster": Tool("export_roster", F),
+    "upload_import": Tool("upload_import", F),
+    "read_import_status": Tool("get_import_status", R),
+    "start_matching": Tool("start_matching", W),
+    "start_dedup": Tool("start_deduplication", W),
+    "list_dedup_groups": Tool("list_duplicate_groups", R),
+    "decide_dedup_group": Tool("decide_duplicate_group", D),
+    "read_issue_preview": Tool("preview_issue", R),
+    "issue_registrations": Tool("issue_registrations", D),
+    "list_operations": Tool("list_operations", R),
+    "read_operation": Tool("get_operation", R),
+    "list_rules": Tool("list_rules", R),
+    "create_rule": Tool("add_rule", D),
+    "update_rule": Tool("update_rule", D),
+    "delete_rule": Tool("delete_rule", D),
+    "read_rule_journal": Tool("get_rule_journal", R),
+    "list_transactions": Tool("list_transactions", R),
+    "list_credited_payments": Tool("list_credited_payments", R),
+    "list_uncredited_payments": Tool("list_uncredited_payments", R),
+    "list_order_lines": Tool("list_order_lines", R),
+    "list_discount_code_redemptions": Tool("list_discount_code_redemptions", R),
 }
 
 # the reasons, each stated once

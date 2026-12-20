@@ -49,6 +49,10 @@ dependencies = [
     # a container carrying no system zone data (design add-registration-open-time D4)
     "tzdata>=2025.2",
     "uvicorn[standard]>=0.51.0",
+    # the MCP server for organizers' agents (change add-organizer-mcp). The
+    # minor range is pinned: the server middleware it relies on is provisional
+    # and may change in a 2.x minor release.
+    "mcp>=2.4.0,<2.5",
 ]
 
 [dependency-groups]

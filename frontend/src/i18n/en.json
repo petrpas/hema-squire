@@ -1347,6 +1347,19 @@
         "body": "Whatever uses it is refused from its next request. This cannot be undone; you make a new token instead.",
         "confirm": "Revoke token",
         "failed": "The token could not be revoked."
+      },
+      "connect": {
+        "title": "Connecting Claude Code",
+        "lead": "Keep the token in the HSQ_TOKEN environment variable, for example in your shell profile. The command below reads it from there, so the token is in no configuration file, and the agent's downloads and uploads use it the same way.",
+        "command": "Command",
+        "copyCommand": "Copy command",
+        "project": "Or in a project's .mcp.json",
+        "copyProject": "Copy .mcp.json entry",
+        "approval": "Claude Code asks before each tool call. It is safe to allow the reading tools for good; leave the ones that write, delete or decide about fencers to be confirmed each time.",
+        "reference": "API reference",
+        "copyReference": "Copy address",
+        "referenceHint": "The same token works for your own scripts against /api/v1, described here.",
+        "copied": "Copied"
       }
     }
   },
