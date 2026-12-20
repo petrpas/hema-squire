@@ -20,10 +20,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException
 
 
 class ValidationErrorEntry(BaseModel):
@@ -171,7 +172,7 @@ def _field_path(loc: tuple) -> str:
     return ".".join(str(part) for part in loc)
 
 
-def _pydantic_error_to_entry(error: dict) -> dict:
+def pydantic_error_to_entry(error: dict) -> dict:
     field = _field_path(error["loc"])
     error_type = error["type"]
     if error_type == "value_error":
@@ -192,7 +193,7 @@ def _pydantic_error_to_entry(error: dict) -> dict:
 async def validation_exception_handler(
     request: Request, exc: RequestValidationError
 ) -> JSONResponse:
-    errors = [_pydantic_error_to_entry(error) for error in exc.errors()]
+    errors = [pydantic_error_to_entry(error) for error in exc.errors()]
     return JSONResponse(status_code=422, content={"detail": {"errors": errors}})
 
 
@@ -204,6 +205,8 @@ def _split_conflict_detail(detail: str) -> tuple[str, str | None]:
 
 
 async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
+    # Starlette's exception, which FastAPI's subclasses: the same handler
+    # answers a route's refusal and the router's own 404 and 405
     detail = exc.detail
     if isinstance(detail, str):
         code, conflict = _split_conflict_detail(detail)

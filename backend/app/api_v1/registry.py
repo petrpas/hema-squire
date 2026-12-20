@@ -1,0 +1,322 @@
+"""Every console route, classified (spec public-api, Every console route is
+classified; design add-public-api-v1 D7), and every v1 operation's permission.
+
+`CONSOLE_ROUTES` records each `(method, path)` the root application serves
+outside `/api/v1` as offered by a named v1 operation or withheld with a reason.
+`tests/api_v1/test_registry.py` fails on a route without a record and on a
+record without a route, so a new console route forces the question "does the
+API need this?".
+
+`OPERATIONS` is each v1 operation's area and level, which its route hands to
+`api_principal` and states in its documentation. It lives beside the
+classification so that the two cannot disagree.
+"""
+
+from dataclasses import dataclass
+
+from app.models import TokenArea, TokenLevel
+
+
+@dataclass(frozen=True)
+class Offered:
+    """The console route a v1 operation stands for."""
+
+    operation: str
+
+
+@dataclass(frozen=True)
+class Withheld:
+    """A console route v1 does not offer, and why."""
+
+    reason: str
+
+
+SETUP_READ = (TokenArea.SETUP, TokenLevel.READ)
+SETUP_WRITE = (TokenArea.SETUP, TokenLevel.WRITE)
+DATA_READ = (TokenArea.DATA, TokenLevel.READ)
+DATA_WRITE = (TokenArea.DATA, TokenLevel.WRITE)
+
+OPERATIONS: dict[str, tuple[TokenArea, TokenLevel]] = {
+    # setup
+    "list_tournaments": SETUP_READ,
+    "create_tournament": SETUP_WRITE,
+    "read_tournament": SETUP_READ,
+    "update_tournament": SETUP_WRITE,
+    "read_features": SETUP_READ,
+    "update_features": SETUP_WRITE,
+    "set_mode": SETUP_WRITE,
+    "set_discipline_exclusions": SETUP_WRITE,
+    "add_discipline": SETUP_WRITE,
+    "update_discipline": SETUP_WRITE,
+    "delete_discipline": SETUP_WRITE,
+    "add_extra_item": SETUP_WRITE,
+    "update_extra_item": SETUP_WRITE,
+    "delete_extra_item": SETUP_WRITE,
+    "list_discount_codes": SETUP_READ,
+    "create_discount_code": SETUP_WRITE,
+    "update_discount_code": SETUP_WRITE,
+    "delete_discount_code": SETUP_WRITE,
+    "read_discipline_taxonomy": SETUP_READ,
+    "read_setup_suggestions": SETUP_READ,
+    # fencer data
+    "list_fencers": DATA_READ,
+    "list_export_tables": DATA_READ,
+    "read_export_table": DATA_READ,
+    "read_export_summary": DATA_READ,
+    "read_export_revenue": DATA_READ,
+    "download_export_json": DATA_READ,
+    "download_roster": DATA_READ,
+    "upload_import": DATA_WRITE,
+    "read_import_status": DATA_READ,
+    "start_matching": DATA_WRITE,
+    "start_dedup": DATA_WRITE,
+    "list_dedup_groups": DATA_READ,
+    "decide_dedup_group": DATA_WRITE,
+    "read_issue_preview": DATA_READ,
+    "issue_registrations": DATA_WRITE,
+    "list_operations": DATA_READ,
+    "read_operation": DATA_READ,
+    "list_rules": DATA_READ,
+    "create_rule": DATA_WRITE,
+    "update_rule": DATA_WRITE,
+    "delete_rule": DATA_WRITE,
+    "read_rule_journal": DATA_READ,
+    "list_transactions": DATA_READ,
+    "list_credited_payments": DATA_READ,
+    "list_uncredited_payments": DATA_READ,
+    "list_order_lines": DATA_READ,
+    "list_discount_code_redemptions": DATA_READ,
+}
+
+# the reasons, each stated once
+HEALTH = Withheld("a liveness probe for the deployment, not an organizer's operation")
+SIGN_IN = Withheld("signing up and signing in: a person at a browser")
+ACCOUNT = Withheld("an account operation: stays in the browser (spec public-api)")
+TOKENS = Withheld("managing tokens needs the password and stays in the browser")
+ADMIN = Withheld("administration of the deployment, not of a tournament")
+FENCER = Withheld("a fencer-facing operation: v1 is the organizer's API")
+PUBLIC = Withheld("a public read that needs no account; the public pages serve it")
+PUBLICATION = Withheld("publishing, cancelling or deleting a tournament stays human")
+OWNERSHIP = Withheld("ownership and the organizer team stay in the browser")
+FIO_TOKEN = Withheld("the bank feed token stays in the browser")
+IMAGES = Withheld("logo and cover photo upload stays in the browser")
+SHEETS = Withheld("Google Sheets export is not offered in v1")
+CLEAR_IMPORT = Withheld("clearing an import is irreversible and stays in the browser")
+PAYMENT_WRITE = Withheld("writing payments and settling registrations stays in the browser")
+RESTORE = Withheld("restoring an export is recovery work for an administrator")
+QUEUE = Withheld("seating and queue decisions write registrations; not offered in v1 yet")
+TEAMS = Withheld("team rosters and cancellations write registrations; not offered in v1 yet")
+HAND_ENTRY = Withheld("hand entry of a registration is not offered in v1 yet")
+BOARD = Withheld("Board, the results module, is not offered in v1 yet")
+HR_DEPLOYMENT = Withheld("the HEMA Ratings index belongs to the deployment, not a tournament")
+RATINGS = Withheld("ratings snapshots are not offered in v1 yet")
+CONSOLE_VIEW = Withheld("a console screen's own view; v1 offers its data elsewhere")
+PREVIEW = Withheld("a link preview for chat services, served to their crawlers")
+
+_T = "/api/tournaments/{slug}"
+
+CONSOLE_ROUTES: dict[tuple[str, str], Offered | Withheld] = {
+    ("GET", "/api/health"): HEALTH,
+    # auth
+    ("POST", "/api/auth/signup"): SIGN_IN,
+    ("POST", "/api/auth/verify"): SIGN_IN,
+    ("POST", "/api/auth/resend-verification"): SIGN_IN,
+    ("POST", "/api/auth/guest-check"): SIGN_IN,
+    ("POST", "/api/auth/login"): SIGN_IN,
+    ("POST", "/api/auth/password-reset"): SIGN_IN,
+    ("POST", "/api/auth/password-reset/inspect"): SIGN_IN,
+    ("POST", "/api/auth/password-reset/confirm"): SIGN_IN,
+    # HEMA Ratings index
+    ("GET", "/api/hr/search"): PUBLIC,
+    ("GET", "/api/hr/nationalities"): PUBLIC,
+    ("GET", "/api/hr/clubs"): PUBLIC,
+    ("GET", "/api/hr/status"): HR_DEPLOYMENT,
+    ("POST", "/api/hr/refresh"): HR_DEPLOYMENT,
+    # account
+    ("GET", "/api/account"): ACCOUNT,
+    ("PATCH", "/api/account"): ACCOUNT,
+    ("POST", "/api/account/organizer-terms"): ACCOUNT,
+    ("GET", "/api/account/deletion"): ACCOUNT,
+    ("POST", "/api/account/deletion"): ACCOUNT,
+    ("POST", "/api/account/deletion/withdraw"): ACCOUNT,
+    ("GET", "/api/account/export"): ACCOUNT,
+    ("POST", "/api/account/password"): ACCOUNT,
+    ("POST", "/api/account/email"): ACCOUNT,
+    ("POST", "/api/account/email/inspect"): ACCOUNT,
+    ("POST", "/api/account/email/confirm"): ACCOUNT,
+    ("POST", "/api/account/hr-binding"): ACCOUNT,
+    ("POST", "/api/account/plea"): ACCOUNT,
+    ("POST", "/api/account/plea/cancel"): ACCOUNT,
+    ("GET", "/api/account/plea"): ACCOUNT,
+    ("GET", "/api/account/tokens"): TOKENS,
+    ("POST", "/api/account/tokens"): TOKENS,
+    ("POST", "/api/account/tokens/{token_id}/revoke"): TOKENS,
+    # admin
+    ("GET", "/api/admin/accounts"): ADMIN,
+    ("PATCH", "/api/admin/accounts/{fencer_id}/role"): ADMIN,
+    ("POST", "/api/admin/accounts/{fencer_id}/hr-unbind"): ADMIN,
+    ("GET", "/api/admin/deletions"): ADMIN,
+    ("POST", "/api/admin/accounts/{fencer_id}/erase-identity"): ADMIN,
+    ("GET", "/api/admin/pleas"): ADMIN,
+    ("POST", "/api/admin/pleas/{plea_id}/grant"): ADMIN,
+    ("POST", "/api/admin/pleas/{plea_id}/deny"): ADMIN,
+    ("GET", "/api/admin/tournaments"): ADMIN,
+    ("DELETE", "/api/admin/tournaments/{slug}"): ADMIN,
+    # tournaments: listings and setup
+    ("POST", "/api/tournaments"): Offered("create_tournament"),
+    ("GET", "/api/tournaments"): Offered("list_tournaments"),
+    ("GET", "/api/tournaments/open"): PUBLIC,
+    ("GET", "/api/tournaments/held"): PUBLIC,
+    ("GET", "/api/tournaments/mine"): FENCER,
+    ("GET", "/api/tournaments/suggestions"): Offered("read_setup_suggestions"),
+    ("GET", _T): Offered("read_tournament"),
+    ("GET", f"{_T}/public"): PUBLIC,
+    ("PATCH", _T): Offered("update_tournament"),
+    ("PUT", f"{_T}/fio-token"): FIO_TOKEN,
+    ("DELETE", f"{_T}/fio-token"): FIO_TOKEN,
+    ("GET", f"{_T}/features"): Offered("read_features"),
+    ("PATCH", f"{_T}/features"): Offered("update_features"),
+    ("PUT", f"{_T}/discipline-exclusions"): Offered("set_discipline_exclusions"),
+    ("PATCH", f"{_T}/registrations-kept-by"): Offered("set_mode"),
+    ("POST", f"{_T}/logo"): IMAGES,
+    ("DELETE", f"{_T}/logo"): IMAGES,
+    ("GET", f"{_T}/logo"): PUBLIC,
+    ("POST", f"{_T}/cover-photo"): IMAGES,
+    ("DELETE", f"{_T}/cover-photo"): IMAGES,
+    ("GET", f"{_T}/cover-photo"): PUBLIC,
+    ("POST", f"{_T}/disciplines"): Offered("add_discipline"),
+    ("PATCH", f"{_T}/disciplines/{{discipline_slug}}"): Offered("update_discipline"),
+    ("DELETE", f"{_T}/disciplines/{{discipline_slug}}"): Offered("delete_discipline"),
+    ("POST", f"{_T}/extra-items"): Offered("add_extra_item"),
+    ("PATCH", f"{_T}/extra-items/{{item_id}}"): Offered("update_extra_item"),
+    ("DELETE", f"{_T}/extra-items/{{item_id}}"): Offered("delete_extra_item"),
+    ("GET", f"{_T}/team"): OWNERSHIP,
+    ("POST", f"{_T}/team"): OWNERSHIP,
+    ("DELETE", f"{_T}/team/{{fencer_id}}"): OWNERSHIP,
+    ("POST", f"{_T}/transfer-ownership"): OWNERSHIP,
+    ("POST", f"{_T}/assign-owner"): OWNERSHIP,
+    ("POST", f"{_T}/cancel"): PUBLICATION,
+    ("POST", f"{_T}/publish"): PUBLICATION,
+    ("DELETE", _T): PUBLICATION,
+    # teams and the queue
+    ("GET", f"{_T}/teams"): TEAMS,
+    ("PUT", f"{_T}/teams/{{team_id}}/roster"): TEAMS,
+    ("POST", f"{_T}/teams/{{team_id}}/cancel"): TEAMS,
+    ("GET", f"{_T}/queue"): QUEUE,
+    ("GET", f"{_T}/queue/teams/{{discipline_slug}}"): QUEUE,
+    ("GET", f"{_T}/queue/teams/{{discipline_slug}}/lapsed"): QUEUE,
+    ("POST", f"{_T}/settle-seating"): QUEUE,
+    # fencer-facing
+    ("GET", f"{_T}/availability"): PUBLIC,
+    ("GET", f"{_T}/item-availability"): PUBLIC,
+    ("GET", f"{_T}/entrants"): PUBLIC,
+    ("POST", f"{_T}/price-preview"): FENCER,
+    ("POST", f"{_T}/price-preview/code"): FENCER,
+    ("POST", f"{_T}/register"): FENCER,
+    ("GET", f"{_T}/my-registration"): FENCER,
+    ("POST", f"{_T}/my-registration/amend"): FENCER,
+    ("POST", f"{_T}/my-registration/price-preview"): FENCER,
+    ("POST", f"{_T}/my-registration/amend/preview"): FENCER,
+    ("GET", f"{_T}/my-registration/payment"): FENCER,
+    ("POST", f"{_T}/my-registration/cancel"): FENCER,
+    ("PUT", f"{_T}/my-registration/teams/{{team_id}}/roster"): FENCER,
+    ("POST", f"{_T}/guest-register"): FENCER,
+    # an organizer's acts on one registration
+    ("POST", f"{_T}/registrations/{{registration_id}}/cancel"): QUEUE,
+    ("POST", f"{_T}/registrations/{{registration_id}}/manage-link"): QUEUE,
+    ("POST", f"{_T}/registrations/{{registration_id}}/settled"): PAYMENT_WRITE,
+    ("POST", f"{_T}/registrations/{{registration_id}}/admit/{{discipline_slug}}"): QUEUE,
+    (
+        "POST",
+        f"{_T}/registrations/{{registration_id}}/return-to-queue/{{discipline_slug}}",
+    ): QUEUE,
+    ("POST", f"{_T}/registrations/{{registration_id}}/teams/{{team_id}}/admit"): QUEUE,
+    (
+        "POST",
+        f"{_T}/registrations/{{registration_id}}/teams/{{team_id}}/return-to-waitlist",
+    ): QUEUE,
+    # payments
+    ("POST", f"{_T}/payments/import-statement"): PAYMENT_WRITE,
+    ("POST", f"{_T}/payments/fio-poll"): PAYMENT_WRITE,
+    ("POST", f"{_T}/payments/process"): PAYMENT_WRITE,
+    ("POST", f"{_T}/payments/link"): PAYMENT_WRITE,
+    ("POST", f"{_T}/payments/likely/{{transaction_id}}/confirm"): PAYMENT_WRITE,
+    ("POST", f"{_T}/payments/likely/{{transaction_id}}/reject"): PAYMENT_WRITE,
+    ("GET", f"{_T}/payments/transactions/{{transaction_id}}/roster"): CONSOLE_VIEW,
+    ("GET", f"{_T}/payments/order-lines"): Offered("list_order_lines"),
+    ("GET", f"{_T}/payments/resettle"): PAYMENT_WRITE,
+    ("POST", f"{_T}/payments/resettle"): PAYMENT_WRITE,
+    ("GET", f"{_T}/payments/clear"): PAYMENT_WRITE,
+    ("DELETE", f"{_T}/payments"): PAYMENT_WRITE,
+    ("GET", f"{_T}/payments/expired-holding"): CONSOLE_VIEW,
+    ("GET", f"{_T}/payments/transactions"): Offered("list_transactions"),
+    ("POST", f"{_T}/payments/transactions/{{transaction_id}}/reinstate"): PAYMENT_WRITE,
+    ("GET", f"{_T}/payments/credited"): Offered("list_credited_payments"),
+    ("GET", f"{_T}/payments/uncredited"): Offered("list_uncredited_payments"),
+    ("GET", f"{_T}/payments/transactions/{{transaction_id}}/reversal"): PAYMENT_WRITE,
+    ("POST", f"{_T}/payments/transactions/{{transaction_id}}/reverse"): PAYMENT_WRITE,
+    ("POST", f"{_T}/payments/transactions/{{transaction_id}}/mark-for-refund"): PAYMENT_WRITE,
+    ("POST", f"{_T}/payments/manual"): PAYMENT_WRITE,
+    ("DELETE", f"{_T}/payments/manual/{{payment_id}}"): PAYMENT_WRITE,
+    # rules and the fencer list
+    ("GET", f"{_T}/rules"): Offered("list_rules"),
+    ("POST", f"{_T}/rules"): Offered("create_rule"),
+    ("PATCH", f"{_T}/rules/{{rule_id}}"): Offered("update_rule"),
+    ("DELETE", f"{_T}/rules/{{rule_id}}"): Offered("delete_rule"),
+    ("GET", f"{_T}/rules/journal"): Offered("read_rule_journal"),
+    ("GET", f"{_T}/sheet"): Offered("list_fencers"),
+    # Board
+    ("GET", f"{_T}/board"): BOARD,
+    ("GET", f"{_T}/board/{{discipline}}/replacing"): BOARD,
+    ("POST", f"{_T}/board/{{discipline}}/roster"): BOARD,
+    ("POST", f"{_T}/board/preview"): BOARD,
+    ("POST", f"{_T}/board/{{discipline}}/table"): BOARD,
+    ("POST", f"{_T}/board/{{discipline}}/order"): BOARD,
+    ("POST", f"{_T}/board/{{discipline}}/drop-order"): BOARD,
+    ("POST", f"{_T}/board/persons"): BOARD,
+    ("DELETE", f"{_T}/board/rules/{{rule_id}}"): BOARD,
+    ("GET", f"{_T}/board/journal"): BOARD,
+    ("POST", f"{_T}/board/{{discipline}}/publish"): BOARD,
+    ("POST", f"{_T}/board/{{discipline}}/withdraw"): BOARD,
+    ("POST", f"{_T}/board/{{discipline}}/results.pdf"): BOARD,
+    ("POST", f"{_T}/board/{{discipline}}/results.png"): BOARD,
+    ("GET", f"{_T}/results"): PUBLIC,
+    ("GET", f"{_T}/results.csv"): PUBLIC,
+    # import
+    ("POST", f"{_T}/import"): Offered("upload_import"),
+    ("DELETE", f"{_T}/import"): CLEAR_IMPORT,
+    ("POST", f"{_T}/import/match"): Offered("start_matching"),
+    ("POST", f"{_T}/import/dedup"): Offered("start_dedup"),
+    ("GET", f"{_T}/import/dedup/groups"): Offered("list_dedup_groups"),
+    ("GET", f"{_T}/import/issue"): Offered("read_issue_preview"),
+    ("POST", f"{_T}/import/issue"): Offered("issue_registrations"),
+    ("POST", f"{_T}/import/dedup/decide"): Offered("decide_dedup_group"),
+    ("GET", f"{_T}/import/status"): Offered("read_import_status"),
+    ("GET", f"{_T}/operations"): Offered("list_operations"),
+    ("POST", f"{_T}/manual-rows"): HAND_ENTRY,
+    # discount codes
+    ("GET", f"{_T}/discount-codes"): Offered("list_discount_codes"),
+    ("POST", f"{_T}/discount-codes"): Offered("create_discount_code"),
+    ("PUT", f"{_T}/discount-codes/{{code_id}}"): Offered("update_discount_code"),
+    ("DELETE", f"{_T}/discount-codes/{{code_id}}"): Offered("delete_discount_code"),
+    ("GET", f"{_T}/discount-codes/redemptions"): Offered("list_discount_code_redemptions"),
+    # export
+    ("GET", f"{_T}/export/json"): Offered("download_export_json"),
+    ("GET", f"{_T}/export/tables"): Offered("list_export_tables"),
+    ("GET", f"{_T}/export/table"): Offered("read_export_table"),
+    ("GET", f"{_T}/export/summary"): Offered("read_export_summary"),
+    ("GET", f"{_T}/export/revenue"): Offered("read_export_revenue"),
+    ("POST", f"{_T}/export/roster.{{fmt}}"): Offered("download_roster"),
+    ("GET", f"{_T}/export/sheet-config"): SHEETS,
+    ("POST", f"{_T}/export/sheet"): SHEETS,
+    ("POST", "/api/tournaments/restore"): RESTORE,
+    # ratings
+    ("POST", f"{_T}/ratings/snapshot"): RATINGS,
+    ("GET", f"{_T}/ratings"): RATINGS,
+    ("GET", "/api/taxonomy/disciplines"): Offered("read_discipline_taxonomy"),
+    # link previews
+    ("GET", f"{_T}/preview"): PREVIEW,
+    ("GET", f"{_T}/preview.{{image_format}}"): PREVIEW,
+    ("GET", f"{_T}/results-preview"): PREVIEW,
+    ("GET", f"{_T}/results-preview/{{discipline}}"): PREVIEW,
+}

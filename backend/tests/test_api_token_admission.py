@@ -45,7 +45,9 @@ def test_every_existing_route_refuses_a_token(client, auth_headers):
     credential at all answers a valid token with `token_not_accepted`, the
     password, the address, deletion and the team among them, whatever the
     token may do. The tournament exists, so no route stops at its own 404
-    before the credential is read."""
+    before the credential is read. These are the console's routes: v1 is an
+    application mounted apart, not among them, and reaches them only through
+    its loopback credential (design add-public-api-v1 D2)."""
     organizer = auth_headers()
     make_tournament(client, organizer)
     headers = bearer(make_token(client, organizer, setup="write", data="write"))

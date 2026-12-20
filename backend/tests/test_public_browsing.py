@@ -10,7 +10,7 @@ from datetime import timedelta
 
 import jwt
 import pytest
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
@@ -44,6 +44,12 @@ def make_published(client, organizer, slug, **overrides):
     publish(client, organizer, slug)
 
 
+def _request() -> Request:
+    """The request the dependency reads a loopback credential's token from;
+    these credentials are not one, so a bare one does."""
+    return Request({"type": "http", "headers": []})
+
+
 def bearer(token: str) -> HTTPAuthorizationCredentials:
     return HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
 
@@ -53,7 +59,7 @@ def bearer(token: str) -> HTTPAuthorizationCredentials:
 
 def test_optional_fencer_is_none_without_a_credential(engine):
     with Session(engine) as session:
-        assert optional_fencer(None, session) is None
+        assert optional_fencer(_request(), None, session) is None
 
 
 def test_optional_fencer_resolves_a_good_credential(engine):
@@ -66,7 +72,7 @@ def test_optional_fencer_resolves_a_good_credential(engine):
         )
         session.add(fencer)
         session.commit()
-        resolved = optional_fencer(bearer(create_token(fencer)), session)
+        resolved = optional_fencer(_request(), bearer(create_token(fencer)), session)
         assert resolved is not None
         assert resolved.id == fencer.id
 
@@ -74,7 +80,7 @@ def test_optional_fencer_resolves_a_good_credential(engine):
 def test_optional_fencer_refuses_a_malformed_credential(engine):
     with Session(engine) as session:
         with pytest.raises(HTTPException) as refused:
-            optional_fencer(bearer("not-a-jwt"), session)
+            optional_fencer(_request(), bearer("not-a-jwt"), session)
         assert refused.value.status_code == 401
         assert refused.value.detail == "invalid_token"
 
@@ -85,7 +91,7 @@ def test_optional_fencer_refuses_a_token_whose_account_is_gone(engine):
     token = jwt.encode({"sub": "9999"}, settings.secret_key, algorithm="HS256")
     with Session(engine) as session:
         with pytest.raises(HTTPException) as refused:
-            optional_fencer(bearer(token), session)
+            optional_fencer(_request(), bearer(token), session)
         assert refused.value.status_code == 401
         assert refused.value.detail == "unknown_account"
 
@@ -93,7 +99,7 @@ def test_optional_fencer_refuses_a_token_whose_account_is_gone(engine):
 def test_current_fencer_still_refuses_an_absent_credential(engine):
     with Session(engine) as session:
         with pytest.raises(HTTPException) as refused:
-            current_fencer(None, session)
+            current_fencer(_request(), None, session)
         assert refused.value.status_code == 401
         assert refused.value.detail == "not_authenticated"
 

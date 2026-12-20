@@ -58,6 +58,13 @@ schema = schemathesis.openapi.from_asgi("/openapi.json", app)
 # fail. Generation from the schema alone asks the same two questions.
 schema.config.analysis.constants.enabled = False
 
+# The public v1 API is a document of its own (spec public-api), and the same
+# two questions are asked of it: its routes call the console's in-process, so
+# a 500 behind an adapter, or an answer the curated v1 models do not describe,
+# shows here. Its paths are relative to the document's server, `/api/v1`.
+v1_schema = schemathesis.openapi.from_asgi("/api/v1/openapi.json", app)
+v1_schema.config.analysis.constants.enabled = False
+
 
 class SilentMatcher:
     """Finds nobody: the match operation runs its whole path without a model."""
@@ -137,6 +144,18 @@ def test_api_contract(case, seeded):
     # fields were bounded against — is not reached through a path parameter.
     # Worth it: unsubstituted, three quarters of every request answered 404 and
     # the handlers behind them were never run at all.
+    for name, value in seeded.path_params.items():
+        if case.path_parameters and name in case.path_parameters:
+            case.path_parameters[name] = value
+    case.call_and_validate(headers=seeded.headers, checks=CONTRACT_CHECKS)
+
+
+@v1_schema.parametrize()
+@hypothesis.settings(suppress_health_check=[hypothesis.HealthCheck.function_scoped_fixture])
+def test_api_v1_contract(case, seeded):
+    """Every v1 operation, as the seeded organizer, against the seeded
+    tournament — the same reasoning and the same substitution as the console's
+    above. A session is a credential v1 accepts, so no token is minted."""
     for name, value in seeded.path_params.items():
         if case.path_parameters and name in case.path_parameters:
             case.path_parameters[name] = value

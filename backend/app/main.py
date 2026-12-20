@@ -9,6 +9,7 @@ from fastapi.openapi.utils import get_openapi
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
+from app import api_v1
 from app.config import DEV_FIO_TOKEN_KEY, DEV_SECRET_KEY, settings
 from app.errors import (
     FieldValidationError,
@@ -234,6 +235,9 @@ def create_app() -> FastAPI:
     app.include_router(taxonomy_api.router)
     app.include_router(link_preview.router)
     _describe_real_validation_errors(app)
+    # the public API: its own application, its own document, adapters over the
+    # routes above (design add-public-api-v1 D1)
+    api_v1.mount(app)
     return app
 
 

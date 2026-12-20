@@ -1,9 +1,11 @@
 """Shared by the personal access token tests (spec api-tokens).
 
-No route admits a token yet: that is add-public-api-v1. So the tests that need
-one mount their own, the `probe` fixture, declared exactly as a real route will
-be: `api_principal(area, level)` as its credential, `require_token_permission`
-where it would check console access."""
+The routes that admit a token are v1's (add-public-api-v1, tested under
+`tests/api_v1/`). The token's own rules are tested here on a route of their
+own, the `probe` fixture, declared exactly as a v1 route is:
+`api_principal(area, level)` as its credential, `require_token_permission`
+where it checks console access, so those rules are seen apart from any
+adapter."""
 
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta

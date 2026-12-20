@@ -11,10 +11,16 @@ Two credentials: the browser's session JWT, and a personal access token
 (`hsq_pat_…`, spec `api-tokens`). Every existing dependency refuses a token;
 only a route that declares the area and level it needs, through
 `api_principal`, admits one (design add-api-tokens D3).
+
+A third never leaves the process: the loopback credential (`hsq_loop_…`) a
+`/api/v1` adapter presents when it calls the console route it stands for
+(design add-public-api-v1 D2). It is accepted where a session is.
 """
 
 import hashlib
+import hmac
 import secrets
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -111,7 +117,9 @@ def end_earlier_sessions(fencer: Fencer) -> str:
     return create_token(fencer)
 
 
-def _presented_fencer(credentials: HTTPAuthorizationCredentials, session: Session) -> Fencer:
+def _presented_fencer(
+    request: Request, credentials: HTTPAuthorizationCredentials, session: Session
+) -> Fencer:
     """The account behind a credential that was presented. A credential the
     server does not accept is refused here, whichever dependency asked.
 
@@ -119,9 +127,14 @@ def _presented_fencer(credentials: HTTPAuthorizationCredentials, session: Sessio
     `current_fencer` and `optional_fencer` refuse it on every route that uses
     them. A route admits a token only by asking `api_principal` instead, which
     looks at the prefix before it ever reaches this (design add-api-tokens D3):
-    a route added later is closed to tokens unless it says otherwise."""
+    a route added later is closed to tokens unless it says otherwise.
+
+    A loopback credential is accepted as the session of the account it names,
+    and leaves on the request the token the v1 call was made with, if any."""
     if credentials.credentials.startswith(API_TOKEN_PREFIX):
         raise HTTPException(status_code=401, detail="token_not_accepted")
+    if credentials.credentials.startswith(LOOPBACK_PREFIX):
+        return _loopback_fencer(request, credentials.credentials, session)
     try:
         payload = jwt.decode(credentials.credentials, settings.secret_key, algorithms=["HS256"])
     except jwt.InvalidTokenError:
@@ -140,15 +153,17 @@ def _presented_fencer(credentials: HTTPAuthorizationCredentials, session: Sessio
 
 
 def current_fencer(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     session: Annotated[Session, Depends(get_session)],
 ) -> Fencer:
     if credentials is None:
         raise HTTPException(status_code=401, detail="not_authenticated")
-    return _presented_fencer(credentials, session)
+    return _presented_fencer(request, credentials, session)
 
 
 def optional_fencer(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     session: Annotated[Session, Depends(get_session)],
 ) -> Fencer | None:
@@ -166,7 +181,54 @@ def optional_fencer(
     reach this one by forgetting a check (design Decision 1)."""
     if credentials is None:
         return None
-    return _presented_fencer(credentials, session)
+    return _presented_fencer(request, credentials, session)
+
+
+# ------------------------------------------------------------ loopback credential
+
+# what a `/api/v1` adapter presents to the console route it calls (design
+# add-public-api-v1 D2); a marker, not a secret
+LOOPBACK_PREFIX = "hsq_loop_"
+LOOPBACK_TTL_SECONDS = 60
+# drawn once per process and kept nowhere: a loopback credential means nothing
+# in another worker, after a restart or outside the process, which is all it
+# needs, since the loopback never leaves the process
+_LOOPBACK_KEY = secrets.token_bytes(32)
+
+
+def _loopback_signature(claims: str) -> str:
+    return hmac.new(_LOOPBACK_KEY, claims.encode(), hashlib.sha256).hexdigest()
+
+
+def mint_loopback_credential(fencer_id: int, token_id: int | None) -> str:
+    """A credential naming the account a v1 call was made for, and the token
+    it was made with (0 for a session), good for a minute."""
+    expiry = int(time.time()) + LOOPBACK_TTL_SECONDS
+    claims = f"{fencer_id}.{token_id or 0}.{expiry}"
+    return f"{LOOPBACK_PREFIX}{claims}.{_loopback_signature(claims)}"
+
+
+def _loopback_fencer(request: Request, presented: str, session: Session) -> Fencer:
+    """The account a loopback credential names, refused as an invalid session
+    is where the signature does not hold or the minute has passed. The account
+    is looked up again, so one deleted in the meantime is no account here
+    either."""
+    claims, _, signature = presented.removeprefix(LOOPBACK_PREFIX).rpartition(".")
+    parts = claims.split(".")
+    if (
+        len(parts) != 3
+        or not all(part.isdigit() for part in parts)
+        or not hmac.compare_digest(signature, _loopback_signature(claims))
+        or int(parts[2]) < time.time()
+    ):
+        raise HTTPException(status_code=401, detail="invalid_token")
+    fencer = session.get(Fencer, int(parts[0]))
+    if fencer is None or fencer.deleted_at is not None:
+        raise HTTPException(status_code=401, detail="unknown_account")
+    # the token the work was done with, for whatever attributes it; None for a
+    # v1 call made with a session
+    request.state.via_token = int(parts[1]) or None
+    return fencer
 
 
 # ------------------------------------------------------- personal access tokens
@@ -300,14 +362,18 @@ def api_principal(area: TokenArea, level: TokenLevel) -> Callable[..., ApiPrinci
         if credentials is None:
             raise HTTPException(status_code=401, detail="not_authenticated")
         if not credentials.credentials.startswith(API_TOKEN_PREFIX):
-            return ApiPrincipal(_presented_fencer(credentials, session), None, area, level)
+            return ApiPrincipal(_presented_fencer(request, credentials, session), None, area, level)
         now = datetime.now(UTC)
         token = validate_api_token(session, credentials.credentials, now)
         if not ratelimit.token_request_allowed(token.id):
             raise HTTPException(status_code=429, detail="rate_limited")
         _note_use(session, token, now)
         route = request.scope.get("route")
-        use = TokenUse(token_id=token.id, path=getattr(route, "path", request.url.path))
+        # a route of a mounted application (`/api/v1`) knows its path below
+        # the mount only; the record names the path as it was called
+        template = getattr(route, "path", None)
+        path = request.scope.get("root_path", "") + template if template else request.url.path
+        use = TokenUse(token_id=token.id, path=path)
         request.state.api_token_use = use
         return ApiPrincipal(token.fencer, token, area, level, use)
 

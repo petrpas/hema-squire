@@ -27,6 +27,10 @@ dependencies = [
     "pillow>=12.3.0",
     "pycountry>=26.2.16",
     "pydantic>=2.13.4",
+    # `app/api_v1/` reads pydantic's closed set of error types and types a
+    # JSON-schema hook by its core schema (change add-public-api-v1); it also
+    # arrives under pydantic, which pins it, not a declaration of ours.
+    "pydantic-core>=2.46.4",
     "pydantic-ai-slim[anthropic]>=2.13.0",
     "pydantic-settings>=2.14.2",
     "pyjwt>=2.14.0",
