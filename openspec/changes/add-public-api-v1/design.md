@@ -159,7 +159,7 @@ Rollback is a revert, since no data changes.
 
 ## Open Questions
 
-Defaults chosen here for the owner to confirm:
+None. The owner confirmed all four defaults on 2026-12-20:
 1. Payment writes, clearing an import and Sheets export are withheld in v1.
 2. A v1 version is kept six months after its successor.
 3. The docs and OpenAPI are public without an account.
