@@ -403,3 +403,104 @@ def test_an_older_document_restores_with_no_board(client, auth_headers):
     assert discipline(board(restore_client, fresh_organizer), "LS")["source"] is None
     results = restore_client.get("/api/tournaments/cup/results", headers=fresh_organizer)
     assert results.json() == {"disciplines": []}
+
+
+def csv_rows(response) -> list[list[str]]:
+    """The CSV as rows, after checking it opens with the BOM and splits on `;`
+    (spec board-publication, The published results are also one CSV)."""
+    import csv
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"].startswith("text/csv")
+    assert response.content.startswith("﻿".encode())
+    return list(csv.reader(io.StringIO(response.content.decode("utf-8-sig")), delimiter=";"))
+
+
+def test_the_csv_holds_the_published_placed_rows_in_order(client, auth_headers):
+    organizer = auth_headers()
+    client.post(
+        "/api/tournaments",
+        json={"slug": "cup", "display_name": "Cup", "date": "2099-12-05"},
+        headers=organizer,
+    )
+    for slug, weapon, name in (("SA", "SA", "Šavle"), ("SB", "SB", "Buckler"), ("LS", "LS", "Meč")):
+        client.post(
+            "/api/tournaments/cup/disciplines",
+            json={"slug": slug, "weapon": weapon, "name": name, "capacity": 10, "fee": 500},
+            headers=organizer,
+        )
+    publish(client, organizer, "cup")
+    roles = {**ROLES, "HR": "hr_id"}
+    upload(
+        client,
+        organizer,
+        "SA",
+        "Place,Name,Club,Nat,HR\n"
+        "1,Jan Novák,HEMA Brno,CZ,3631\n"
+        "2,Franta Vomáčka,,CZ,\n"
+        "3,Eva Malá,HEMA Brno,SK,\n"
+        "4,Petr Kos,Ostrava,CZ,\n",
+        roles,
+    )
+    upload(client, organizer, "SB", TABLE, ROLES)
+    upload(client, organizer, "LS", TABLE, ROLES)
+    answer = board(client, organizer)
+    client.post(
+        "/api/tournaments/cup/board/SA/order",
+        json={"op": "share", "key": key_of(answer, "Eva Malá"), "on": True},
+        headers=organizer,
+    )
+    client.post(
+        "/api/tournaments/cup/board/SB/order",
+        json={"op": "unplace", "key": key_of(answer, "Eva Malá")},
+        headers=organizer,
+    )
+
+    # nothing published yet: the header alone
+    rows = csv_rows(client.get("/api/tournaments/cup/results.csv"))
+    assert rows == [
+        [
+            "tournament",
+            "date",
+            "city",
+            "discipline",
+            "weapon",
+            "gender",
+            "material",
+            "place",
+            "name",
+            "club",
+            "nationality",
+            "hr_id",
+            "results_link",
+        ]
+    ]
+
+    for slug in ("SB", "SA"):
+        client.post(f"/api/tournaments/cup/board/{slug}/publish", headers=organizer)
+    response = client.get("/api/tournaments/cup/results.csv")
+    assert response.headers["content-disposition"] == 'attachment; filename="cup-results.csv"'
+    rows = csv_rows(response)[1:]
+
+    # the tournament's discipline order, not the order of publication; LS unpublished
+    assert [(r[3], r[4], r[7], r[8]) for r in rows] == [
+        ("Šavle", "SA", "1", "Jan Novák"),
+        ("Šavle", "SA", "2", "Franta Vomáčka"),
+        ("Šavle", "SA", "2", "Eva Malá"),
+        ("Šavle", "SA", "4", "Petr Kos"),
+        ("Buckler", "SB", "1", "Jan Novák"),
+        ("Buckler", "SB", "2", "Franta Vomáčka"),
+    ]
+    jan, franta, eva = rows[0], rows[1], rows[2]
+    assert jan[:2] == ["Cup", "2099-12-05"]
+    assert jan[5:7] == ["Open", "Steel"]
+    assert (jan[9], jan[10], jan[11]) == ("HEMA Brno", "CZ", "3631")
+    assert (franta[9], franta[11]) == ("", "")
+    assert eva[10] == "SK"
+    assert jan[12].endswith("/t/cup/results/SA")
+
+
+def test_a_draft_tournament_has_no_csv(client, auth_headers):
+    organizer = auth_headers()
+    setup(client, organizer, publish_it=False)
+    assert client.get("/api/tournaments/cup/results.csv").status_code == 404

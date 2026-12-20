@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from app import importer, typstprint
 from app.auth import require_console_access
-from app.board import columns, printout, sources, standing, store
+from app.board import columns, printout, resultscsv, sources, standing, store
 from app.board.schemas import (
     BoardOut,
     ColumnOut,
@@ -543,6 +543,21 @@ def results(
     or payments (spec board-publication)."""
     require_public_or_console(session, tournament, fencer)
     return public_results(session, tournament)
+
+
+@router.get("/results.csv")
+def results_csv(
+    tournament: TournamentDep, session: SessionDep, fencer: OptionalFencerDep
+) -> Response:
+    """The published standings as one CSV, under the same gate and from the
+    same rows as `/results`; nothing published answers the header alone
+    (spec board-publication, design add-results-csv D3, D9, D10)."""
+    require_public_or_console(session, tournament, fencer)
+    return Response(
+        content=resultscsv.results_csv(tournament, public_results(session, tournament)),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{tournament.slug}-results.csv"'},
+    )
 
 
 def public_results(session, tournament: Tournament) -> ResultsOut:
