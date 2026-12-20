@@ -77,7 +77,7 @@
       database: integrity ok, 0 FK errors, alembic f3a9c1e7b5d2 on both, 41 tables and 21 434
       rows on both, 10 tournaments and 62 registrations on both. Temp dir removed. Logged in
       `deploy/README`
-- [ ] 3.5 About two days after 3.2: the bucket holds no file older than 28 days and no hidden
+- [x] 3.5 About two days after 3.2: the bucket holds no file older than 28 days and no hidden
       versions of the deleted backlog (closes add-deployment 3.1's open check as well).
       2026-12-18: Litestream's own listing already shows nothing older than the window (3.2).
       Hidden versions are not visible to Litestream: still to be read in the B2 console (bucket →
@@ -86,6 +86,17 @@
       file`; bucket 70.4 MB; `hema-squire/` holds 0000 (7.8 MB), 0001 (7.4 MB), 0002 (1.9 MB, last
       upload 12-17 01:05), 0003 (1.9 MB, 12-17 02:00), 0009 (51.3 MB). Versions not yet shown.
       Not passed while 0002 and 0003 hold files past the window (3.7)
+      Done 2026-12-20 08:01 UTC: `aws s3api list-object-versions --prefix hema-squire/` from the
+      host (aws-cli image, `deploy/.env` keys). 0002 and 0003 hold nothing at all, neither
+      versions nor hide markers, so the lifecycle rule has purged the deleted backlog. Visible:
+      L0 1 file, L1 35 from 2026-11-22 00:00, L9 21 snapshots from 2026-11-24 00:00. Hidden:
+      29 L0 files from the hourly retention, plus the L1 file of 11-21 and the L9 snapshot of
+      11-22 that Litestream hid at 00:00 today, right at the 28-day mark.
+      Accepted slack (owner, 2026-12-20): the restorable window is 28 days, as the privacy notice
+      says, but raw bytes can outlive it by about two days. Litestream prunes once a day, so an L1
+      file can reach ~29 days, and B2 deletes a hidden version on its next daily lifecycle pass.
+      Worst case is about 30 days in the bucket, none of it restorable. The owner judged two days
+      not worth tightening retention or rewording the notice for
 - [x] 3.7 Delete the orphaned `hema-squire/0002/` and `hema-squire/0003/` from the bucket: no
       configured level reads or prunes them, and their oldest files are past 28 days, so they
       break the retention the privacy notice states. Restore needs only L9 + L1 + L0 (the latest

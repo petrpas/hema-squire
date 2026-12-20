@@ -24,11 +24,18 @@ be reduced to achieve this.
 Files older than the retention window SHALL actually leave the bucket, including any history that
 accumulated while retention could not run. Retention that is configured but blocked keeps deleted
 personal data restorable indefinitely, so its enforcement is verified on the bucket, not only on
-the configuration.
+the configuration. The window bounds what can be restored. Pruning runs once a day and the
+provider deletes a hidden version on its own daily pass, so raw bytes may outlive the window by
+those two cadences (about two days), never longer.
 
 #### Scenario: History older than the window
-- **WHEN** the retention window has elapsed since a file was retired
-- **THEN** listing the bucket shows no file older than the window, and no hidden version of it remains
+- **WHEN** the retention window and one pruning cycle have elapsed since a file was retired
+- **THEN** listing the bucket shows no visible file older than the window, and its hidden version
+  is gone after the provider's next lifecycle pass
+
+#### Scenario: Nothing restorable past the window
+- **WHEN** a row was deleted longer ago than the retention window
+- **THEN** no snapshot in the bucket predates its deletion, so no restore can bring it back
 
 ### Requirement: A replica alarm reaches a person
 Every dead-man's switch the host reports to SHALL notify a channel the owner reads. Its delivery
