@@ -151,6 +151,20 @@
       "subject": "Heslo k HEMA Squire bylo změněno",
       "body": "Ahoj {name},\n\nheslo k tvému účtu v HEMA Squire bylo právě změněno a všechna ostatní přihlášená zařízení byla odhlášena.\n\nPokud jsi to nebyl(a) ty, nastav si nové heslo přes „Zapomenuté heslo“ na přihlašovací obrazovce.\n\nHEMA Squire"
     },
+    "apiTokenCreated": {
+      "subject": "Nový API token v HEMA Squire: {token}",
+      "body": "Ahoj {name},\n\nk tvému účtu v HEMA Squire byl právě vytvořen API token „{token}“. Smí:\n{permissions}\n\nPlatí do {expires}. Kdo ho má, může s těmito oprávněními pracovat se všemi turnaji, které otevřeš v konzoli.\n\nPokud jsi ho nevytvořil(a) ty, zruš ho na stránce Profil, záložka API, a změň si heslo:\n{link}\n\nHEMA Squire",
+      "permission": "{area}: {level}",
+      "area": {
+        "setup": "Nastavení turnajů",
+        "data": "Data šermířů"
+      },
+      "level": {
+        "off": "vypnuto",
+        "read": "číst",
+        "write": "číst a zapisovat"
+      }
+    },
     "emailChangeLink": {
       "subject": "Potvrzení nové adresy v HEMA Squire",
       "body": "Ahoj {name},\n\nnovou adresu {email} pro svůj účet v HEMA Squire potvrdíš otevřením tohoto odkazu:\n{link}\n\nOdkaz platí hodinu a jen jednou. Dokud ho neotevřeš, účet používá dosavadní adresu. Pokud jsi o změnu nežádal(a), tento e-mail ignoruj.\n\nHEMA Squire"

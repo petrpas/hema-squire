@@ -134,6 +134,20 @@
       "subject": "Your HEMA Squire password was changed",
       "body": "Hi {name},\n\nthe password of your HEMA Squire account was just changed, and every other signed-in device was signed out.\n\nIf you did not do this, set a new password through \"Forgot password\" on the sign-in screen.\n\nHEMA Squire"
     },
+    "apiTokenCreated": {
+      "subject": "New API token on HEMA Squire: {token}",
+      "body": "Hi {name},\n\nan API token named \"{token}\" was just created for your HEMA Squire account. It may:\n{permissions}\n\nIt is valid until {expires}. Whoever holds it can work with these permissions on every tournament you can open in the console.\n\nIf you did not create it, revoke it on your Profile page, tab API, and change your password:\n{link}\n\nHEMA Squire",
+      "permission": "{area}: {level}",
+      "area": {
+        "setup": "Tournament setup",
+        "data": "Fencer data"
+      },
+      "level": {
+        "off": "off",
+        "read": "read",
+        "write": "read and write"
+      }
+    },
     "emailChangeLink": {
       "subject": "Confirm your new HEMA Squire address",
       "body": "Hi {name},\n\nopen this link to confirm {email} as the address of your HEMA Squire account:\n{link}\n\nThe link works once, for one hour. Until it is opened, the account keeps its current address. If you did not ask for this, ignore this message.\n\nHEMA Squire"

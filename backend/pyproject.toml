@@ -16,6 +16,10 @@ dependencies = [
     "fastapi>=0.139.2",
     "gspread>=6.2.1",
     "httpx>=0.28.1",
+    # `app/ratelimit.py` counts a personal access token's requests with it
+    # directly (change add-api-tokens); it also arrives under slowapi, which
+    # is slowapi's promise, not a declaration of ours.
+    "limits>=5.8.0",
     "openpyxl>=3.1.5",
     # same shape as anthropic: `app/routers/tournaments.py` imports PIL to
     # read an uploaded logo, while the `qrcode[pil]` extra below only
@@ -30,6 +34,10 @@ dependencies = [
     "qrcode[pil]>=8.2",
     "slowapi>=0.1.10",
     "sqlalchemy>=2.0.51",
+    # `app/token_activity.py` is a pure ASGI middleware typed by starlette's own
+    # protocol types (change add-api-tokens); it also arrives under fastapi,
+    # which is fastapi's promise, not a declaration of ours.
+    "starlette>=1.3.1",
     # `app/rosterprint.py` typesets a discipline roster to PDF and PNG
     # through it (change roster-print).
     "typst>=0.14",

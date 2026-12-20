@@ -33,6 +33,9 @@ from app.i18n import format_date, format_money, t
 from app.mail import Mailer, build_message
 from app.models import (
     AccountErasure,
+    ApiToken,
+    ApiTokenActivity,
+    ApiTokenGrant,
     Fencer,
     FencerProfileAudit,
     ImportDecision,
@@ -419,6 +422,12 @@ def _apply(session: Session, fencer: Fencer) -> list[tuple[Registration, list[tu
     session.execute(delete(PendingEmailChange).where(PendingEmailChange.fencer_id == fencer.id))
     session.execute(delete(OrganizerRequest).where(OrganizerRequest.fencer_id == fencer.id))
     session.execute(delete(TournamentOrganizer).where(TournamentOrganizer.fencer_id == fencer.id))
+    # the record is kept and only scrubbed, so nothing cascades: the tokens,
+    # their grants and their record go by name (spec api-tokens, A token ends)
+    tokens = select(ApiToken.id).where(ApiToken.fencer_id == fencer.id)
+    session.execute(delete(ApiTokenActivity).where(ApiTokenActivity.token_id.in_(tokens)))
+    session.execute(delete(ApiTokenGrant).where(ApiTokenGrant.token_id.in_(tokens)))
+    session.execute(delete(ApiToken).where(ApiToken.fencer_id == fencer.id))
 
     fencer.email = None
     fencer.password_hash = None
@@ -601,6 +610,13 @@ COLUMN_HANDLING: dict[str, tuple[str, str]] = {
     "fencer_profile_audit.old_value": ("removed", "the trail is deleted"),
     "fencer_profile_audit.new_value": ("removed", "the trail is deleted"),
     "organizer_requests.message": ("removed", "the request is deleted"),
+    "api_tokens.name": ("removed", "the account's tokens are deleted"),
+    "api_tokens.token_hash": ("removed", "the account's tokens are deleted"),
+    "api_tokens.hint": ("removed", "the account's tokens are deleted"),
+    "api_token_grants.area": ("removed", "with the account's tokens"),
+    "api_token_grants.level": ("removed", "with the account's tokens"),
+    "api_token_activity.method": ("removed", "with the account's tokens"),
+    "api_token_activity.path": ("removed", "with the account's tokens"),
     "organizer_requests.state": ("removed", "the request is deleted"),
     "password_resets.key_hash": ("removed", "the reset is deleted"),
     "pending_email_changes.new_email": ("removed", "the change is deleted"),

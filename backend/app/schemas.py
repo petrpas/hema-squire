@@ -19,6 +19,7 @@ from app import accounts, constraints, setup
 from app.constraints import DEFAULT_TIMEZONE
 from app.errors import FieldValueError, reject_explicit_nulls
 from app.fieldtypes import (
+    ApiTokenNameStr,
     BankAccountHolderStr,
     BankAccountStr,
     ClubStr,
@@ -86,6 +87,8 @@ from app.models import (
     RegistrationsKeptBy,
     RequestState,
     Role,
+    TokenArea,
+    TokenLevel,
     Tournament,
 )
 
@@ -228,6 +231,9 @@ class AccountOut(BaseModel):
     # when a pending deletion takes effect; null without one (spec
     # `account-deletion`)
     deletion_effective_at: UtcInstant | None = None
+    # whether the Profile page offers the API tab: the organizer role, a seat
+    # on a console team, or a token still held (spec `profile-page`)
+    api_tab: bool = False
 
 
 class DeletionIn(BaseModel):
@@ -416,6 +422,64 @@ class LoginIn(BaseModel):
 
 class TokenOut(BaseModel):
     token: str
+
+
+# a personal access token's level in one area, as the creation form states it:
+# `off` is no grant at all (spec api-tokens)
+ApiTokenLevelIn = Literal["off", "read", "write"]
+
+
+class ApiTokenIn(BaseModel):
+    """A personal access token asked for on the Profile page (spec
+    `api-tokens`). The validity is checked by the router, so that a request
+    for more than a year is refused under its own code."""
+
+    name: ApiTokenNameStr
+    validity_days: int
+    setup: ApiTokenLevelIn = "off"
+    data: ApiTokenLevelIn = "off"
+    password: str
+
+
+class ApiTokenGrantOut(BaseModel):
+    area: TokenArea
+    level: TokenLevel
+    # null: every tournament the account can open in the console
+    tournament: str | None = None
+
+
+class ApiTokenActivityOut(BaseModel):
+    """One write made with a token: the route's template, never its values."""
+
+    id: int
+    tournament: str | None
+    method: str
+    path: str
+    status: int
+    at: UtcInstant
+
+
+class ApiTokenOut(BaseModel):
+    id: int
+    name: str
+    hint: str
+    grants: list[ApiTokenGrantOut]
+    created_at: UtcInstant
+    expires_at: UtcInstant
+    last_used_at: UtcInstant | None
+    revoked_at: UtcInstant | None
+    # why it no longer works; null while it does
+    ended: Literal["revoked", "expired", "signed_out"] | None
+    # the newest writes, at most `ACTIVITY_SHOWN`, and how many there are
+    activity: list[ApiTokenActivityOut]
+    activity_count: int
+
+
+class ApiTokenCreatedOut(BaseModel):
+    """The one response that carries the token itself."""
+
+    token: str
+    created: ApiTokenOut
 
 
 class CriterionIn(BaseModel):

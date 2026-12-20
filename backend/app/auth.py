@@ -6,23 +6,39 @@ Two independent layers:
 - per-tournament console access (Tournament Owner via tournaments.owner_id,
   team members via TournamentOrganizer). No global role grants console
   access — Admins manage people, not tournaments.
+
+Two credentials: the browser's session JWT, and a personal access token
+(`hsq_pat_…`, spec `api-tokens`). Every existing dependency refuses a token;
+only a route that declares the area and level it needs, through
+`api_principal`, admits one (design add-api-tokens D3).
 """
 
 import hashlib
 import secrets
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import privacy
+from app import privacy, ratelimit
 from app.config import settings
 from app.db import get_session
-from app.models import Fencer, FencerProfileAudit, Role, Tournament, TournamentOrganizer
+from app.models import (
+    ApiToken,
+    Fencer,
+    FencerProfileAudit,
+    Role,
+    TokenArea,
+    TokenLevel,
+    Tournament,
+    TournamentOrganizer,
+)
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -97,7 +113,15 @@ def end_earlier_sessions(fencer: Fencer) -> str:
 
 def _presented_fencer(credentials: HTTPAuthorizationCredentials, session: Session) -> Fencer:
     """The account behind a credential that was presented. A credential the
-    server does not accept is refused here, whichever dependency asked."""
+    server does not accept is refused here, whichever dependency asked.
+
+    A personal access token is never accepted here, valid or not, so
+    `current_fencer` and `optional_fencer` refuse it on every route that uses
+    them. A route admits a token only by asking `api_principal` instead, which
+    looks at the prefix before it ever reaches this (design add-api-tokens D3):
+    a route added later is closed to tokens unless it says otherwise."""
+    if credentials.credentials.startswith(API_TOKEN_PREFIX):
+        raise HTTPException(status_code=401, detail="token_not_accepted")
     try:
         payload = jwt.decode(credentials.credentials, settings.secret_key, algorithms=["HS256"])
     except jwt.InvalidTokenError:
@@ -143,6 +167,186 @@ def optional_fencer(
     if credentials is None:
         return None
     return _presented_fencer(credentials, session)
+
+
+# ------------------------------------------------------- personal access tokens
+
+# the marker every personal access token starts with, not a secret: a server
+# dispatches on it and a secret scanner recognises a leaked token by it
+API_TOKEN_PREFIX = "hsq_pat_"  # noqa: S105
+# how often a token's last use is written: a read should not take SQLite's
+# write lock on every request (design add-api-tokens D7)
+LAST_USE_GRANULARITY = timedelta(minutes=1)
+
+TokenEnd = Literal["revoked", "expired", "signed_out"]
+
+
+def generate_api_token() -> str:
+    """A new token: the prefix, which lets a server dispatch on it and a secret
+    scanner recognise one, and 256 bits of randomness (design D1)."""
+    return API_TOKEN_PREFIX + secrets.token_urlsafe(32)
+
+
+def api_token_digest(token: str) -> str:
+    """What is stored of a token. SHA-256 rather than scrypt: the secret is
+    random, not chosen by a person, so it cannot be guessed however fast the
+    hash, and a fast one keeps the lookup on every request cheap."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _aware(moment: datetime) -> datetime:
+    # SQLite hands timestamps back naive; they were written in UTC
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
+
+
+def api_token_end(token: ApiToken, now: datetime) -> TokenEnd | None:
+    """Why a token no longer works, or None while it does (design D5). Asked in
+    the order the API tab states it: a revoked token reads as revoked even once
+    its expiry has passed too.
+
+    `signed_out` is the account's session watermark: a password change or
+    reset, or an address change, ends every session and every token made
+    before it, compared as a session's issue time is (`_session_still_valid`).
+    """
+    if token.revoked_at is not None:
+        return "revoked"
+    if now >= _aware(token.expires_at):
+        return "expired"
+    valid_from = token.fencer.sessions_valid_from
+    if valid_from is not None and _aware(token.created_at) < _aware(valid_from):
+        return "signed_out"
+    return None
+
+
+def validate_api_token(session: Session, presented: str, now: datetime) -> ApiToken:
+    """The live token behind a presented one, or a 401. An expired token says
+    so, since the remedy is a new token; anything else that no longer works is
+    `invalid_token`, as an ended session is (spec api-tokens, A token ends)."""
+    token = session.scalar(
+        select(ApiToken).where(ApiToken.token_hash == api_token_digest(presented))
+    )
+    # a deleted account's tokens are deleted with it; refused here as well,
+    # as a session is, should one ever survive
+    if token is None or token.fencer.deleted_at is not None:
+        raise HTTPException(status_code=401, detail="invalid_token")
+    end = api_token_end(token, now)
+    if end == "expired":
+        raise HTTPException(status_code=401, detail="token_expired")
+    if end is not None:
+        raise HTTPException(status_code=401, detail="invalid_token")
+    return token
+
+
+def _note_use(session: Session, token: ApiToken, now: datetime) -> None:
+    last = token.last_used_at
+    if last is None or now - _aware(last) >= LAST_USE_GRANULARITY:
+        token.last_used_at = now
+        session.commit()
+
+
+def token_permits(
+    token: ApiToken, tournament_id: int | None, area: TokenArea, level: TokenLevel
+) -> bool:
+    """Whether the token's grants reach `area` at `level` on a tournament.
+    `tournament_id` None asks for a grant over every tournament, which is what
+    creating one needs. `WRITE` includes `READ`."""
+    return any(
+        grant.area == area
+        and (grant.tournament_id is None or grant.tournament_id == tournament_id)
+        and (grant.level == TokenLevel.WRITE or level == TokenLevel.READ)
+        for grant in token.grants
+    )
+
+
+@dataclass
+class TokenUse:
+    """A request made with a token, as the activity record will keep it: the
+    route's template, never the raw path, and the tournament once one is
+    resolved (design D8). Left on `request.state` for `token_activity`, which
+    alone sees the status."""
+
+    token_id: int
+    path: str
+    tournament_id: int | None = None
+
+
+@dataclass(frozen=True)
+class ApiPrincipal:
+    """Who is calling a route that admits tokens, and what the route asks of a
+    token. `token` None: a browser session, held to the account's own access
+    only."""
+
+    fencer: Fencer
+    token: ApiToken | None
+    area: TokenArea
+    level: TokenLevel
+    use: TokenUse | None = None
+
+
+def api_principal(area: TokenArea, level: TokenLevel) -> Callable[..., ApiPrincipal]:
+    """The dependency of a route that admits a personal access token, naming
+    what it needs of one. It accepts a session as `current_fencer` does, and a
+    token as long as it is live and within its rate limit. The grant itself is
+    checked against a tournament by `require_token_permission`, which the route
+    calls where it would call `require_console_access`.
+
+    A route must not also depend on `current_fencer`, which refuses a token."""
+
+    def principal(
+        request: Request,
+        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+        session: Annotated[Session, Depends(get_session)],
+    ) -> ApiPrincipal:
+        if credentials is None:
+            raise HTTPException(status_code=401, detail="not_authenticated")
+        if not credentials.credentials.startswith(API_TOKEN_PREFIX):
+            return ApiPrincipal(_presented_fencer(credentials, session), None, area, level)
+        now = datetime.now(UTC)
+        token = validate_api_token(session, credentials.credentials, now)
+        if not ratelimit.token_request_allowed(token.id):
+            raise HTTPException(status_code=429, detail="rate_limited")
+        _note_use(session, token, now)
+        route = request.scope.get("route")
+        use = TokenUse(token_id=token.id, path=getattr(route, "path", request.url.path))
+        request.state.api_token_use = use
+        return ApiPrincipal(token.fencer, token, area, level, use)
+
+    return principal
+
+
+def _permission_missing(area: TokenArea, level: TokenLevel) -> HTTPException:
+    return HTTPException(
+        status_code=403,
+        detail={"code": "token_permission_missing", "area": area.value, "level": level.value},
+    )
+
+
+def require_token_permission(
+    session: Session, principal: ApiPrincipal, tournament: Tournament
+) -> None:
+    """The meet of the account's console access and the token's grant (design
+    D4). The account's access comes first and is the one check every route
+    already makes, so ownership, the team and the organizer terms stay where
+    they are; a token is then held to its grant as well. A session stops after
+    the first."""
+    require_console_access(session, tournament, principal.fencer)
+    if principal.use is not None:
+        principal.use.tournament_id = tournament.id
+    token = principal.token
+    if token is not None and not token_permits(
+        token, tournament.id, principal.area, principal.level
+    ):
+        raise _permission_missing(principal.area, principal.level)
+
+
+def require_tournament_creation(principal: ApiPrincipal) -> None:
+    """Creating a tournament: the organizer role, and of a token a grant of
+    setup at write over every tournament, since the new one is none of the
+    tournaments a narrower grant names (design D4)."""
+    require_role(principal.fencer, Role.ORGANIZER)
+    token = principal.token
+    if token is not None and not token_permits(token, None, TokenArea.SETUP, TokenLevel.WRITE):
+        raise _permission_missing(TokenArea.SETUP, TokenLevel.WRITE)
 
 
 def is_deployment_owner(fencer: Fencer) -> bool:

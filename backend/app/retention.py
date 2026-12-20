@@ -1,6 +1,7 @@
 """Storage limitation: what ages out, and when (spec data-retention).
 
-Two kinds of period. Finished mail and expired tokens are plain deletes by age.
+Two kinds of period. Finished mail, expired keys and the personal access
+tokens' records are plain deletes by age.
 A tournament, twelve months after its date, loses the personal details nobody
 needs once it is long over: payer text on its bank rows, contact addresses and
 free text on its registrations, manual rows and imported rows. It keeps every
@@ -23,6 +24,9 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import (
+    ApiToken,
+    ApiTokenActivity,
+    ApiTokenGrant,
     BankTransaction,
     ImportDecision,
     ImportedRow,
@@ -40,6 +44,9 @@ from app.models import (
 logger = logging.getLogger(__name__)
 
 MAIL_DAYS = 30
+# a token's record of writes, and a token after it ended (spec data-retention,
+# Token activity and ended tokens are deleted after 90 days)
+API_TOKEN_DAYS = 90
 
 # bank text blanked on a pruned tournament (design D2). Amount, currency, date,
 # VS, status, the matched registration and `external_id` stay: credits and
@@ -79,11 +86,21 @@ def cutoff(today: date) -> date:
 # ------------------------------------------------------------------ by age
 
 
+def _ended_tokens(now: datetime):
+    """Tokens revoked or expired 90 days ago. One ended by a sign-out of all
+    sessions is not stamped, so it waits for its expiry, at most a year on."""
+    aged = now - timedelta(days=API_TOKEN_DAYS)
+    return select(ApiToken.id).where(or_(ApiToken.revoked_at <= aged, ApiToken.expires_at <= aged))
+
+
 def prune_by_age(session: Session, now: datetime) -> Counter[str]:
     """Delete finished mail 30 days on, and every expired signup and reset.
     A message still waiting for delivery is neither sent nor failed, so the
-    age test never reaches it (spec data-retention, Waiting message stays)."""
+    age test never reaches it (spec data-retention, Waiting message stays).
+    A token's writes go 90 days on, and a token 90 days after it ended, its
+    grants and its remaining writes first."""
     aged = now - timedelta(days=MAIL_DAYS)
+    ended = _ended_tokens(now)
     counts: Counter[str] = Counter()
     for name, statement in (
         (
@@ -98,6 +115,17 @@ def prune_by_age(session: Session, now: datetime) -> Counter[str]:
             "email_changes",
             delete(PendingEmailChange).where(PendingEmailChange.expires_at <= now),
         ),
+        (
+            "token_writes",
+            delete(ApiTokenActivity).where(
+                or_(
+                    ApiTokenActivity.at <= now - timedelta(days=API_TOKEN_DAYS),
+                    ApiTokenActivity.token_id.in_(ended),
+                )
+            ),
+        ),
+        ("token_grants", delete(ApiTokenGrant).where(ApiTokenGrant.token_id.in_(ended))),
+        ("tokens", delete(ApiToken).where(ApiToken.id.in_(ended))),
     ):
         # a DML statement returns a CursorResult, which `execute` types as the
         # plain Result; read the count the way app.outgoing does

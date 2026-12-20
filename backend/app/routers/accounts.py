@@ -11,6 +11,7 @@ from app import account_deletion, emails, privacy
 from app.auth import (
     current_fencer,
     end_earlier_sessions,
+    has_role,
     is_deployment_owner,
     set_password,
     verify_password,
@@ -18,11 +19,13 @@ from app.auth import (
 from app.db import get_session
 from app.hr_index import HRIndex, HRProfile, get_hr_index, iso_alpha2, profile_nationality
 from app.models import (
+    ApiToken,
     Fencer,
     FencerProfileAudit,
     OrganizerRequest,
     PendingEmailChange,
     RequestState,
+    Role,
     Tournament,
     TournamentOrganizer,
 )
@@ -94,6 +97,12 @@ def account_out(session: Session, fencer: Fencer) -> AccountOut:
     out.organized_count = _organized_count(session, fencer)
     out.organizer_terms_due = privacy.organizer_terms_due(session, fencer)
     out.deletion_effective_at = account_deletion.effective_on(fencer)
+    out.api_tab = (
+        has_role(fencer, Role.ORGANIZER)
+        or out.organized_count > 0
+        or session.scalar(select(ApiToken.id).where(ApiToken.fencer_id == fencer.id).limit(1))
+        is not None
+    )
     return out
 
 

@@ -13,10 +13,12 @@ a tournament or to one of its registrations has to be added here too; the
 metadata-driven test in `tests/test_tournament_delete.py` fails until it is.
 """
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.models import (
+    ApiTokenActivity,
+    ApiTokenGrant,
     BankTransaction,
     BoardPublication,
     BoardSource,
@@ -100,6 +102,14 @@ def delete_tournament(session: Session, tournament: Tournament) -> None:
     session.execute(delete(SheetRowNumber).where(SheetRowNumber.tournament_id == tid))
     session.execute(delete(Operation).where(Operation.tournament_id == tid))
     session.execute(delete(TournamentOrganizer).where(TournamentOrganizer.tournament_id == tid))
+    # a token's grant naming it goes; a write made with a token stays on the
+    # token's record, without the tournament (design add-api-tokens D2)
+    session.execute(delete(ApiTokenGrant).where(ApiTokenGrant.tournament_id == tid))
+    session.execute(
+        update(ApiTokenActivity)
+        .where(ApiTokenActivity.tournament_id == tid)
+        .values(tournament_id=None)
+    )
     session.execute(delete(ExtraItem).where(ExtraItem.tournament_id == tid))
     discipline_ids = select(Discipline.id).where(Discipline.tournament_id == tid)
     session.execute(

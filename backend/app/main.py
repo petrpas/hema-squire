@@ -21,6 +21,7 @@ from app.ratelimit import limiter
 from app.routers import (
     accounts,
     admin,
+    api_tokens,
     auth,
     board_api,
     discount_codes_api,
@@ -37,6 +38,7 @@ from app.routers import (
     tournaments,
 )
 from app.scheduler import scheduler_loop
+from app.token_activity import TokenActivityMiddleware
 
 logger = logging.getLogger(__name__)
 
@@ -183,6 +185,9 @@ def create_app() -> FastAPI:
     # slowapi reads the limiter off app.state and needs its own handler for the
     # 429; the decorated routes are in routers/auth.py
     app.state.limiter = limiter
+    # the record of writes made with a personal access token (design
+    # add-api-tokens D8); inert on a request no token was accepted for
+    app.add_middleware(TokenActivityMiddleware)
     # Starlette types `add_exception_handler` as taking a handler over bare
     # `Exception`. A handler narrowed to the exception it actually handles —
     # which is how Starlette's and FastAPI's own documentation write them — is
@@ -211,6 +216,7 @@ def create_app() -> FastAPI:
 
     app.include_router(auth.router)
     app.include_router(accounts.router)
+    app.include_router(api_tokens.router)
     app.include_router(admin.router)
     app.include_router(tournaments.router)
     app.include_router(registrations.router)

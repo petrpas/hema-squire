@@ -15,6 +15,9 @@ from sqlalchemy import Table, func, select
 from app.db import get_session
 from app.main import app
 from app.models import (
+    ApiToken,
+    ApiTokenActivity,
+    ApiTokenGrant,
     BankTransaction,
     Base,
     BoardPublication,
@@ -51,6 +54,8 @@ from app.models import (
     SheetRowNumber,
     Team,
     TeamMember,
+    TokenArea,
+    TokenLevel,
     Tournament,
 )
 from app.tournament_delete import delete_tournament
@@ -240,6 +245,26 @@ def populate(session, tournament: Tournament, registration: Registration, actor:
     )
     session.add(
         BoardPublication(tournament_id=tid, discipline_id=discipline.id, published_by=actor.id)
+    )
+    token = ApiToken(
+        fencer_id=actor.id,
+        name="script",
+        token_hash="0" * 64,
+        hint="abcd",
+        created_at=now,
+        expires_at=now + datetime.timedelta(days=30),
+    )
+    session.add(token)
+    session.flush()
+    session.add(
+        ApiTokenGrant(
+            token_id=token.id, tournament_id=tid, area=TokenArea.SETUP, level=TokenLevel.READ
+        )
+    )
+    session.add(
+        ApiTokenActivity(
+            token_id=token.id, tournament_id=tid, method="PATCH", path="/x", status=200, at=now
+        )
     )
     session.commit()
 

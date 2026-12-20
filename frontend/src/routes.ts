@@ -85,8 +85,9 @@ export function admin(): string {
   return "/admin";
 }
 
-/** The Profile page, on its Privacy tab where named (spec `profile-page`). */
-export function profile(tab?: "privacy"): string {
+/** The Profile page, on its Privacy or API tab where named (spec
+ *  `profile-page`). */
+export function profile(tab?: "privacy" | "api"): string {
   return tab ? `/profile?tab=${tab}` : "/profile";
 }
 

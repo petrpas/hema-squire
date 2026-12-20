@@ -371,6 +371,109 @@ class PendingEmailChange(Base):
     fencer: Mapped[Fencer] = relationship()
 
 
+class TokenArea(enum.StrEnum):
+    """What a personal access token may touch (spec `api-tokens`). Payments
+    are fencer data: there is no third area."""
+
+    SETUP = "setup"
+    DATA = "data"
+
+
+class TokenLevel(enum.StrEnum):
+    """How far a token may go in an area. `WRITE` includes `READ`; an area a
+    token may not touch has no grant at all, so there is no `OFF`."""
+
+    READ = "read"
+    WRITE = "write"
+
+
+class ApiToken(Base):
+    """A personal access token: a long-lived, individually revocable credential
+    for an organizer's own tools (spec `api-tokens`, design add-api-tokens D1,
+    D2).
+
+    The token itself is shown once and never stored; `token_hash` is its
+    SHA-256. A fast hash is enough because the secret carries 256 bits of
+    randomness, and it keeps the per-request lookup cheap. `hint` is the last
+    four characters, so the owner can tell two tokens apart.
+
+    Belongs to the account, not to a tournament, so it is no part of the
+    tournament export. It ends when revoked, when `expires_at` passes, and when
+    the account's sessions are ended (`Fencer.sessions_valid_from`), the same
+    watermark sessions are held to; nothing is stamped then, the state is read
+    from the account at every request."""
+
+    __tablename__ = "api_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    fencer_id: Mapped[int] = mapped_column(ForeignKey("fencers.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    hint: Mapped[str] = mapped_column(String(4))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # written at most once a minute, so a read does not take SQLite's write
+    # lock on every request (design D7)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    fencer: Mapped[Fencer] = relationship()
+    grants: Mapped[list[ApiTokenGrant]] = relationship(
+        back_populates="token", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class ApiTokenGrant(Base):
+    """One area a token may touch, and how far (design D2). A `NULL`
+    tournament means every tournament the account can open in the console,
+    those made later included; a row naming one tournament is how
+    per-tournament grants will arrive, as data rather than a migration. Only
+    `NULL` rows are written today. The account's own console access is checked
+    as well on every request: a grant never reaches past it (D4)."""
+
+    __tablename__ = "api_token_grants"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_id: Mapped[int] = mapped_column(ForeignKey("api_tokens.id", ondelete="CASCADE"))
+    tournament_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tournaments.id", ondelete="CASCADE")
+    )
+    area: Mapped[TokenArea] = mapped_column(str_enum(TokenArea, length=10))
+    level: Mapped[TokenLevel] = mapped_column(str_enum(TokenLevel, length=10))
+
+    token: Mapped[ApiToken] = relationship(back_populates="grants")
+
+    # NULL is distinct from NULL in a unique index, so this does not stop two
+    # all-tournament rows for one area; the one writer makes one per area
+    __table_args__ = (
+        UniqueConstraint(
+            "token_id", "tournament_id", "area", name="uq_api_token_grants_token_tournament_area"
+        ),
+    )
+
+
+class ApiTokenActivity(Base):
+    """A write made with a token, shown with the token on the Profile page
+    (design D8). Reads are not recorded. `path` is the route's template, not
+    the requested path, so no query value or identifier other than the
+    tournament is kept; the tournament is `tournament_id`, emptied rather than
+    deleted with its tournament. Kept 90 days (spec `data-retention`)."""
+
+    __tablename__ = "api_token_activity"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_id: Mapped[int] = mapped_column(
+        ForeignKey("api_tokens.id", ondelete="CASCADE"), index=True
+    )
+    tournament_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tournaments.id", ondelete="SET NULL")
+    )
+    method: Mapped[str] = mapped_column(String(10))
+    path: Mapped[str] = mapped_column(String(300))
+    status: Mapped[int]
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class OutgoingMail(Base):
     """A message waiting for the transport, or the record that it went (spec
     `outgoing-mail`, design fix-email-findings D8).

@@ -27,6 +27,7 @@ export const FIELD_CONSTRAINTS: Record<string, FieldConstraint> = {
   "SignupIn.club": { "maxLength": 200 },
   "AccountUpdate.display_name": { "minLength": 1, "maxLength": 200 },
   "AccountUpdate.club": { "maxLength": 200 },
+  "ApiTokenIn.name": { "minLength": 1, "maxLength": 100 },
   "PleaIn.message": { "maxLength": 1000 },
   "DisciplineIn.slug": { "maxLength": 30, "pattern": "^[A-Za-z0-9-]{1,30}$" },
   "DisciplineIn.name": { "maxLength": 100 },

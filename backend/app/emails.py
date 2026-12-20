@@ -14,6 +14,7 @@ from app.config import settings
 from app.i18n import catalog, format_date, format_money, t
 from app.mail import Mailer, build_message
 from app.models import (
+    ApiToken,
     Currency,
     Fencer,
     PaymentMode,
@@ -287,6 +288,43 @@ def send_password_changed(mailer: Mailer, fencer: Fencer) -> None:
             settings.email_sender,
             t("email.passwordChanged.subject", lang),
             t("email.passwordChanged.body", lang, name=fencer.display_name),
+        )
+    )
+
+
+def send_api_token_created(mailer: Mailer, fencer: Fencer, token: ApiToken) -> None:
+    """The notice that a personal access token was made (spec `api-tokens`,
+    The account is told). Anyone at a browser already signed in who also knows
+    the password could make one, and it would outlive their session by up to a
+    year; the address is how the owner learns of it. It names the token, what
+    it may do and when it expires, and links to the API tab, where it is
+    revoked. Never the token itself."""
+    lang = fencer.language
+    levels = {grant.area.value: grant.level.value for grant in token.grants}
+    permissions = "\n".join(
+        "– "
+        + t(
+            "email.apiTokenCreated.permission",
+            lang,
+            area=t(f"email.apiTokenCreated.area.{area}", lang),
+            level=t(f"email.apiTokenCreated.level.{levels.get(area, 'off')}", lang),
+        )
+        for area in ("setup", "data")
+    )
+    mailer.send(
+        build_message(
+            fencer.email,
+            settings.email_sender,
+            t("email.apiTokenCreated.subject", lang, token=token.name),
+            t(
+                "email.apiTokenCreated.body",
+                lang,
+                name=fencer.display_name,
+                token=token.name,
+                permissions=permissions,
+                expires=format_date(token.expires_at.date(), lang),
+                link=f"{settings.public_base_url}/profile?tab=api",
+            ),
         )
     )
 

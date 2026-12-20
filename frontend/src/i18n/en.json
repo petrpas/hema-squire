@@ -1257,7 +1257,8 @@
     "tabs": {
       "label": "Profile sections",
       "profile": "Profile",
-      "privacy": "Privacy"
+      "privacy": "Privacy",
+      "api": "API"
     },
     "privacy": {
       "title": "Privacy",
@@ -1279,6 +1280,74 @@
       "taken": "Another record in Squire already uses this address.",
       "unchanged": "That is the account's current address.",
       "failed": "The link could not be sent."
+    },
+    "api": {
+      "title": "API tokens",
+      "summary": "A token lets your own tools, scripts or AI agents work with the tournaments you can open in the console, without signing in through a browser. It can never do more than your account, and it never reaches your password, address, account deletion or the organizer team.",
+      "create": "New token…",
+      "loadFailed": "The tokens could not be loaded.",
+      "none": "No token yet.",
+      "area": {
+        "setup": "Tournament setup",
+        "data": "Fencer data"
+      },
+      "level": {
+        "off": "off",
+        "read": "read",
+        "write": "read and write"
+      },
+      "levelChoice": {
+        "off": "Off",
+        "read": "Read",
+        "write": "Read and write"
+      },
+      "ended": {
+        "revoked": "Revoked",
+        "expired": "Expired",
+        "signed_out": "Ended by a password or address change"
+      },
+      "created": "Created",
+      "expires": "Valid until",
+      "expiresIn_one": "{{date}}, {{count}} day left",
+      "expiresIn_other": "{{date}}, {{count}} days left",
+      "lastUsed": "Last used",
+      "neverUsed": "not yet",
+      "activity_one": "Record of writes ({{count}})",
+      "activity_other": "Record of writes ({{count}})",
+      "noActivity": "The token has written nothing yet. Reads are not recorded.",
+      "olderActivity_one": "And {{count}} older write.",
+      "olderActivity_other": "And {{count}} older writes.",
+      "revoke": "Revoke token",
+      "form": {
+        "title": "New token",
+        "name": "Name",
+        "validity": "Validity",
+        "days": {
+          "30": "30 days",
+          "90": "90 days",
+          "365": "1 year"
+        },
+        "areaHint": {
+          "setup": "Disciplines, prices, items, dates and the rest of a tournament's setup.",
+          "data": "Registrations, import, export and payments."
+        },
+        "password": "Your password",
+        "submit": "Create token",
+        "nothing": "Turn on at least one area.",
+        "failed": "The token could not be created."
+      },
+      "made": {
+        "title": "The token is created",
+        "once": "Copy it now. You will not see it again: Squire does not keep it.",
+        "copy": "Copy token",
+        "copied": "Copied"
+      },
+      "revokeDialog": {
+        "title": "Revoke the token \"{{name}}\"?",
+        "body": "Whatever uses it is refused from its next request. This cannot be undone; you make a new token instead.",
+        "confirm": "Revoke token",
+        "failed": "The token could not be revoked."
+      }
     }
   },
   "home": {
@@ -2048,7 +2117,7 @@
     "noticeLink": "privacy notice",
     "page": {
       "title": "Privacy",
-      "effective": "Effective from 3 November 2026.",
+      "effective": "Effective from 20 December 2026.",
       "sections": [
         {
           "title": "Who is responsible",
@@ -2068,6 +2137,7 @@
           "title": "What we process and why",
           "paragraphs": [
             "Account: name, e-mail, password (stored only as a hash), club, nationality, HEMA Ratings ID, language and the history of profile changes. Used to keep the account and sign you in. Legal basis: performance of a contract (Art. 6(1)(b) GDPR).",
+            "Organizers' API tokens: name, a hash of the token (the token itself is not stored), permissions, validity, last use and a record of the writes made with the token (the kind and address of the request without its values, the event, the outcome and the time). Used so that an organizer can work with their events from their own tools and see what their token did. Legal basis: performance of a contract.",
             "Event entry: chosen disciplines and items, contact address, accommodation, notes, amounts and variable symbol. Used to enter you in the event and to bill it. Legal basis: performance of the contract between you and the organizer.",
             "Payments: from the organizer's bank statement, the payer's name, account number, message, amount and date. Used to match a payment to an entry. Legal basis: the organizer's legitimate interest in keeping track of payments (Art. 6(1)(f) GDPR).",
             "Public rosters: name, nationality, club, HEMA Ratings ID and whether the entry is paid. Used as a public list of participants and a complete historical record of a sporting event. Legal basis: legitimate interest (Art. 6(1)(f) GDPR).",
@@ -2095,6 +2165,7 @@
             "Account: until it is deleted.",
             "Sent mail: 30 days after it was sent or delivery was given up.",
             "An unfinished signup and a password reset link: until they expire.",
+            "An API token and the record of its writes: a write 90 days, a token 90 days after it was revoked or expired.",
             "The payer's name, account number and message from bank statements, contact addresses, notes, accommodation and details of imported rows: 12 months after the event's date. Amounts, dates and variable symbols stay for the organizer's records.",
             "Event rosters: with no time limit, as a historical record.",
             "Database backups: 28 days."
@@ -2130,7 +2201,8 @@
         "Squire uses further processors for this: Hetzner (server, Finland), Backblaze (backup, the Netherlands), Scaleway (e-mail, France) and Anthropic (language model, USA), the last only when you run table reading, duplicate search or matching with the language model.",
         "Squire removes the payer's name, account number and message from bank statements, contact addresses, notes and accommodation 12 months after the event's date. Amounts, dates and variable symbols stay. Rosters stay with no time limit as the event's historical record; the operator is responsible for them.",
         "Squire keeps the data secure, helps you answer people's requests about their data, and tells you without undue delay of a security breach. On request it hands you your event's data as an export.",
-        "You are responsible for exports you download or send to Google Sheets."
+        "You are responsible for exports you download or send to Google Sheets.",
+        "The same holds for data you read through an API token: it is your export. What your own tools, scripts or AI agents do with it, and whom they send it to, is your responsibility. Those tools are not Squire's sub-processors."
       ],
       "accept": "I agree",
       "failed": "The agreement could not be saved.",

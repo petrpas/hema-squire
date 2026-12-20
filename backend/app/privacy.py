@@ -35,7 +35,7 @@ from app.schemas import (
 # The organizer data terms in force. Changing the text in a way an owner must
 # agree to again means changing this; the locale files carry the same string
 # as the terms' effective date.
-ORGANIZER_TERMS_VERSION = "2026-11-03"
+ORGANIZER_TERMS_VERSION = "2026-12-20"
 
 
 def owns_a_tournament(session: Session, fencer: Fencer) -> bool:

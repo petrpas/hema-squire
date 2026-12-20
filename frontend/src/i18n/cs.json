@@ -1283,7 +1283,8 @@
     "tabs": {
       "label": "Části profilu",
       "profile": "Profil",
-      "privacy": "Soukromí"
+      "privacy": "Soukromí",
+      "api": "API"
     },
     "privacy": {
       "title": "Ochrana osobních údajů",
@@ -1305,6 +1306,80 @@
       "taken": "Tuto adresu už ve Squire používá jiný záznam.",
       "unchanged": "To je současná adresa účtu.",
       "failed": "Odkaz se nepodařilo poslat."
+    },
+    "api": {
+      "title": "API tokeny",
+      "summary": "Token dovolí tvým vlastním nástrojům, skriptům nebo AI agentům pracovat s turnaji, které otevřeš v konzoli, bez přihlášení v prohlížeči. Nikdy nesmí víc než tvůj účet a k heslu, adrese, smazání účtu ani týmu pořadatelů se nedostane.",
+      "create": "Nový token…",
+      "loadFailed": "Tokeny se nepodařilo načíst.",
+      "none": "Zatím žádný token.",
+      "area": {
+        "setup": "Nastavení turnajů",
+        "data": "Data šermířů"
+      },
+      "level": {
+        "off": "vypnuto",
+        "read": "číst",
+        "write": "číst a zapisovat"
+      },
+      "levelChoice": {
+        "off": "Vypnuto",
+        "read": "Číst",
+        "write": "Číst a zapisovat"
+      },
+      "ended": {
+        "revoked": "Zrušen",
+        "expired": "Vypršel",
+        "signed_out": "Ukončen změnou hesla nebo adresy"
+      },
+      "created": "Vytvořen",
+      "expires": "Platí do",
+      "expiresIn_one": "{{date}}, ještě {{count}} den",
+      "expiresIn_few": "{{date}}, ještě {{count}} dny",
+      "expiresIn_many": "{{date}}, ještě {{count}} dne",
+      "expiresIn_other": "{{date}}, ještě {{count}} dní",
+      "lastUsed": "Naposledy použit",
+      "neverUsed": "zatím nikdy",
+      "activity_one": "Záznam zápisů ({{count}})",
+      "activity_few": "Záznam zápisů ({{count}})",
+      "activity_many": "Záznam zápisů ({{count}})",
+      "activity_other": "Záznam zápisů ({{count}})",
+      "noActivity": "Token zatím nic nezapsal. Čtení se nezaznamenává.",
+      "olderActivity_one": "A {{count}} starší zápis.",
+      "olderActivity_few": "A {{count}} starší zápisy.",
+      "olderActivity_many": "A {{count}} staršího zápisu.",
+      "olderActivity_other": "A {{count}} starších zápisů.",
+      "revoke": "Zrušit token",
+      "form": {
+        "title": "Nový token",
+        "name": "Název",
+        "validity": "Platnost",
+        "days": {
+          "30": "30 dní",
+          "90": "90 dní",
+          "365": "1 rok"
+        },
+        "areaHint": {
+          "setup": "Disciplíny, ceny, položky, termíny a další nastavení turnaje.",
+          "data": "Přihlášky, import, export a platby."
+        },
+        "password": "Tvoje heslo",
+        "submit": "Vytvořit token",
+        "nothing": "Zapni aspoň jednu oblast.",
+        "failed": "Token se nepodařilo vytvořit."
+      },
+      "made": {
+        "title": "Token je vytvořený",
+        "once": "Zkopíruj si ho teď. Znovu ho už neuvidíš, Squire si ho neuchovává.",
+        "copy": "Zkopírovat token",
+        "copied": "Zkopírováno"
+      },
+      "revokeDialog": {
+        "title": "Zrušit token „{{name}}“?",
+        "body": "Co ho používá, bude od příštího požadavku odmítnuto. Vrátit to nejde, místo něj vytvoříš nový.",
+        "confirm": "Zrušit token",
+        "failed": "Token se nepodařilo zrušit."
+      }
     }
   },
   "home": {
@@ -2104,7 +2179,7 @@
     "noticeLink": "zásady ochrany osobních údajů",
     "page": {
       "title": "Ochrana osobních údajů",
-      "effective": "Platí od 3. 11. 2026.",
+      "effective": "Platí od 20. 12. 2026.",
       "sections": [
         {
           "title": "Kdo za údaje odpovídá",
@@ -2124,6 +2199,7 @@
           "title": "Jaké údaje zpracováváme a proč",
           "paragraphs": [
             "Účet: jméno, e-mail, heslo (uložené jen jako otisk), klub, národnost, ID HEMA Ratings, jazyk a historie změn profilu. Slouží k vedení účtu a přihlašování. Právním základem je plnění smlouvy (čl. 6 odst. 1 písm. b GDPR).",
+            "API tokeny pořadatele: název, otisk tokenu (token samotný se neukládá), oprávnění, platnost, poslední použití a záznam zápisů provedených tokenem (způsob a adresa požadavku bez hodnot, akce, výsledek a čas). Slouží k tomu, aby pořadatel mohl s akcemi pracovat ze svých vlastních nástrojů a viděl, co jeho token udělal. Právním základem je plnění smlouvy.",
             "Přihláška na akci: zvolené disciplíny a položky, kontaktní adresa, ubytování, poznámky, částky a variabilní symbol. Slouží k přihlášení na akci a jejímu vyúčtování. Právním základem je plnění smlouvy mezi vámi a pořadatelem.",
             "Platby: z bankovního výpisu pořadatele jméno plátce, číslo účtu, zpráva pro příjemce, částka a datum. Slouží ke spárování platby s přihláškou. Právním základem je oprávněný zájem pořadatele na evidenci plateb (čl. 6 odst. 1 písm. f GDPR).",
             "Veřejné soupisky: jméno, národnost, klub, ID HEMA Ratings a údaj, zda je zaplaceno. Slouží jako veřejný přehled účastníků a jako úplný historický záznam sportovní akce. Právním základem je oprávněný zájem (čl. 6 odst. 1 písm. f GDPR).",
@@ -2151,6 +2227,7 @@
             "Účet: do jeho smazání.",
             "Odeslaná pošta: 30 dní od odeslání nebo od vzdání se doručení.",
             "Nedokončená registrace a odkaz pro obnovu hesla: do vypršení platnosti.",
+            "API token a záznam jeho zápisů: zápis 90 dní, token 90 dní od zrušení nebo vypršení.",
             "Jméno plátce, číslo účtu a zpráva z bankovních výpisů, kontaktní adresy, poznámky, ubytování a podrobnosti řádků z importu: 12 měsíců od data akce. Částky, data a variabilní symboly zůstávají kvůli evidenci pořadatele.",
             "Soupisky akcí: bez časového omezení, jako historický záznam.",
             "Zálohy databáze: 28 dní."
@@ -2186,7 +2263,8 @@
         "Squire k tomu využívá další zpracovatele: Hetzner (server, Finsko), Backblaze (záloha, Nizozemsko), Scaleway (e-maily, Francie) a Anthropic (jazykový model, USA). Anthropic jen tehdy, když spustíte čtení tabulky, hledání duplicit nebo párování jazykovým modelem.",
         "Jméno plátce, číslo účtu a zprávu z bankovních výpisů, kontaktní adresy, poznámky a ubytování Squire odstraní 12 měsíců po datu akce. Částky, data a variabilní symboly zůstávají. Soupisky zůstávají bez časového omezení jako historický záznam akce; za ně odpovídá provozovatel.",
         "Squire údaje zabezpečí, pomůže vám vyřídit žádosti lidí o jejich údaje a o porušení zabezpečení vás bez zbytečného odkladu informuje. Na požádání vám předá údaje vaší akce jako export.",
-        "Za exporty, které si stáhnete nebo pošlete do Google Sheets, odpovídáte vy."
+        "Za exporty, které si stáhnete nebo pošlete do Google Sheets, odpovídáte vy.",
+        "Totéž platí pro údaje, které čtete přes API token: jsou vaším exportem. Co s nimi udělají vaše vlastní nástroje, skripty nebo AI agenti a komu je pošlou, odpovídáte vy. Tyto nástroje nejsou zpracovateli Squiru."
       ],
       "accept": "Souhlasím",
       "failed": "Souhlas se nepodařilo uložit.",

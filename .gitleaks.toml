@@ -17,6 +17,13 @@ regex = '''scrypt\$[0-9a-f]{32}\$[0-9a-f]{64,}'''
 tags = ["password", "hash", "personal-data"]
 
 [[rules]]
+id = "squire-api-token"
+description = "Squire personal access token (app.auth.generate_api_token)"
+# `hsq_pat_` and token_urlsafe(32): 43 characters of the URL-safe alphabet
+regex = '''hsq_pat_[A-Za-z0-9_-]{43}'''
+tags = ["key", "token"]
+
+[[rules]]
 id = "squire-fio-token"
 description = "Fio API token recorded against a tournament"
 # 64 alphanumerics quoted next to a fio_token key, as a dump or fixture writes it

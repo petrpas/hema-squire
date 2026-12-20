@@ -2673,6 +2673,132 @@ tr.row-deleted td.col-actions {
   align-self: flex-start;
 }
 
+/* The API tab's tokens (spec profile-page): one block per token, separated by
+   a hairline as table rows are. An ended token is faded, not struck through:
+   it stays readable for the 90 days it is kept. */
+.api-tokens {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.api-token {
+  border-top: var(--border-w) solid var(--hairline);
+  padding: 0.75rem 0;
+}
+
+.api-token.is-ended {
+  color: var(--ink-faded);
+}
+
+.api-token-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.75rem;
+}
+
+.api-token code,
+.api-token-secret code {
+  font-family: var(--font-data);
+  font-size: 13px;
+}
+
+.api-token-ended {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faded);
+}
+
+.api-token-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.15rem 0.75rem;
+  margin: 0.4rem 0;
+  font-size: 14px;
+}
+
+.api-token-facts dt {
+  color: var(--ink-faded);
+}
+
+.api-token-facts dd {
+  margin: 0;
+}
+
+.api-token-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.api-token-activity {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+.api-token-activity li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.75rem;
+  padding: 0.2rem 0;
+  border-top: var(--border-w) solid var(--hairline);
+}
+
+/* one area's level in the creation dialog: a legend set as a field label, its
+   reach stated under it, and the three choices on one line, as the currency
+   modes are */
+.api-token-level {
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.api-token-level legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-size: var(--label-size);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-weight: 500;
+  color: var(--ink-faded);
+}
+
+.api-token-level .rail-hint {
+  margin: 0;
+}
+
+/* the Profile page is a `.login-card`, whose labels are stacked field labels;
+   these are choices on one line, as `.checkbox-chip` says of itself */
+.api-token-level label.qualification-option {
+  flex-direction: row;
+  font-size: 14px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--ink);
+}
+
+/* the token, once: long and unbroken, so it wraps anywhere rather than
+   pushing the dialog wider than the screen */
+.api-token-secret {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.api-token-secret code {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
 .role-section-tag {
   margin-bottom: 0.5rem;
 }

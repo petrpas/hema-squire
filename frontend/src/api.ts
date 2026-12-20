@@ -259,6 +259,55 @@ export type CurrencyMode = "local" | "local_eur" | "eur";
 
 export type Role = "fencer" | "organizer" | "admin";
 
+/** A personal access token's reach in one area (spec `api-tokens`). An area
+ *  the token may not touch has no grant; `write` includes `read`. */
+export type TokenArea = "setup" | "data";
+export type TokenLevel = "read" | "write";
+/** A level as the creation form states it: `off` is no grant. */
+export type TokenLevelChoice = "off" | TokenLevel;
+
+export interface ApiTokenGrant {
+  area: TokenArea;
+  level: TokenLevel;
+  /** null: every tournament the account can open in the console */
+  tournament: string | null;
+}
+
+/** One write made with a token: the route's template, never its values. */
+export interface ApiTokenActivity {
+  id: number;
+  tournament: string | null;
+  method: string;
+  path: string;
+  status: number;
+  at: string;
+}
+
+export interface ApiToken {
+  id: number;
+  name: string;
+  /** the token's last four characters; the token itself is never sent again */
+  hint: string;
+  grants: ApiTokenGrant[];
+  created_at: string;
+  expires_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+  /** why it no longer works; null while it does */
+  ended: "revoked" | "expired" | "signed_out" | null;
+  /** the newest writes, and how many there are in all */
+  activity: ApiTokenActivity[];
+  activity_count: number;
+}
+
+export interface NewApiToken {
+  name: string;
+  validity_days: number;
+  setup: TokenLevelChoice;
+  data: TokenLevelChoice;
+  password: string;
+}
+
 export interface Account {
   id: number;
   email: string;
@@ -285,6 +334,9 @@ export interface Account {
   /** When a requested deletion takes effect; null without one (spec
    *  `account-deletion`). */
   deletion_effective_at: string | null;
+  /** Whether the Profile page offers the API tab: the organizer role, a seat
+   *  on a console team, or a token still held (spec `profile-page`). */
+  api_tab: boolean;
 }
 
 export type DeletionBlockerKind = "owner" | "last_admin" | "deployment_owner";
@@ -2237,6 +2289,16 @@ export const api = {
       body: JSON.stringify({ password }),
     }),
   withdrawDeletion: () => request<Account>("/api/account/deletion/withdraw", { method: "POST" }),
+  apiTokens: () => request<ApiToken[]>("/api/account/tokens"),
+  /** The one response that carries the token itself. A wrong password is
+   *  `403 wrong_password`, never a 401, so a typo does not sign out. */
+  createApiToken: (body: NewApiToken) =>
+    request<{ token: string; created: ApiToken }>("/api/account/tokens", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  revokeApiToken: (id: number) =>
+    request<ApiToken>(`/api/account/tokens/${id}/revoke`, { method: "POST" }),
   acceptOrganizerTerms: () => request<Account>("/api/account/organizer-terms", { method: "POST" }),
   /** The address is not among these: it changes only through
    *  `requestEmailChange` and its mailed link. */

@@ -41,6 +41,7 @@ ACCOUNT_MAIL = {
     "send_password_changed",
     "send_email_change_link",
     "send_email_changed_notice",
+    "send_api_token_created",
 }
 
 TOURNAMENT_SENDS = sorted(

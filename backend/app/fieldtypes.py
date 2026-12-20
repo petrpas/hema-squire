@@ -169,6 +169,14 @@ DisplayNameStr = Annotated[
     ),
 ]
 ClubStr = Annotated[str, SingleLine, Field(max_length=constraints.CLUB_MAX_LENGTH)]
+ApiTokenNameStr = Annotated[
+    str,
+    SingleLine,
+    Field(
+        min_length=constraints.API_TOKEN_NAME_MIN_LENGTH,
+        max_length=constraints.API_TOKEN_NAME_MAX_LENGTH,
+    ),
+]
 
 DisciplineNameStr = Annotated[
     str, SingleLine, Field(max_length=constraints.DISCIPLINE_NAME_MAX_LENGTH)

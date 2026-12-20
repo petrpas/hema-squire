@@ -27,7 +27,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app import operations
+from app import operations, token_activity
 from app.bank import get_fio_client
 from app.config import settings
 from app.constraints import DEFAULT_TIMEZONE
@@ -36,6 +36,7 @@ from app.hr_index import get_hr_index, stub_index
 from app.main import app
 from app.models import Fencer, Role
 from app.privacy import accept_organizer_terms
+from tests.api_token_support import probe  # noqa: F401 -- a fixture, offered to every test
 
 # Hypothesis budgets, named as CLAUDE.md's test guidance already refers to them.
 # `dev` is what an edit loop wants: enough inputs to catch a shape error, few
@@ -182,6 +183,13 @@ def client(engine, monkeypatch):
     # file database with a pool per connection — so the tests drive the same
     # `run_now` the background task drives, without the thread.
     monkeypatch.setattr(operations, "run_in_background", operations.run_now)
+    # the record of a token's writes is written after the response, in a session
+    # of its own, so it too is pointed at the test engine (app.token_activity)
+    monkeypatch.setattr(
+        token_activity,
+        "SessionLocal",
+        sessionmaker(bind=engine, autoflush=False, expire_on_commit=False),
+    )
     # no test reaches a language model. A developer's backend/.env may hold a
     # real key, and with it every parse, match or dedup a test starts without
     # its own stub would call Anthropic; CI has none, so the suite asked two

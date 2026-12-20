@@ -54,6 +54,13 @@ DISPLAY_NAME_MAX_LENGTH = SHORT
 CLUB_MAX_LENGTH = SHORT
 NATIONALITY_MAX_LENGTH = 100
 
+# ---- ApiTokenIn ----
+API_TOKEN_NAME_MIN_LENGTH = 1
+API_TOKEN_NAME_MAX_LENGTH = 100
+# the validities a token is made with, in days; above a year is refused
+# outright (spec api-tokens)
+API_TOKEN_VALIDITY_DAYS = (30, 90, 365)
+
 # ---- PleaIn ----
 PLEA_MESSAGE_MAX_LENGTH = 1000
 
