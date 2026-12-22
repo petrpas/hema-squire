@@ -5616,7 +5616,7 @@
         }
       },
       "post": {
-        "description": "A new draft owned by the account, in its language. It reaches nobody until it is published, which is done in the browser. The token needs setup at write over every tournament.\n\nToken permission: **setup** at **write**.",
+        "description": "A new draft owned by the account, in its language. It reaches nobody until it is published, which is done in the browser. The token needs setup at write over every tournament. Answers the new tournament with `setup_missing` null; read it for that. An owner who has not accepted the organizer data terms is refused every later step until they do, in the browser.\n\nToken permission: **setup** at **write**.",
         "operationId": "create_tournament",
         "requestBody": {
           "content": {

@@ -92,15 +92,21 @@ async def list_tournaments(
         "Create a draft tournament",
         "A new draft owned by the account, in its language. It reaches nobody until it is "
         "published, which is done in the browser. The token needs setup at write over every "
-        "tournament.",
+        "tournament. Answers the new tournament with `setup_missing` null; read it for that. "
+        "An owner who has not accepted the organizer data terms is refused every later step "
+        "until they do, in the browser.",
     ),
 )
 async def create_tournament(
     data: TournamentCreate,
     caller: Annotated[Caller, Depends(account_caller("create_tournament"))],
 ) -> Tournament:
-    await caller.send("POST", "/tournaments", json=_body(data))
-    return await _tournament(caller, data.slug)
+    # answered from the creation itself, as the console answers it, and not
+    # read back: reading needs console access, which an account that has
+    # just become an owner without the organizer terms does not yet have, so
+    # a read-back would refuse a creation that happened
+    response = await caller.send("POST", "/tournaments", json=_body(data))
+    return tournament_from_console(response.json())
 
 
 @router.get(

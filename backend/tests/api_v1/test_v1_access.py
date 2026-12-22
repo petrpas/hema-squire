@@ -109,6 +109,27 @@ def test_an_owner_owing_the_terms_is_refused(client, auth_headers, engine):
     assert (response.status_code, codes(response)) == (403, ["organizer_terms_due"])
 
 
+def test_a_first_tournament_is_answered_although_the_terms_then_fall_due(
+    client, auth_headers, engine
+):
+    """Creating makes the account an owner, and an owner without the terms is
+    refused the console; the creation still answers what it created, and the
+    next step is the one refused (spec public-api, A v1 operation does what
+    the console does)."""
+    organizer = auth_headers()
+    token = v1_token(client, organizer)
+    with Session(engine) as session:
+        fencer = session.scalars(select(Fencer)).one()
+        fencer.organizer_terms_version = None
+        session.commit()
+
+    created = create(client, token)
+    read = client.get(f"{V1}/tournaments/cup", headers=token)
+
+    assert created["slug"] == "cup"
+    assert (read.status_code, codes(read)) == (403, ["organizer_terms_due"])
+
+
 def test_an_expired_token_says_so(client, auth_headers, engine):
     organizer = auth_headers()
     token = v1_token(client, organizer)
