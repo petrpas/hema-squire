@@ -38,4 +38,4 @@
 
 - [x] 6.1 Add the MCP rule to `CLAUDE.md` (D9)
 - [x] 6.2 `uv run ruff check .`, `uv run basedpyright` from `backend/`; `npm run typecheck`, `npm run check` from `frontend/`
-- [ ] 6.3 By hand with Claude Code against a local server: create a draft from one sentence, add disciplines and a rental, import a table, review duplicates with the agent proposing and the organizer confirming, download a roster with `curl`
+- [x] 6.3 By hand with Claude Code against a local server: create a draft from one sentence, add disciplines and a rental, import a table, review duplicates with the agent proposing and the organizer confirming, download a roster with `curl`
