@@ -307,7 +307,11 @@ def link_transaction(
     transaction = session.get(BankTransaction, data.transaction_id)
     if transaction is None or transaction.tournament_id != tournament.id:
         raise HTTPException(status_code=404, detail="transaction_not_found")
-    if transaction.status == "matched":
+    # the journal and not the status alone: a payment that fell short, or was
+    # marked for refund, is credited too, and is reversed before it is linked
+    if transaction.status == "matched" or ledger.credits_of_source(
+        session, tournament, CreditSource.BANK_TRANSACTION, transaction.id
+    ):
         raise HTTPException(status_code=409, detail="already_matched")
     known_vs = set(
         session.scalars(

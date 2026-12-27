@@ -1037,6 +1037,12 @@ def apply_payment_links(session: Session, tournament: Tournament, mailer: Mailer
         transaction = transaction_for_link(session, tournament, rule.target)
         if transaction is None or transaction.status == "matched":
             continue
+        if ledger.credits_of_source(
+            session, tournament, CreditSource.BANK_TRANSACTION, transaction.id
+        ):
+            # its money already stands in the journal, whatever its status
+            # says, and a transaction never credits more than it carried
+            continue
         registrations = linked_registrations(session, tournament, rule.payload)
         which = match_currency(transaction, tournament)
         payable = [registration for registration in registrations if _is_payable(registration)]

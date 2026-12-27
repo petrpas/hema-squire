@@ -199,6 +199,47 @@ def test_a_link_to_a_registration_already_paid_is_refused(client, auth_headers, 
     assert unmatched_transaction_id(client, organizer) == transaction_id
 
 
+def test_a_partial_payment_is_linked_elsewhere_only_once_reversed(client, auth_headers, mailbox):
+    """A payment short of the total is credited to the registration whose
+    symbol it quotes though it never reads as matched. Linking it to somebody
+    else would credit the same money twice, so it is refused until the first
+    credit is reversed (spec payments, Manual matching)."""
+    organizer = auth_headers()
+    setup(client, organizer)
+    fencer_a, vs_a = enroll(client, auth_headers, "a@example.com", "Adéla")
+    fencer_b, vs_b = enroll(client, auth_headers, "b@example.com", "Boris")
+    csv = (
+        "meta;x\n\n"
+        "ID pohybu;Datum;Objem;Měna;VS;KS;SS;Zpráva pro příjemce;Název protiúčtu;Protiúčet\n"
+        f"88;01.08.2026;400,00;CZK;{vs_a};;;;;\n"
+    ).encode()
+    assert import_statement(client, organizer, csv)["partial"] == 1
+    (payment,) = client.get("/api/tournaments/cup/payments/transactions", headers=organizer).json()
+
+    def owed(headers):
+        mine = client.get("/api/tournaments/cup/my-registration", headers=headers).json()
+        return mine["outstanding_amount"]
+
+    def link():
+        return client.post(
+            "/api/tournaments/cup/payments/link",
+            json={"transaction_id": payment["id"], "vs": [vs_b]},
+            headers=organizer,
+        )
+
+    refused = link()
+
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == "already_matched"
+    assert (owed(fencer_a), owed(fencer_b)) == ("600.00", "1000.00")
+
+    client.post(
+        f"/api/tournaments/cup/payments/transactions/{payment['id']}/reverse", headers=organizer
+    )
+    assert link().status_code == 201
+    assert (owed(fencer_a), owed(fencer_b)) == ("1000.00", "600.00")
+
+
 def test_manual_link_distributes_without_overpaying(client, auth_headers, mailbox):
     """A 3500 transfer covering two registrations owing 1750 each credits
     1750 to each — not the full 3500 to both (design Decision 7)."""
