@@ -622,9 +622,14 @@ def run_tournament_tick(
     if fio_client is not None and token is not None:
         # an operational window with nobody's calendar behind it: fourteen days
         # back from the UTC day, so the same deployment answers the same
-        # wherever its process runs (design unify-day-boundary-clocks D1)
-        today = datetime.now(UTC).date()
-        transactions = fio_client.fetch(token, today - timedelta(days=14), today)
+        # wherever its process runs (design unify-day-boundary-clocks D1). It
+        # ends on the tournament's own day where that is already the later one:
+        # the bank dates a payment made after local midnight by it, and the
+        # expiry pass below must not run before that payment is seen
+        now = _now()
+        today = now.date()
+        date_to = max(today, local_date(tournament, now))
+        transactions = fio_client.fetch(token, today - timedelta(days=14), date_to)
         ingested = bank.ingest(session, tournament, "fio_api", transactions)
         matched = matching.match_new_transactions(session, tournament, mailer)
         matching.apply_payment_links(session, tournament, mailer)

@@ -1,13 +1,29 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
 
+from app import scheduler
+from app.bank import IncomingTransaction
 from app.db import get_session
 from app.mail import get_mailer
 from app.main import app
-from app.models import ExtraCategory, ExtraItem, PaymentEvent, Registration, Tournament
-from tests.conftest import credit_registration, enable_payments, public_seated, publish
+from app.models import (
+    ExtraCategory,
+    ExtraItem,
+    PaymentEvent,
+    Registration,
+    RegistrationState,
+    Tournament,
+)
+from tests.conftest import (
+    AcceptingFio,
+    credit_registration,
+    enable_payments,
+    public_seated,
+    publish,
+    set_fio_token,
+)
 
 
 class CollectingMailer:
@@ -143,6 +159,57 @@ def test_paid_registrations_never_reminded_or_expired(client, auth_headers, mail
 
     assert process(client, organizer) == {"reminders": 0, "expired": 0, "seating_demoted": 0}
     assert mailbox.sent == []
+
+
+def test_a_payment_made_after_local_midnight_is_seen_before_its_window_lapses(
+    client, auth_headers, mailbox, monkeypatch
+):
+    """Between midnight in Prague and midnight in UTC the bank already dates a
+    payment by the new day. The tick that expires the window has to ask about
+    that day too, or a fencer who paid in time loses the seat (spec
+    day-boundaries)."""
+    organizer = auth_headers()
+    setup(client, organizer)
+    set_fio_token(client, organizer, "cup")
+    enroll(client, auth_headers)
+
+    session = db_session()
+    registration = session.scalar(select(Registration).where(Registration.vs == 9901001))
+    registration.registered_at = datetime(2026, 3, 8, 23, 30, tzinfo=UTC)
+    registration.expires_at = datetime(2026, 3, 13, 23, 30, tzinfo=UTC)
+    session.commit()
+
+    paid = IncomingTransaction(
+        external_id="9001",
+        date=date(2026, 3, 14),
+        amount_cents=registration.total_amount * 100,
+        currency="CZK",
+        vs=9901001,
+        message="",
+        payer_name="Jan",
+        payer_account="123/0800",
+    )
+
+    class DatedFio(AcceptingFio):
+        def fetch(self, token, date_from, date_to):
+            return [paid] if date_from <= paid.date <= date_to else []
+
+    # 0:32 on the 14th in Prague, still the 13th in UTC
+    now = datetime(2026, 3, 13, 23, 32, tzinfo=UTC)
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz)
+
+    monkeypatch.setattr(scheduler, "datetime", FixedClock)
+    tournament = session.scalar(select(Tournament).where(Tournament.slug == "cup"))
+    result = scheduler.run_tournament_tick(session, tournament, mailbox, DatedFio())
+
+    assert result["matched"] == 1
+    assert result["expired"] == 0
+    session.refresh(registration)
+    assert registration.state == RegistrationState.RESERVED
 
 
 def test_a_surcharge_does_not_expire_a_registration_on_its_old_deadline(
