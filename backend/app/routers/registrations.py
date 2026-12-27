@@ -1057,6 +1057,10 @@ def my_registration_payment(
     claim = pricing.ensure_claim(registration, tournament)
     if registration.fully_queued and not claim:
         raise HTTPException(status_code=409, detail="no_payment_due")
+    if claim and pricing.claim_covered(registration):
+        # the queue never reads as settled by money, but a claim already paid
+        # asks for nothing more, and an overpayment is not a sum to send
+        raise HTTPException(status_code=409, detail="not_unpaid")
     if not tournament.bank_account:
         raise HTTPException(status_code=404, detail="no_bank_account")
     vs = registration.vs

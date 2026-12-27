@@ -129,6 +129,30 @@ def test_a_forfeited_deposit_counts_toward_the_claim(client, auth_headers, mailb
     assert "zůstává evidovaná" in text
 
 
+def test_a_claim_paid_over_asks_for_nothing_more(client, auth_headers, mailbox):
+    organizer = auth_headers()
+    cup(client, organizer, {"LS": 1})
+    register(client, auth_headers, "Holder")
+    fencer, vs = register(client, auth_headers, "Waiting")
+    recorded = client.post(
+        "/api/tournaments/cup/payments/manual",
+        json={
+            "registration_id": registration(vs).id,
+            "amount": "1050.00",
+            "currency": "CZK",
+            "received_on": "2026-07-14",
+            "method": "cash",
+        },
+        headers=organizer,
+    )
+    assert recorded.status_code in (200, 201), recorded.text
+
+    response = instructions(client, fencer)
+
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"] == "not_unpaid"
+
+
 def test_a_hand_entry_has_no_claim_and_its_payment_is_held(client, auth_headers, mailbox):
     organizer = auth_headers()
     cup(client, organizer, {"LS": 1})

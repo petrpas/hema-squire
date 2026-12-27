@@ -945,3 +945,14 @@ def claim_outstanding_cents(registration: Registration, which: str) -> int | Non
     if total is None:
         return None
     return total * 100 - registration.credited_in(which)
+
+
+def claim_covered(registration: Registration) -> bool:
+    """Whether what the registration already holds covers its stored claim, so
+    that nothing is left to ask for and anything beyond it is an overpayment.
+    Either lane will do, the two being alternative prices for one place."""
+    for which in ("local", "eur"):
+        due = claim_outstanding_cents(registration, which)
+        if due is not None and due <= 0 and registration.credited_in(which) > 0:
+            return True
+    return False
