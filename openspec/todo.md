@@ -53,3 +53,29 @@ Stav k 2026-12-17 večer. Podrobnosti jsou v `tasks.md` uvedené změny.
 - [ ] Plná aktualizace knihoven; major verze každá zvlášť.
 - [ ] Vývojové nástroje: vite 6 → 7+, vitest 2 → 5 (kritický nález platí jen pro dev server
   vystavený do sítě, náš poslouchá na localhostu).
+
+## Odloženo: app config (zapínání funkcí za běhu)
+
+Rozhodnuto 27. 12.: zatím nestavět. První funkce, která to potřebuje, je Floor, a té stačí seznam
+vlastníků v `.env` podle vzoru `house_font_owners`.
+
+- [ ] **Floor jen pro vybrané vlastníky**: při srovnání větve `floor` s `main` přidat
+  `HEMA_SQUIRE_FLOOR_OWNERS` a jedno rozhodovací místo, např. `floor_available(tournament)`.
+  Ptá se na vlastníka turnaje, ne na toho, kdo se dívá: obrazovku pistu a veřejné stránky
+  používají lidé bez účtu. Mimo seznam 404 a žádný odkaz v UI. Až se Floor otevře všem, kontrola
+  se smaže.
+- [ ] **App config**, až nastane aspoň jedno:
+  - běží dvě až tři takové funkce zároveň,
+  - je potřeba přepínat bez restartu (během turnaje, kolem otevření registrací),
+  - přepínat má někdo bez přístupu na server.
+
+Návrh, ke kterému se vrátit:
+
+- Zdroj pravdy je jeden JSON v DB, formulář nad ním jen upravuje jeho text. Schéma, defaulty a
+  popisy jsou v kódu; chybějící klíč znamená default, neznámý klíč se zachová a nic neshodí.
+- Stavy `off / testers / everyone`. `testers` je seznam e-mailů v tomtéž JSONu, Owner je v něm
+  vždy. Nejmenuje se `admin`, protože role Admin znamená něco jiného.
+- Funkce účtu se ptá na toho, kdo se dívá, funkce turnaje na vlastníka turnaje. Procesy na pozadí
+  mají obyčejný typovaný parametr. Vynucuje backend, frontend jen skrývá.
+- Tab v `/admin`, měnit smí jen Owner, ukládá se historie změn. Tajemství zůstávají v `.env`.
+- Běhová a chybová konzole jsou samostatné změny.
