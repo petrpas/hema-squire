@@ -18,7 +18,14 @@ from sqlalchemy import select
 from app.db import get_session
 from app.mail import get_mailer
 from app.main import app
-from app.models import PaymentEvent, RefundState, Registration, RegistrationState, Tournament
+from app.models import (
+    BankTransaction,
+    PaymentEvent,
+    RefundState,
+    Registration,
+    RegistrationState,
+    Tournament,
+)
 from tests.conftest import (
     AcceptingFio,
     credit_registration,
@@ -458,6 +465,42 @@ def test_payment_outside_grace_stays_flagged_with_its_own_reason(client, auth_he
         client.get("/api/tournaments/cup/my-registration", headers=fencer).json()["state"]
         == "expired"
     )
+
+
+def test_grace_is_judged_by_when_the_payment_arrived_not_when_it_is_reevaluated(
+    client, auth_headers, fio, mailbox
+):
+    """A payment that came within the grace and found the seat taken keeps that
+    reason once the grace has passed: no second letter, and it still reinstates
+    when the seat frees."""
+    organizer = auth_headers()
+    setup_tournament(client, organizer, capacity=1)
+    fencer = auth_headers(email="f1@example.com", name="F1")
+    initial = register(client, fencer).json()
+    expire(initial["vs"], hours_ago=12)
+    other = auth_headers(email="f2@example.com", name="F2")
+    register(client, other)  # takes the freed seat
+    fio.transactions = [transfer(initial["vs"], 1000)]
+    client.post("/api/tournaments/cup/payments/fio-poll", headers=organizer)
+    sent = len(mailbox.to("f1@example.com"))
+
+    # three days go by: the expiry and the arrival both recede by as much
+    session = db_session()
+    registration = session.scalar(select(Registration).where(Registration.vs == initial["vs"]))
+    transaction = session.scalar(select(BankTransaction))
+    registration.expires_at -= timedelta(days=3)
+    transaction.ingested_at -= timedelta(days=3)
+    session.commit()
+    client.post("/api/tournaments/cup/payments/fio-poll", headers=organizer)
+
+    assert unmatched_transaction(client, organizer)["status_reason"] == "expired_seat_taken"
+    assert len(mailbox.to("f1@example.com")) == sent
+    assert event_kinds(initial["vs"]).count("match_conflict") == 1
+
+    client.post("/api/tournaments/cup/my-registration/cancel", headers=other)
+    client.post("/api/tournaments/cup/payments/fio-poll", headers=organizer)
+    now = client.get("/api/tournaments/cup/my-registration", headers=fencer).json()
+    assert now["state"] == "paid"
 
 
 # --- 9.8 Cancelled registration never reinstates ------------------------------
