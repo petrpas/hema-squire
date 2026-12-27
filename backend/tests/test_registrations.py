@@ -1,5 +1,12 @@
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
+import pytest
+from sqlalchemy import create_engine
+
+from app.db import Base, apply_sqlite_pragmas
+from app.routers import registrations
 from tests.conftest import credit_registration, enable_payments, publish, today_local
 
 # the early-bird date is read where the tournament is held (`day-boundaries`)
@@ -1012,3 +1019,47 @@ def test_entering_one_tier_does_not_count_against_the_other(client, auth_headers
     assert availability["LS-A"]["free"] == 0
     assert availability["LS-B"]["taken"] == 0
     assert availability["LS-B"]["free"] == 1
+
+
+class TestSimultaneousSubmissions:
+    @pytest.fixture
+    def engine(self, tmp_path):
+        """A file database with a connection per session, as production has:
+        the suite's one shared connection cannot hold two submissions at once."""
+        engine = create_engine(
+            f"sqlite:///{tmp_path / 'squire.db'}", connect_args={"check_same_thread": False}
+        )
+        apply_sqlite_pragmas(engine)
+        Base.metadata.create_all(engine)
+        yield engine
+        engine.dispose()
+
+    def test_the_last_seat_goes_to_one_and_the_other_is_queued(
+        self, client, auth_headers, monkeypatch
+    ):
+        """spec registration, Capacity and substitutes. The two meet right
+        after their symbols are committed, so neither has stored its
+        registration when the other gets that far."""
+        organizer = auth_headers()
+        setup_tournament(client, organizer)
+        fencers = [auth_headers(email=f"{n}@example.com", name=n) for n in ("a", "b")]
+        both_numbered = threading.Barrier(2)
+        next_vs = registrations.next_vs
+
+        def meet_after_numbering(session, tournament):
+            vs = next_vs(session, tournament)
+            both_numbered.wait(timeout=10)
+            return vs
+
+        monkeypatch.setattr(registrations, "next_vs", meet_after_numbering)
+        with ThreadPoolExecutor(2) as pool:
+            responses = list(
+                pool.map(lambda fencer: register(client, fencer, disciplines=["SB"]), fencers)
+            )
+
+        assert [r.status_code for r in responses] == [201, 201]
+        placed = [r.json()["entries"][0] for r in responses]
+        assert sorted(entry["is_substitute"] for entry in placed) == [False, True]
+        availability = client.get("/api/tournaments/cup/availability").json()
+        sb = next(a for a in availability if a["slug"] == "SB")
+        assert (sb["taken"], sb["queue_length"]) == (1, 1)

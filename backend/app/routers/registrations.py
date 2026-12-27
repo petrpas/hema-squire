@@ -638,17 +638,6 @@ def create_registration(
     sold_out = sold_out_items(session, tournament, wanted_items)
     if sold_out:
         raise HTTPException(status_code=422, detail={ITEM_SOLD_OUT: sold_out})
-    # Each discipline is placed against its own capacity, so a full one never
-    # costs the fencer a seat in an open one (spec: "Capacity and substitutes").
-    # The placement follows from capacity alone — there is nothing to negotiate,
-    # and the fencer is told per discipline what was seated and what was queued.
-    # Once seating has settled capacity stops deciding anything and every
-    # placement joins the queue, free seats or not (spec: "Registration after
-    # seating has settled"). Teams are placed by the same rule, in entry
-    # order, never rejecting the submission (spec: "Team entered into a full
-    # team discipline").
-    full = queued_on_entry(session, tournament, selected, _now())
-    team_waitlisted = teams_waitlisted_on_entry(session, tournament, team_entries, _now())
 
     # `next_vs` durably commits its own counter bump, so a rollback below
     # (retrying after a `Registration.vs` collision) cannot also undo the
@@ -656,6 +645,28 @@ def create_registration(
     # starts from a session with nothing else pending (design Decision 3).
     for _attempt in range(3):
         vs = next_vs(session, tournament)
+
+        # Touching the tournament's row is the lock, as `discount_codes.claim`
+        # has it, held until the registration is committed: free places are
+        # counted under it, so of several submissions racing for the last one
+        # each counts those before it. After `next_vs`, whose commit would
+        # release it.
+        session.execute(
+            update(Tournament)
+            .where(Tournament.id == tournament.id)
+            .values(vs_next_seq=Tournament.vs_next_seq)
+        )
+        # Each discipline is placed against its own capacity, so a full one never
+        # costs the fencer a seat in an open one (spec: "Capacity and substitutes").
+        # The placement follows from capacity alone — there is nothing to negotiate,
+        # and the fencer is told per discipline what was seated and what was queued.
+        # Once seating has settled capacity stops deciding anything and every
+        # placement joins the queue, free seats or not (spec: "Registration after
+        # seating has settled"). Teams are placed by the same rule, in entry
+        # order, never rejecting the submission (spec: "Team entered into a full
+        # team discipline").
+        full = queued_on_entry(session, tournament, selected, _now())
+        team_waitlisted = teams_waitlisted_on_entry(session, tournament, team_entries, _now())
 
         if existing is not None:
             # Re-registering after a cancellation or an expiry: the
