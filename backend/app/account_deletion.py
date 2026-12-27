@@ -48,6 +48,7 @@ from app.models import (
     PaymentCredit,
     PaymentEvent,
     PaymentWaiver,
+    PendingContactEmail,
     PendingEmailChange,
     Registration,
     Role,
@@ -342,6 +343,18 @@ def _redact_copies(session: Session, fencer: Fencer, addresses: set[str]) -> Non
         registration.notes = None
         registration.accommodation = None
         registration.contact_email = None
+    # a tournament's contact address is not a seat's: replies must not go to
+    # someone who has left, so it falls back to the owner's (spec
+    # tournament-contact-email, An erased account's address is not a contact
+    # address)
+    for tournament in session.scalars(
+        select(Tournament).where(Tournament.contact_email.is_not(None))
+    ):
+        if _is_address(tournament.contact_email, addresses):
+            tournament.contact_email = None
+    for pending in session.scalars(select(PendingContactEmail)):
+        if _is_address(pending.new_email, addresses):
+            session.delete(pending)
     # every message addressed to them, waiting, failed or sent: its body and
     # its delivery error carry the address too
     for mail in session.scalars(select(OutgoingMail)):
@@ -621,6 +634,9 @@ COLUMN_HANDLING: dict[str, tuple[str, str]] = {
     "password_resets.key_hash": ("removed", "the reset is deleted"),
     "pending_email_changes.new_email": ("removed", "the change is deleted"),
     "pending_email_changes.key_hash": ("removed", "the change is deleted"),
+    "pending_contact_emails.new_email": ("removed", "where it is one of the account's addresses"),
+    "pending_contact_emails.key_hash": ("none", "a hash of a random key"),
+    "tournaments.contact_email": ("removed", "where it is one of the account's addresses"),
     "tournaments.slug": ("none", "the event"),
     "tournaments.display_name": ("none", "the event"),
     "tournaments.subtitle": ("none", "the event"),

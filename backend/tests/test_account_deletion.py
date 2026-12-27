@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import account_deletion, nameresolve
+from app.emails import contact_address
 from app.mail import get_mailer
 from app.main import app
 from app.models import (
@@ -19,6 +20,7 @@ from app.models import (
     OutgoingMail,
     PaymentCredit,
     PaymentWaiver,
+    PendingContactEmail,
     Registration,
     RegistrationState,
     Role,
@@ -342,6 +344,41 @@ def test_every_address_is_taken_out_of_the_copies(client, auth_headers, engine):
             mail.recipient not in ("old@example.com", "new@example.com")
             for mail in session.scalars(select(OutgoingMail))
         )
+
+
+def test_an_erased_address_is_no_tournaments_contact(client, auth_headers, engine):
+    """Set or awaiting confirmation, under any address the account has held;
+    another's address stays (spec tournament-contact-email)."""
+    organizer = auth_headers()
+    for slug in ("set", "asked", "kept"):
+        make_cup(client, organizer, slug=slug)
+    me = auth_headers(email="old@example.com", name="Mover", role=Role.FENCER)
+    me = change_email(client, me, "new@example.com")
+    now = datetime.datetime.now(UTC)
+    with Session(engine) as session:
+        cups = {cup.slug: cup for cup in session.scalars(select(Tournament))}
+        cups["set"].contact_email = "Old@example.com"
+        cups["kept"].contact_email = "info@klub.cz"
+        for slug, address in (("asked", "new@example.com"), ("kept", "jina@klub.cz")):
+            session.add(
+                PendingContactEmail(
+                    tournament_id=cups[slug].id,
+                    new_email=address,
+                    key_hash=slug,
+                    created_at=now,
+                    expires_at=now + timedelta(hours=1),
+                )
+            )
+        session.commit()
+    request(client, me)
+
+    run_due(engine, "new@example.com")
+
+    with Session(engine) as session:
+        cups = {cup.slug: cup for cup in session.scalars(select(Tournament))}
+        assert contact_address(cups["set"]) == "organizer@example.com"
+        assert contact_address(cups["kept"]) == "info@klub.cz"
+        assert list(session.scalars(select(PendingContactEmail.new_email))) == ["jina@klub.cz"]
 
 
 def test_execution_is_idempotent(client, auth_headers, engine):

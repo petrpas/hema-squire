@@ -53,6 +53,7 @@ vi.mock("./setup/CurrencySection", () => ({ CurrencySection: nothing }));
 vi.mock("./setup/DiscountsSection", () => ({ DiscountsSection: nothing }));
 vi.mock("./setup/LegacyFeesSection", () => ({ LegacyFeesSection: nothing }));
 vi.mock("./setup/SettingsSection", () => ({ SettingsSection: nothing }));
+vi.mock("./setup/ContactEmailSection", () => ({ ContactEmailSection: nothing }));
 vi.mock("./setup/TeamSection", () => ({ TeamSection: nothing }));
 vi.mock("./setup/DangerZoneSection", () => ({ DangerZoneSection: nothing }));
 vi.mock("./setup/PublishSection", () => ({ PublishSection: nothing }));

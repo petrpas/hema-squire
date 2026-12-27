@@ -56,6 +56,13 @@ export function confirmEmail(key: string): string {
   return `/confirm-email#${key}`;
 }
 
+/** A tournament's contact address link, its key in the fragment like the
+ *  others' (spec `tournament-contact-email`). The backend builds the same
+ *  address for the mail. */
+export function confirmContact(key: string): string {
+  return `/confirm-contact#${key}`;
+}
+
 /** A signup's return path that resumes on the registration tab: what a
  *  verification link carries when the signup was raised by Register, so
  *  following it on another device still lands on the form (design D10). */

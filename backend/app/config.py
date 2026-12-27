@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     token_ttl_hours: int = 24 * 14
     email_outbox_dir: str = "./outbox"
     email_sender: str = "noreply@hemasquire.local"
+    # the domain reserved for mail Squire will receive itself. No tournament's
+    # contact address may be at it, so that a reply never comes back to Squire
+    # (spec tournament-contact-email)
+    mail_archive_domain: str = "mail.hemasquire.eu"
     # Mail delivery is chosen by configuration presence, not by a mode flag: a
     # set smtp_host means mail is real (app.mail.get_mailer). Unset — every dev
     # checkout — keeps the file outbox.

@@ -36,6 +36,8 @@ def mailbox():
 
 
 ACCOUNT_MAIL = {
+    # to a mailbox the owner has named, about no registration
+    "send_contact_email_link",
     "send_signup_verification",
     "send_password_reset",
     "send_password_changed",

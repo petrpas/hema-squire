@@ -166,6 +166,22 @@ export interface FioTokenState {
   verified: boolean;
 }
 
+/** Where replies to a tournament's messages go (spec
+ *  `tournament-contact-email`). `email` is the address in force, `pending` one
+ *  that its mailbox has not confirmed yet. */
+export interface ContactEmail {
+  email: string | null;
+  /** The owner's account address rather than one that was set. */
+  is_default: boolean;
+  pending: string | null;
+}
+
+/** What a contact address link would set, and on which tournament. */
+export interface ContactEmailLink {
+  email: string;
+  tournament: string;
+}
+
 export interface TournamentFlags {
   /** Disciplines specify where and when they occur. */
   feature_schedule: boolean;
@@ -2017,6 +2033,29 @@ export const api = {
     }),
   clearFioToken: (slug: string) =>
     request<FioTokenState>(`/api/tournaments/${slug}/fio-token`, { method: "DELETE" }),
+  contactEmail: (slug: string) => request<ContactEmail>(`/api/tournaments/${slug}/contact-email`),
+  /** Mails a link to the address; it is in force only once confirmed. The
+   *  owner's own address is the default and takes effect at once. `422
+   *  contact_email_is_squires` for an address of Squire's. */
+  requestContactEmail: (slug: string, email: string) =>
+    request<ContactEmail>(`/api/tournaments/${slug}/contact-email`, {
+      method: "PUT",
+      body: JSON.stringify({ email }),
+    }),
+  /** Back to the owner's address, ending any link still out. */
+  resetContactEmail: (slug: string) =>
+    request<ContactEmail>(`/api/tournaments/${slug}/contact-email`, { method: "DELETE" }),
+  /** What a live link would set, consuming nothing; `410` for a dead one. */
+  inspectContactEmail: (key: string) =>
+    request<ContactEmailLink>("/api/contact-email/inspect", {
+      method: "POST",
+      body: JSON.stringify({ key }),
+    }),
+  confirmContactEmail: (key: string) =>
+    request<ContactEmailLink>("/api/contact-email/confirm", {
+      method: "POST",
+      body: JSON.stringify({ key }),
+    }),
   // written as a whole, never one flag at a time, so the whole set goes in one
   // request (spec tournament-features)
   setTournamentFlags: (slug: string, flags: TournamentFlags) =>

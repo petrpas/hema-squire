@@ -22,6 +22,7 @@ from app.models import (
     ManualRow,
     OutgoingMail,
     PasswordReset,
+    PendingContactEmail,
     PendingEmailChange,
     PendingSignup,
     Registration,
@@ -325,6 +326,30 @@ def test_expired_signups_and_resets_go(client, writes, auth_headers):
     assert list(session.scalars(select(PendingSignup.email))) == ["b@example.com"]
     assert session.scalar(select(func.count()).select_from(PasswordReset)) == 0
     assert session.scalar(select(func.count()).select_from(PendingEmailChange)) == 0
+
+
+def test_an_expired_contact_address_goes_and_the_one_in_force_stays(client, writes, auth_headers):
+    organizer = auth_headers()
+    setup(client, organizer)
+    session = db_session()
+    tournament = cup(session)
+    tournament.contact_email = "info@klub.cz"
+    session.add(
+        PendingContactEmail(
+            tournament_id=tournament.id,
+            new_email="never-confirmed@example.com",
+            key_hash="e" * 64,
+            created_at=NOW - timedelta(days=1),
+            expires_at=NOW - timedelta(minutes=1),
+        )
+    )
+    session.commit()
+
+    retention.run_pass(db_session(), NOW)
+
+    session = db_session()
+    assert session.scalar(select(func.count()).select_from(PendingContactEmail)) == 0
+    assert cup(session).contact_email == "info@klub.cz"
 
 
 # --------------------------------------------------------------- the scrub

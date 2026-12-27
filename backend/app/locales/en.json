@@ -179,6 +179,12 @@
         "12": "December"
       }
     },
+    "replyReachesOrganizer": "You can reply to this e-mail; the reply reaches the organizer.",
+    "contactEmailLink": {
+      "subject": "Confirm the contact address – {tournament}",
+      "body": "Hello,\n\nthe organizer of {tournament} wants fencers' replies to messages about their registration to arrive at {email}. Confirm the address here:\n{link}\n\nThe link works once, for one hour. Nothing changes until the address is confirmed. Once it is, fencers see it in the messages they receive. If you know nothing about this, ignore this message.\n\nHEMA Squire",
+      "bodyEvent": "Hello,\n\nthe organizer of {tournament} wants fencers' replies to messages about their registration to arrive at {email}. Confirm the address here:\n{link}\n\nThe link works once, for one hour. Nothing changes until the address is confirmed. Once it is, fencers see it in the messages they receive. If you know nothing about this, ignore this message.\n\nHEMA Squire"
+    },
     "tournamentLink": "Tournament page: {link}",
     "due": {
       "total": "Total due: {total}\nDue by: {due}",

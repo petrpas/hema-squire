@@ -185,6 +185,32 @@ class EmailChangeKeyIn(BaseModel):
     key: str = Field(max_length=200)
 
 
+class ContactEmailIn(BaseModel):
+    email: EmailStr
+
+
+class ContactEmailOut(BaseModel):
+    """A tournament's contact address (spec tournament-contact-email)."""
+
+    # the address in force; null where none is set and the owner has none
+    email: str | None
+    # whether that is the owner's account address rather than one that was set
+    is_default: bool
+    # an address whose link is still live and not yet confirmed
+    pending: str | None
+
+
+class ContactEmailKeyIn(BaseModel):
+    key: str = Field(max_length=200)
+
+
+class ContactEmailLinkOut(BaseModel):
+    """What a live confirmation link would set, and on which tournament."""
+
+    email: str
+    tournament: str
+
+
 class ResendVerificationIn(BaseModel):
     email: EmailStr
     password: str

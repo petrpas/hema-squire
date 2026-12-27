@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 
 import AdminPanel from "./AdminPanel";
 import BoardRoute from "./board/BoardRoute";
+import ConfirmContact from "./ConfirmContact";
 import ConfirmEmail from "./ConfirmEmail";
 import ConsoleRoute from "./ConsoleRoute";
 import FencerHome from "./FencerHome";
@@ -43,6 +44,9 @@ export default function App() {
         {/* following an address-change link; public, since it may be opened
             on a device that is not signed in */}
         <Route path="confirm-email" element={<ConfirmEmail />} />
+        {/* following a tournament's contact address link; public, since the
+            mailbox may belong to no account */}
+        <Route path="confirm-contact" element={<ConfirmContact />} />
         {/* the privacy notice: public, since it is owed before an account
             exists (spec privacy) */}
         <Route path="privacy" element={<PrivacyPage />} />

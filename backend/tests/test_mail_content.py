@@ -101,7 +101,9 @@ def test_an_account_holders_confirmation_links_the_tournament_and_no_manage_link
 def _sends_that_bypass_letter() -> list[str]:
     """`send_*` functions about a registration that build their message without
     `_letter` and without stating the tournament link themselves."""
+    # about an account, or to a mailbox a tournament's owner has named
     account_mail = {
+        "send_contact_email_link",
         "send_signup_verification",
         "send_password_reset",
         "send_password_changed",

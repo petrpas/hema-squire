@@ -45,6 +45,7 @@ from app.models import (
     PaymentEvent,
     PaymentMethod,
     PaymentWaiver,
+    PendingContactEmail,
     Registration,
     RegistrationExtra,
     RosterChange,
@@ -128,6 +129,11 @@ def populate(session, tournament: Tournament, registration: Registration, actor:
     session.add(
         DisciplineCriterion(
             discipline_id=discipline.id, ordinal=0, kind=CriterionKind.TEXT, text="jen členové"
+        )
+    )
+    session.add(
+        PendingContactEmail(
+            tournament_id=tid, new_email="k@k.cz", key_hash="k", created_at=now, expires_at=now
         )
     )
     code = DiscountCode(

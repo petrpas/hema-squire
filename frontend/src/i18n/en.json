@@ -788,6 +788,24 @@
       "percent": "Percent (%)",
       "add": "Add discount"
     },
+    "contactEmail": {
+      "title": "Contact address",
+      "hint": "Fencers' replies to the messages Squire sends about their registration arrive here: payment requests, reminders, notices of being moved to the queue. Squire's messages themselves do not, and neither do replies about accounts. Squire neither reads nor keeps the replies.",
+      "default": "{{email}} – the default, the owner's account address",
+      "set": "{{email}} – set for these messages",
+      "none": "No address; the messages cannot be replied to.",
+      "visible": "Fencers see this address in the messages they receive.",
+      "pending": "{{email}} awaits confirmation through the link we sent to it. The link works for one hour. Nothing changes until then.",
+      "label": "Another address",
+      "submit": "Send the link",
+      "submitting": "Sending…",
+      "useDefault": "Return to the owner's address",
+      "cancelPending": "Cancel the change",
+      "squires": "Squire itself sends from this address or receives mail at it, so replies would not arrive. Enter another one.",
+      "invalid": "This is not a valid e-mail address.",
+      "failed": "The change could not be saved.",
+      "loadFailed": "The contact address could not be loaded."
+    },
     "team": {
       "title": "Organizing team",
       "hint": "Everyone listed here gets full console access to this tournament, the same as the owner. Only someone already on this list can become the new owner.",
@@ -2130,7 +2148,7 @@
     "noticeLink": "privacy notice",
     "page": {
       "title": "Privacy",
-      "effective": "Effective from 20 December 2026.",
+      "effective": "Effective from 27 December 2026.",
       "sections": [
         {
           "title": "Who is responsible",
@@ -2155,6 +2173,7 @@
             "Payments: from the organizer's bank statement, the payer's name, account number, message, amount and date. Used to match a payment to an entry. Legal basis: the organizer's legitimate interest in keeping track of payments (Art. 6(1)(f) GDPR).",
             "Public rosters: name, nationality, club, HEMA Ratings ID and whether the entry is paid. Used as a public list of participants and a complete historical record of a sporting event. Legal basis: legitimate interest (Art. 6(1)(f) GDPR).",
             "Sent mail: recipient, subject, text and delivery status. Used to deliver messages about your account and entries and to resolve delivery problems. Legal basis: performance of a contract and legitimate interest.",
+            "An event's contact address: its owner's account e-mail, or another address the owner entered and its mailbox confirmed. Used so that replies to messages about an entry reach the organizer. Legal basis: performance of a contract; for an address that is not the owner's, legitimate interest.",
             "IP address: used only in the server's memory to limit repeated sign-in attempts and stored nowhere. Legal basis: legitimate interest in the security of the service."
           ]
         },
@@ -2162,6 +2181,7 @@
           "title": "Who receives data",
           "paragraphs": [
             "An event's organizer sees the entries and payments of that event.",
+            "An event's contact address is shown to its entrants in the messages about their entry. Unless the owner sets another, it is the owner's account e-mail. Replies go straight to the organizer's mailbox; Squire does not receive them.",
             "The operator uses these processors: Hetzner Online GmbH (server, Helsinki, Finland), Backblaze, Inc. (database backup, Amsterdam, the Netherlands), Scaleway SAS (sending e-mail, France) and Anthropic, PBC (language model, USA). Anthropic receives names, clubs and payment texts only when an organizer runs table reading, duplicate search or payment matching with the language model.",
             "Squire only downloads public rankings from HEMA Ratings and sends nothing there."
           ]
@@ -2177,7 +2197,8 @@
           "paragraphs": [
             "Account: until it is deleted.",
             "Sent mail: 30 days after it was sent or delivery was given up.",
-            "An unfinished signup and a password reset link: until they expire.",
+            "An unfinished signup, a password reset link and an unconfirmed contact address of an event: until they expire.",
+            "An event's contact address: until the owner changes it or deletes the event.",
             "An API token and the record of its writes: a write 90 days, a token 90 days after it was revoked or expired.",
             "The payer's name, account number and message from bank statements, contact addresses, notes, accommodation and details of imported rows: 12 months after the event's date. Amounts, dates and variable symbols stay for the organizer's records.",
             "Event rosters: with no time limit, as a historical record.",
@@ -2188,7 +2209,7 @@
           "title": "After an account is deleted",
           "paragraphs": [
             "Ask for your account to be deleted on the Privacy tab of your profile page, confirmed by your password. It is deleted after 7 days, and until then you can withdraw the request. A guest without an account and a person entered by an organizer ask for erasure at privacy@hemasquire.eu.",
-            "The e-mail address, password, profile history and your requests are deleted, and the address is removed from imported rows, organizers' corrections and payment records wherever it appears whole. Entries to events still to come are cancelled, and the organizer is told what had been paid. Squire cannot delete copies organizers have downloaded or sent to Google Sheets.",
+            "The e-mail address, password, profile history and your requests are deleted, and the address is removed from events' contact addresses, imported rows, organizers' corrections and payment records wherever it appears whole. Entries to events still to come are cancelled, and the organizer is told what had been paid. Squire cannot delete copies organizers have downloaded or sent to Google Sheets.",
             "On the rosters of events that have already taken place, your name, HEMA Ratings ID, club and nationality stay, without any statement about payment. A roster is the complete record of a sporting event and would not hold without them. This data is not anonymised: it stays linked to the entry. If you are on no such roster, your name goes too. You can object to the data being kept at the address above, and we will decide each objection on its own merits."
           ]
         },
@@ -2227,6 +2248,15 @@
       "action": "Download my data (JSON)",
       "failed": "The data could not be downloaded."
     }
+  },
+  "confirmContact": {
+    "title": "Contact address",
+    "meaning": "{{tournament}}: once confirmed, fencers' replies to messages about their registration arrive at {{email}}. Fencers see the address in those messages.",
+    "confirm": "Confirm the address",
+    "confirming": "Confirming…",
+    "done": "{{tournament}}: fencers' replies now arrive at {{email}}.",
+    "invalid": "This link no longer works and changes nothing. The organizer can send a new one from Setup.",
+    "failed": "The address could not be confirmed."
   },
   "confirmEmail": {
     "title": "New account address",

@@ -30,10 +30,21 @@ resolved the findings of the first inventory (section 5).
   Account mail (verification, reset, password changed) carries neither.
 - **Dates** go through `i18n.format_date`: `25. 10. 2026` in Czech, `25 October 2026`
   in English; an instant is stated as its day in the tournament's zone.
+- **Replies reach the organizer** (specs `tournament-contact-email`,
+  `outgoing-mail`). Every registration message carries the tournament's contact
+  address as `Reply-To`, the tournament's name as its sender's display name, and
+  a sentence saying a reply reaches the organizer. `emails.contact_address`
+  answers which address: the one the owner has set and confirmed, otherwise the
+  owner's account address, derived on each read. With neither, the message
+  carries no `Reply-To` and no sentence. `From` stays Squire's own address. A
+  reply goes straight to the organizer's mailbox; Squire receives none.
+- **Every message is marked automatic** (`Auto-Submitted: auto-generated`, set in
+  `mail.build_message`), so that an out-of-office reply is not provoked.
 - `get_mailer` picks the transport: `SmtpMailer` when `smtp_host` is set, the file
   outbox otherwise. With SMTP set, `public_base_url` must be set too (`app.main`).
-- **Only fencers and account holders are written to.** No mail goes to an
-  organizer or the owner.
+- **Only fencers and account holders are written to**, with one exception: the
+  link that confirms a tournament's contact address (25) goes to the address
+  being confirmed.
 
 ## 2. Suppression rules
 
@@ -121,6 +132,12 @@ Also reached from the console's `POST /process` and the settle-seating-early but
 | 22 | Dokonči založení účtu v HEMA Squire | `email.verifySignup` | `POST /api/auth/signup`, `POST /api/auth/resend-verification` |
 | 23 | Obnovení hesla v HEMA Squire | `email.passwordReset` | `POST /api/auth/password-reset` |
 | 24 | Heslo k HEMA Squire bylo změněno | `email.passwordChanged` | `POST /api/account/password` |
+
+### Tournament settings
+
+| # | message | key | trigger |
+|---|---|---|---|
+| 25 | Potvrzení kontaktní adresy | `email.contactEmailLink` | `PUT /api/tournaments/{slug}/contact-email` with an address other than the owner's or the one already set; in the tournament's communication language, to that address; the link works once, for an hour |
 
 ## 4. What is not sent
 

@@ -192,6 +192,7 @@ PUBLIC = Withheld("a public read that needs no account; the public pages serve i
 PUBLICATION = Withheld("publishing, cancelling or deleting a tournament stays human")
 OWNERSHIP = Withheld("ownership and the organizer team stay in the browser")
 FIO_TOKEN = Withheld("the bank feed token stays in the browser")
+CONTACT_EMAIL = Withheld("the contact address is confirmed from a mailbox, by a person")
 IMAGES = Withheld("logo and cover photo upload stays in the browser")
 SHEETS = Withheld("Google Sheets export is not offered in v1")
 CLEAR_IMPORT = Withheld("clearing an import is irreversible and stays in the browser")
@@ -267,6 +268,11 @@ CONSOLE_ROUTES: dict[tuple[str, str], Offered | Withheld] = {
     ("PATCH", _T): Offered("update_tournament"),
     ("PUT", f"{_T}/fio-token"): FIO_TOKEN,
     ("DELETE", f"{_T}/fio-token"): FIO_TOKEN,
+    ("GET", f"{_T}/contact-email"): CONTACT_EMAIL,
+    ("PUT", f"{_T}/contact-email"): CONTACT_EMAIL,
+    ("DELETE", f"{_T}/contact-email"): CONTACT_EMAIL,
+    ("POST", "/api/contact-email/inspect"): CONTACT_EMAIL,
+    ("POST", "/api/contact-email/confirm"): CONTACT_EMAIL,
     ("GET", f"{_T}/features"): Offered("read_features"),
     ("PATCH", f"{_T}/features"): Offered("update_features"),
     ("PUT", f"{_T}/discipline-exclusions"): Offered("set_discipline_exclusions"),

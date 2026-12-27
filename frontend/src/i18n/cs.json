@@ -809,6 +809,24 @@
       "percent": "Procenta (%)",
       "add": "Přidat slevu"
     },
+    "contactEmail": {
+      "title": "Kontaktní adresa",
+      "hint": "Sem chodí odpovědi šermířů na zprávy, které jim Squire posílá k registraci: pokyny k platbě, připomínky nebo oznámení o přesunu do fronty. Samotné zprávy Squiru sem nechodí a odpovědi na zprávy k účtům také ne. Odpovědi šermířů Squire nečte ani neukládá.",
+      "default": "{{email}} – výchozí, adresa účtu vlastníka",
+      "set": "{{email}} – nastavená adresa",
+      "none": "Žádná adresa, na zprávy nejde odpovědět.",
+      "visible": "Šermíři tuto adresu vidí ve zprávách, které dostanou.",
+      "pending": "Adresa {{email}} čeká na potvrzení odkazem, který jsme na ni poslali. Odkaz platí hodinu. Do potvrzení se nic nemění.",
+      "label": "Jiná adresa",
+      "submit": "Poslat odkaz",
+      "submitting": "Posílám…",
+      "useDefault": "Vrátit adresu vlastníka",
+      "cancelPending": "Zrušit změnu",
+      "squires": "Z této adresy Squire sám píše nebo na ni poštu přijímá, takže by odpovědi nedošly. Zadej jinou.",
+      "invalid": "Toto není platná e-mailová adresa.",
+      "failed": "Změnu se nepodařilo uložit.",
+      "loadFailed": "Kontaktní adresu se nepodařilo načíst."
+    },
     "team": {
       "title": "Organizační tým",
       "hint": "Každý zde uvedený má plný přístup do konzole tohoto turnaje, stejně jako vlastník. Novým vlastníkem se může stát jen ten, kdo je už v tomto seznamu.",
@@ -2192,7 +2210,7 @@
     "noticeLink": "zásady ochrany osobních údajů",
     "page": {
       "title": "Ochrana osobních údajů",
-      "effective": "Platí od 20. 12. 2026.",
+      "effective": "Platí od 27. 12. 2026.",
       "sections": [
         {
           "title": "Kdo za údaje odpovídá",
@@ -2217,6 +2235,7 @@
             "Platby: z bankovního výpisu pořadatele jméno plátce, číslo účtu, zpráva pro příjemce, částka a datum. Slouží ke spárování platby s přihláškou. Právním základem je oprávněný zájem pořadatele na evidenci plateb (čl. 6 odst. 1 písm. f GDPR).",
             "Veřejné soupisky: jméno, národnost, klub, ID HEMA Ratings a údaj, zda je zaplaceno. Slouží jako veřejný přehled účastníků a jako úplný historický záznam sportovní akce. Právním základem je oprávněný zájem (čl. 6 odst. 1 písm. f GDPR).",
             "Odeslaná pošta: příjemce, předmět, text a stav doručení. Slouží k doručení zpráv o účtu a přihláškách a k řešení problémů s doručením. Právním základem je plnění smlouvy a oprávněný zájem.",
+            "Kontaktní adresa akce: e-mail účtu jejího vlastníka, nebo jiná adresa, kterou vlastník zadal a její schránka potvrdila. Slouží k tomu, aby odpovědi na zprávy o přihlášce došly pořadateli. Právním základem je plnění smlouvy, u adresy, která nepatří vlastníkovi, oprávněný zájem.",
             "IP adresa: používá se jen v paměti serveru k omezení opakovaných pokusů o přihlášení a nikam se neukládá. Právním základem je oprávněný zájem na bezpečnosti služby."
           ]
         },
@@ -2224,6 +2243,7 @@
           "title": "Komu údaje předáváme",
           "paragraphs": [
             "Pořadatel akce vidí přihlášky a platby své akce.",
+            "Kontaktní adresu akce vidí přihlášení na akci ve zprávách o své přihlášce. Pokud vlastník nenastaví jinou, je to e-mail jeho účtu. Odpovědi jdou rovnou do schránky pořadatele, Squire je nedostává.",
             "Provozovatel využívá tyto zpracovatele: Hetzner Online GmbH (server, Helsinky, Finsko), Backblaze, Inc. (záloha databáze, Amsterdam, Nizozemsko), Scaleway SAS (odesílání e-mailů, Francie) a Anthropic, PBC (jazykový model, USA). Anthropic dostává jména, kluby a texty plateb jen tehdy, když pořadatel spustí čtení tabulky, hledání duplicit nebo párování plateb jazykovým modelem.",
             "Z HEMA Ratings Squire jen stahuje veřejné žebříčky a nic tam neposílá."
           ]
@@ -2239,7 +2259,8 @@
           "paragraphs": [
             "Účet: do jeho smazání.",
             "Odeslaná pošta: 30 dní od odeslání nebo od vzdání se doručení.",
-            "Nedokončená registrace a odkaz pro obnovu hesla: do vypršení platnosti.",
+            "Nedokončená registrace, odkaz pro obnovu hesla a nepotvrzená kontaktní adresa akce: do vypršení platnosti.",
+            "Kontaktní adresa akce: dokud ji vlastník nezmění nebo dokud akci nesmaže.",
             "API token a záznam jeho zápisů: zápis 90 dní, token 90 dní od zrušení nebo vypršení.",
             "Jméno plátce, číslo účtu a zpráva z bankovních výpisů, kontaktní adresy, poznámky, ubytování a podrobnosti řádků z importu: 12 měsíců od data akce. Částky, data a variabilní symboly zůstávají kvůli evidenci pořadatele.",
             "Soupisky akcí: bez časového omezení, jako historický záznam.",
@@ -2250,7 +2271,7 @@
           "title": "Po smazání účtu",
           "paragraphs": [
             "Smazání účtu si vyžádáte v záložce Soukromí na stránce profilu heslem. Účet se smaže po 7 dnech a do té doby můžete žádost odvolat. Host bez účtu a osoba zapsaná pořadatelem o výmaz požádají na adrese privacy@hemasquire.eu.",
-            "Smaže se e-mail, heslo, historie profilu a vaše žádosti a adresa zmizí i z importovaných řádků, oprav pořadatele a záznamů o platbách, kde je uvedená celá. Přihlášky na akce, které teprve budou, se zruší a pořadatel dostane zprávu s tím, co bylo zaplaceno. Kopie, které si pořadatelé stáhli nebo poslali do Google Sheets, Squire smazat nemůže.",
+            "Smaže se e-mail, heslo, historie profilu a vaše žádosti a adresa zmizí i z kontaktních adres akcí, importovaných řádků, oprav pořadatele a záznamů o platbách, kde je uvedená celá. Přihlášky na akce, které teprve budou, se zruší a pořadatel dostane zprávu s tím, co bylo zaplaceno. Kopie, které si pořadatelé stáhli nebo poslali do Google Sheets, Squire smazat nemůže.",
             "Na soupiskách akcí, které už proběhly, zůstane vaše jméno, ID HEMA Ratings, klub a národnost, bez údaje o platbě. Soupiska je úplný záznam sportovní akce a bez nich by neplatila. Tyto údaje nejsou anonymizované, zůstávají spojené s přihláškou. Pokud na žádné takové soupisce nejste, smaže se i jméno. Proti ponechání údajů můžete podat námitku na adrese výše a posoudíme ji jednotlivě."
           ]
         },
@@ -2289,6 +2310,15 @@
       "action": "Stáhnout údaje (JSON)",
       "failed": "Údaje se nepodařilo stáhnout."
     }
+  },
+  "confirmContact": {
+    "title": "Kontaktní adresa",
+    "meaning": "{{tournament}}: po potvrzení budou na adresu {{email}} chodit odpovědi šermířů na zprávy o jejich registraci. Šermíři adresu v těchto zprávách uvidí.",
+    "confirm": "Potvrdit adresu",
+    "confirming": "Potvrzuji…",
+    "done": "{{tournament}}: odpovědi šermířů teď chodí na adresu {{email}}.",
+    "invalid": "Tento odkaz už neplatí a nic nezmění. Nový může poslat pořadatel z nastavení.",
+    "failed": "Adresu se nepodařilo potvrdit."
   },
   "confirmEmail": {
     "title": "Nová adresa účtu",

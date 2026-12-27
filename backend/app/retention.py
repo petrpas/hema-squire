@@ -33,6 +33,7 @@ from app.models import (
     ManualRow,
     OutgoingMail,
     PasswordReset,
+    PendingContactEmail,
     PendingEmailChange,
     PendingSignup,
     Registration,
@@ -94,7 +95,8 @@ def _ended_tokens(now: datetime):
 
 
 def prune_by_age(session: Session, now: datetime) -> Counter[str]:
-    """Delete finished mail 30 days on, and every expired signup and reset.
+    """Delete finished mail 30 days on, and every expired signup, reset
+    and unconfirmed address.
     A message still waiting for delivery is neither sent nor failed, so the
     age test never reaches it (spec data-retention, Waiting message stays).
     A token's writes go 90 days on, and a token 90 days after it ended, its
@@ -114,6 +116,10 @@ def prune_by_age(session: Session, now: datetime) -> Counter[str]:
         (
             "email_changes",
             delete(PendingEmailChange).where(PendingEmailChange.expires_at <= now),
+        ),
+        (
+            "contact_emails",
+            delete(PendingContactEmail).where(PendingContactEmail.expires_at <= now),
         ),
         (
             "token_writes",

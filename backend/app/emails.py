@@ -176,6 +176,26 @@ def tournament_link(tournament: Tournament) -> str:
     return f"{settings.public_base_url}/t/{tournament.slug}"
 
 
+def contact_address(tournament: Tournament) -> str | None:
+    """Where a reply to this tournament's messages goes: the address its owner
+    has set and confirmed, the owner's own account address otherwise, and
+    `None` where there is neither (spec `tournament-contact-email`).
+
+    The only reader of `Tournament.contact_email` that answers this question;
+    the default is derived here and stored nowhere."""
+    if tournament.contact_email:
+        return tournament.contact_email
+    return tournament.owner.email if tournament.owner is not None else None
+
+
+def _reply_note(tournament: Tournament, lang: str) -> str:
+    """The paragraph saying that a reply reaches the organizer; empty where the
+    tournament has no contact address and a reply would reach nobody."""
+    if contact_address(tournament) is None:
+        return ""
+    return "\n\n" + t("email.replyReachesOrganizer", lang)
+
+
 def manage_link(registration: Registration) -> str | None:
     """The guest registration's manage link, or `None` where it is not a guest's
     (spec `guest-registration`, A guest registration is managed through a link).
@@ -200,20 +220,30 @@ def _letter(
 ) -> EmailMessage:
     """Every message about a registration, built in one place so that each
     carries the link to its tournament's page (spec outgoing-mail, Every
-    registration message links to its tournament) and, where the registration
-    is a guest's, the manage link — whichever message it is and whatever caused
+    registration message links to its tournament), the tournament's name as
+    its sender and its contact address for replies (A reply to a registration
+    message reaches the organizer) and, where the registration is a guest's,
+    the manage link — whichever message it is and whatever caused
     it. The same reasoning as `recipient`: a fifteenth send will be added
     without reading this file, and it must not be the one without its links."""
+    tournament = registration.tournament
     body += "\n\n" + t(
-        _worded(registration.tournament, "email.tournamentLink"),
-        lang,
-        link=tournament_link(registration.tournament),
+        _worded(tournament, "email.tournamentLink"), lang, link=tournament_link(tournament)
     )
+    body += _reply_note(tournament, lang)
     link = manage_link(registration)
     if link is not None:
         body += "\n\n" + t("email.manageLink", lang, link=link)
     return build_message(
-        to, settings.email_sender, subject, body, qr=qr, qr_eur=qr_eur, named_qrs=qrs
+        to,
+        settings.email_sender,
+        subject,
+        body,
+        qr=qr,
+        qr_eur=qr_eur,
+        named_qrs=qrs,
+        reply_to=contact_address(tournament),
+        sender_name=tournament.display_name,
     )
 
 
@@ -362,6 +392,31 @@ def send_email_changed_notice(mailer: Mailer, fencer: Fencer, old_email: str) ->
             settings.email_sender,
             t("email.emailChanged.subject", lang),
             t("email.emailChanged.body", lang, name=fencer.display_name, email=fencer.email),
+        )
+    )
+
+
+def send_contact_email_link(
+    mailer: Mailer, tournament: Tournament, new_email: str, key: str
+) -> None:
+    """The link that confirms a tournament's contact address (spec
+    `tournament-contact-email`, Another address is confirmed from its mailbox).
+    To the address being confirmed, in the tournament's communication language:
+    the mailbox may be a club's and belong to no account. It is about no
+    registration, so it carries no contact address itself."""
+    lang = tournament.language
+    mailer.send(
+        build_message(
+            new_email,
+            settings.email_sender,
+            t("email.contactEmailLink.subject", lang, tournament=tournament.display_name),
+            t(
+                _worded(tournament, "email.contactEmailLink.body"),
+                lang,
+                tournament=tournament.display_name,
+                email=new_email,
+                link=f"{settings.public_base_url}/confirm-contact#{key}",
+            ),
         )
     )
 
@@ -1493,9 +1548,10 @@ def send_substitution(mailer: Mailer, tournament: Tournament, prepared: Prepared
                 tournament=tournament.display_name,
             )
             + "\n\n"
-            + t(
-                _worded(tournament, "email.tournamentLink"), lang, link=tournament_link(tournament)
-            ),
+            + t(_worded(tournament, "email.tournamentLink"), lang, link=tournament_link(tournament))
+            + _reply_note(tournament, lang),
+            reply_to=contact_address(tournament),
+            sender_name=tournament.display_name,
         )
     )
 

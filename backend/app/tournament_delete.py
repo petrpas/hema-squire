@@ -38,6 +38,7 @@ from app.models import (
     PaymentCredit,
     PaymentEvent,
     PaymentWaiver,
+    PendingContactEmail,
     Registration,
     RegistrationDiscipline,
     RegistrationExtra,
@@ -101,6 +102,7 @@ def delete_tournament(session: Session, tournament: Tournament) -> None:
     # the numbers those rows held; a tournament being deleted keeps none of them
     session.execute(delete(SheetRowNumber).where(SheetRowNumber.tournament_id == tid))
     session.execute(delete(Operation).where(Operation.tournament_id == tid))
+    session.execute(delete(PendingContactEmail).where(PendingContactEmail.tournament_id == tid))
     session.execute(delete(TournamentOrganizer).where(TournamentOrganizer.tournament_id == tid))
     # a token's grant naming it goes; a write made with a token stays on the
     # token's record, without the tournament (design add-api-tokens D2)

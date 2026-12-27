@@ -371,6 +371,28 @@ class PendingEmailChange(Base):
     fencer: Mapped[Fencer] = relationship()
 
 
+class PendingContactEmail(Base):
+    """A contact address asked for on a tournament and not yet confirmed from
+    its mailbox (spec `tournament-contact-email`, Another address is confirmed
+    from its mailbox).
+
+    Shaped as `PendingEmailChange` is and kept apart from it: that one moves an
+    account's identity, this one a parameter of a tournament. One row per
+    tournament, so a newer request replaces the key."""
+
+    __tablename__ = "pending_contact_emails"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tournament_id: Mapped[int] = mapped_column(ForeignKey("tournaments.id"), unique=True)
+    new_email: Mapped[str] = mapped_column(String(320))
+    # SHA-256 of the mailed key; the key itself is never stored
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    tournament: Mapped[Tournament] = relationship()
+
+
 class TokenArea(enum.StrEnum):
     """What a personal access token may touch (spec `api-tokens`). Payments
     are fencer data: there is no third area."""
@@ -570,6 +592,11 @@ class Tournament(Base):
     # the single Tournament Owner (creator, until transferred); nullable only
     # for pre-role tournaments that had no organizers to backfill from
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("fencers.id"))
+    # where replies to this tournament's messages go, once its mailbox has
+    # confirmed it; null means the owner's account address, derived on every
+    # read so that it follows a transfer and an address change. Read through
+    # `emails.contact_address` (spec tournament-contact-email)
+    contact_email: Mapped[str | None] = mapped_column(String(320))
     # set when the Tournament Owner cancels; a cancelled tournament is hidden
     # from public listings and rejects new registrations, data retained
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

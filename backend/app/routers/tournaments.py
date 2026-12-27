@@ -15,6 +15,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from app import (
     amendment,
     bank,
+    contact_email,
     discount_codes,
     emails,
     entrants,
@@ -2164,6 +2165,7 @@ def transfer_ownership(
     tournament.owner_id = target.id
     if previous_owner_id is not None:
         session.add(TournamentOrganizer(tournament_id=tournament.id, fencer_id=previous_owner_id))
+    contact_email.end_pending(session, tournament)
     session.commit()
     session.refresh(tournament)
     out = TournamentOut.model_validate(tournament)
@@ -2182,6 +2184,7 @@ def assign_owner(
     if target is None:
         raise HTTPException(status_code=404, detail="account_not_found")
     tournament.owner_id = target.id
+    contact_email.end_pending(session, tournament)
     session.commit()
     session.refresh(tournament)
     out = TournamentOut.model_validate(tournament)

@@ -6,7 +6,9 @@ import logging
 import smtplib
 import ssl
 from datetime import UTC, datetime
+from email.headerregistry import Address
 from email.message import EmailMessage
+from email.utils import parseaddr
 from pathlib import Path
 from typing import Protocol
 
@@ -68,6 +70,13 @@ class NoRecipientError(ValueError):
     """
 
 
+def _named_sender(sender: str, name: str) -> Address:
+    """Squire's own address under another name. The library quotes and encodes
+    the name but refuses a line break outright, so any run of whitespace is
+    made one space first."""
+    return Address(" ".join(name.split()), addr_spec=parseaddr(sender)[1])
+
+
 def build_message(
     to: str | None,
     sender: str,
@@ -76,13 +85,20 @@ def build_message(
     qr: bytes | None = None,
     qr_eur: bytes | None = None,
     named_qrs: list[tuple[str, bytes]] | None = None,
+    reply_to: str | None = None,
+    sender_name: str | None = None,
 ) -> EmailMessage:
     if not to:
         raise NoRecipientError(f"no recipient for a message subject {subject!r}")
     message = EmailMessage()
-    message["From"] = sender
+    message["From"] = _named_sender(sender, sender_name) if sender_name else sender
     message["To"] = to
     message["Subject"] = subject
+    if reply_to:
+        message["Reply-To"] = reply_to
+    # on every message, so that an out-of-office reply is not provoked (spec
+    # outgoing-mail, Squire's messages are marked automatic)
+    message["Auto-Submitted"] = "auto-generated"
     message.set_content(body)
     if qr is not None:
         message.add_attachment(qr, maintype="image", subtype="png", filename="platba-qr.png")

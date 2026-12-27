@@ -25,6 +25,7 @@ from app.routers import (
     api_tokens,
     auth,
     board_api,
+    contact_email_api,
     discount_codes_api,
     export_api,
     guests,
@@ -231,6 +232,8 @@ def create_app() -> FastAPI:
     app.include_router(import_api.operations_router)
     app.include_router(manual_api.router)
     app.include_router(discount_codes_api.router)
+    app.include_router(contact_email_api.router)
+    app.include_router(contact_email_api.link_router)
     app.include_router(export_api.router)
     app.include_router(hr_api.router)
     app.include_router(hr_api.ratings_router)

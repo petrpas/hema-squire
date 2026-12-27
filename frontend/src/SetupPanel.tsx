@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { type Account, api, type SetupSuggestions, type TournamentDetail } from "./api";
 import SetupPreview from "./SetupPreview";
 import { BankAccountSection } from "./setup/BankAccountSection";
+import { ContactEmailSection } from "./setup/ContactEmailSection";
 import { CurrencySection } from "./setup/CurrencySection";
 import { DangerZoneSection } from "./setup/DangerZoneSection";
 import { DisciplinesSection } from "./setup/DisciplinesSection";
@@ -255,6 +256,7 @@ export default function SetupPanel({
               hidden={selected !== "other"}
             >
               <SettingsSection detail={detail} onApplied={onSaved} />
+              <ContactEmailSection slug={slug} />
               <TeamSection slug={slug} />
               <DangerZoneSection
                 slug={slug}

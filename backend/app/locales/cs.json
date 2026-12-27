@@ -196,6 +196,12 @@
         "12": "prosince"
       }
     },
+    "replyReachesOrganizer": "Na tento e-mail můžeš odpovědět, odpověď dostane pořadatel.",
+    "contactEmailLink": {
+      "subject": "Potvrzení kontaktní adresy – {tournament}",
+      "body": "Dobrý den,\n\npořadatel turnaje {tournament} chce, aby na adresu {email} chodily odpovědi šermířů na zprávy o jejich registraci. Adresu potvrdíte na tomto odkazu:\n{link}\n\nOdkaz platí hodinu a jen jednou. Dokud adresu nepotvrdíte, nic se nezmění. Po potvrzení ji šermíři uvidí ve zprávách, které dostanou. Pokud o tom nevíte, tento e-mail ignorujte.\n\nHEMA Squire",
+      "bodyEvent": "Dobrý den,\n\npořadatel akce {tournament} chce, aby na adresu {email} chodily odpovědi šermířů na zprávy o jejich registraci. Adresu potvrdíte na tomto odkazu:\n{link}\n\nOdkaz platí hodinu a jen jednou. Dokud adresu nepotvrdíte, nic se nezmění. Po potvrzení ji šermíři uvidí ve zprávách, které dostanou. Pokud o tom nevíte, tento e-mail ignorujte.\n\nHEMA Squire"
+    },
     "tournamentLink": "Stránka turnaje: {link}",
     "due": {
       "total": "Celkem k úhradě: {total}\nSplatné do: {due}",
