@@ -2,9 +2,11 @@
 
 ## Purpose
 Provide the organizer console: a phase-tabbed fencer table with per-row status, HR matching review, deterministic reruns, operation parameters, and reversible row deletion.
+
 ## Requirements
+
 ### Requirement: Phase-tabbed fencer table
-The organizer console SHALL present phase tabs in the fixed order Setup, Import, Fencers, Teams, Matching on HR, Deduplication, Payments, Queue, Export. Teams stands immediately after Fencers because the two are read together: Fencers lists who will fight, Teams lists the entries those fighters fight under, and a reader moving between them is answering one question. Queue stands before Export because it changes who holds a seat, and Export is what leaves the tournament once nothing further changes it. Every tab, including Setup, SHALL be clickable from every other tab. Selecting a phase tab SHALL change the console's URL to that phase and push a browser history entry, so that Back returns to the previously open phase and a reload reopens the phase on display. The Setup tab (step 0) SHALL present the tournament configuration — identity fields, titular organizers, disciplines, registration window, pricing, and the completeness checklist — instead of a fencer table. Deduplication, Teams, Queue and Export SHALL likewise replace the fencer table with their own views, as fixed by **Deduplication candidate review**, `team-disciplines`, `seating-queue` and `export-tables`. The Export tab SHALL present a band of tables derived from the tournament — the fencer list, one per individual discipline, one per extra-item category it offers — rather than one table of its own, and SHALL therefore declare no phase columns. Its fencer table is one tab of that band and remains the fencer table in every respect this requirement fixes.
+The organizer console SHALL present phase tabs in the fixed order Setup, Import, Fencers, Teams, Matching on HR, Deduplication, Payments, Mail, Queue, Export. Teams stands immediately after Fencers because the two are read together: Fencers lists who will fight, Teams lists the entries those fighters fight under, and a reader moving between them is answering one question. Queue stands before Export because it changes who holds a seat, and Export is what leaves the tournament once nothing further changes it. Every tab, including Setup, SHALL be clickable from every other tab. Selecting a phase tab SHALL change the console's URL to that phase and push a browser history entry, so that Back returns to the previously open phase and a reload reopens the phase on display. The Setup tab (step 0) SHALL present the tournament configuration — identity fields, titular organizers, disciplines, registration window, pricing, and the completeness checklist — instead of a fencer table. Deduplication, Teams, Mail, Queue and Export SHALL likewise replace the fencer table with their own views, as fixed by **Deduplication candidate review**, `team-disciplines`, `mail-console`, `seating-queue` and `export-tables`. The Export tab SHALL present a band of tables derived from the tournament — the fencer list, one per individual discipline, one per extra-item category it offers — rather than one table of its own, and SHALL therefore declare no phase columns. Its fencer table is one tab of that band and remains the fencer table in every respect this requirement fixes.
 
 **The Import tab SHALL show imported rows alone.** In-app registrations SHALL NOT appear there, whatever their state.
 
@@ -14,7 +16,7 @@ Deduplication is the other tab after Fencers whose population differs. It differ
 
 A phase whose operation concerns a small and usually empty subset of the fencers SHALL NOT be given the fencer table for that reason: where the work is a handful of rows out of fifty, listing the fifty states the work in the one place it is hardest to see. Deduplication is such a phase and shows its candidates instead.
 
-Which phases are offered SHALL follow the tournament's settings. The Teams phase SHALL be offered only while the team disciplines feature is on (`tournament-features`). **The Import phase SHALL be offered only on a manual tournament** (`table-import`): an automatic tournament's entrants register in the application or are entered by hand, and neither arrives by file. **The Queue phase SHALL be offered only on an automatic tournament** (`tournament-mode`): a manual tournament never places anyone in a queue, so the phase would hold a capacity mark with nothing to act on. **The Payments phase SHALL be offered on every tournament**, whoever handles its payments: where Squire handles them it holds what it holds today, and where it does not it is boned out to the settled mark alone (`payments`). It is the place a reader looks for who has paid, and that answer SHALL NOT move to another phase depending on a setting the reader may not know about. The remaining phases SHALL always be offered, since they are what every tournament is made of. Whichever phases are offered SHALL keep the fixed order above; a setting removes phases, it never reorders them.
+Which phases are offered SHALL follow the tournament's settings. The Teams phase SHALL be offered only while the team disciplines feature is on (`tournament-features`). **The Import phase SHALL be offered only on a manual tournament** (`table-import`): an automatic tournament's entrants register in the application or are entered by hand, and neither arrives by file. **The Queue phase SHALL be offered only on an automatic tournament** (`tournament-mode`): a manual tournament never places anyone in a queue, so the phase would hold a capacity mark with nothing to act on. **The Payments phase SHALL be offered on every tournament**, whoever handles its payments: where Squire handles them it holds what it holds today, and where it does not it is boned out to the settled mark alone (`payments`). It is the place a reader looks for who has paid, and that answer SHALL NOT move to another phase depending on a setting the reader may not know about. **The Mail phase SHALL be offered on every tournament**: where Squire writes little or nothing to the entrants, their addresses are still there to be copied. The remaining phases SHALL always be offered, since they are what every tournament is made of. Whichever phases are offered SHALL keep the fixed order above; a setting removes phases, it never reorders them.
 
 A phase's **columns** SHALL remain a property of that phase. Where a phase's contents follow a tournament's settings, it SHALL be the phase that branches, not its column table — so that no column has to be understood as sometimes present.
 
@@ -82,7 +84,7 @@ A phase the mode does not offer SHALL NOT be reachable by its URL either. Addres
 
 #### Scenario: Queue before Export
 - **WHEN** the organizer reads the phase tabs of an automatic tournament
-- **THEN** Queue stands between Payments and Export
+- **THEN** Mail follows Payments, and Queue stands between Mail and Export
 
 #### Scenario: No Queue on a manual tournament
 - **WHEN** the organizer opens the console of a manual tournament, or a saved URL naming its Queue phase
@@ -95,6 +97,10 @@ A phase the mode does not offer SHALL NOT be reachable by its URL either. Addres
 #### Scenario: Payments lists orders on a team tournament
 - **WHEN** a tournament holds sixteen registrations, each entering one team, and the rosters of those teams hold fifty-nine members, among them the sixteen holders
 - **THEN** Fencers lists fifty-nine rows, and Payments lists sixteen rows, one per registration
+
+#### Scenario: Mail on a manual tournament
+- **WHEN** the organizer opens the console of a manual tournament
+- **THEN** Mail is offered between Payments and Export
 
 ### Requirement: Console addressed by tournament and phase
 The console SHALL be addressed by the URL `/organizer/:slug/console/:phase`, where `:slug`
@@ -1494,4 +1500,3 @@ this view holds.
 #### Scenario: A removed row takes no position
 - **WHEN** a phase lists a deleted row struck through among the rows that stand
 - **THEN** that row states no position, the rows after it continue the count unbroken, and its own number is still shown
-

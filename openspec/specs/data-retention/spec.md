@@ -2,7 +2,9 @@
 
 ## Purpose
 Define the periods after which personal data ages out: finished mail and expired tokens by age, and a tournament's bank text, contact addresses and free-text details twelve months after its date, while money stays reconcilable and rosters are kept without a period.
+
 ## Requirements
+
 ### Requirement: Finished mail and expired tokens are deleted
 A scheduler pass SHALL delete an outgoing message 30 days after it was sent or given up on, an expired pending signup, an expired password reset, and an expired address change. A message still waiting for delivery SHALL NOT be deleted.
 
@@ -54,3 +56,13 @@ A scheduler pass SHALL delete a token's recorded write 90 days after it was made
 - **WHEN** a pass runs 91 days after a token expired
 - **THEN** the token, its permissions and its record no longer exist
 
+### Requirement: Mail records are removed 12 months after the tournament
+When a tournament's contact and free-text details are removed, twelve months after its date, its mail records SHALL be deleted with them. Until then they SHALL NOT age out. A mail record SHALL be deleted with its tournament.
+
+#### Scenario: Before the period ends
+- **WHEN** eleven months have passed since the tournament
+- **THEN** its console still shows the messages sent
+
+#### Scenario: After it
+- **WHEN** a tournament has been pruned
+- **THEN** none of its mail records exists
