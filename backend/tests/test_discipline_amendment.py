@@ -21,7 +21,13 @@ from sqlalchemy import select
 from app.importer import get_import_parser
 from app.mail import get_mailer
 from app.main import app
-from app.models import PaymentEvent, Registration, RegistrationState
+from app.models import (
+    PaymentEvent,
+    Registration,
+    RegistrationsKeptBy,
+    RegistrationState,
+    Tournament,
+)
 from tests.test_issuing import (
     CollectingMailer,
     RosterParser,
@@ -263,6 +269,30 @@ def test_a_dearer_correction_mails_once_and_a_cheaper_one_mails_nobody(
 
     amend(client, organizer, listed["id"], ["SB"])
     assert len(mailbox.sent) == 1  # the cheaper correction adds nothing
+
+
+def test_a_dearer_correction_on_a_manual_tournament_mails_nobody(client, auth_headers, mailbox):
+    """Squire writes to nobody on a manual tournament, whose registrations
+    carry no variable symbol: the correction is applied and priced, and the
+    console is told no letter went out (spec tournament-mode)."""
+    organizer = auth_headers()
+    setup(client, organizer)
+    # the mode is fixed at publication, so it is set on the row
+    session = db_session()
+    tournament = session.scalars(select(Tournament)).one()
+    tournament.registrations_kept_by = RegistrationsKeptBy.ORGANIZER
+    session.commit()
+    listed = issued_row(client, organizer)
+    assert registration_of(listed["id"]).vs is None
+
+    response = amend(client, organizer, listed["id"], ["SA", "SB"])
+
+    assert response.status_code == 201, response.text
+    assert response.json()["amendment"]["notified"] is False
+    registration = registration_of(listed["id"])
+    assert selection(registration) == (["SA", "SB"], [])
+    assert registration.total_amount == 1300
+    assert mailbox.sent == []
 
 
 def test_correcting_a_whole_imported_roster_sends_no_post(client, auth_headers, mailbox):

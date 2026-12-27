@@ -495,6 +495,11 @@ def _payment_mail_suppressed(
     message says so; nothing else passes it."""
     if not tournament.feature_payments:
         return True
+    if tournament.registrations_kept_by is RegistrationsKeptBy.ORGANIZER:
+        # nor does Squire write to anyone on a manual tournament, whose
+        # registrations carry no variable symbol to ask for money under (spec
+        # tournament-mode); `despite_dormancy` makes no exception here
+        return True
     if registration is not None and _entered_by_hand(registration):
         # no exception reaches a hand entry: the organizer who entered the
         # fencer is the one in contact with them (design manual-entry-registers D3)
