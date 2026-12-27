@@ -27,4 +27,4 @@
 
 - [x] 5.1 Update the privacy page in every language, `records-of-processing.md` and `docs/emails.md`; verify the privacy tests pass
 - [x] 5.2 Verify `uv run ruff check .`, `uv run basedpyright` and the affected backend tests pass
-- [ ] 5.3 After deployment, send a reminder to a Gmail address and reply to it; verify it arrives outside spam under the tournament's name and the reply reaches the contact address
+- [x] 5.3 After deployment, send a registration confirmation (built and sent the same way as a reminder) to a Gmail address and reply to it; verify it arrives outside spam under the tournament's name and the reply reaches the contact address

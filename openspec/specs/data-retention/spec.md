@@ -66,3 +66,10 @@ When a tournament's contact and free-text details are removed, twelve months aft
 #### Scenario: After it
 - **WHEN** a tournament has been pruned
 - **THEN** none of its mail records exists
+
+### Requirement: An expired contact address change is deleted
+A scheduler pass SHALL delete a tournament's contact address change that was never confirmed once its link has expired. The contact address in force SHALL NOT be affected.
+
+#### Scenario: Link never followed
+- **WHEN** a pass runs after a contact address link has expired unfollowed
+- **THEN** the pending change, with the address it named, no longer exists

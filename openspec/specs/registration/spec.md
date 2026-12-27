@@ -2,7 +2,9 @@
 
 ## Purpose
 Handle in-app registration: reservations with per-reservation payment windows, QR payment confirmation emails, capacity and substitute queues, the public participant list, and cancellation policy.
+
 ## Requirements
+
 ### Requirement: In-app registration
 An authenticated fencer, or a visitor registering without an account as `guest-registration` fixes, SHALL register for a tournament by selecting disciplines and any of the tournament's configured extra services, each with a quantity up to the item's per-registration limit and an option value where the item declares an option label, plus one non-billable field: a free-text note to the organizer. For legacy tournaments without configured extra services, the fixed weapon-rental and afterparty options SHALL remain accepted as before and SHALL be presented as rows in the same checklist. The system SHALL record the registration time, compute the total from the tournament's itemized pricing and discounts, and create a reservation with a unique VS. The confirmation email and exports SHALL list the selected items with their quantities and option values. Registration is exposed through the API and through the fencer-facing tournament detail page (fencer-home capability).
 
@@ -138,7 +140,7 @@ Below the total the form SHALL offer exactly one non-billable field: a free-text
 - **THEN** they find one free-text note field under its own heading, and no after-sparring checkbox and no accommodation field anywhere on the form
 
 ### Requirement: Substitute registration chosen in place
-When a discipline has no free place, its row SHALL state that it is full, with the taken and capacity numbers, and that selecting it registers the fencer as a substitute. Selecting such a row SHALL submit the registration directly as accepting substitute placement, without any intermediate confirmation step. If a discipline fills between form load and submission, the rejection SHALL be reported inline on the form, naming the affected disciplines, so the fencer can re-confirm their selection.
+When a discipline has no free place, its row SHALL state that it is full, with the taken and capacity numbers, and that selecting it registers the fencer as a substitute. Selecting such a row SHALL submit the registration directly as accepting substitute placement, without any intermediate confirmation step. If a discipline fills between form load and submission, the submission SHALL be accepted and placed in the substitute queue, as any submission to a full discipline is, and the fencer SHALL be told which of their choices were queued. This SHALL hold for simultaneous submissions too: of several racing for the last free place, one SHALL be seated and the others SHALL be queued.
 
 #### Scenario: Full discipline stated on its row
 - **WHEN** a discipline has 25 registrations against a capacity of 20
@@ -150,7 +152,11 @@ When a discipline has no free place, its row SHALL state that it is full, with t
 
 #### Scenario: Discipline fills during the session
 - **WHEN** a discipline shown as open has filled by the time the fencer submits
-- **THEN** the form reports inline which disciplines are now full and the fencer can re-confirm the selection
+- **THEN** the registration is created with that discipline in the substitute queue, and the fencer is told it was queued
+
+#### Scenario: Two submissions race for the last seat
+- **WHEN** two fencers submit at the same moment for a discipline with one free place
+- **THEN** both registrations are created, one seated and the other in the substitute queue
 
 ### Requirement: Extra-service option answered per selection
 When a selected extra service declares an option label, the registration SHALL carry exactly one option value for that selection. The value MUST be one of the item's configured choices when choices exist, and MUST be non-empty trimmed text within the length limit when they do not. Selecting an item that declares an option without supplying a value SHALL be rejected with a validation error. Supplying a value for an item that declares no option SHALL be rejected. The stored option value SHALL appear in the registration summary, the confirmation email, and the exports beside its item.
@@ -392,6 +398,8 @@ A fencer SHALL be able to amend their own registration — changing disciplines,
 - A **settled** registration whose new total its credits still cover within tolerance SHALL stay settled, and its expiry instant SHALL be unchanged: nothing was asked for, so no hold is renewed.
 - A **settled** registration whose new total is below what it has been credited SHALL record the excess as an overpayment and SHALL enter the tournament's refund tracking for manual settlement, consistent with the cancellation refund policy. It SHALL continue to read as paid, its balance stating the overpayment.
 
+An amendment that leaves the registration **wholly in the substitute queue** SHALL close its payment window, whoever made the amendment and whatever the registration owed before: a registration waiting in the queue owes nothing, so it carries no expiry instant. Its VS SHALL remain unchanged.
+
 Adding an individual discipline that is at capacity SHALL place that discipline in the substitute queue rather than rejecting the amendment; adding a team to a full team discipline SHALL waitlist that team. Removing a team SHALL remove its roster with it. Amendment SHALL be refused for a cancelled or expired registration, which returns through re-registration instead. Amendment SHALL be refused once the tournament's amendment window has closed.
 
 Editing the members of a team already entered is **not** an amendment: it changes no total, is governed solely by `team-disciplines`, and SHALL remain available after the amendment window has closed.
@@ -399,6 +407,10 @@ Editing the members of a team already entered is **not** an amendment: it change
 #### Scenario: Reserved amendment keeps the VS and the window
 - **WHEN** a fencer with an unpaid reservation adds an afterparty ticket
 - **THEN** the total is recomputed, and the registration's VS and expiry instant are unchanged from before the amendment
+
+#### Scenario: Amendment wholly into the queue closes the window
+- **WHEN** an unpaid registration under a payment window is amended, by the fencer or by the organizer, to hold only a discipline that is full
+- **THEN** it waits in the queue owing nothing, carries no payment window, and keeps its VS
 
 #### Scenario: Reserved amendment reissues the confirmation
 - **WHEN** a reserved registration is amended
@@ -693,7 +705,7 @@ The account SHALL be presented in the form the payer can use. Where the tourname
 
 Whether anything is owed SHALL be decided in one place, by the system that holds the registration, and SHALL NOT be decided a second time by the surface that displays the answer. A registration owes nothing exactly when every individual entry it carries is queued as a substitute **and** every team it carries is waitlisted; a registration carrying nothing on one of those axes SHALL be judged on the other alone, so that a team-only registration is judged on its teams. No presentation SHALL predict this answer before requesting the instructions.
 
-A fencer holding a reservation SHALL be told either how to pay or why they cannot yet. Where instructions cannot be produced, the reason SHALL be shown in terms the fencer can act on, and the absence of instructions SHALL NOT be presented as an empty space. Where the tournament lets paying substitutes take free places, a registration wholly in the queue whose clocks run SHALL instead be given instructions for its **claim** (`seating-queue`, **A paying substitute takes free places**), in the same form as any instructions, stating that the payment takes the places waited for only if all of them are free when it is credited, and otherwise waits until they free or the organizer decides. Three reasons SHALL be distinguished: that nothing is owed because every place requested is queued, where the tournament does not let paying substitutes take places; that the tournament has recorded no bank account to pay into; and that the reservation is no longer awaiting payment. A reason the fencer cannot resolve SHALL say who will resolve it rather than instructing the fencer to act.
+A fencer holding a reservation SHALL be told either how to pay or why they cannot yet. Where instructions cannot be produced, the reason SHALL be shown in terms the fencer can act on, and the absence of instructions SHALL NOT be presented as an empty space. Where the tournament lets paying substitutes take free places, a registration wholly in the queue whose clocks run SHALL instead be given instructions for its **claim** (`seating-queue`, **A paying substitute takes free places**), in the same form as any instructions, stating that the payment takes the places waited for only if all of them are free when it is credited, and otherwise waits until they free or the organizer decides. Once what the registration has been credited covers its claim in either currency, it SHALL be given no instructions and SHALL be told that the reservation is no longer awaiting payment; no zero or negative amount SHALL be stated as a sum to pay. Three reasons SHALL be distinguished: that nothing is owed because every place requested is queued, where the tournament does not let paying substitutes take places; that the tournament has recorded no bank account to pay into; and that the reservation is no longer awaiting payment. A reason the fencer cannot resolve SHALL say who will resolve it rather than instructing the fencer to act.
 
 #### Scenario: Owner retrieves payment data
 - **WHEN** the fencer who holds an unpaid reservation requests its payment instructions
@@ -746,6 +758,10 @@ A fencer holding a reservation SHALL be told either how to pay or why they canno
 #### Scenario: Claim instructions for a waiting fencer
 - **WHEN** a fencer wholly in the queue opens their registration on a tournament that lets paying substitutes take places
 - **THEN** they are shown instructions for their claim with its condition, not told that nothing is owed
+
+#### Scenario: A covered claim asks for nothing
+- **WHEN** a fencer wholly in the queue, whose claim is 1000, has been credited 1050 and opens their registration
+- **THEN** they are told the reservation is no longer awaiting payment, and no amount and no QR code are shown
 
 ### Requirement: Fencer-facing tournament list
 The system SHALL expose a tournament list for fencers containing only published, non-cancelled tournaments, each with its public information — including its subtitle and a reference to its logo when set, and its local currency — its per-discipline registered numbers (seats taken per capacity, counting confirmed registrations and unexpired reservations), the registration availability status (open, not yet open with the opening moment, or closed), and whether the requesting account has an active registration. The subtitle and logo reference SHALL be omitted (null/absent) when not set, and their absence SHALL NOT change the rest of the payload.
@@ -1155,4 +1171,3 @@ The preview a fencer sees while amending SHALL price the code their registration
 #### Scenario: The holder's own preview
 - **WHEN** a fencer holding a code that has since run out previews an amendment
 - **THEN** the preview prices their code rather than refusing it
-

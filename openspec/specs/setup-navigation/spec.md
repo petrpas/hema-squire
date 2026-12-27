@@ -11,7 +11,9 @@ preservation of unsaved edits across tab switches, the
 one-save-per-tab rule with its drafted row tables, the non-atomic flush and its
 error reporting, the stated immediate-action exceptions, and the confirmation
 on leaving Setup dirty.
+
 ## Requirements
+
 ### Requirement: Setup settings are navigated by tabs
 The Setup phase's settings pane SHALL present its tabs in the fixed order `TOURNAMENT`,
 `DISCIPLINES`, `EXTRA`, `TIMELINE`, `PAYMENTS`, `OTHER`, `PUBLISH`, and SHALL show the
@@ -93,7 +95,8 @@ dropped, duplicated, or split by this navigation:
   exchange-rate section, the VS series statement, the discount list, the discount
   codes directly below it — on an automatic tournament — and, only while the
   tournament still carries them, the legacy fixed fees.
-- `OTHER` — the tournament mode, console team access, and the danger zone.
+- `OTHER` — the tournament mode, the contact address (`tournament-contact-email`),
+  console team access, and the danger zone, in that order.
 - `PUBLISH` — the publication state, the items blocking publication, and the publish
   action, as fixed by `tournament-publication`.
 
@@ -157,8 +160,8 @@ reported by the save control as any other refused write is
 published tournament is missing a mandatory item SHALL name that item and the tab it is
 supplied on.
 
-`OTHER` SHALL hold actions only — the settings section's dialog, console team access and
-the danger zone — each acting through its own control.
+`OTHER` SHALL hold actions only — the settings section's dialog, the contact address,
+console team access and the danger zone — each acting through its own control.
 
 #### Scenario: Every section reachable
 - **WHEN** the organizer of a tournament with every feature enabled visits all seven tabs
@@ -239,6 +242,10 @@ the danger zone — each acting through its own control.
 #### Scenario: Manual tournament offers no codes
 - **WHEN** the organizer of a manual tournament opens the tab
 - **THEN** no discount codes section is shown
+
+#### Scenario: Contact address above the team
+- **WHEN** the tournament owner opens `OTHER`
+- **THEN** the contact address section stands directly above console team access, and saving it does not involve the tab save
 
 ### Requirement: The timeline carries the opening time and the tournament timezone
 The opening time of day SHALL sit on `TIMELINE` beside the registration-opens date it belongs to, in every mode, as one field pair rather than as two independent rows: it is read as a qualifier of that date, not as a date of its own, and SHALL therefore never take its own place in the chronological sequence the timeline presents.
@@ -643,4 +650,3 @@ on its own: the selected settings tab stays selected.
 #### Scenario: Narrowing keeps the selected tab
 - **WHEN** the organizer has `PAYMENTS` selected on a wide viewport and narrows the window below the threshold
 - **THEN** `PAYMENTS` stays selected with its sections shown, and `PREVIEW` is offered at the end of the bar
-
