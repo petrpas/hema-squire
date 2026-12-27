@@ -290,6 +290,48 @@ def test_a_reminder_after_the_deposit_asks_for_the_balance_only(
     assert codes(message) == {"platba-doplatek.png": "1300 CZK"}
 
 
+def test_a_reminder_of_a_surcharge_on_a_paid_deposit_registration_asks_for_the_balance(
+    client, auth_headers, mailbox, readable_qr
+):
+    """The window a surcharge opens is the balance's, not the deposit's: the
+    deposit is long in, and the place goes when the window closes."""
+    organizer = auth_headers()
+    deposit_tournament(client, organizer)
+    client.post(
+        "/api/tournaments/cup/disciplines",
+        json={"slug": "SA", "weapon": "SA", "capacity": 10, "fee": 700},
+        headers=organizer,
+    )
+    fencer = auth_headers(email="jan@example.com", name="Jan")
+    register(client, fencer)
+    session = db_session()
+    paid = session.scalar(select(Registration))
+    assert paid is not None
+    credit_registration(session, paid, 180000)
+    session.commit()
+    amended = client.post(
+        "/api/tournaments/cup/my-registration/amend",
+        json={"disciplines": ["LS", "SA"]},
+        headers=fencer,
+    )
+    assert amended.status_code == 200, amended.text
+
+    registration = the_registration()
+    emails.send_payment_reminder(
+        mailbox, registration.tournament, registration.fencer, registration
+    )
+
+    message = mailbox.sent[-1]
+    text = body(message)
+    day = _window_close(registration)
+    due = f"{day.day}. {day.month}. {day.year}"
+    assert f"Zbývá doplatit: 700 Kč\nSplatné do: {due}" in text
+    assert f"Pokud platba do {due} nedorazí, místo se automaticky uvolní." in text
+    assert "Záloha" not in text
+    assert "1. 11. 2099" not in text
+    assert codes(message) == {"platba-doplatek.png": "700 CZK"}
+
+
 def test_a_reservation_mode_confirmation_states_the_seating_deadline(
     client, auth_headers, mailbox, readable_qr
 ):

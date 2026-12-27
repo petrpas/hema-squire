@@ -752,11 +752,12 @@ def _payment_block(
     codes (spec registration, Confirmation email with QR payment; spec
     payments, Reminders and expiry notices).
 
-    Four cases, and each states only what will actually happen. A deposit
-    window still running asks for the deposit and the total, with a pair of
-    codes each. A registration already holding credit — the deposit paid, a
-    partial payment — is asked for what is outstanding and nothing more, so
-    following it never overpays. Reservation mode owes the total by the
+    Four cases, and each states only what will actually happen. A window
+    running for a deposit not yet in asks for the deposit and the total, with
+    a pair of codes each. A registration already holding credit — the deposit
+    paid, a partial payment — is asked for what is outstanding and nothing
+    more, so following it never overpays, by the close of the window where a
+    deposit-mode one is running again. Reservation mode owes the total by the
     seating deadline, when an unpaid seat goes to the queue rather than
     expiring. Immediate mode owes the total by the window's close, when the
     place is released."""
@@ -770,7 +771,15 @@ def _payment_block(
     outstanding_local = _units(max(registration.outstanding_in("local"), 0))
     outstanding_eur = _units(max(registration.outstanding_in("eur"), 0)) if takes_eur else None
 
-    if mode == PaymentMode.DEPOSIT and registration.expires_at is not None:
+    # a deposit already in, in either lane, leaves the window to the balance: it
+    # was opened by a surcharge or a promotion, and its lapse takes the place
+    deposit, deposit_in_eur = tournament.deposit_amount, tournament.deposit_amount_eur
+    deposit_reached = (
+        deposit is not None and registration.credited_in("local") >= deposit * 100
+    ) or (deposit_in_eur is not None and registration.credited_in("eur") >= deposit_in_eur * 100)
+    deposit_window = mode == PaymentMode.DEPOSIT and registration.expires_at is not None
+
+    if deposit_window and not deposit_reached:
         # the deposit still to send: what of it is not yet credited, and never
         # more than is owed, since a discount can leave a total below it
         deposit_local = _units(
@@ -807,7 +816,7 @@ def _payment_block(
         )
         return lines, consequence, qrs
 
-    releases = mode == PaymentMode.IMMEDIATE
+    releases = mode == PaymentMode.IMMEDIATE or deposit_window
     due = window if releases else seating
     consequence = t("email.due.releases" if releases else "email.due.queues", lang, due=due)
     if credited:
