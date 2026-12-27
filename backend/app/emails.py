@@ -17,12 +17,14 @@ from app.models import (
     ApiToken,
     Currency,
     Fencer,
+    MailRecord,
     PaymentMode,
     PendingSignup,
     Registration,
     RegistrationsKeptBy,
     Tournament,
 )
+from app.outgoing import QueuedMailer
 from app.setup import local_date
 
 if TYPE_CHECKING:  # a substitution reaches its mail, and mail is not part of it
@@ -208,33 +210,64 @@ def manage_link(registration: Registration) -> str | None:
     return f"{settings.public_base_url}/t/{registration.tournament.slug}/manage#{key}"
 
 
-def _letter(
+def _record(registration: Registration, message: EmailMessage, text: str) -> MailRecord | None:
+    """What the console shows of a message about a registration, or `None` once
+    the tournament's personal details have been removed: that runs once, so a
+    record made after it would never go (spec data-retention, Mail records are
+    removed 12 months after the tournament)."""
+    if registration.tournament.personal_data_pruned_at is not None:
+        return None
+    return MailRecord(
+        tournament_id=registration.tournament_id,
+        registration_id=registration.id,
+        created_at=datetime.datetime.now(datetime.UTC),
+        recipient=str(message["To"]),
+        subject=str(message["Subject"])[:500],
+        text=text,
+        attachments=[part.get_filename() or "" for part in message.iter_attachments()],
+    )
+
+
+def _send_letter(
+    mailer: Mailer,
     registration: Registration,
     lang: str,
     to: str | None,
     subject: str,
     body: str,
+    *,
     qr: bytes | None = None,
     qr_eur: bytes | None = None,
     qrs: list[tuple[str, bytes]] | None = None,
-) -> EmailMessage:
-    """Every message about a registration, built in one place so that each
-    carries the link to its tournament's page (spec outgoing-mail, Every
+    to_departed: bool = False,
+) -> None:
+    """Every message about a registration, built and queued in one place so that
+    each carries the link to its tournament's page (spec outgoing-mail, Every
     registration message links to its tournament), the tournament's name as
     its sender and its contact address for replies (A reply to a registration
     message reaches the organizer) and, where the registration is a guest's,
     the manage link — whichever message it is and whatever caused
     it. The same reasoning as `recipient`: a fifteenth send will be added
-    without reading this file, and it must not be the one without its links."""
+    without reading this file, and it must not be the one without its links.
+
+    Each is queued with its record (A registration message leaves a readable
+    record), whose text is composed beside the message's and never cut out of
+    it: a note stands where the manage link goes, so no key can reach the
+    record whatever a link comes to look like (design add-mail-tab D2).
+
+    `to_departed` is the message to a fencer whose seat now belongs to somebody
+    else: the seat's manage link is its new holder's, so there is none here."""
     tournament = registration.tournament
     body += "\n\n" + t(
         _worded(tournament, "email.tournamentLink"), lang, link=tournament_link(tournament)
     )
     body += _reply_note(tournament, lang)
-    link = manage_link(registration)
+    recorded = body
+    link = None if to_departed else manage_link(registration)
     if link is not None:
         body += "\n\n" + t("email.manageLink", lang, link=link)
-    return build_message(
+        recorded += "\n\n" + t("email.manageLinkWithheld", lang)
+    message = build_message(
         to,
         settings.email_sender,
         subject,
@@ -245,6 +278,10 @@ def _letter(
         reply_to=contact_address(tournament),
         sender_name=tournament.display_name,
     )
+    if isinstance(mailer, QueuedMailer):
+        mailer.send(message, record=_record(registration, message, recorded))
+    else:  # a transport, or a mailer that withholds what it is given: nothing is queued
+        mailer.send(message)
 
 
 def send_manage_link(mailer: Mailer, tournament: Tournament, registration: Registration) -> None:
@@ -262,14 +299,13 @@ def send_manage_link(mailer: Mailer, tournament: Tournament, registration: Regis
         tournament=tournament.display_name,
     )
     body += "\n\n" + t("email.manageLinkResent.signature", lang, tournament=tournament.display_name)
-    mailer.send(
-        _letter(
-            registration,
-            lang,
-            recipient(registration, fencer),
-            t("email.manageLinkResent.subject", lang, tournament=tournament.display_name),
-            body,
-        )
+    _send_letter(
+        mailer,
+        registration,
+        lang,
+        recipient(registration, fencer),
+        t("email.manageLinkResent.subject", lang, tournament=tournament.display_name),
+        body,
     )
 
 
@@ -508,21 +544,20 @@ def _send_confirmation_without_payment(
     requesting money; how the event is settled is the organizer's own
     statement, made in the registration instructions."""
     lang = mail_language(tournament, fencer)
-    mailer.send(
-        _letter(
-            registration,
+    _send_letter(
+        mailer,
+        registration,
+        lang,
+        recipient(registration, fencer),
+        t(f"{key}.subject", lang, tournament=tournament.display_name),
+        t(
+            f"{key}.body",
             lang,
-            recipient(registration, fencer),
-            t(f"{key}.subject", lang, tournament=tournament.display_name),
-            t(
-                f"{key}.body",
-                lang,
-                name=fencer.display_name,
-                tournament=tournament.display_name,
-                summary=_summary_lines(registration, tournament, lang),
-                total=_total_text(tournament, registration, lang),
-            ),
-        )
+            name=fencer.display_name,
+            tournament=tournament.display_name,
+            summary=_summary_lines(registration, tournament, lang),
+            total=_total_text(tournament, registration, lang),
+        ),
     )
 
 
@@ -568,16 +603,15 @@ def send_registration_confirmation(
                 summary=summary,
                 claim=claim,
             )
-            mailer.send(
-                _letter(
-                    registration,
-                    lang,
-                    recipient(registration, fencer),
-                    subject,
-                    body,
-                    qr=qr,
-                    qr_eur=qr_eur,
-                )
+            _send_letter(
+                mailer,
+                registration,
+                lang,
+                recipient(registration, fencer),
+                subject,
+                body,
+                qr=qr,
+                qr_eur=qr_eur,
             )
             return
         body = t(
@@ -587,7 +621,7 @@ def send_registration_confirmation(
             tournament=tournament.display_name,
             summary=summary,
         )
-        mailer.send(_letter(registration, lang, recipient(registration, fencer), subject, body))
+        _send_letter(mailer, registration, lang, recipient(registration, fencer), subject, body)
         return
 
     subject = t("email.confirmation.subject", lang, tournament=tournament.display_name)
@@ -604,8 +638,8 @@ def send_registration_confirmation(
         account=_account_text(tournament),
         vs=registration.vs,
     )
-    mailer.send(
-        _letter(registration, lang, recipient(registration, fencer), subject, body, qrs=qrs)
+    _send_letter(
+        mailer, registration, lang, recipient(registration, fencer), subject, body, qrs=qrs
     )
 
 
@@ -823,8 +857,8 @@ def send_payment_reminder(
         account=_account_text(tournament),
         vs=registration.vs,
     )
-    mailer.send(
-        _letter(registration, lang, recipient(registration, fencer), subject, body, qrs=qrs)
+    _send_letter(
+        mailer, registration, lang, recipient(registration, fencer), subject, body, qrs=qrs
     )
 
 
@@ -861,7 +895,7 @@ def send_reservation_expired(
             tournament=tournament.display_name,
             vs=registration.vs,
         )
-    mailer.send(_letter(registration, lang, recipient(registration, fencer), subject, body))
+    _send_letter(mailer, registration, lang, recipient(registration, fencer), subject, body)
 
 
 def send_payment_received(
@@ -879,7 +913,7 @@ def send_payment_received(
         total=_total_text(tournament, registration, lang),
         vs=registration.vs,
     )
-    mailer.send(_letter(registration, lang, recipient(registration, fencer), subject, body))
+    _send_letter(mailer, registration, lang, recipient(registration, fencer), subject, body)
 
 
 def send_partial_payment_received(
@@ -909,7 +943,7 @@ def send_partial_payment_received(
         outstanding=format_money(outstanding, currency, lang),
         vs=registration.vs,
     )
-    mailer.send(_letter(registration, lang, recipient(registration, fencer), subject, body))
+    _send_letter(mailer, registration, lang, recipient(registration, fencer), subject, body)
 
 
 def send_amendment_confirmation(
@@ -940,7 +974,7 @@ def send_amendment_confirmation(
             tournament=tournament.display_name,
             summary=_summary_lines(registration, tournament, lang),
         )
-        mailer.send(_letter(registration, lang, recipient(registration, fencer), subject, body))
+        _send_letter(mailer, registration, lang, recipient(registration, fencer), subject, body)
         return
 
     subject = t("email.amendment.subject", lang, tournament=tournament.display_name)
@@ -957,8 +991,8 @@ def send_amendment_confirmation(
         account=_account_text(tournament),
         vs=registration.vs,
     )
-    mailer.send(
-        _letter(registration, lang, recipient(registration, fencer), subject, body, qrs=qrs)
+    _send_letter(
+        mailer, registration, lang, recipient(registration, fencer), subject, body, qrs=qrs
     )
 
 
@@ -1003,16 +1037,15 @@ def send_surcharge_due(
     qr, qr_eur = payment_qrs(
         tournament, registration, local_amount=outstanding_local, eur_amount=outstanding_eur
     )
-    mailer.send(
-        _letter(
-            registration,
-            lang,
-            recipient(registration, fencer),
-            subject,
-            body,
-            qr=qr,
-            qr_eur=qr_eur,
-        )
+    _send_letter(
+        mailer,
+        registration,
+        lang,
+        recipient(registration, fencer),
+        subject,
+        body,
+        qr=qr,
+        qr_eur=qr_eur,
     )
     return True
 
@@ -1046,21 +1079,20 @@ def send_promoted(
         return
     lang = mail_language(tournament, fencer)
     if not tournament.feature_payments:
-        mailer.send(
-            _letter(
-                registration,
+        _send_letter(
+            mailer,
+            registration,
+            lang,
+            recipient(registration, fencer),
+            t("email.promotedNoPayment.subject", lang, tournament=tournament.display_name),
+            t(
+                "email.promotedNoPayment.body",
                 lang,
-                recipient(registration, fencer),
-                t("email.promotedNoPayment.subject", lang, tournament=tournament.display_name),
-                t(
-                    "email.promotedNoPayment.body",
-                    lang,
-                    name=fencer.display_name,
-                    tournament=tournament.display_name,
-                    discipline=discipline_name,
-                    total=_total_text(tournament, registration, lang),
-                ),
-            )
+                name=fencer.display_name,
+                tournament=tournament.display_name,
+                discipline=discipline_name,
+                total=_total_text(tournament, registration, lang),
+            ),
         )
         return
 
@@ -1068,20 +1100,19 @@ def send_promoted(
         # money the fencer sent while queued was credited by the promotion
         # itself and covers the place, so the letter confirms it rather than
         # asking for anything (spec seating-queue)
-        mailer.send(
-            _letter(
-                registration,
+        _send_letter(
+            mailer,
+            registration,
+            lang,
+            recipient(registration, fencer),
+            t("email.promotedPaid.subject", lang, tournament=tournament.display_name),
+            t(
+                "email.promotedPaid.body",
                 lang,
-                recipient(registration, fencer),
-                t("email.promotedPaid.subject", lang, tournament=tournament.display_name),
-                t(
-                    "email.promotedPaid.body",
-                    lang,
-                    name=fencer.display_name,
-                    tournament=tournament.display_name,
-                    discipline=discipline_name,
-                ),
-            )
+                name=fencer.display_name,
+                tournament=tournament.display_name,
+                discipline=discipline_name,
+            ),
         )
         return
 
@@ -1108,16 +1139,15 @@ def send_promoted(
     qr, qr_eur = payment_qrs(
         tournament, registration, local_amount=outstanding_local, eur_amount=outstanding_eur
     )
-    mailer.send(
-        _letter(
-            registration,
-            lang,
-            recipient(registration, fencer),
-            t("email.promoted.subject", lang, tournament=tournament.display_name),
-            body,
-            qr=qr,
-            qr_eur=qr_eur,
-        )
+    _send_letter(
+        mailer,
+        registration,
+        lang,
+        recipient(registration, fencer),
+        t("email.promoted.subject", lang, tournament=tournament.display_name),
+        body,
+        qr=qr,
+        qr_eur=qr_eur,
     )
 
 
@@ -1169,7 +1199,7 @@ def send_reservation_reinstated(
             total=received,
             vs=registration.vs,
         )
-        mailer.send(_letter(registration, lang, recipient(registration, fencer), subject, body))
+        _send_letter(mailer, registration, lang, recipient(registration, fencer), subject, body)
         return
 
     # what is still due, by when and with which consequence, is the same block
@@ -1188,8 +1218,8 @@ def send_reservation_reinstated(
         account=_account_text(tournament),
         vs=registration.vs,
     )
-    mailer.send(
-        _letter(registration, lang, recipient(registration, fencer), subject, body, qrs=qrs)
+    _send_letter(
+        mailer, registration, lang, recipient(registration, fencer), subject, body, qrs=qrs
     )
 
 
@@ -1210,7 +1240,7 @@ def send_payment_after_expiry(
         tournament=tournament.display_name,
         vs=registration.vs,
     )
-    mailer.send(_letter(registration, lang, recipient(registration, fencer), subject, body))
+    _send_letter(mailer, registration, lang, recipient(registration, fencer), subject, body)
 
 
 def _credit_text(tournament: Tournament, registration: Registration, lang: str) -> str | None:
@@ -1285,16 +1315,15 @@ def send_demoted(
             moved="\n".join(lines),
             credit=credit,
         )
-    mailer.send(
-        _letter(
-            registration,
-            lang,
-            recipient(registration, fencer),
-            t("email.demoted.subject", lang, tournament=tournament.display_name),
-            body,
-            qr=qr,
-            qr_eur=qr_eur,
-        )
+    _send_letter(
+        mailer,
+        registration,
+        lang,
+        recipient(registration, fencer),
+        t("email.demoted.subject", lang, tournament=tournament.display_name),
+        body,
+        qr=qr,
+        qr_eur=qr_eur,
     )
     return True
 
@@ -1324,20 +1353,19 @@ def send_payment_while_queued(
         "queued_no_place": "email.paymentWhileQueued.bodyNoPlace",
         "queued_amount_mismatch": "email.paymentWhileQueued.bodyAmountMismatch",
     }.get(reason, "email.paymentWhileQueued.body")
-    mailer.send(
-        _letter(
-            registration,
+    _send_letter(
+        mailer,
+        registration,
+        lang,
+        recipient(registration, fencer),
+        t("email.paymentWhileQueued.subject", lang, tournament=tournament.display_name),
+        t(
+            body_key,
             lang,
-            recipient(registration, fencer),
-            t("email.paymentWhileQueued.subject", lang, tournament=tournament.display_name),
-            t(
-                body_key,
-                lang,
-                name=fencer.display_name,
-                tournament=tournament.display_name,
-                vs=registration.vs,
-            ),
-        )
+            name=fencer.display_name,
+            tournament=tournament.display_name,
+            vs=registration.vs,
+        ),
     )
 
 
@@ -1358,26 +1386,25 @@ def send_seated_by_payment(
     if _payment_mail_suppressed(tournament, registration):
         return
     lang = mail_language(tournament, fencer)
-    mailer.send(
-        _letter(
-            registration,
+    _send_letter(
+        mailer,
+        registration,
+        lang,
+        recipient(registration, fencer),
+        t("email.seatedByPayment.subject", lang, tournament=tournament.display_name),
+        t(
+            "email.seatedByPayment.body",
             lang,
-            recipient(registration, fencer),
-            t("email.seatedByPayment.subject", lang, tournament=tournament.display_name),
-            t(
-                "email.seatedByPayment.body",
+            name=fencer.display_name,
+            tournament=tournament.display_name,
+            discipline=disciplines,
+            total=format_money(
+                _units(received_cents),
+                tournament.local_currency if which == "local" else Currency.EUR,
                 lang,
-                name=fencer.display_name,
-                tournament=tournament.display_name,
-                discipline=disciplines,
-                total=format_money(
-                    _units(received_cents),
-                    tournament.local_currency if which == "local" else Currency.EUR,
-                    lang,
-                ),
-                vs=registration.vs,
             ),
-        )
+            vs=registration.vs,
+        ),
     )
 
 
@@ -1453,7 +1480,7 @@ def send_composition_reminder(
         teams="\n".join(lines),
         deadline=_day(tournament, deadline, lang),
     )
-    mailer.send(_letter(registration, lang, recipient(registration, fencer), subject, body))
+    _send_letter(mailer, registration, lang, recipient(registration, fencer), subject, body)
 
 
 def send_substitution(mailer: Mailer, tournament: Tournament, prepared: Prepared) -> None:
@@ -1514,16 +1541,15 @@ def send_substitution(mailer: Mailer, tournament: Tournament, prepared: Prepared
             if owing
             else (None, None)
         )
-        mailer.send(
-            _letter(
-                registration,
-                lang,
-                arrival_to,
-                t(f"{key}.subject", lang, tournament=tournament.display_name),
-                t(f"{key}.body", lang, **fields),
-                qr=qr,
-                qr_eur=qr_eur,
-            )
+        _send_letter(
+            mailer,
+            registration,
+            lang,
+            arrival_to,
+            t(f"{key}.subject", lang, tournament=tournament.display_name),
+            t(f"{key}.body", lang, **fields),
+            qr=qr,
+            qr_eur=qr_eur,
         )
 
     # One address, one message: the kept address is the substitute's contact
@@ -1533,26 +1559,20 @@ def send_substitution(mailer: Mailer, tournament: Tournament, prepared: Prepared
         return
     replaced = prepared.replaced
     lang = mail_language(tournament, replaced) if replaced is not None else tournament.language
-    mailer.send(
-        build_message(
-            previous.email,
-            settings.email_sender,
-            t("email.substituteDeparted.subject", lang, tournament=tournament.display_name),
-            # not through `_letter`: the seat's manage link now belongs to the
-            # substitute, so the departing holder gets the tournament link alone
-            t(
-                "email.substituteDeparted.body",
-                lang,
-                name=previous.name,
-                substitute=substitute.display_name,
-                tournament=tournament.display_name,
-            )
-            + "\n\n"
-            + t(_worded(tournament, "email.tournamentLink"), lang, link=tournament_link(tournament))
-            + _reply_note(tournament, lang),
-            reply_to=contact_address(tournament),
-            sender_name=tournament.display_name,
-        )
+    _send_letter(
+        mailer,
+        registration,
+        lang,
+        previous.email,
+        t("email.substituteDeparted.subject", lang, tournament=tournament.display_name),
+        t(
+            "email.substituteDeparted.body",
+            lang,
+            name=previous.name,
+            substitute=substitute.display_name,
+            tournament=tournament.display_name,
+        ),
+        to_departed=True,
     )
 
 
@@ -1619,7 +1639,7 @@ def send_team_cancelled(
         else:
             body += "\n\n" + t("email.teamCancelled.settled", lang)
     subject = t("email.teamCancelled.subject", lang, tournament=tournament.display_name)
-    mailer.send(_letter(registration, lang, to, subject, body))
+    _send_letter(mailer, registration, lang, to, subject, body)
     return True
 
 
@@ -1659,4 +1679,4 @@ def send_cancelled_by_organizer(
         "email.cancelledByOrganizer.signature", lang, tournament=tournament.display_name
     )
     subject = t("email.cancelledByOrganizer.subject", lang, tournament=tournament.display_name)
-    mailer.send(_letter(registration, lang, to, subject, body))
+    _send_letter(mailer, registration, lang, to, subject, body)

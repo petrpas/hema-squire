@@ -347,7 +347,8 @@
     "payments": "Platby",
     "export": "Export",
     "teams": "Týmy",
-    "queue": "Fronta"
+    "queue": "Fronta",
+    "mail": "Pošta"
   },
   "console": {
     "title": "Registrovaní šermíři",
@@ -1975,6 +1976,42 @@
     "qualification_too_many": "nejvýš {{max}} podmínek",
     "qualification_malformed": "podmínka není úplná"
   },
+  "mail": {
+    "title": "Pošta",
+    "search": "Hledat jméno, tým nebo adresu",
+    "discipline": "Disciplína",
+    "everyDiscipline": "Všechny disciplíny",
+    "noRows": "Zatím tu není žádná přihláška.",
+    "noMatch": "Hledání nic neodpovídá.",
+    "notLive": "už neplatí",
+    "noAddress": "bez adresy",
+    "copyOne": "Zkopírovat adresu",
+    "allMessages": "Všechny zprávy",
+    "back": "Zpět na seznam",
+    "noMessages": "Squire zatím žádnou zprávu neposlal.",
+    "noneSent": "K této přihlášce Squire žádnou zprávu neposlal.",
+    "state": {
+      "waiting": "čeká na odeslání",
+      "sent": "odesláno",
+      "failed": "neodesláno"
+    },
+    "lastError": "Poslední chyba: {{error}}",
+    "to": "Komu: {{address}}",
+    "attachments": "Přílohy: {{names}}",
+    "loadFailed": "Poštu se nepodařilo načíst.",
+    "messageFailed": "Zprávu se nepodařilo načíst.",
+    "addressesTitle": "Adresy",
+    "addressCount_one": "{{count}} adresa",
+    "addressCount_few": "{{count}} adresy",
+    "addressCount_many": "{{count}} adresy",
+    "addressCount_other": "{{count}} adres",
+    "missingCount_one": "{{count}} přihláška je bez adresy",
+    "missingCount_few": "{{count}} přihlášky jsou bez adresy",
+    "missingCount_many": "{{count}} přihlášky je bez adresy",
+    "missingCount_other": "{{count}} přihlášek je bez adresy",
+    "copyAll": "Zkopírovat adresy",
+    "blindCopy": "Adresy vložte do skryté kopie, aby je příjemci neviděli navzájem."
+  },
   "queue": {
     "title": "Místa a fronta",
     "deadline": "Uzávěrka míst {{date}}",
@@ -2217,7 +2254,7 @@
           "paragraphs": [
             "Squire provozuje Petr Paščenko, fyzická osoba, Praha.",
             "Za účty, veřejné stránky a soupisky akcí včetně jejich historie, za odesílání pošty a za bezpečnost provozu odpovídá provozovatel jako správce.",
-            "Za přihlášky na konkrétní akci, platby za ni a jejich párování odpovídá jako správce pořadatel akce. Provozovatel tyto údaje zpracovává jako jeho zpracovatel. Exporty, které si pořadatel stáhne nebo pošle do Google Sheets, jsou mimo Squire a odpovídá za ně pořadatel."
+            "Za přihlášky na konkrétní akci, platby za ni, jejich párování a záznam zpráv, které o nich Squire poslal, odpovídá jako správce pořadatel akce. Provozovatel tyto údaje zpracovává jako jeho zpracovatel. Exporty, které si pořadatel stáhne nebo pošle do Google Sheets, jsou mimo Squire a odpovídá za ně pořadatel."
           ]
         },
         {
@@ -2234,7 +2271,7 @@
             "Přihláška na akci: zvolené disciplíny a položky, kontaktní adresa, ubytování, poznámky, částky a variabilní symbol. Slouží k přihlášení na akci a jejímu vyúčtování. Právním základem je plnění smlouvy mezi vámi a pořadatelem.",
             "Platby: z bankovního výpisu pořadatele jméno plátce, číslo účtu, zpráva pro příjemce, částka a datum. Slouží ke spárování platby s přihláškou. Právním základem je oprávněný zájem pořadatele na evidenci plateb (čl. 6 odst. 1 písm. f GDPR).",
             "Veřejné soupisky: jméno, národnost, klub, ID HEMA Ratings a údaj, zda je zaplaceno. Slouží jako veřejný přehled účastníků a jako úplný historický záznam sportovní akce. Právním základem je oprávněný zájem (čl. 6 odst. 1 písm. f GDPR).",
-            "Odeslaná pošta: příjemce, předmět, text a stav doručení. Slouží k doručení zpráv o účtu a přihláškách a k řešení problémů s doručením. Právním základem je plnění smlouvy a oprávněný zájem.",
+            "Odeslaná pošta: příjemce, předmět, text a stav doručení. Slouží k doručení zpráv o účtu a přihláškách a k řešení problémů s doručením. Právním základem je plnění smlouvy a oprávněný zájem. Ze zpráv o přihlášce se navíc pro pořadatele akce uchovává záznam: příjemce, předmět, text bez osobních odkazů, názvy příloh a stav odeslání. Slouží k tomu, aby pořadatel věděl, co Squire jeho účastníkům napsal. Právním základem je oprávněný zájem pořadatele.",
             "Kontaktní adresa akce: e-mail účtu jejího vlastníka, nebo jiná adresa, kterou vlastník zadal a její schránka potvrdila. Slouží k tomu, aby odpovědi na zprávy o přihlášce došly pořadateli. Právním základem je plnění smlouvy, u adresy, která nepatří vlastníkovi, oprávněný zájem.",
             "IP adresa: používá se jen v paměti serveru k omezení opakovaných pokusů o přihlášení a nikam se neukládá. Právním základem je oprávněný zájem na bezpečnosti služby."
           ]
@@ -2242,7 +2279,7 @@
         {
           "title": "Komu údaje předáváme",
           "paragraphs": [
-            "Pořadatel akce vidí přihlášky a platby své akce.",
+            "Pořadatel akce a jeho tým vidí přihlášky a platby své akce a zprávy, které o nich Squire poslal, včetně adres příjemců. Osobní odkazy v nich nevidí. Zprávy o účtu, například obnovu hesla, nevidí vůbec.",
             "Kontaktní adresu akce vidí přihlášení na akci ve zprávách o své přihlášce. Pokud vlastník nenastaví jinou, je to e-mail jeho účtu. Odpovědi jdou rovnou do schránky pořadatele, Squire je nedostává.",
             "Provozovatel využívá tyto zpracovatele: Hetzner Online GmbH (server, Helsinky, Finsko), Backblaze, Inc. (záloha databáze, Amsterdam, Nizozemsko), Scaleway SAS (odesílání e-mailů, Francie) a Anthropic, PBC (jazykový model, USA). Anthropic dostává jména, kluby a texty plateb jen tehdy, když pořadatel spustí čtení tabulky, hledání duplicit nebo párování plateb jazykovým modelem.",
             "Z HEMA Ratings Squire jen stahuje veřejné žebříčky a nic tam neposílá."
@@ -2259,6 +2296,7 @@
           "paragraphs": [
             "Účet: do jeho smazání.",
             "Odeslaná pošta: 30 dní od odeslání nebo od vzdání se doručení.",
+            "Záznam zpráv o přihlášce pro pořadatele: 12 měsíců od data akce.",
             "Nedokončená registrace, odkaz pro obnovu hesla a nepotvrzená kontaktní adresa akce: do vypršení platnosti.",
             "Kontaktní adresa akce: dokud ji vlastník nezmění nebo dokud akci nesmaže.",
             "API token a záznam jeho zápisů: zápis 90 dní, token 90 dní od zrušení nebo vypršení.",
@@ -2271,7 +2309,7 @@
           "title": "Po smazání účtu",
           "paragraphs": [
             "Smazání účtu si vyžádáte v záložce Soukromí na stránce profilu heslem. Účet se smaže po 7 dnech a do té doby můžete žádost odvolat. Host bez účtu a osoba zapsaná pořadatelem o výmaz požádají na adrese privacy@hemasquire.eu.",
-            "Smaže se e-mail, heslo, historie profilu a vaše žádosti a adresa zmizí i z kontaktních adres akcí, importovaných řádků, oprav pořadatele a záznamů o platbách, kde je uvedená celá. Přihlášky na akce, které teprve budou, se zruší a pořadatel dostane zprávu s tím, co bylo zaplaceno. Kopie, které si pořadatelé stáhli nebo poslali do Google Sheets, Squire smazat nemůže.",
+            "Smaže se e-mail, heslo, historie profilu, vaše žádosti a záznamy zpráv poslaných na vaše adresy a adresa zmizí i z kontaktních adres akcí, importovaných řádků, oprav pořadatele a záznamů o platbách, kde je uvedená celá. Přihlášky na akce, které teprve budou, se zruší a pořadatel dostane zprávu s tím, co bylo zaplaceno. Kopie, které si pořadatelé stáhli nebo poslali do Google Sheets, Squire smazat nemůže.",
             "Na soupiskách akcí, které už proběhly, zůstane vaše jméno, ID HEMA Ratings, klub a národnost, bez údaje o platbě. Soupiska je úplný záznam sportovní akce a bez nich by neplatila. Tyto údaje nejsou anonymizované, zůstávají spojené s přihláškou. Pokud na žádné takové soupisce nejste, smaže se i jméno. Proti ponechání údajů můžete podat námitku na adrese výše a posoudíme ji jednotlivě."
           ]
         },
@@ -2293,9 +2331,10 @@
     "terms": {
       "title": "Podmínky zpracování údajů pro pořadatele",
       "paragraphs": [
-        "Pro přihlášky na vaše akce, platby za ně a jejich párování jste správcem osobních údajů vy. Squire (Petr Paščenko) je zpracovává jako váš zpracovatel, jen k těmto účelům a podle pokynů, které dáváte tím, jak Squire používáte.",
+        "Pro přihlášky na vaše akce, platby za ně, jejich párování a záznam zpráv, které o nich Squire poslal, jste správcem osobních údajů vy. Squire (Petr Paščenko) je zpracovává jako váš zpracovatel, jen k těmto účelům a podle pokynů, které dáváte tím, jak Squire používáte.",
         "Squire k tomu využívá další zpracovatele: Hetzner (server, Finsko), Backblaze (záloha, Nizozemsko), Scaleway (e-maily, Francie) a Anthropic (jazykový model, USA). Anthropic jen tehdy, když spustíte čtení tabulky, hledání duplicit nebo párování jazykovým modelem.",
-        "Jméno plátce, číslo účtu a zprávu z bankovních výpisů, kontaktní adresy, poznámky a ubytování Squire odstraní 12 měsíců po datu akce. Částky, data a variabilní symboly zůstávají. Soupisky zůstávají bez časového omezení jako historický záznam akce; za ně odpovídá provozovatel.",
+        "Vy a váš tým vidíte v konzoli zprávy, které Squire k přihláškám poslal, a adresy, na které šly. Adresy používejte jen k pořádání své akce a hromadnou zprávu posílejte ve skryté kopii.",
+        "Jméno plátce, číslo účtu a zprávu z bankovních výpisů, kontaktní adresy, poznámky, ubytování a záznam odeslaných zpráv Squire odstraní 12 měsíců po datu akce. Částky, data a variabilní symboly zůstávají. Soupisky zůstávají bez časového omezení jako historický záznam akce; za ně odpovídá provozovatel.",
         "Squire údaje zabezpečí, pomůže vám vyřídit žádosti lidí o jejich údaje a o porušení zabezpečení vás bez zbytečného odkladu informuje. Na požádání vám předá údaje vaší akce jako export.",
         "Za exporty, které si stáhnete nebo pošlete do Google Sheets, odpovídáte vy.",
         "Totéž platí pro údaje, které čtete přes API token: jsou vaším exportem. Co s nimi udělají vaše vlastní nástroje, skripty nebo AI agenti a komu je pošlou, odpovídáte vy. Tyto nástroje nejsou zpracovateli Squiru."

@@ -8,7 +8,7 @@ The Mail phase SHALL list the registrations of the tournament, one row each, ove
 
 A registration that is cancelled or expired but has messages SHALL remain listed, marked as no longer live and after the live ones.
 
-The list SHALL be narrowed by a search over names, teams and addresses, ignoring case and diacritics, and by discipline.
+The list SHALL be narrowed by a search over names, teams and addresses, ignoring case and diacritics, and by discipline where the tournament has more than one.
 
 #### Scenario: A fencer who also entered a team
 - **WHEN** one registration enters a fencer in a discipline and a team in another
@@ -57,15 +57,15 @@ Opening a message SHALL show its recipient, subject, date, state and text, and t
 - **THEN** the attachments are named and not shown
 
 ### Requirement: Addresses can be copied
-Each address SHALL have a copy control beside it. The operations panel SHALL offer copying the addresses of all listed live registrations at once and SHALL state how many addresses that is and how many listed live registrations have none. The copied text SHALL hold each address once, whatever its letter case, separated so that mail clients accept it as a list of recipients. It SHALL follow the search and discipline in force. The panel SHALL advise putting the addresses in blind copy.
+Each address SHALL have a copy control beside it. The operations panel SHALL state how many addresses the listed live registrations hold and how many of them have none, and SHALL offer copying addresses at once. The copy SHALL open a dialog choosing between every discipline and each single one, stating the number of addresses of each, and SHALL open on the discipline the list is narrowed to. Where the tournament has fewer than two disciplines, it SHALL copy without asking. The copied text SHALL hold each address once, whatever its letter case, separated so that mail clients accept it as a list of recipients. It SHALL follow the search in force and the discipline chosen, and SHALL hold live registrations only. The panel SHALL advise putting the addresses in blind copy.
 
 #### Scenario: Copy everyone
-- **WHEN** no filter is set and the organizer copies the addresses
+- **WHEN** no search is set and the organizer copies the addresses of every discipline
 - **THEN** the clipboard holds the address of every live registration, each once
 
 #### Scenario: Copy one discipline
-- **WHEN** the list is narrowed to one discipline
-- **THEN** only the addresses of its listed registrations are copied, and the stated count matches
+- **WHEN** the organizer chooses one discipline in the dialog
+- **THEN** only the addresses of its live registrations are copied, and the count stated beside it matches
 
 #### Scenario: Cancelled registrations
 - **WHEN** the list shows cancelled registrations

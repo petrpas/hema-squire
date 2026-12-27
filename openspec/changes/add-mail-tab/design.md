@@ -22,7 +22,7 @@ See proposal.md for the motivation. `outgoing_mail` is a delivery queue: it know
 
 **D6. The address comes from where messages take it.** Registrations use `emails.recipient`. A row without a registration, on a manual tournament, uses the address the fencer list resolves for it. A second rule would let the copied list differ from where Squire writes.
 
-**D7. Layout.** `src/mail/`: `MailPhase` (data, selection), `RecipientList`, `MessageList`, `MessagePreview`, `MailRail`. Three columns: list, messages above preview, rail. `CopyButton` is reused; addresses are joined with a comma and a space. Without a clipboard no copy control is offered, as elsewhere.
+**D7. Layout.** `src/mail/`: `MailPhase` (data, selection), `RecipientList`, `MessageList`, `MessagePreview`, `MailRail`. Three columns: list, messages above preview, rail. `CopyButton` is reused; addresses are joined with a comma and a space. Copying them all goes through `CopyAddressesDialog`, which asks for every discipline or one. Without a clipboard no copy control is offered, as elsewhere.
 
 ```
 | recipients        | messages            | operations      |

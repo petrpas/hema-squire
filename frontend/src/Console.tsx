@@ -31,6 +31,7 @@ import ManualEditsRail from "./ManualEditsRail";
 import MatchDialog from "./MatchDialog";
 import MatchPanel from "./MatchPanel";
 import Modal from "./Modal";
+import MailPhase from "./mail/MailPhase";
 import ManualEntryPanel from "./manual/ManualEntryPanel";
 import { dayIn, registeredMoment } from "./momentText";
 import { formatMoney, formatMoneyWithEur } from "./money";
@@ -67,7 +68,8 @@ import WaivedBalance from "./WaivedBalance";
 // Teams stands immediately after Fencers because the two are read together:
 // Fencers lists who will fight, Teams lists the entries those fighters fight
 // under, and a reader moving between them is answering one question (spec
-// etl-console, Phase-tabbed fencer table). Queue, the seating view, stands
+// etl-console, Phase-tabbed fencer table). Mail follows Payments, whose
+// population it lists. Queue, the seating view, stands
 // before Export: it changes who holds a seat, and Export is what leaves the
 // tournament once nothing further changes it (design queue-rosters).
 export const PHASES = [
@@ -78,6 +80,7 @@ export const PHASES = [
   "matching",
   "dedup",
   "payments",
+  "mail",
   "queue",
   "export",
 ] as const;
@@ -129,7 +132,7 @@ export function paymentsBonedOut(mode: TournamentFlags): boolean {
 
 // A phase tab is a view of the whole fencer list plus that operation's
 // parameters (design Decision 1). Shared base columns, phase-owned columns.
-// Setup, Teams and Queue replace the fencer table entirely, so they own no
+// Setup, Teams, Mail and Queue replace the fencer table entirely, so they own no
 // columns.
 const BASE_COLUMNS = ["name", "nationality", "club"];
 
@@ -197,6 +200,7 @@ export const PHASE_COLUMNS: Record<Phase, string[]> = {
   // table of its own, and so declares no columns (spec export-tables)
   export: [],
   teams: [],
+  mail: [],
   queue: [],
 };
 
@@ -1120,9 +1124,10 @@ export default function Console({
       {panel}
 
       {/* no sheet edit is ever filed against Teams, whose rosters keep their
-          own log beside them, so a log there would say "no edits" for good
-          (design add-hand-entered-teams D5) */}
-      {phase !== "teams" && (
+          own log beside them, nor against Mail, where nothing is edited, so a
+          log there would say "no edits" for good (design
+          add-hand-entered-teams D5) */}
+      {phase !== "teams" && phase !== "mail" && (
         <ManualEditsRail
           entries={phaseEdits}
           rows={rows}
@@ -1148,7 +1153,7 @@ export default function Console({
           {/* Před turnajem is here; Po turnaji leads to Board where there is one,
               a tournament with disciplines; Turnaj waits for the day's console
               (spec board-console, The stage control leads between the modules) */}
-          <nav className="stage-control">
+          <nav className="stage-control stage-control-band">
             <button type="button" className="active" aria-current="page">
               {t(tournament.is_event ? "stage.pre_event" : "stage.pre")}
             </button>
@@ -1215,6 +1220,16 @@ export default function Console({
               detail={detail}
               renderRail={renderRail}
               onEntered={refresh}
+            />
+          ) : phase === "mail" ? (
+            /* who is written to, what they were sent, and their addresses to
+             copy (spec mail-console) */
+            <MailPhase
+              slug={tournament.slug}
+              timezone={detail?.timezone ?? null}
+              disciplines={(detail ?? tournament).disciplines}
+              revision={queueReload}
+              renderRail={renderRail}
             />
           ) : phase === "queue" ? (
             /* a band of discipline rosters with the two arrows that change who

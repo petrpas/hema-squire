@@ -2774,3 +2774,51 @@ class GuestRegistrationOut(BaseModel):
     # the key the browser is taken to at once, so the guest holds the link even
     # where the address they gave was mistyped
     manage_key: str
+
+
+# what is known of a message: accepted by the mail server is as far as it goes
+MailState = Literal["waiting", "sent", "failed"]
+
+
+class MailTeamOut(BaseModel):
+    name: str
+    discipline: str
+
+
+class MailRowOut(BaseModel):
+    """One registration in the Mail phase's list, or a row of a manual
+    tournament's (spec mail-console)."""
+
+    id: str
+    registration_id: int | None
+    name: str | None
+    # false where the holder entered teams alone, whose name then leads
+    fights: bool
+    teams: list[MailTeamOut]
+    disciplines: list[str]
+    email: str | None
+    live: bool
+
+
+class MailMessageOut(BaseModel):
+    id: int
+    # null once an import clear has removed the registration
+    registration_id: int | None
+    recipient: str
+    subject: str
+    created_at: UtcInstant
+    sent_at: UtcInstant | None
+    failed_at: UtcInstant | None
+    state: MailState
+    last_error: str | None
+
+
+class MailMessageTextOut(MailMessageOut):
+    text: str
+    attachments: list[str]
+
+
+class MailOut(BaseModel):
+    rows: list[MailRowOut]
+    # newest first, without their texts
+    messages: list[MailMessageOut]

@@ -99,8 +99,9 @@ def test_an_account_holders_confirmation_links_the_tournament_and_no_manage_link
 
 
 def _sends_that_bypass_letter() -> list[str]:
-    """`send_*` functions about a registration that build their message without
-    `_letter` and without stating the tournament link themselves."""
+    """`send_*` functions about a registration that build a message themselves
+    rather than through `_send_letter`, which is what gives one its tournament
+    link and its record."""
     # about an account, or to a mailbox a tournament's owner has named
     account_mail = {
         "send_contact_email_link",
@@ -123,8 +124,7 @@ def _sends_that_bypass_letter() -> list[str]:
             for call in ast.walk(node)
             if isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
         }
-        builds = "build_message" in called
-        if builds and "tournament_link" not in called:
+        if "build_message" in called:
             offenders.append(node.name)
     return offenders
 

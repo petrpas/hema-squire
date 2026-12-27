@@ -121,6 +121,7 @@ PATH_PARAMS = {
     "transaction_id": "1",
     "item_id": "1",
     "code_id": "1",
+    "message_id": "1",
     "rule_id": "1",
     "payment_id": "1",
     "fencer_id": "1",

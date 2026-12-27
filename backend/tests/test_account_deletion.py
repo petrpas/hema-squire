@@ -17,6 +17,7 @@ from app.models import (
     AccountErasure,
     Fencer,
     FencerProfileAudit,
+    MailRecord,
     OutgoingMail,
     PaymentCredit,
     PaymentWaiver,
@@ -344,6 +345,33 @@ def test_every_address_is_taken_out_of_the_copies(client, auth_headers, engine):
             mail.recipient not in ("old@example.com", "new@example.com")
             for mail in session.scalars(select(OutgoingMail))
         )
+
+
+def test_records_to_the_erased_addresses_go(client, auth_headers, engine):
+    """Under any address the account has held; what was written to somebody
+    else stays (spec outgoing-mail, A registration message leaves a readable
+    record)."""
+    organizer = auth_headers()
+    make_cup(client, organizer)
+    make_cup(client, organizer, slug="open")
+    me = auth_headers(email="old@example.com", name="Mover", role=Role.FENCER)
+    register(client, me)
+    me = change_email(client, me, "new@example.com")
+    register(client, me, slug="open")
+    register(client, auth_headers(email="other@example.com", name="Other", role=Role.FENCER))
+    recipients = select(MailRecord.recipient).order_by(MailRecord.id)
+    with Session(engine) as session:
+        assert list(session.scalars(recipients)) == [
+            "old@example.com",
+            "new@example.com",
+            "other@example.com",
+        ]
+    request(client, me)
+
+    run_due(engine, "new@example.com")
+
+    with Session(engine) as session:
+        assert list(session.scalars(recipients)) == ["other@example.com"]
 
 
 def test_an_erased_address_is_no_tournaments_contact(client, auth_headers, engine):

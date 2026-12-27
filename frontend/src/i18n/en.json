@@ -339,7 +339,8 @@
     "payments": "Payments",
     "export": "Export",
     "teams": "Teams",
-    "queue": "Queue"
+    "queue": "Queue",
+    "mail": "Mail"
   },
   "console": {
     "title": "Registered fencers",
@@ -1918,6 +1919,38 @@
     "qualification_too_many": "at most {{max}} conditions",
     "qualification_malformed": "the condition is incomplete"
   },
+  "mail": {
+    "title": "Mail",
+    "search": "Search a name, team or address",
+    "discipline": "Discipline",
+    "everyDiscipline": "All disciplines",
+    "noRows": "There is no registration yet.",
+    "noMatch": "Nothing matches the search.",
+    "notLive": "no longer live",
+    "noAddress": "no address",
+    "copyOne": "Copy the address",
+    "allMessages": "All messages",
+    "back": "Back to the list",
+    "noMessages": "Squire has sent no message yet.",
+    "noneSent": "Squire has sent no message about this registration.",
+    "state": {
+      "waiting": "waiting to be sent",
+      "sent": "sent",
+      "failed": "not sent"
+    },
+    "lastError": "Last error: {{error}}",
+    "to": "To: {{address}}",
+    "attachments": "Attachments: {{names}}",
+    "loadFailed": "The mail could not be loaded.",
+    "messageFailed": "The message could not be loaded.",
+    "addressesTitle": "Addresses",
+    "addressCount_one": "{{count}} address",
+    "addressCount_other": "{{count}} addresses",
+    "missingCount_one": "{{count}} registration has no address",
+    "missingCount_other": "{{count}} registrations have no address",
+    "copyAll": "Copy the addresses",
+    "blindCopy": "Put the addresses in blind copy, so that the recipients do not see each other's."
+  },
   "queue": {
     "title": "Seating and queue",
     "deadline": "Seating deadline {{date}}",
@@ -2155,7 +2188,7 @@
           "paragraphs": [
             "Squire is operated by Petr Paščenko, a natural person, Prague.",
             "The operator is the controller for accounts, the public pages and event rosters including their history, for sending mail and for the security of the service.",
-            "The event's organizer is the controller for entries to that event, its payments and their matching. The operator processes that data as the organizer's processor. Exports an organizer downloads or sends to Google Sheets are outside Squire and are the organizer's responsibility."
+            "The event's organizer is the controller for entries to that event, its payments, their matching and the record of messages Squire sent about them. The operator processes that data as the organizer's processor. Exports an organizer downloads or sends to Google Sheets are outside Squire and are the organizer's responsibility."
           ]
         },
         {
@@ -2172,7 +2205,7 @@
             "Event entry: chosen disciplines and items, contact address, accommodation, notes, amounts and variable symbol. Used to enter you in the event and to bill it. Legal basis: performance of the contract between you and the organizer.",
             "Payments: from the organizer's bank statement, the payer's name, account number, message, amount and date. Used to match a payment to an entry. Legal basis: the organizer's legitimate interest in keeping track of payments (Art. 6(1)(f) GDPR).",
             "Public rosters: name, nationality, club, HEMA Ratings ID and whether the entry is paid. Used as a public list of participants and a complete historical record of a sporting event. Legal basis: legitimate interest (Art. 6(1)(f) GDPR).",
-            "Sent mail: recipient, subject, text and delivery status. Used to deliver messages about your account and entries and to resolve delivery problems. Legal basis: performance of a contract and legitimate interest.",
+            "Sent mail: recipient, subject, text and delivery status. Used to deliver messages about your account and entries and to resolve delivery problems. Legal basis: performance of a contract and legitimate interest. Of messages about an entry, a record is also kept for the event's organizer: recipient, subject, text without personal links, names of attachments and whether it was sent. Used so that the organizer knows what Squire wrote to their entrants. Legal basis: the organizer's legitimate interest.",
             "An event's contact address: its owner's account e-mail, or another address the owner entered and its mailbox confirmed. Used so that replies to messages about an entry reach the organizer. Legal basis: performance of a contract; for an address that is not the owner's, legitimate interest.",
             "IP address: used only in the server's memory to limit repeated sign-in attempts and stored nowhere. Legal basis: legitimate interest in the security of the service."
           ]
@@ -2180,7 +2213,7 @@
         {
           "title": "Who receives data",
           "paragraphs": [
-            "An event's organizer sees the entries and payments of that event.",
+            "An event's organizer and their team see the entries and payments of that event and the messages Squire sent about them, with the recipients' addresses. They do not see the personal links in them. Messages about an account, such as a password reset, they do not see at all.",
             "An event's contact address is shown to its entrants in the messages about their entry. Unless the owner sets another, it is the owner's account e-mail. Replies go straight to the organizer's mailbox; Squire does not receive them.",
             "The operator uses these processors: Hetzner Online GmbH (server, Helsinki, Finland), Backblaze, Inc. (database backup, Amsterdam, the Netherlands), Scaleway SAS (sending e-mail, France) and Anthropic, PBC (language model, USA). Anthropic receives names, clubs and payment texts only when an organizer runs table reading, duplicate search or payment matching with the language model.",
             "Squire only downloads public rankings from HEMA Ratings and sends nothing there."
@@ -2197,6 +2230,7 @@
           "paragraphs": [
             "Account: until it is deleted.",
             "Sent mail: 30 days after it was sent or delivery was given up.",
+            "The organizer's record of messages about an entry: 12 months after the event's date.",
             "An unfinished signup, a password reset link and an unconfirmed contact address of an event: until they expire.",
             "An event's contact address: until the owner changes it or deletes the event.",
             "An API token and the record of its writes: a write 90 days, a token 90 days after it was revoked or expired.",
@@ -2209,7 +2243,7 @@
           "title": "After an account is deleted",
           "paragraphs": [
             "Ask for your account to be deleted on the Privacy tab of your profile page, confirmed by your password. It is deleted after 7 days, and until then you can withdraw the request. A guest without an account and a person entered by an organizer ask for erasure at privacy@hemasquire.eu.",
-            "The e-mail address, password, profile history and your requests are deleted, and the address is removed from events' contact addresses, imported rows, organizers' corrections and payment records wherever it appears whole. Entries to events still to come are cancelled, and the organizer is told what had been paid. Squire cannot delete copies organizers have downloaded or sent to Google Sheets.",
+            "The e-mail address, password, profile history, your requests and the records of messages sent to your addresses are deleted, and the address is removed from events' contact addresses, imported rows, organizers' corrections and payment records wherever it appears whole. Entries to events still to come are cancelled, and the organizer is told what had been paid. Squire cannot delete copies organizers have downloaded or sent to Google Sheets.",
             "On the rosters of events that have already taken place, your name, HEMA Ratings ID, club and nationality stay, without any statement about payment. A roster is the complete record of a sporting event and would not hold without them. This data is not anonymised: it stays linked to the entry. If you are on no such roster, your name goes too. You can object to the data being kept at the address above, and we will decide each objection on its own merits."
           ]
         },
@@ -2231,9 +2265,10 @@
     "terms": {
       "title": "Data processing terms for organizers",
       "paragraphs": [
-        "For entries to your events, their payments and their matching, you are the controller of the personal data. Squire (Petr Paščenko) processes it as your processor, only for those purposes and on the instructions you give by how you use Squire.",
+        "For entries to your events, their payments, their matching and the record of messages Squire sent about them, you are the controller of the personal data. Squire (Petr Paščenko) processes it as your processor, only for those purposes and on the instructions you give by how you use Squire.",
         "Squire uses further processors for this: Hetzner (server, Finland), Backblaze (backup, the Netherlands), Scaleway (e-mail, France) and Anthropic (language model, USA), the last only when you run table reading, duplicate search or matching with the language model.",
-        "Squire removes the payer's name, account number and message from bank statements, contact addresses, notes and accommodation 12 months after the event's date. Amounts, dates and variable symbols stay. Rosters stay with no time limit as the event's historical record; the operator is responsible for them.",
+        "You and your team see in the console the messages Squire sent about entries and the addresses they went to. Use the addresses only to run your event, and send a message to many of them in blind copy.",
+        "Squire removes the payer's name, account number and message from bank statements, contact addresses, notes, accommodation and the record of sent messages 12 months after the event's date. Amounts, dates and variable symbols stay. Rosters stay with no time limit as the event's historical record; the operator is responsible for them.",
         "Squire keeps the data secure, helps you answer people's requests about their data, and tells you without undue delay of a security breach. On request it hands you your event's data as an export.",
         "You are responsible for exports you download or send to Google Sheets.",
         "The same holds for data you read through an API token: it is your export. What your own tools, scripts or AI agents do with it, and whom they send it to, is your responsibility. Those tools are not Squire's sub-processors."

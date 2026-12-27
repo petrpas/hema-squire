@@ -25,6 +25,7 @@ from fastapi import HTTPException
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app import mailrecords
 from app.auth import is_deployment_owner, verify_password
 from app.availability import live_registration
 from app.config import settings
@@ -40,6 +41,7 @@ from app.models import (
     FencerProfileAudit,
     ImportDecision,
     ImportedRow,
+    MailRecord,
     ManualPayment,
     ManualRow,
     OrganizerRequest,
@@ -360,6 +362,17 @@ def _redact_copies(session: Session, fencer: Fencer, addresses: set[str]) -> Non
     for mail in session.scalars(select(OutgoingMail)):
         if _is_address(mail.recipient, addresses):
             session.delete(mail)
+    # and what is kept of those messages for the organizers they were sent for
+    # (spec outgoing-mail, A registration message leaves a readable record)
+    theirs = [
+        record_id
+        for record_id, address in session.execute(
+            select(MailRecord.id, MailRecord.recipient)
+        ).tuples()
+        if _is_address(address, addresses)
+    ]
+    if theirs:
+        mailrecords.delete_records(session, MailRecord.id.in_(theirs))
 
 
 def _notify_organizers(
@@ -611,6 +624,14 @@ COLUMN_HANDLING: dict[str, tuple[str, str]] = {
     "outgoing_mail.recipient": ("removed", "messages to the account's addresses are deleted"),
     "outgoing_mail.subject": ("removed", "with the message"),
     "outgoing_mail.last_error": ("removed", "with the message; it may quote the recipient"),
+    "mail_records.recipient": ("removed", "records to the account's addresses are deleted"),
+    "mail_records.subject": ("removed", "with the record"),
+    "mail_records.text": (
+        "removed",
+        "with the record; a message to somebody else may name the person until it ages out",
+    ),
+    "mail_records.attachments": ("removed", "with the record"),
+    "mail_records.last_error": ("removed", "with the record; it may quote the recipient"),
     "pending_signups.email": ("kept", "not the account: an unfinished signup, gone at expiry"),
     "pending_signups.password_hash": ("kept", "an unfinished signup, gone at expiry"),
     "pending_signups.display_name": ("kept", "an unfinished signup, gone at expiry"),

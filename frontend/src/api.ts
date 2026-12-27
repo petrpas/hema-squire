@@ -182,6 +182,54 @@ export interface ContactEmailLink {
   tournament: string;
 }
 
+/** One team a registration entered, as the Mail phase names it. */
+export interface MailTeam {
+  name: string;
+  discipline: string;
+}
+
+/** A registration in the Mail phase's list, or a manual tournament's row (spec
+ *  `mail-console`). */
+export interface MailRow {
+  id: string;
+  registration_id: number | null;
+  name: string | null;
+  /** False where the holder entered teams alone, whose name then leads. */
+  fights: boolean;
+  teams: MailTeam[];
+  /** Seated and queued alike. */
+  disciplines: string[];
+  email: string | null;
+  live: boolean;
+}
+
+/** A message sent about a registration. `sent` says that the mail server
+ *  accepted it, which is all Squire knows. */
+export interface MailMessage {
+  id: number;
+  /** Null once the registration was removed with its import. */
+  registration_id: number | null;
+  recipient: string;
+  subject: string;
+  created_at: string;
+  sent_at: string | null;
+  failed_at: string | null;
+  state: "waiting" | "sent" | "failed";
+  last_error: string | null;
+}
+
+export interface MailMessageText extends MailMessage {
+  text: string;
+  /** Names alone. */
+  attachments: string[];
+}
+
+export interface Mail {
+  rows: MailRow[];
+  /** Newest first. */
+  messages: MailMessage[];
+}
+
 export interface TournamentFlags {
   /** Disciplines specify where and when they occur. */
   feature_schedule: boolean;
@@ -2033,6 +2081,9 @@ export const api = {
     }),
   clearFioToken: (slug: string) =>
     request<FioTokenState>(`/api/tournaments/${slug}/fio-token`, { method: "DELETE" }),
+  mail: (slug: string) => request<Mail>(`/api/tournaments/${slug}/mail`),
+  mailMessage: (slug: string, id: number) =>
+    request<MailMessageText>(`/api/tournaments/${slug}/mail/${id}`),
   contactEmail: (slug: string) => request<ContactEmail>(`/api/tournaments/${slug}/contact-email`),
   /** Mails a link to the address; it is in force only once confirmed. The
    *  owner's own address is the default and takes effect at once. `422

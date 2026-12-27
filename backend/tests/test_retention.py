@@ -19,6 +19,7 @@ from app.models import (
     Fencer,
     ImportDecision,
     ImportedRow,
+    MailRecord,
     ManualRow,
     OutgoingMail,
     PasswordReset,
@@ -279,6 +280,47 @@ def test_finished_mail_ages_out_and_waiting_mail_stays(client, writes):
     ids = set(db_session().scalars(select(OutgoingMail.id)))
     assert kept <= ids
     assert not gone & ids
+
+
+def test_a_record_outlives_its_message_and_goes_with_the_tournaments_details(
+    client, writes, auth_headers
+):
+    organizer = auth_headers()
+    setup(client, organizer)
+    session = db_session()
+    tournament = cup(session)
+    tournament.date = datetime.date(2098, 7, 1)
+    record = MailRecord(
+        tournament_id=tournament.id,
+        created_at=NOW - timedelta(days=400),
+        recipient="a@example.com",
+        subject="s",
+        text="t",
+        sent_at=NOW - timedelta(days=400),
+    )
+    finished = mail(session, sent_at=NOW - timedelta(days=400))
+    finished.record = record
+    # still being retried when the period ends: delivered, and naming nothing
+    waiting = mail(session)
+    waiting.record = record
+    session.commit()
+    finished_id, waiting_id = finished.id, waiting.id
+
+    # eleven months after the tournament
+    retention.run_pass(db_session(), NOW)
+
+    session = db_session()
+    assert session.get(OutgoingMail, finished_id) is None
+    assert session.scalars(select(MailRecord.text)).all() == ["t"]
+
+    retention.run_pass(db_session(), NOW + timedelta(days=31))
+
+    session = db_session()
+    assert session.scalars(select(MailRecord)).all() == []
+    left = session.get(OutgoingMail, waiting_id)
+    assert left is not None
+    session.refresh(left)
+    assert left.record_id is None
 
 
 def test_expired_signups_and_resets_go(client, writes, auth_headers):

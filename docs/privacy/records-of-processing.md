@@ -5,10 +5,10 @@ public: nothing here goes beyond what the privacy page (`/privacy`) states.
 
 - **Controller:** Petr Paščenko, natural person, Prague. Contact:
   privacy@hemasquire.eu.
-- **Organizers** are controllers for entries, payments and matching on their
-  events; the operator is their processor under the organizer data terms
-  (`privacy.terms` in the locale files, version `ORGANIZER_TERMS_VERSION` in
-  `backend/app/privacy.py`).
+- **Organizers** are controllers for entries, payments, matching and the record
+  of messages about entries on their events; the operator is their processor
+  under the organizer data terms (`privacy.terms` in the locale files, version
+  `ORGANIZER_TERMS_VERSION` in `backend/app/privacy.py`).
 
 ## Activities
 
@@ -20,6 +20,7 @@ public: nothing here goes beyond what the privacy page (`/privacy`) states.
 | Payments and matching | processor for the organizer | payers | payer name, account number, message, amount, date | organizer: Art. 6(1)(f) | payer name, account, message: 12 months after the event date; amounts, dates, variable symbols stay |
 | Public rosters and their history | controller | entrants | name, nationality, club, HEMA Ratings ID, paid mark | Art. 6(1)(f), see `roster-balancing-test.md` | no period |
 | Outgoing mail | controller | recipients | address, subject, body, delivery status | Art. 6(1)(b) and (f) | 30 days after sent or given up |
+| Record of messages about an entry | processor for the organizer | entrants written to, people their messages name | address, subject, text without personal links, names of attachments, delivery status; shown to the event's console team | organizer: Art. 6(1)(f) | 12 months after the event date; removed earlier with the event, or when the account holding the address is erased |
 | Pending signups, password resets | controller | people signing up or resetting | address, token | Art. 6(1)(b) | until expiry |
 | Login throttle | controller | anyone signing in | client IP address | Art. 6(1)(f), security | in memory only, for the throttle window; no access log is written (`--no-access-log` in `deploy/Dockerfile`) |
 | Backups | controller | all of the above | the database | Art. 6(1)(f), security | 28 days |

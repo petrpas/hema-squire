@@ -16,6 +16,7 @@ metadata-driven test in `tests/test_tournament_delete.py` fails until it is.
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
+from app import mailrecords
 from app.models import (
     ApiTokenActivity,
     ApiTokenGrant,
@@ -32,6 +33,7 @@ from app.models import (
     ImportBatch,
     ImportDecision,
     ImportedRow,
+    MailRecord,
     ManualPayment,
     ManualRow,
     Operation,
@@ -71,6 +73,7 @@ def _delete_registrations(session: Session, tid: int) -> None:
     session.execute(
         delete(RegistrationExtra).where(RegistrationExtra.registration_id.in_(registration_ids))
     )
+    mailrecords.delete_records(session, MailRecord.tournament_id == tid)
     session.execute(delete(PaymentCredit).where(PaymentCredit.tournament_id == tid))
     session.execute(delete(PaymentWaiver).where(PaymentWaiver.tournament_id == tid))
     session.execute(delete(ManualPayment).where(ManualPayment.tournament_id == tid))

@@ -193,6 +193,7 @@ PUBLICATION = Withheld("publishing, cancelling or deleting a tournament stays hu
 OWNERSHIP = Withheld("ownership and the organizer team stay in the browser")
 FIO_TOKEN = Withheld("the bank feed token stays in the browser")
 CONTACT_EMAIL = Withheld("the contact address is confirmed from a mailbox, by a person")
+MAIL = Withheld("message texts are personal correspondence and stay in the browser")
 IMAGES = Withheld("logo and cover photo upload stays in the browser")
 SHEETS = Withheld("Google Sheets export is not offered in v1")
 CLEAR_IMPORT = Withheld("clearing an import is irreversible and stays in the browser")
@@ -357,6 +358,9 @@ CONSOLE_ROUTES: dict[tuple[str, str], Offered | Withheld] = {
     ("POST", f"{_T}/payments/transactions/{{transaction_id}}/mark-for-refund"): PAYMENT_WRITE,
     ("POST", f"{_T}/payments/manual"): PAYMENT_WRITE,
     ("DELETE", f"{_T}/payments/manual/{{payment_id}}"): PAYMENT_WRITE,
+    # messages sent about registrations
+    ("GET", f"{_T}/mail"): MAIL,
+    ("GET", f"{_T}/mail/{{message_id}}"): MAIL,
     # rules and the fencer list
     ("GET", f"{_T}/rules"): Offered("list_rules"),
     ("POST", f"{_T}/rules"): Offered("create_rule"),

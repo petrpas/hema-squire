@@ -87,7 +87,7 @@ describe("the phase list", () => {
     }
   });
 
-  it("puts Queue between Payments and Export, since it changes who holds a seat", () => {
+  it("puts Queue between Mail and Export, since it changes who holds a seat", () => {
     expect(offeredPhases(mode("squire"))).toEqual([
       "setup",
       "fencers",
@@ -95,9 +95,23 @@ describe("the phase list", () => {
       "matching",
       "dedup",
       "payments",
+      "mail",
       "queue",
       "export",
     ]);
+  });
+
+  it("offers Mail right after Payments on every kind of tournament", () => {
+    for (const keeper of ["squire", "organizer"] as const) {
+      for (const is_event of [false, true]) {
+        for (const feature_payments of [false, true]) {
+          const phases = offeredPhases({ ...mode(keeper), is_event, feature_payments });
+          const at = phases.indexOf("mail");
+          expect(phases[at - 1]).toBe("payments");
+          expect(phases[at + 1]).toBe(keeper === "squire" && !is_event ? "queue" : "export");
+        }
+      }
+    }
   });
 
   it("puts Teams immediately after Fencers, which is where it is read", () => {

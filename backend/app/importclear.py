@@ -29,6 +29,7 @@ from app.models import (
     ImportBatch,
     ImportDecision,
     ImportedRow,
+    MailRecord,
     PaymentEvent,
     Registration,
     RegistrationDiscipline,
@@ -217,6 +218,13 @@ def clear_imports(session: Session, tournament: Tournament) -> dict:
                 status="unmatched",
                 status_reason="registration_cleared",
             )
+        )
+        # what was written about one of these stays the tournament's until its
+        # period ends, naming no registration
+        session.execute(
+            update(MailRecord)
+            .where(MailRecord.registration_id.in_(ids))
+            .values(registration_id=None)
         )
         session.execute(delete(Registration).where(Registration.id.in_(ids)))
     session.flush()

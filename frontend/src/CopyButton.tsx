@@ -27,10 +27,14 @@ export default function CopyButton({
   value,
   label,
   done,
+  worded = false,
 }: {
   value: string;
   label: string;
   done: string;
+  /** For a copy that stands on its own rather than beside the value it takes:
+   *  the label is written out as a button's words. */
+  worded?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -62,12 +66,12 @@ export default function CopyButton({
     <>
       <button
         type="button"
-        className="row-action slip-copy"
-        title={label}
-        aria-label={label}
+        className={worded ? "secondary" : "row-action slip-copy"}
+        title={worded ? undefined : label}
+        aria-label={worded ? undefined : label}
         onClick={() => void copy()}
       >
-        <IconCopy size={16} stroke={1.5} />
+        {worded ? label : <IconCopy size={16} stroke={1.5} />}
       </button>
       <span className={copied ? "slip-copied is-shown" : "slip-copied"} aria-live="polite">
         {copied ? done : ""}

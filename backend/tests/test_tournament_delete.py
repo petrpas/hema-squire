@@ -37,10 +37,12 @@ from app.models import (
     ImportBatch,
     ImportDecision,
     ImportedRow,
+    MailRecord,
     ManualPayment,
     ManualRow,
     Operation,
     OperationKind,
+    OutgoingMail,
     PaymentCredit,
     PaymentEvent,
     PaymentMethod,
@@ -142,6 +144,25 @@ def populate(session, tournament: Tournament, registration: Registration, actor:
     session.add(code)
     session.flush()
     registration.discount_code = code
+
+    # a message still waiting, with its record: the message is delivered all the
+    # same and stops naming the record
+    session.add(
+        OutgoingMail(
+            created_at=now,
+            recipient="f@f.cz",
+            subject="s",
+            raw=b"x",
+            record=MailRecord(
+                tournament_id=tid,
+                registration_id=registration.id,
+                created_at=now,
+                recipient="f@f.cz",
+                subject="s",
+                text="t",
+            ),
+        )
+    )
 
     team = Team(
         tournament_id=tid,
@@ -298,6 +319,9 @@ def rows_of(session, table: Table, tid: int, registration_ids: list[int]) -> int
     if table.name == "hr_snapshot_ratings":
         snapshots = select(HRRatingSnapshot.id).where(HRRatingSnapshot.tournament_id == tid)
         return session.scalar(select(func.count()).where(table.c.snapshot_id.in_(snapshots)))
+    if table.name == "outgoing_mail":
+        records = select(MailRecord.id).where(MailRecord.tournament_id == tid)
+        return session.scalar(select(func.count()).where(table.c.record_id.in_(records)))
     raise AssertionError(f"no way to scope {table.name} to a tournament; teach rows_of")
 
 

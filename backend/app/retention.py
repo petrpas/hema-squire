@@ -4,7 +4,8 @@ Two kinds of period. Finished mail, expired keys and the personal access
 tokens' records are plain deletes by age.
 A tournament, twelve months after its date, loses the personal details nobody
 needs once it is long over: payer text on its bank rows, contact addresses and
-free text on its registrations, manual rows and imported rows. It keeps every
+free text on its registrations, manual rows and imported rows, and the record
+of what it was written about. It keeps every
 figure money is reconciled from and every name a roster lists — rosters are
 outside any period by decision.
 
@@ -22,6 +23,7 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
+from app import mailrecords
 from app.config import settings
 from app.models import (
     ApiToken,
@@ -30,6 +32,7 @@ from app.models import (
     BankTransaction,
     ImportDecision,
     ImportedRow,
+    MailRecord,
     ManualRow,
     OutgoingMail,
     PasswordReset,
@@ -291,6 +294,9 @@ def prune_tournament(session: Session, tournament: Tournament, now: datetime) ->
     counts["manual_rows"] = _prune_manual_rows(session, tournament)
     counts["imported_rows"], counts["decisions"] = _prune_imports(session, tournament)
     counts["rules"] = _prune_rules(session, tournament)
+    counts["mail_records"] = mailrecords.delete_records(
+        session, MailRecord.tournament_id == tournament.id
+    )
     tournament.personal_data_pruned_at = now
     return counts
 

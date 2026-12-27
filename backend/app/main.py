@@ -32,6 +32,7 @@ from app.routers import (
     hr_api,
     import_api,
     link_preview,
+    mail_api,
     manual_api,
     payments,
     registrations,
@@ -234,6 +235,7 @@ def create_app() -> FastAPI:
     app.include_router(discount_codes_api.router)
     app.include_router(contact_email_api.router)
     app.include_router(contact_email_api.link_router)
+    app.include_router(mail_api.router)
     app.include_router(export_api.router)
     app.include_router(hr_api.router)
     app.include_router(hr_api.ratings_router)

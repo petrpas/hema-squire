@@ -122,6 +122,7 @@
       "bodyEvent": "Hi {name},\n\nthe organizer of {tournament} has cancelled your registration. Cancelled:\n\n{summary}"
     },
     "manageLink": "You can view, change or cancel your registration here:\n{link}\nThe link is yours alone — whoever has it can manage the registration as you can.",
+    "manageLinkWithheld": "[A personal link for managing the registration was here. It is not shown.]",
     "verifySignup": {
       "subject": "Finish creating your HEMA Squire account",
       "body": "Hi {name},\n\nopen this link to create your account:\n{link}\n\nThe link works once and for 48 hours. If you did not sign up, ignore this e-mail.\n\nHEMA Squire"

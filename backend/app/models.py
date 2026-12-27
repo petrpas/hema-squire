@@ -502,8 +502,9 @@ class OutgoingMail(Base):
 
     Written in the transaction of the action that caused it, so a message
     exists exactly when its cause took effect, and delivered after the commit
-    by `mail.deliver_pending`. No foreign keys: a message outlives anything it
-    is about.
+    by `mail.deliver_pending`. No foreign key to anything it is about: a message
+    outlives that. The one it has is to its record, and `mailrecords.delete_records`
+    clears it before the record goes.
 
     `raw` is nulled once the row is sent or given up on. Verification,
     password-reset and guest messages carry keys the database otherwise holds
@@ -522,8 +523,39 @@ class OutgoingMail(Base):
     claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # what the console shows of it; None for a message about no registration
+    record_id: Mapped[int | None] = mapped_column(ForeignKey("mail_records.id"), index=True)
+
+    record: Mapped[MailRecord | None] = relationship()
 
     __table_args__ = (Index("ix_outgoing_mail_pending", "sent_at", "failed_at"),)
+
+
+class MailRecord(Base):
+    """What Squire wrote about a registration, as its organizer may read it
+    (specs `mail-console`, `outgoing-mail`; design add-mail-tab D1).
+
+    Apart from `OutgoingMail`, which is a delivery queue: that one holds the
+    message with its keys and only until it is sent, this one holds the text
+    without them and until twelve months after the tournament. The delivery
+    columns are copied from the queue row in the commit that writes them.
+
+    `text` never holds a personal link or key, and `attachments` is names
+    alone. The registration is null once an import clear has removed it."""
+
+    __tablename__ = "mail_records"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tournament_id: Mapped[int] = mapped_column(ForeignKey("tournaments.id"), index=True)
+    registration_id: Mapped[int | None] = mapped_column(ForeignKey("registrations.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    recipient: Mapped[str] = mapped_column(String(320))
+    subject: Mapped[str] = mapped_column(String(500))
+    text: Mapped[str] = mapped_column(Text)
+    attachments: Mapped[list[str]] = mapped_column(JSON, default=list)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(String(1000))
 
 
 class AccountErasure(Base):

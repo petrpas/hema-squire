@@ -6501,3 +6501,212 @@ td.col-number .cell-marked {
 .board-message {
   padding: 1rem 0;
 }
+
+/* ===== the Mail phase (spec mail-console) =====
+   Three columns beside each other: who is written to, the messages above the
+   open one, and the rail. */
+.mail-phase {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+
+.mail-recipients,
+.mail-messages {
+  min-width: 0;
+  min-height: 0;
+  padding: 1.2rem 1.4rem;
+  overflow-y: auto;
+}
+
+.mail-recipients {
+  border-right: var(--border-w) solid var(--hairline);
+}
+
+.mail-recipients h1 {
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+  font-size: 20px;
+  margin-bottom: 0.8rem;
+}
+
+.mail-recipients .form-field {
+  margin-bottom: 0.5rem;
+}
+
+.mail-list {
+  list-style: none;
+  margin: 0.8rem 0 0;
+  padding: 0;
+}
+
+.mail-row {
+  display: flex;
+  align-items: center;
+  border-bottom: var(--border-w) solid var(--hairline);
+}
+
+.mail-row-gone .mail-pick {
+  color: var(--ink-faded);
+}
+
+.mail-pick {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: 0.4rem 0.5rem;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.mail-pick.active {
+  background: var(--paper-shade);
+}
+
+@media (hover: hover) {
+  .mail-pick:hover {
+    background: var(--paper-shade);
+  }
+}
+
+.mail-address,
+.mail-to,
+.mail-moment {
+  font-family: var(--font-data);
+  font-size: 12px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.mail-messages-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+}
+
+.mail-messages-head h2,
+.mail-preview h3 {
+  font-weight: 500;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.mail-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.8rem;
+}
+
+.mail-failed,
+.mail-error {
+  font-size: 12px;
+  color: var(--stamp);
+  overflow-wrap: anywhere;
+}
+
+.mail-preview {
+  margin-top: 1.2rem;
+}
+
+article.mail-preview {
+  padding: 1rem;
+  border: var(--border-w) solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--paper-raised);
+}
+
+/* a message is plain text: its own line breaks, and a long link wraps */
+.mail-text {
+  margin-top: 0.8rem;
+  padding-top: 0.8rem;
+  border-top: var(--border-w) solid var(--hairline);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mail-attachments {
+  margin-top: 0.8rem;
+  font-size: 12px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.mail-copy-all {
+  margin: 0.6rem 0;
+}
+
+.mail-copy-option {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  border-bottom: var(--border-w) solid var(--hairline);
+  color: var(--ink);
+  font-size: var(--body-size);
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: pointer;
+}
+
+.mail-copy-option input {
+  accent-color: var(--stamp);
+}
+
+.mail-copy-count {
+  margin-left: auto;
+  font-family: var(--font-data);
+}
+
+/* Below the wide breakpoint the rail no longer fits beside the two columns and
+   goes under them, and the phase scrolls as one page. */
+@media (max-width: 1024px) {
+  .workspace:has(> .mail-phase) {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .workspace:has(> .mail-phase) > .mail-phase {
+    flex: none;
+  }
+
+  .workspace:has(> .mail-phase) > .rail {
+    width: auto;
+    border-left: none;
+    border-top: 2px solid var(--rule-strong);
+    overflow-y: visible;
+  }
+
+  .mail-recipients,
+  .mail-messages {
+    overflow-y: visible;
+  }
+}
+
+/* The list and the messages no longer fit beside each other: MailPhase draws
+   one of them (`useNarrow` reads the same width). */
+@media (max-width: 768px) {
+  .mail-phase {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mail-recipients,
+  .mail-messages {
+    padding: 1rem;
+  }
+
+  .mail-recipients {
+    border-right: none;
+  }
+}

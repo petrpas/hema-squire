@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app import sheets_export
 from app.main import app
-from app.models import Fencer, Registration, Role
+from app.models import Fencer, MailRecord, Registration, Role
 from tests.conftest import publish, set_features, set_fio_token
 from tests.test_bank import FIO_CSV
 
@@ -135,6 +135,8 @@ def build(client, auth_headers, engine) -> Seed:
     with Session(engine) as session:
         row = session.scalars(select(Registration)).one()
         registration_id, fencer_id = row.id, row.fencer_id
+        # the confirmation just queued
+        message_id = session.scalars(select(MailRecord.id)).first()
 
     client.post("/api/account/plea", json={"message": "please"}, headers=fencer)
     pleas = client.get("/api/admin/pleas", headers=organizer).json()
@@ -178,6 +180,7 @@ def build(client, auth_headers, engine) -> Seed:
             "team_id": registration["teams"][0]["id"],
             "registration_id": registration_id,
             "fencer_id": fencer_id,
+            "message_id": message_id,
             "plea_id": pleas[0]["id"],
             "payment_id": payment["id"],
             "rule_id": rule["id"],

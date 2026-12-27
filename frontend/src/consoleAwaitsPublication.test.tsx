@@ -114,6 +114,7 @@ describe("a draft's phases", () => {
       en.phase.matching,
       en.phase.dedup,
       en.phase.payments,
+      en.phase.mail,
       en.phase.queue,
       en.phase.export,
     ]);

@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_session
 from app.mail import Mailer, get_mailer
-from app.models import OutgoingMail
+from app.models import MailRecord, OutgoingMail
 
 logger = logging.getLogger(__name__)
 
@@ -45,19 +45,23 @@ def _now() -> datetime:
 class QueuedMailer:
     """A `Mailer` that queues into `session` rather than sending. The rows are
     the caller's to commit; `queued` names them so the caller can deliver
-    exactly what it queued."""
+    exactly what it queued.
+
+    `send` takes the message's `MailRecord` where it is about a registration,
+    and queues the two together (design add-mail-tab D3)."""
 
     def __init__(self, session: Session):
         self.session = session
         self.queued: list[OutgoingMail] = []
 
-    def send(self, message: EmailMessage) -> None:
+    def send(self, message: EmailMessage, record: MailRecord | None = None) -> None:
         row = OutgoingMail(
             created_at=_now(),
             recipient=str(message["To"]),
             subject=str(message["Subject"])[:500],
             raw=bytes(message),
             attempts=0,
+            record=record,
         )
         self.session.add(row)
         self.queued.append(row)
@@ -81,6 +85,15 @@ def _claim(session: Session, row_id: int, now: datetime) -> bool:
     )
     session.commit()
     return getattr(result, "rowcount", 0) == 1
+
+
+def _carry_to_record(row: OutgoingMail) -> None:
+    """State on the message's record what its delivery came to, for the same
+    commit, so the two cannot disagree (design add-mail-tab D4)."""
+    if row.record is not None:
+        row.record.sent_at = row.sent_at
+        row.record.failed_at = row.failed_at
+        row.record.last_error = row.last_error
 
 
 def _deliver_one(session: Session, transport: Mailer, row: OutgoingMail) -> bool:
@@ -118,10 +131,12 @@ def _deliver_one(session: Session, transport: Mailer, row: OutgoingMail) -> bool
                 row.subject,
                 row.last_error,
             )
+        _carry_to_record(row)
         session.commit()
         return False
     row.sent_at = _now()
     row.raw = None
+    _carry_to_record(row)
     session.commit()
     return True
 

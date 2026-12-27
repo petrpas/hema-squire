@@ -16,6 +16,15 @@ resolved the findings of the first inventory (section 5).
   row with its error and is retried for 48 hours, then marked failed and logged.
   An action never fails because of mail. `raw` is nulled once a row is sent or
   failed, so verification, reset and guest keys do not stay in the table.
+- **A registration message leaves a record** (`mail_records`, specs
+  `outgoing-mail`, `mail-console`), queued with it by `emails._send_letter` and
+  shown in the console's Mail phase: recipient, subject, text, attachment names
+  and delivery state. The text is composed beside the message's, with
+  `email.manageLinkWithheld` where a guest's manage link goes, so no key is ever
+  in it. Delivery writes the row and its record in one commit. Records go twelve
+  months after the tournament, with the tournament, or with the erased account
+  they were addressed to. Account mail (22–24), the contact address link (25) and
+  the mail of an account deletion leave none.
 - A scheduler tick that raises for one tournament is rolled back before the next,
   so a stamp (`reminded_at`, expiry, `demotion_notified`) exists exactly when its
   message was queued.
@@ -26,7 +35,7 @@ resolved the findings of the first inventory (section 5).
   `cs.json` and `en.json` (parity test in `tests/test_i18n.py`); Czech remains
   the fallback for a locale added later.
 - **Every registration message ends with the tournament link** (`{public_base_url}/t/{slug}`),
-  added by `emails._letter`; a guest's message carries its manage link as well.
+  added by `emails._send_letter`; a guest's message carries its manage link as well.
   Account mail (verification, reset, password changed) carries neither.
 - **Dates** go through `i18n.format_date`: `25. 10. 2026` in Czech, `25 October 2026`
   in English; an instant is stated as its day in the tournament's zone.
