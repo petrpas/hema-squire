@@ -1337,6 +1337,19 @@ def mark_settled(
     return registration_out(session, registration, tournament)
 
 
+def _lock_places(session, tournament: Tournament) -> None:
+    """Hold the tournament's places until the caller commits or is refused.
+
+    Touching the tournament's row is the lock, as `discount_codes.claim` has
+    it. Taken before the registration is read, so that of several promotions
+    racing for the last place each counts those before it."""
+    session.execute(
+        update(Tournament)
+        .where(Tournament.id == tournament.id)
+        .values(vs_next_seq=Tournament.vs_next_seq)
+    )
+
+
 @router.post(
     "/registrations/{registration_id}/admit/{discipline_slug}", response_model=RegistrationOut
 )
@@ -1350,6 +1363,7 @@ def admit_substitute(
 ):
     require_console_access(session, tournament, fencer)
     require_published(tournament)
+    _lock_places(session, tournament)
     registration = session.get(Registration, registration_id)
     if registration is None or registration.tournament_id != tournament.id:
         raise HTTPException(status_code=404, detail="registration_not_found")
@@ -1568,6 +1582,7 @@ def admit_team(
     (spec seating-queue, The team waitlist in the Queue phase)."""
     require_console_access(session, tournament, fencer)
     require_published(tournament)
+    _lock_places(session, tournament)
     team = _organizer_team(session, tournament, registration_id, team_id)
     registration = team.registration
     if not team.waitlisted:

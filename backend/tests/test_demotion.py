@@ -8,14 +8,17 @@ seated. The order everything is read in is the placement's queue moment
 (spec seating-queue, registration, payment-ledger, payments).
 """
 
+import contextlib
 import datetime
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import create_engine, select
 
 from app.availability import queue_position, team_waitlist_position
-from app.db import get_session
+from app.db import Base, apply_sqlite_pragmas, get_session
 from app.mail import get_mailer
 from app.main import app
 from app.models import (
@@ -26,6 +29,7 @@ from app.models import (
     Team,
     Tournament,
 )
+from app.routers import registrations
 from tests.conftest import (
     credit_registration,
     deadline_passed,
@@ -630,3 +634,95 @@ def test_team_waitlist_orders_by_moment(client, auth_headers):
     session.commit()
     assert team_waitlist_position(session, alpha) == 2
     assert team_waitlist_position(session, beta) == 1
+
+
+class TestSimultaneousPromotions:
+    @pytest.fixture
+    def engine(self, tmp_path):
+        """A file database with a connection per session, as production has:
+        the suite's one shared connection cannot hold two promotions at once."""
+        engine = create_engine(
+            f"sqlite:///{tmp_path / 'squire.db'}", connect_args={"check_same_thread": False}
+        )
+        apply_sqlite_pragmas(engine)
+        Base.metadata.create_all(engine)
+        yield engine
+        engine.dispose()
+
+    @pytest.mark.parametrize(
+        ("kind", "refusal"),
+        [("individual", "discipline_full"), ("team", "team_discipline_full")],
+    )
+    def test_the_last_place_goes_to_one_promotion(
+        self, client, auth_headers, mailbox, monkeypatch, kind, refusal
+    ):
+        """spec seating-queue, Organizer promotion from the queue: refused when
+        the discipline has no free place. A promotion that found one waits a
+        moment before seating anybody, for the other to find it too."""
+        organizer = auth_headers()
+        make_cup(client, organizer, mode="immediate")
+        created = client.post(
+            "/api/tournaments/cup/disciplines",
+            json={
+                "slug": "LS-T",
+                "weapon": "LS",
+                "kind": "team",
+                "team_min": 1,
+                "team_max": 3,
+                "capacity": 1,
+                "fee": 1000,
+            },
+            headers=organizer,
+        )
+        assert created.status_code == 201, created.text
+        fencers = []
+        for name in ("Seated", "Alpha", "Beta"):
+            fencers.append(auth_headers(email=f"{name}@example.com", name=name))
+            response = client.post(
+                "/api/tournaments/cup/register",
+                json={"disciplines": ["LS"], "teams": [{"slug": "LS-T", "name": name}]},
+                headers=fencers[-1],
+            )
+            assert response.status_code == 201, response.text
+        cancel(client, fencers[0])
+        with db_session() as session:
+            waiting = session.scalars(select(Team).order_by(Team.id)).all()[1:]
+            targets = [
+                f"{team.registration_id}/admit/LS"
+                if kind == "individual"
+                else f"{team.registration_id}/teams/{team.id}/admit"
+                for team in waiting
+            ]
+        mailbox.sent.clear()
+        both_found_a_place = threading.Barrier(2)
+        bill_promotion = registrations.bill_promotion
+
+        def wait_for_the_other(*args):
+            with contextlib.suppress(threading.BrokenBarrierError):
+                both_found_a_place.wait(timeout=1)
+            bill_promotion(*args)
+
+        monkeypatch.setattr(registrations, "bill_promotion", wait_for_the_other)
+        with ThreadPoolExecutor(2) as pool:
+            responses = list(
+                pool.map(
+                    lambda target: client.post(
+                        f"/api/tournaments/cup/registrations/{target}", headers=organizer
+                    ),
+                    targets,
+                )
+            )
+
+        assert sorted(r.status_code for r in responses) == [200, 409]
+        refused = next(r for r in responses if r.status_code == 409)
+        assert refused.json()["detail"] == refusal
+        assert len(mailbox.bodies(PROMOTED)) == 1
+        with db_session() as session:
+            kept = session.scalars(
+                select(Registration).where(Registration.state == RegistrationState.RESERVED)
+            ).all()
+            queued = [
+                r.entries[0].is_substitute if kind == "individual" else r.teams[0].waitlisted
+                for r in kept
+            ]
+        assert sorted(queued) == [False, True]
