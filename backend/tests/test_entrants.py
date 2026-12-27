@@ -220,17 +220,46 @@ def test_a_nationality_is_read_as_a_country_for_its_flag(client, auth_headers):
     assert stated["Boris"] == ("Bohemia", None)
 
 
-def test_an_expired_reservation_is_gone(client, auth_headers):
-    organizer = auth_headers()
-    setup_tournament(client, organizer)
-    vs = register(client, auth_headers(email="a@example.com", name="Adéla"))["vs"]
+def lapse_window(vs):
     session = db_session()
     registration = session.scalar(select(Registration).where(Registration.vs == vs))
     assert registration is not None
     registration.expires_at = datetime.now(UTC) - timedelta(hours=1)
     session.commit()
 
+
+def test_an_expired_reservation_is_gone(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+    vs = register(client, auth_headers(email="a@example.com", name="Adéla"))["vs"]
+    lapse_window(vs)
+    processed = client.post("/api/tournaments/cup/payments/process", headers=organizer)
+    assert processed.status_code == 200, processed.text
+
     assert rosters(client)["LS"]["seated"] == []
+
+
+def test_a_passed_window_keeps_the_seat_until_the_expiry_pass(client, auth_headers):
+    """A seat is free once its registration has stopped being reserved, not
+    once its window has passed (spec registration, Capacity and substitutes):
+    until the expiry pass has acted the entrant is listed, the seat is counted
+    and whoever comes next waits."""
+    organizer = auth_headers()
+    setup_tournament(client, organizer, sabre_capacity=1)
+    adela = register(client, auth_headers(email="a@example.com", name="Adéla"), ("SB",))
+    lapse_window(adela["vs"])
+
+    assert [row["name"] for row in rosters(client)["SB"]["seated"]] == ["Adéla"]
+    (sabre,) = [
+        a for a in client.get("/api/tournaments/cup/availability").json() if a["slug"] == "SB"
+    ]
+    assert (sabre["entered"], sabre["taken"]) == (1, 1)
+
+    register(client, auth_headers(email="b@example.com", name="Boris"), ("SB",))
+
+    roster = rosters(client)["SB"]
+    assert [row["name"] for row in roster["seated"]] == ["Adéla"]
+    assert [row["name"] for row in roster["queued"]] == ["Boris"]
 
 
 def test_a_hand_tick_is_the_only_mark_where_squire_does_not_collect(client, auth_headers):

@@ -173,6 +173,7 @@ def test_an_expired_reservation_gives_its_place_back(client, auth_headers):
     register(client, auth_headers(email="f@example.com", name="F"), item)
 
     lapse("f@example.com")
+    client.post("/api/tournaments/cup/payments/process", headers=organizer)
 
     assert places(client)[0]["free"] == 1
     assert register(client, auth_headers(email="g@example.com", name="G"), item).status_code == 201

@@ -145,13 +145,13 @@ def _utc(moment: datetime | None) -> datetime:
 
 
 def live_registration():
-    """The registration still exists: reserved within its validity window, or
-    paid for. Cancelled and expired registrations are neither.
+    """The registration still exists: it is reserved, paid for or not.
+    Cancelled and expired registrations are not.
 
-    Both halves are now inside the reserved state, because `PAID` left the
-    enum: a paid registration is a reserved one whose money is in, and the
-    settled derivation is what says so. A settled registration counts whatever
-    its window says, exactly as the paid state used to.
+    The payment window is not asked. One that has passed ends nothing by
+    itself: the expiry pass does, by expiring the registration or moving it to
+    the queue, and until it has acted the seat, the queue place and the items
+    stay taken (spec registration, Capacity and substitutes).
 
     One definition, asked by everything that counts a placement — a seat
     against capacity and a place in the queue alike. Counting a queue from
@@ -160,11 +160,7 @@ def live_registration():
     submission could seat one discipline and queue another (design D3): a
     fencer who paid for their seat would drop out of the queue they were
     waiting in and hand their position to somebody else."""
-    return (Registration.state == RegistrationState.RESERVED) & (
-        Registration.settled
-        | (Registration.expires_at.is_(None))
-        | (Registration.expires_at > datetime.now(UTC))
-    )
+    return Registration.state == RegistrationState.RESERVED
 
 
 QUEUE_ORDER = (RegistrationDiscipline.queued_since, Registration.registered_at, Registration.id)
@@ -303,7 +299,7 @@ def _require_kind(discipline: Discipline, kind: DisciplineKind) -> None:
 
 
 def taken_seats(session: Session, discipline: Discipline) -> int:
-    """Capacity is consumed by paid registrations and unexpired reservations."""
+    """Capacity is consumed by every live registration, paid or not."""
     _require_kind(discipline, DisciplineKind.INDIVIDUAL)
     return (
         session.scalar(
@@ -404,9 +400,9 @@ def queue_length(session: Session, discipline: Discipline) -> int:
 def taken_team_slots(
     session: Session, discipline: Discipline, *, exclude_registration_id: int | None = None
 ) -> int:
-    """A team discipline's capacity is consumed by teams on paid registrations
-    and teams on unexpired reservations — the same predicate `taken_seats`
-    applies to fencers, applied to teams instead.
+    """A team discipline's capacity is consumed by teams on live registrations
+    — the same predicate `taken_seats` applies to fencers, applied to teams
+    instead.
 
     `exclude_registration_id`, when given, omits that registration's own
     teams from the count — used when recomputing an amendment's waitlist
