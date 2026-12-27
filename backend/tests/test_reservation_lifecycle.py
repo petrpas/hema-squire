@@ -327,6 +327,29 @@ def test_amendment_adding_full_discipline_is_accepted_as_substitute(client, auth
     assert entries == {"LS": False, "SB": True}
 
 
+def test_amendment_wholly_into_the_queue_closes_the_payment_window(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer, capacity=10)
+    client.post(
+        "/api/tournaments/cup/disciplines",
+        json={"slug": "SB", "weapon": "SB", "capacity": 1, "fee": 500},
+        headers=organizer,
+    )
+    fencer = auth_headers(email="f1@example.com", name="F1")
+    initial = register(client, fencer, disciplines=["LS"]).json()
+    assert initial["expires_at"] is not None
+    other = auth_headers(email="f2@example.com", name="F2")
+    register(client, other, disciplines=["SB"])  # fills SB
+
+    amended = amend(client, fencer, disciplines=["SB"])
+    assert amended.status_code == 200, amended.text
+    body = amended.json()
+    assert [e["is_substitute"] for e in body["entries"]] == [True]
+    assert body["total_amount"] == 0
+    assert body["expires_at"] is None
+    assert body["vs"] == initial["vs"]
+
+
 def test_amendment_refused_after_amendments_close(client, auth_headers):
     organizer = auth_headers()
     yesterday = (datetime.now(UTC).date() - timedelta(days=1)).isoformat()

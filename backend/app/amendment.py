@@ -284,6 +284,9 @@ def apply_amendment(
     # otherwise stays read-only through this path: amending must not renew the
     # hold of a registration that was already owing (Decision 3).
     setup.reopen_window(tournament, registration, was_paid)
+    # nothing is owed from the queue, so no window may keep running against it
+    if registration.fully_queued:
+        registration.expires_at = None
 
     session.add(
         PaymentEvent(
