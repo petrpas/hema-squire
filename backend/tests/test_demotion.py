@@ -456,6 +456,59 @@ def test_a_paid_seat_survives_a_lapsed_team_promotion_after_settlement(
     assert "Wolves" in notice
 
 
+def test_an_amendment_after_settlement_takes_no_free_place(client, auth_headers, mailbox):
+    """Once seating has settled only the organizer seats: an amendment leaves
+    what waits in the queue, owing nothing, and keeps a seat already held."""
+    organizer = auth_headers()
+    make_cup(client, organizer, capacities={"LS": 3, "SA": 3})
+    client.post(
+        "/api/tournaments/cup/disciplines",
+        json={
+            "slug": "LS-T",
+            "weapon": "LS",
+            "kind": "team",
+            "team_min": 1,
+            "team_max": 3,
+            "capacity": 2,
+            "fee": 1000,
+        },
+        headers=organizer,
+    )
+    demoted = auth_headers(email="demoted@example.com", name="Demoted")
+    response = client.post(
+        "/api/tournaments/cup/register",
+        json={"disciplines": ["LS", "SA"], "teams": [{"slug": "LS-T", "name": "Wolves"}]},
+        headers=demoted,
+    )
+    assert response.status_code == 201, response.text
+    demoted_vs = response.json()["vs"]
+    seated, seated_vs = enroll(client, auth_headers, "Seated")
+    session = db_session()
+    credit_registration(session, registration(seated_vs, session), 100000)
+    assert settle(client, organizer) == 1
+
+    def amend(fencer, selection):
+        route = "/api/tournaments/cup/my-registration/amend"
+        stated = client.post(f"{route}/preview", json=selection, headers=fencer)
+        assert stated.status_code == 200, stated.text
+        amended = client.post(route, json=selection, headers=fencer)
+        assert amended.status_code == 200, amended.text
+        return stated.json()["queued"]
+
+    team_id = registration(demoted_vs).teams[0].id
+    kept_team = {"id": team_id, "slug": "LS-T", "name": "Wolves"}
+    assert amend(demoted, {"disciplines": ["LS"], "teams": [kept_team]}) == ["LS"]
+    waiting = registration(demoted_vs)
+    assert waiting.fully_queued
+    assert waiting.total_amount == 0
+    assert waiting.expires_at is None
+
+    assert amend(seated, {"disciplines": ["LS", "SA"]}) == ["SA"]
+    assert entry(seated_vs, "LS").is_substitute is False
+    assert entry(seated_vs, "SA").is_substitute is True
+    assert registration(seated_vs).settled
+
+
 def test_a_fully_queued_promotion_lapsing_before_settlement_returns_to_the_queue(
     client, auth_headers, mailbox
 ):

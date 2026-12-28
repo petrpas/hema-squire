@@ -130,6 +130,13 @@ def apply_amendment(
     previous_condition = {
         entry.discipline_id for entry in registration.entries if entry.conditional
     }
+    previously_seated = {
+        entry.discipline_id for entry in registration.entries if not entry.is_substitute
+    }
+    # read before anything is replaced: a team's discipline may change below
+    seated_teams = {
+        (team.id, team.discipline_id) for team in registration.teams if not team.waitlisted
+    }
     held_a_seat = not registration.fully_queued
     held_items = {s.extra_item_id: s.qty for s in registration.extra_selections}
 
@@ -191,11 +198,22 @@ def apply_amendment(
     # (soon-to-be-replaced) teams out of the capacity count, so a kept team is
     # not counted against itself.
     full: set[str] = set() if seat_all or selected is None else full_disciplines(session, selected)
-    team_flags = (
-        team_waitlist_flags(session, team_entries, exclude_registration_id=registration.id)
-        if team_entries is not None
-        else []
+    placed_teams = team_entries or []
+    seating_closed = notice == FENCER and setup.seating_has_settled(tournament, _now())
+    if seating_closed:
+        # A free place is the organizer's to give once seating has settled: a
+        # fencer's own edit keeps the seats it holds and takes no new one (spec
+        # registration, Registration after seating has settled). The organizer's
+        # correction is their own decision and is placed by capacity.
+        full |= {d.slug for d in selected or [] if d.id not in previously_seated}
+        placed_teams = [(d, t) for d, t in placed_teams if (t.id, d.id) in seated_teams]
+    capacity_flags = iter(
+        team_waitlist_flags(session, placed_teams, exclude_registration_id=registration.id)
     )
+    team_flags = [
+        True if seating_closed and (t.id, d.id) not in seated_teams else next(capacity_flags)
+        for d, t in team_entries or []
+    ]
 
     if fields is not None:
         for name, value in fields.items():

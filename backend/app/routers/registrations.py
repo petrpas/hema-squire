@@ -1014,6 +1014,9 @@ def preview_amendment(
         for d in selected
         if taken_seats(session, d) - (1 if d.slug in own else 0) >= d.capacity
     }
+    if setup.seating_has_settled(tournament, _now()):
+        # only a seat already held is kept once seating has settled
+        full |= {d.slug for d in selected if d.slug not in own}
     condition = set(data.condition)
     queued = (
         {d.slug for d in selected}
