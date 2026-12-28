@@ -59,7 +59,7 @@
 
 #table(
   align: (right, left, center, left, right, right, center),
-  columns: (2.5em, 1.5fr, 2.25em, 2fr, 4em, 4em, 4em),
+  columns: (2.5em, 1.5fr, 2.25em, 2fr, 4em, 4em, 3.25em),
 
   table.header(..input.headers.map(h => table.cell(align: center, strong(h)))),
   ..data.flatten().map(cell => [#cell]),

@@ -73,7 +73,7 @@
 
 #table(
   align: (right, left, left, center, left, right, right, center),
-  columns: (2.5em, 1.35fr, 1.35fr, 2.25em, 1.9fr, 4em, 4em, 4.6em),
+  columns: (2.5em, 1.35fr, 1.35fr, 2.25em, 1.9fr, 4em, 4em, 3.25em),
   stroke: (x: heavy, y: none),
 
   table.header(
