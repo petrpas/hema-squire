@@ -2383,6 +2383,36 @@ def test_a_seated_teams_cancellation_frees_a_place_and_promotes_nobody(client, a
     assert [(team["name"], team["waitlisted"]) for team in teams] == [("Bears", True)]
 
 
+def test_cancelling_a_team_leaves_a_queued_entry_waiting(client, auth_headers):
+    """The registration's individual entries stand as they were: one waiting in
+    a full discipline is neither seated nor billed (spec team-disciplines,
+    Cancelling one team)."""
+    organizer = auth_headers()
+    setup_team_tournament(client, organizer, capacity=5)
+    with_teams_phase(client, organizer)
+    client.post(
+        "/api/tournaments/cup/disciplines",
+        json={"slug": "SB", "weapon": "SB", "capacity": 1, "fee": 500},
+        headers=organizer,
+    )
+    seated = auth_headers(email="f1@example.com", name="Seated")
+    client.post("/api/tournaments/cup/register", json={"disciplines": ["SB"]}, headers=seated)
+    waiting = auth_headers(email="f2@example.com", name="Waiting")
+    created = register_team(client, waiting, name="Wolves", disciplines=["SB"]).json()
+    assert [entry["is_substitute"] for entry in created["entries"]] == [True]
+
+    response = cancel_team(client, organizer, created["teams"][0]["id"])
+    assert response.status_code == 200, response.text
+    assert response.json()["total"] == "0"
+
+    mine = client.get("/api/tournaments/cup/my-registration", headers=waiting).json()
+    assert [entry["is_substitute"] for entry in mine["entries"]] == [True]
+    availability = {
+        row["slug"]: row for row in client.get("/api/tournaments/cup/availability").json()
+    }
+    assert (availability["SB"]["taken"], availability["SB"]["queue_length"]) == (1, 1)
+
+
 def test_cancelling_a_team_is_refused_on_a_dead_registration(client, auth_headers):
     organizer = auth_headers()
     setup_team_tournament(client, organizer, capacity=5)

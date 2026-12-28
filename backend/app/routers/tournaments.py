@@ -1820,11 +1820,11 @@ def console_cancel_team(
     # letter names both and the row will not be there to ask
     team_name = team.name
     discipline_name = team.discipline.name or team.discipline.slug
-    # The amendment states the selection rather than a difference from it: the
-    # individual entries this registration holds, and every team but this one,
-    # each by its own id so that its roster is kept (`amendment`,
-    # `team_entries`). The extras are not mentioned, which leaves them as they
-    # stand.
+    # The amendment states the teams rather than a difference from them: every
+    # team but this one, each by its own id so that its roster is kept
+    # (`amendment`, `team_entries`). The individual entries and the extras are
+    # not mentioned, which leaves them as they stand: an entry waiting in the
+    # queue waits on.
     kept = [
         (other.discipline, TeamEntryIn(id=other.id, slug=other.discipline.slug, name=other.name))
         for other in registration.teams
@@ -1834,9 +1834,8 @@ def console_cancel_team(
         session,
         tournament,
         registration,
-        [entry.discipline for entry in registration.entries],
+        None,
         mailer,
-        seat_all=True,
         # the amendment itself says nothing: a cancellation is not a surcharge,
         # and what the fencer is told is the letter below, which names the team
         notice=amendment.SURCHARGE_ONLY,

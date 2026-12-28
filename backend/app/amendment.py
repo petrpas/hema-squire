@@ -76,10 +76,10 @@ def apply_amendment(
     session: Session,
     tournament: Tournament,
     registration: Registration,
-    selected: list,
+    selected: list | None,
     mailer: Mailer,
     *,
-    seat_all: bool,
+    seat_all: bool = False,
     notice: str,
     extras: list | None = None,
     team_entries: list | None = None,
@@ -92,6 +92,9 @@ def apply_amendment(
 
     `selected` is the individual disciplines the registration is to hold, in
     full: an amendment states the selection rather than a difference from it.
+    `None` leaves the individual entries as they stand, each seated or queued as
+    it was: cancelling one team re-places nobody (spec team-disciplines,
+    Cancelling one team).
     `extras`, `team_entries` and `fields` are the parts of a submission only the
     fencer's own path sends; `None` leaves each of them as it stands, which is
     what a discipline correction from the console means by not mentioning them.
@@ -132,11 +135,12 @@ def apply_amendment(
 
     # drop the current selection before checking capacity, so the registration's
     # own existing seats are not counted as taken against itself
-    session.execute(
-        delete(RegistrationDiscipline).where(
-            RegistrationDiscipline.registration_id == registration.id
+    if selected is not None:
+        session.execute(
+            delete(RegistrationDiscipline).where(
+                RegistrationDiscipline.registration_id == registration.id
+            )
         )
-    )
     if extras is not None:
         session.execute(
             delete(RegistrationExtra).where(RegistrationExtra.registration_id == registration.id)
@@ -186,7 +190,7 @@ def apply_amendment(
     # waitlist"). `exclude_registration_id` keeps this registration's own
     # (soon-to-be-replaced) teams out of the capacity count, so a kept team is
     # not counted against itself.
-    full: set[str] = set() if seat_all else full_disciplines(session, selected)
+    full: set[str] = set() if seat_all or selected is None else full_disciplines(session, selected)
     team_flags = (
         team_waitlist_flags(session, team_entries, exclude_registration_id=registration.id)
         if team_entries is not None
@@ -196,21 +200,24 @@ def apply_amendment(
     if fields is not None:
         for name, value in fields.items():
             setattr(registration, name, value)
-    for discipline in selected:
-        registration.entries.append(
-            RegistrationDiscipline(
-                discipline=discipline,
-                queued_since=previous_moments.get(discipline.id, registration.registered_at),
-                conditional=(
-                    discipline.slug in condition
-                    if condition is not None
-                    else discipline.id in previous_condition
-                ),
+    if selected is not None:
+        for discipline in selected:
+            registration.entries.append(
+                RegistrationDiscipline(
+                    discipline=discipline,
+                    queued_since=previous_moments.get(discipline.id, registration.registered_at),
+                    conditional=(
+                        discipline.slug in condition
+                        if condition is not None
+                        else discipline.id in previous_condition
+                    ),
+                )
             )
-        )
-    placement.place(registration.entries, full)
-    for entry in registration.entries:
-        entry.promoted_unpaid = entry.discipline_id in promoted_unpaid and not entry.is_substitute
+        placement.place(registration.entries, full)
+        for entry in registration.entries:
+            entry.promoted_unpaid = (
+                entry.discipline_id in promoted_unpaid and not entry.is_substitute
+            )
     for selection in extras or []:
         value = (selection.option_value or "").strip()
         registration.extra_selections.append(
