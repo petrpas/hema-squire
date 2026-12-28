@@ -1,11 +1,16 @@
 import io
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session
 
+from app import matching
+from app.db import Base, apply_sqlite_pragmas
 from app.mail import get_mailer
 from app.main import app
-from app.models import PaymentCredit
+from app.models import PaymentCredit, Rule
 from tests.conftest import enable_payments, import_statement, public_seated, publish
 from tests.test_matching import db_session
 
@@ -238,6 +243,65 @@ def test_a_partial_payment_is_linked_elsewhere_only_once_reversed(client, auth_h
     )
     assert link().status_code == 201
     assert (owed(fencer_a), owed(fencer_b)) == ("1000.00", "600.00")
+
+
+class TestSimultaneousLinks:
+    @pytest.fixture
+    def engine(self, tmp_path):
+        """A file database with a connection per session, as production has:
+        the suite's one shared connection cannot hold two links at once."""
+        engine = create_engine(
+            f"sqlite:///{tmp_path / 'squire.db'}", connect_args={"check_same_thread": False}
+        )
+        apply_sqlite_pragmas(engine)
+        Base.metadata.create_all(engine)
+        yield engine
+        engine.dispose()
+
+    @pytest.mark.parametrize("same_registration", [True, False])
+    def test_one_payment_is_linked_once_and_the_other_link_refused(
+        self, client, auth_headers, mailbox, engine, monkeypatch, same_registration
+    ):
+        """spec payment-ledger, Appending a credit is idempotent on its
+        source. Each link waits for the other once it has found the payment
+        uncredited; one that is held back before that never arrives, and the
+        wait gives up."""
+        organizer = auth_headers()
+        setup(client, organizer)
+        _, vs_a = enroll(client, auth_headers, "a@example.com", "Adéla")
+        _, vs_b = enroll(client, auth_headers, "b@example.com", "Boris")
+        import_csv(client, organizer)
+        transaction_id = unmatched_transaction_id(client, organizer)
+        both_found_it_uncredited = threading.Barrier(2)
+        link_refusal = matching.link_refusal
+
+        def meet_after_the_check(*args):
+            try:
+                both_found_it_uncredited.wait(timeout=1)
+            except threading.BrokenBarrierError:
+                pass
+            return link_refusal(*args)
+
+        monkeypatch.setattr(matching, "link_refusal", meet_after_the_check)
+
+        def link(vs):
+            return client.post(
+                "/api/tournaments/cup/payments/link",
+                json={"transaction_id": transaction_id, "vs": [vs]},
+                headers=organizer,
+            )
+
+        with ThreadPoolExecutor(2) as pool:
+            responses = list(pool.map(link, [vs_a, vs_a if same_registration else vs_b]))
+
+        assert sorted(r.status_code for r in responses) == [201, 409]
+        refused = next(r for r in responses if r.status_code == 409)
+        assert refused.json()["detail"] == "already_matched"
+        with Session(engine) as session:
+            # the refused link leaves no rule behind to credit the payment later
+            (rule,) = session.scalars(select(Rule).where(Rule.kind == "payment_link"))
+            (credit,) = session.scalars(select(PaymentCredit))
+            assert credit.rule_id == rule.id
 
 
 def test_manual_link_distributes_without_overpaying(client, auth_headers, mailbox):

@@ -3,7 +3,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app import (
@@ -291,6 +291,23 @@ def process_lifecycle(
     }
 
 
+def _lock_transaction(session, tournament, transaction_id: int) -> None:
+    """Make simultaneous links of one payment wait for each other.
+
+    Touching the transaction's row is the lock, as `discount_codes.claim` has
+    it, held until the link is committed with its credit: whether the payment
+    is already credited is asked under it, so the second link sees the first.
+    Taken before the row is read, and nothing may commit in between."""
+    session.execute(
+        update(BankTransaction)
+        .where(
+            BankTransaction.id == transaction_id,
+            BankTransaction.tournament_id == tournament.id,
+        )
+        .values(status=BankTransaction.status)
+    )
+
+
 @router.post("/link", status_code=201)
 def link_transaction(
     data: LinkIn,
@@ -304,6 +321,7 @@ def link_transaction(
     require_console_access(session, tournament, fencer)
     require_published(tournament)
     bank.require_payments_enabled(tournament)
+    _lock_transaction(session, tournament, data.transaction_id)
     transaction = session.get(BankTransaction, data.transaction_id)
     if transaction is None or transaction.tournament_id != tournament.id:
         raise HTTPException(status_code=404, detail="transaction_not_found")
@@ -349,6 +367,7 @@ def link_transaction(
         kind="payment_link",
         target=f"txn:{transaction.external_id}",
         payload=payload,
+        commit=False,
     )
     applied = matching.apply_payment_links(session, tournament, mailer)
     return {"rule_id": rule.id, "applied": applied}
@@ -382,6 +401,7 @@ def confirm_proposal(
     require_console_access(session, tournament, fencer)
     require_published(tournament)
     bank.require_payments_enabled(tournament)
+    _lock_transaction(session, tournament, transaction_id)
     transaction = _proposal(session, tournament, transaction_id)
     registration = session.scalar(
         select(Registration).where(
@@ -409,6 +429,7 @@ def confirm_proposal(
         kind="payment_link",
         target=f"txn:{transaction.external_id}",
         payload=payload,
+        commit=False,
     )
     applied = matching.apply_payment_links(session, tournament, mailer)
     return {"rule_id": rule.id, "applied": applied}

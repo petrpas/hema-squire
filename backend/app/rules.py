@@ -684,7 +684,10 @@ def create_rule(
     target: str,
     payload: dict,
     index: HRIndex | None = None,
+    commit: bool = True,
 ) -> Rule:
+    """Validate and record one rule. `commit=False` leaves it to the caller to
+    commit together with what the rule decides."""
     if kind not in HANDLERS:
         raise HTTPException(status_code=422, detail="unknown_rule_kind")
     if phase == BOARD_PHASE:
@@ -793,7 +796,8 @@ def create_rule(
     session.add(rule)
     session.flush()
     _journal(session, rule, "created", actor)
-    session.commit()
+    if commit:
+        session.commit()
     return rule
 
 
