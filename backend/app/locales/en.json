@@ -346,7 +346,11 @@
       "no": "No.",
       "fencer": "Fencer",
       "nat": "Nat.",
-      "club": "Club"
+      "club": "Club",
+      "team": "Team",
+      "members": "Members",
+      "hr_id": "HR ID",
+      "fencers": "Fencers"
     }
   }
 }

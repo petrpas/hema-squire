@@ -14,7 +14,7 @@ from urllib.parse import quote
 from app import taxonomy
 from app.board.schemas import ResultsOut
 from app.config import settings
-from app.models import Tournament
+from app.models import Discipline, Tournament
 
 HEADER = (
     "tournament",
@@ -43,9 +43,14 @@ def _text(value: str | None) -> str:
     return f"'{value}" if value.startswith(_FORMULA_LEADS) else value
 
 
-def _material(material: str) -> str:
-    # stored as "" for steel; a pre-taxonomy row may read "Steel" itself (D4)
-    return taxonomy.MATERIALS.get(material, material)
+def classification(discipline: Discipline) -> tuple[str, str, str]:
+    """The weapon, gender and material in the words the public files use."""
+    return (
+        discipline.weapon,
+        taxonomy.GENDERS.get(discipline.gender, "Open"),
+        # stored as "" for steel; a pre-taxonomy row may read "Steel" itself (D4)
+        taxonomy.MATERIALS.get(discipline.material, discipline.material),
+    )
 
 
 def results_csv(tournament: Tournament, results: ResultsOut) -> bytes:
@@ -61,6 +66,7 @@ def results_csv(tournament: Tournament, results: ResultsOut) -> bytes:
         discipline = by_slug.get(published.slug)
         if discipline is None:
             continue
+        weapon, gender, material = classification(discipline)
         link = f"{base}/{quote(published.slug, safe='')}"
         for entry in published.standing:
             writer.writerow(
@@ -69,9 +75,9 @@ def results_csv(tournament: Tournament, results: ResultsOut) -> bytes:
                     tournament.date.isoformat(),
                     _text(tournament.city),
                     _text(published.name),
-                    _text(discipline.weapon),
-                    taxonomy.GENDERS.get(discipline.gender, "Open"),
-                    _material(discipline.material),
+                    _text(weapon),
+                    gender,
+                    material,
                     entry.place,
                     _text(entry.name),
                     _text(entry.club),

@@ -10,7 +10,16 @@ from sqlalchemy import select
 
 from app import importer, typstprint
 from app.auth import require_console_access
-from app.board import columns, fencingtime, printout, resultscsv, sources, standing, store
+from app.board import (
+    columns,
+    fencingtime,
+    printout,
+    resultscsv,
+    resultsfile,
+    sources,
+    standing,
+    store,
+)
 from app.board.schemas import (
     BoardOut,
     ColumnOut,
@@ -29,6 +38,7 @@ from app.board.schemas import (
     ReplacingOut,
     ResultDisciplineOut,
     ResultEntryOut,
+    ResultsFileOut,
     ResultsImageOut,
     ResultsImagesOut,
     ResultsOut,
@@ -623,6 +633,44 @@ def results_png(
             for index, image in enumerate(files, start=1)
         ]
     )
+
+
+def _results_file(session, tournament: Tournament, fencer: Fencer) -> ResultsFileOut:
+    """Every discipline with a placed row, published or not, for the two files
+    that cover the whole tournament (spec results-data-export)."""
+    _board_access(session, tournament, fencer)
+    document = resultsfile.gather(
+        tournament, store.load(session, tournament), store.published_ids(session, tournament)
+    )
+    if not document.disciplines:
+        raise HTTPException(status_code=409, detail="nothing_placed")
+    return document
+
+
+@router.post("/board/results.xlsx")
+def results_xlsx(
+    body: ResultsPrintIn, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
+) -> Response:
+    """The standings as one workbook, a sheet per discipline, headed in the
+    console's language or in English."""
+    document = _results_file(session, tournament, fencer)
+    return Response(
+        content=resultsfile.workbook(document, "en" if body.english else fencer.language),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{tournament.slug}-results.xlsx"'},
+    )
+
+
+@router.get("/board/results.json", response_model=ResultsFileOut)
+def results_json(
+    tournament: TournamentDep, session: SessionDep, fencer: FencerDep, response: Response
+) -> ResultsFileOut:
+    """The standings as one document for programs, the same in every language."""
+    document = _results_file(session, tournament, fencer)
+    response.headers["Content-Disposition"] = (
+        f'attachment; filename="{tournament.slug}-results.json"'
+    )
+    return document
 
 
 @router.get("/results", response_model=ResultsOut)

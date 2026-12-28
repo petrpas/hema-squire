@@ -56,8 +56,8 @@ def split[T](rows: Sequence[T], fmt: PrintFormat, team: bool = False) -> list[li
     return parts
 
 
-def _nationality(value: str | None) -> str:
-    # the two-letter code where a country is read from it, else as written
+def nationality(value: str | None) -> str:
+    """The two-letter code where a country is read from it, else as written."""
     if not value:
         return ""
     return country_code(value) or value
@@ -68,7 +68,7 @@ def result_row(entry: Entry) -> ResultRow:
     return [
         str(entry.place) if entry.place is not None else "",
         entry.name,
-        _nationality(entry.nationality),
+        nationality(entry.nationality),
         entry.club or "",
     ]
 

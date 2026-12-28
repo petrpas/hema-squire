@@ -114,7 +114,13 @@ export default function BoardConsole({
           ) : current === null ? null : tab === "sources" ? (
             <SourcesTab slug={slug} discipline={current} head={strip} onChanged={onChanged} />
           ) : (
-            <StandingTab slug={slug} discipline={current} head={strip} onChanged={onChanged} />
+            <StandingTab
+              slug={slug}
+              discipline={current}
+              anyPlaced={board.disciplines.some((d) => d.placed.length > 0)}
+              head={strip}
+              onChanged={onChanged}
+            />
           )}
         </div>
       </div>

@@ -5613,6 +5613,11 @@ button.secondary.tolerance-save:disabled {
   margin: 0.2rem 0 0.4rem;
 }
 
+/* what the actions under it cover, where a card holds two sets of them */
+.export-actions-label {
+  margin-top: 0.6rem;
+}
+
 .icon-action {
   display: inline-flex;
   align-items: center;

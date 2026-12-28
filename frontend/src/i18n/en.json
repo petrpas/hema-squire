@@ -2344,7 +2344,7 @@
       "file_too_large": "The file is too large.",
       "role_twice": "Each role can go to one column only.",
       "unknown_role": "Unknown column role.",
-      "nothing_placed": "Nothing to publish: nobody is placed.",
+      "nothing_placed": "Nobody is placed.",
       "already_listed": "This fencer is already in the discipline.",
       "name_required": "A name is required.",
       "hr_id_unknown": "The index knows no such HR ID.",
@@ -2508,7 +2508,17 @@
       },
       "images_one": "Downloaded {{count}} image.",
       "images_other": "Downloaded {{count}} images.",
-      "nothingPlaced": "Printing waits for the first placed row.",
+      "nothingPlaced": "PDF and PNG wait for the discipline's first placed row.",
+      "all": {
+        "label": "All disciplines",
+        "xlsx": "XLSX",
+        "json": "JSON",
+        "hints": {
+          "xlsx": "Downloads the standings of all disciplines as one workbook, a sheet per discipline. Unpublished disciplines are included.",
+          "json": "Downloads the standings of all disciplines as one file for other programs. Unpublished disciplines are included. Its field names are the same in every language."
+        },
+        "nothingPlaced": "XLSX and JSON wait for the first placed row in any discipline."
+      },
       "failed": "The results could not be typeset."
     }
   },

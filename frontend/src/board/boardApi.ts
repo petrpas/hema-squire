@@ -204,5 +204,11 @@ export const boardApi = {
     requestBlob(`${base(slug)}/${discipline}/results.pdf`, { english }),
   resultsPng: (slug: string, discipline: string, english: boolean) =>
     request<ResultsImages>(`${base(slug)}/${discipline}/results.png`, post({ english })),
+  /** Every discipline's standing as one workbook (spec results-data-export). */
+  allResultsXlsx: (slug: string, english: boolean) =>
+    requestBlob(`${base(slug)}/results.xlsx`, { english }),
+  /** The same as a document for programs. Its shape is the file's, read by
+   *  whoever takes it, not by the app. */
+  allResultsJson: (slug: string) => request<unknown>(`${base(slug)}/results.json`),
   results: (slug: string) => request<Results>(`/api/tournaments/${slug}/results`),
 };

@@ -385,6 +385,8 @@ CONSOLE_ROUTES: dict[tuple[str, str], Offered | Withheld] = {
     ("POST", f"{_T}/board/{{discipline}}/withdraw"): BOARD,
     ("POST", f"{_T}/board/{{discipline}}/results.pdf"): BOARD,
     ("POST", f"{_T}/board/{{discipline}}/results.png"): BOARD,
+    ("POST", f"{_T}/board/results.xlsx"): BOARD,
+    ("GET", f"{_T}/board/results.json"): BOARD,
     ("GET", f"{_T}/results"): PUBLIC,
     ("GET", f"{_T}/results.csv"): PUBLIC,
     # import

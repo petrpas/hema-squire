@@ -326,7 +326,11 @@
       "no": "Č.",
       "fencer": "Šermíř",
       "nat": "Nár.",
-      "club": "Klub"
+      "club": "Klub",
+      "team": "Tým",
+      "members": "Členové",
+      "hr_id": "HR ID",
+      "fencers": "Šermíři"
     }
   }
 }

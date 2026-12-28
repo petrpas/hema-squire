@@ -2410,7 +2410,7 @@
       "file_too_large": "Soubor je příliš velký.",
       "role_twice": "Každou roli může mít jen jeden sloupec.",
       "unknown_role": "Neznámá role sloupce.",
-      "nothing_placed": "Není co zveřejnit: v pořadí nikdo není.",
+      "nothing_placed": "V pořadí nikdo není.",
       "already_listed": "Tento šermíř už v disciplíně je.",
       "name_required": "Jméno je povinné.",
       "hr_id_unknown": "Takové HR ID index nezná.",
@@ -2586,7 +2586,17 @@
       "images_few": "Staženy {{count}} obrázky.",
       "images_many": "Staženo {{count}} obrázků.",
       "images_other": "Staženo {{count}} obrázků.",
-      "nothingPlaced": "Tisk čeká na prvního umístěného.",
+      "nothingPlaced": "PDF a PNG čekají na prvního umístěného v disciplíně.",
+      "all": {
+        "label": "Všechny disciplíny",
+        "xlsx": "XLSX",
+        "json": "JSON",
+        "hints": {
+          "xlsx": "Stáhne pořadí všech disciplín jako jeden sešit, každou disciplínu na vlastním listu. Obsahuje i nezveřejněné disciplíny.",
+          "json": "Stáhne pořadí všech disciplín jako jeden soubor pro další programy. Obsahuje i nezveřejněné disciplíny. Názvy polí jsou v každém jazyce stejné."
+        },
+        "nothingPlaced": "XLSX a JSON čekají na prvního umístěného v kterékoli disciplíně."
+      },
       "failed": "Výsledky se nepodařilo vysázet."
     }
   },

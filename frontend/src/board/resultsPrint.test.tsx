@@ -41,11 +41,11 @@ function discipline(placed: number): DisciplineBoard {
 let host: HTMLDivElement;
 let downloads: string[];
 
-function mount(board: DisciplineBoard) {
+function mount(board: DisciplineBoard, anyPlaced = board.placed.length > 0) {
   host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  act(() => root.render(<ResultsPrintCard slug="cup" discipline={board} />));
+  act(() => root.render(<ResultsPrintCard slug="cup" discipline={board} anyPlaced={anyPlaced} />));
   return root;
 }
 
@@ -69,17 +69,39 @@ afterEach(async () => {
 });
 
 describe("the results print card", () => {
-  it("offers PDF and PNG once a row is placed, published or not", () => {
+  it("offers all four files once a row is placed, published or not", () => {
     const root = mount(discipline(3));
-    expect(buttons()).toHaveLength(2);
+    expect(buttons().map((button) => button.textContent)).toEqual(["PDF", "PNG", "XLSX", "JSON"]);
     expect(buttons().every((button) => !button.disabled)).toBe(true);
     act(() => root.unmount());
   });
 
-  it("disables both while nothing is placed, and says why", () => {
+  it("disables all four while nothing is placed anywhere, and says why", () => {
     const root = mount(discipline(0));
     expect(buttons().every((button) => button.disabled)).toBe(true);
     expect(host.textContent).toContain(i18n.t("board.print.nothingPlaced"));
+    act(() => root.unmount());
+  });
+
+  it("keeps XLSX and JSON while only another discipline has placed rows", () => {
+    const root = mount(discipline(0), true);
+    expect(buttons().map((button) => button.disabled)).toEqual([true, true, false, false]);
+    act(() => root.unmount());
+  });
+
+  it("downloads all disciplines' files, the English tick reaching the workbook", async () => {
+    await i18n.changeLanguage("cs");
+    const xlsx = vi.spyOn(boardApi, "allResultsXlsx").mockResolvedValue(new Blob(["x"]));
+    const json = vi.spyOn(boardApi, "allResultsJson").mockResolvedValue({ version: 1 });
+    const root = mount(discipline(3));
+    act(() => host.querySelector<HTMLInputElement>(".rail-check input")?.click());
+
+    await act(async () => buttons()[2]?.click());
+    await act(async () => buttons()[3]?.click());
+
+    expect(xlsx).toHaveBeenCalledWith("cup", true);
+    expect(json).toHaveBeenCalledWith("cup");
+    expect(downloads).toEqual(["cup-results.xlsx", "cup-results.json"]);
     act(() => root.unmount());
   });
 

@@ -1,5 +1,6 @@
 """Board's API shapes."""
 
+import datetime as dt
 from datetime import datetime
 from typing import Any, Literal
 
@@ -186,3 +187,50 @@ class ResultsImageOut(BaseModel):
 
 class ResultsImagesOut(BaseModel):
     files: list[ResultsImageOut]
+
+
+class ResultsFileMemberOut(BaseModel):
+    name: str | None
+    club: str | None
+    nationality: str | None
+
+
+class ResultsFileRowOut(BaseModel):
+    place: int
+    name: str
+    club: str | None
+    # the two-letter code, or as written where it names no known country
+    nationality: str | None
+    # null on a team discipline: a team has no HR identity of its own
+    hr_id: int | None
+    # null on an individual discipline, empty where a team's source named none
+    members: list[ResultsFileMemberOut] | None
+
+
+class ResultsFileDisciplineOut(BaseModel):
+    slug: str
+    name: str | None
+    weapon: str
+    gender: str
+    material: str
+    team: bool
+    published: bool
+    standing: list[ResultsFileRowOut]
+
+
+class ResultsFileTournamentOut(BaseModel):
+    slug: str
+    name: str
+    date: dt.date
+    city: str | None
+
+
+class ResultsFileOut(BaseModel):
+    """The standings of every discipline with a placed row, for a reader who
+    knows nothing of Squire (spec results-data-export). `version` is raised on
+    any change that would break such a reader."""
+
+    format: Literal["squire-results"] = "squire-results"
+    version: Literal[1] = 1
+    tournament: ResultsFileTournamentOut
+    disciplines: list[ResultsFileDisciplineOut]

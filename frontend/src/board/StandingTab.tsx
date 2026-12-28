@@ -21,11 +21,14 @@ import { refusalText } from "./refusal";
 export default function StandingTab({
   slug,
   discipline,
+  anyPlaced,
   head,
   onChanged,
 }: {
   slug: string;
   discipline: DisciplineBoard;
+  /** Whether any discipline of the tournament has a placed row. */
+  anyPlaced: boolean;
   head: ReactNode;
   onChanged: () => void;
 }) {
@@ -52,7 +55,7 @@ export default function StandingTab({
   const panel = (
     <>
       <PublishCard slug={slug} discipline={discipline} onChanged={onChanged} />
-      <ResultsPrintCard slug={slug} discipline={discipline} />
+      <ResultsPrintCard slug={slug} discipline={discipline} anyPlaced={anyPlaced} />
       <AddFencerCard slug={slug} discipline={discipline} onChanged={onChanged} />
     </>
   );
