@@ -735,6 +735,13 @@ def base_rows(
         _imported_rows(session, tournament, index),
         _manual_rows(session, tournament, index),
     ):
+        # a snapshot asks for every identifier the fencer list carries, a source
+        # row's included, so what it found is read for them too (spec
+        # hr-integration, Ratings snapshots)
+        for row in source.values():
+            row["ratings"], row["ranks"], row["inactive"] = _rating_maps(
+                tournament, snapshot_ratings, row["hr_id"]
+            )
         _add_source_rows(rows, {k: v for k, v in source.items() if k not in withdrawn})
     numbers = rownumbers.numbers_for(session, tournament)
     for row_id, row in rows.items():
@@ -858,9 +865,7 @@ def _imported_rows(
             # a team is entered through a registration, so no source row can
             # carry one (design team-disciplines D1)
             "teams": [],
-            # a source row carries no ratings: a snapshot is taken over the
-            # fencers the tournament has registered, and a row that has not
-            # been issued one is in no snapshot to read
+            # seeded in `base_rows`, as every row's are
             "ratings": {},
             "ranks": {},
             "inactive": [],

@@ -10,7 +10,7 @@ import html as html_mod
 import re
 import time
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Protocol
 
 from sqlalchemy import delete, select
@@ -338,7 +338,7 @@ def take_snapshot(
     return {
         "status": "ok",
         "snapshot_id": snapshot.id,
-        "taken_at": snapshot.taken_at,
+        "taken_at": _taken_at(snapshot),
         "fencers": len(hr_ids),
         "ratings": len(collected),
         "missing": missing,
@@ -388,6 +388,13 @@ class SnapshotCoverage:
         return len(hr_ids - self._known())
 
 
+def _taken_at(snapshot: HRRatingSnapshot) -> datetime:
+    """The snapshot's instant with its zone. SQLite hands it back naive, and
+    sent like that the console would read it as local time."""
+    taken_at = snapshot.taken_at
+    return taken_at if taken_at.tzinfo is not None else taken_at.replace(tzinfo=UTC)
+
+
 def snapshot_coverage(session: Session, tournament: Tournament) -> SnapshotCoverage:
     snapshot = session.scalars(
         select(HRRatingSnapshot)
@@ -413,7 +420,7 @@ def snapshot_coverage(session: Session, tournament: Tournament) -> SnapshotCover
             )
         )
     return SnapshotCoverage(
-        taken_at=snapshot.taken_at,
+        taken_at=_taken_at(snapshot),
         asked=asked,
         rated=rated,
         codes=snapshot.codes,
@@ -434,7 +441,7 @@ def latest_ratings(
     ).first()
     if snapshot is None:
         return None, {}
-    return snapshot.taken_at, {
+    return _taken_at(snapshot), {
         (r.hr_id, r.discipline_code): HRRating(rating=r.rating, rank=r.rank)
         for r in snapshot.ratings
     }

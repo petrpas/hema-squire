@@ -5,6 +5,7 @@ among them, and every fighter of a category the snapshot did not read under its
 present keyword; a fighter asked and unrated in the category not."""
 
 from collections.abc import Iterator
+from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -68,7 +69,8 @@ def test_asked_and_unrated_is_not_missing(client, auth_headers, fetcher):
     snapshot(client, organizer)
 
     taken_at, missing = statement(client, organizer)
-    assert taken_at is not None
+    # with its zone, or the console states the hour in UTC as its own
+    assert datetime.fromisoformat(taken_at).utcoffset() == timedelta(0)
     assert missing == 0
 
 

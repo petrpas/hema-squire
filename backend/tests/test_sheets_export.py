@@ -613,3 +613,34 @@ def test_an_english_revenue_names_squires_words_in_english(client, auth_headers)
     assert labels[0] == "Entry fees"
     assert "Entry fees total" in labels
     assert "Credited in the journal" in labels
+
+
+def test_a_source_row_states_the_ratings_a_snapshot_found(client, auth_headers):
+    """An imported row and a hand-entered one hold no registration, and the
+    snapshot asks for them all the same; what it found is on their tab."""
+    organizer = auth_headers()
+    setup(client, auth_headers, organizer)
+    entered = client.post(
+        "/api/tournaments/cup/manual-rows",
+        json={
+            "name": "Marie Ručně",
+            "email": "marie@example.com",
+            "hr_id": 77,
+            "disciplines": ["SA"],
+        },
+        headers=organizer,
+    )
+    assert entered.status_code == 201, entered.text
+    sabre = "Mixed & Men's Steel Sabre"
+    fetcher = FakeHRFetcher()
+    fetcher.pages[1234] = fighter_page([(sabre, 1500.5, 12)])
+    fetcher.pages[77] = fighter_page([(sabre, 1300.0, 40)])
+    wire(InMemorySheets(), fetcher)
+    client.post("/api/tournaments/cup/ratings/snapshot", headers=organizer)
+
+    rows = client.get(
+        "/api/tournaments/cup/export/table?kind=discipline&key=SA", headers=organizer
+    ).json()["rows"]
+    stated = {row["hr_id"]: (row["ratings"].get("SA"), row["ranks"].get("SA")) for row in rows}
+    assert stated[1234] == (1500.5, 12)
+    assert stated[77] == (1300.0, 40)
