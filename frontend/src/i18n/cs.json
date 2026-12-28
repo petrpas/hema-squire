@@ -2394,7 +2394,14 @@
       "failed": "Nepodařilo se to. Zkus to prosím znovu.",
       "no_name_column": "Tabulka potřebuje sloupec se jménem, nebo křestní jméno a příjmení.",
       "samePersonRows": "Řádky {{rows}} jsou podle jména tentýž člověk. Rozliš je v souboru.",
-      "samePersonNames": "Soupiska obsahuje dvakrát téhož člověka: {{names}}.",
+      "samePersonNames": "Zdroj obsahuje dvakrát téhož člověka: {{names}}.",
+      "not_fencing_time": "Soubor není turnaj z Fencing Time (.ftx4).",
+      "fencingTimeIncomplete": "V souboru z Fencing Time chybí údaj potřebný pro výsledky: {{missing}}.",
+      "no_event_to_load": "V souboru není žádný dokončený závod jednotlivců.",
+      "unknown_event": "Vybraný závod v souboru není. Nahraj soubor znovu.",
+      "event_team": "Závod týmů nejde nahrát.",
+      "event_not_final": "Výsledky závodu nejsou konečné.",
+      "fencing_time_team_discipline": "Výsledky týmů nejde z Fencing Time nahrát.",
       "roster_empty": "Soupiska této disciplíny je prázdná: nikdo v ní nemá místo.",
       "unsupported_format": "Tabulka musí být CSV nebo XLSX.",
       "unreadable_file": "Soubor se nepodařilo přečíst.",
@@ -2417,11 +2424,12 @@
     },
     "sources": {
       "load": "Zdroj pro {{discipline}}",
-      "loadHint": "Převzetí soupisky nebo nahrání tabulky nahradí současný zdroj. Ruční pořadí se zahodí, opravy osob zůstanou.",
+      "loadHint": "Převzetí soupisky nebo nahrání souboru nahradí současný zdroj. Ruční pořadí se zahodí, opravy osob zůstanou.",
       "takeRoster": "Převzít soupisku",
       "uploadTable": "Nahrát tabulku…",
+      "uploadFencingTime": "Nahrát z Fencing Time…",
       "current": "Současný zdroj",
-      "none": "Zatím žádný zdroj. Převezmi soupisku přihlášených, nebo nahraj tabulku s pořadím.",
+      "none": "Zatím žádný zdroj. Převezmi soupisku přihlášených, nebo nahraj pořadí jako tabulku či soubor z Fencing Time.",
       "rosterConfirm": "Převzít soupisku pro {{discipline}}?",
       "rows_one": "{{count}} řádek",
       "rows_few": "{{count}} řádky",
@@ -2430,7 +2438,8 @@
       "loadedBy": "{{who}}, {{when}}",
       "kind": {
         "office": "Soupiska",
-        "table": "Tabulka"
+        "table": "Tabulka",
+        "fencing_time": "Fencing Time"
       }
     },
     "preview": {
@@ -2443,6 +2452,30 @@
       "roleOf": "Co obsahuje sloupec {{column}}",
       "surnameFirst": "Ve jménech je příjmení první",
       "load": "Nahrát"
+    },
+    "fencingTime": {
+      "title": "Závody v souboru {{file}}",
+      "hint": "Vyber závod, který obsahuje výsledky disciplíny {{discipline}}.",
+      "fencers_one": "{{count}} šermíř",
+      "fencers_few": "{{count}} šermíři",
+      "fencers_many": "{{count}} šermíře",
+      "fencers_other": "{{count}} šermířů",
+      "samples": "První řádky",
+      "reason": {
+        "team": "Závod týmů, nejde nahrát",
+        "not_final": "Výsledky nejsou konečné"
+      },
+      "weapon": {
+        "Epee": "kord",
+        "Foil": "fleret",
+        "Saber": "šavle",
+        "Sabre": "šavle"
+      },
+      "gender": {
+        "Men": "muži",
+        "Women": "ženy",
+        "Mixed": "smíšený"
+      }
     },
     "role": {
       "place": "Místo",

@@ -374,6 +374,8 @@ CONSOLE_ROUTES: dict[tuple[str, str], Offered | Withheld] = {
     ("POST", f"{_T}/board/{{discipline}}/roster"): BOARD,
     ("POST", f"{_T}/board/preview"): BOARD,
     ("POST", f"{_T}/board/{{discipline}}/table"): BOARD,
+    ("POST", f"{_T}/board/fencing-time/preview"): BOARD,
+    ("POST", f"{_T}/board/{{discipline}}/fencing-time"): BOARD,
     ("POST", f"{_T}/board/{{discipline}}/order"): BOARD,
     ("POST", f"{_T}/board/{{discipline}}/drop-order"): BOARD,
     ("POST", f"{_T}/board/persons"): BOARD,

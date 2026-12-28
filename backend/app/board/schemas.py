@@ -89,6 +89,33 @@ class PreviewOut(BaseModel):
     sheet: str | None = None
 
 
+class FencingTimeRowOut(BaseModel):
+    place: int | None
+    name: str
+    club: str | None
+    nationality: str | None
+
+
+class FencingTimeEventOut(BaseModel):
+    guid: str
+    # empty where the organizer gave the event no name of its own
+    name: str
+    # as Fencing Time writes them: Epee, Mixed
+    weapon: str
+    gender: str
+    # the event's local time, as the file states it
+    start: datetime | None
+    fencers: int
+    # why the event cannot be loaded; None where it can
+    reason: Literal["team", "not_final"] | None
+    # the first rows as they would load; none where the event cannot be
+    samples: list[FencingTimeRowOut]
+
+
+class FencingTimePreviewOut(BaseModel):
+    events: list[FencingTimeEventOut]
+
+
 class OrderIn(BaseModel):
     op: Literal["place", "share", "unplace", "add"]
     key: str | None = None

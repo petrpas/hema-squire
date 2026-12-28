@@ -2087,10 +2087,11 @@ class BoardSource(Base):
     discipline_id: Mapped[int] = mapped_column(ForeignKey("disciplines.id"))
     # 'standing' (L3); 'bouts' arrives with the bouts change
     layer: Mapped[str] = mapped_column(String(20))
-    kind: Mapped[str] = mapped_column(String(20))  # office | table
+    kind: Mapped[str] = mapped_column(String(20))  # office | table | fencing_time
     label: Mapped[str] = mapped_column(String(200))
     rows: Mapped[list] = mapped_column(JSON)
-    # the column roles the organizer confirmed in the preview; {} for the roster
+    # the column roles the organizer confirmed in the preview; the event of a
+    # Fencing Time file; {} for the roster
     roles: Mapped[dict] = mapped_column(JSON, default=dict)
     loaded_by: Mapped[int] = mapped_column(ForeignKey("fencers.id"))
     loaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

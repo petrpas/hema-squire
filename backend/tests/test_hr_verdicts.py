@@ -5,6 +5,7 @@ The tier is derived, never reported by the model, so every case here is a pure
 function of a stored decision and the fighters index.
 """
 
+import pycountry
 from sqlalchemy.orm import Session
 
 from app.hr_index import DbHRIndex, HRProfile, StubHRIndex, name_key
@@ -149,6 +150,18 @@ def test_country_code_reads_the_names_iso_records_differently():
     assert country_code("Russia") == country_code("RUS") == "RU"
     assert country_code("Turkey") == country_code("TUR") == "TR"
     assert country_code("Palestine") == country_code("PSE") == "PS"
+
+
+def test_country_code_reads_the_codes_of_sport():
+    """A scoresheet writes GER where ISO writes DEU."""
+    for sporting, iso in (("GER", "DE"), ("SUI", "CH"), ("NED", "NL"), ("ger", "DE")):
+        assert country_code(sporting) == iso, sporting
+
+
+def test_no_sporting_code_changes_how_an_iso_one_reads():
+    for country in pycountry.countries:
+        for spelling in (country.alpha_2, country.alpha_3, country.name):
+            assert country_code(spelling) == country.alpha_2, spelling
 
 
 def test_every_name_for_the_united_kingdom_is_one_country():

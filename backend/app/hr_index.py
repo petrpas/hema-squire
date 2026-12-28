@@ -110,6 +110,97 @@ _COUNTRY_ALIASES = {
     "northern ireland": "GB",
 }
 
+# The three-letter codes of sport (IOC, FIE) that ISO 3166 spells otherwise:
+# Germany is GER on a scoresheet and DEU in ISO. A code ISO gives to another
+# country is left out, so BRN stays Brunei and is not Bahrain.
+_SPORTING_CODES = {
+    "alg": "DZ",
+    "ang": "AO",
+    "ant": "AG",
+    "aru": "AW",
+    "asa": "AS",
+    "bah": "BS",
+    "ban": "BD",
+    "bar": "BB",
+    "ber": "BM",
+    "bhu": "BT",
+    "biz": "BZ",
+    "bot": "BW",
+    "bru": "BN",
+    "bul": "BG",
+    "bur": "BF",
+    "cam": "KH",
+    "cay": "KY",
+    "cgo": "CG",
+    "cha": "TD",
+    "chi": "CL",
+    "crc": "CR",
+    "cro": "HR",
+    "den": "DK",
+    "esa": "SV",
+    "fij": "FJ",
+    "gam": "GM",
+    "gbs": "GW",
+    "geq": "GQ",
+    "ger": "DE",
+    "gre": "GR",
+    "grn": "GD",
+    "gua": "GT",
+    "gui": "GN",
+    "hai": "HT",
+    "hon": "HN",
+    "ina": "ID",
+    "iri": "IR",
+    "isv": "VI",
+    "ivb": "VG",
+    "ksa": "SA",
+    "kuw": "KW",
+    "lat": "LV",
+    "lba": "LY",
+    "les": "LS",
+    "lib": "LB",
+    "mad": "MG",
+    "mas": "MY",
+    "maw": "MW",
+    "mgl": "MN",
+    "mon": "MC",
+    "mri": "MU",
+    "mtn": "MR",
+    "mya": "MM",
+    "nca": "NI",
+    "ned": "NL",
+    "nep": "NP",
+    "ngr": "NG",
+    "nig": "NE",
+    "oma": "OM",
+    "par": "PY",
+    "phi": "PH",
+    "ple": "PS",
+    "por": "PT",
+    "pur": "PR",
+    "rsa": "ZA",
+    "sam": "WS",
+    "sey": "SC",
+    "sin": "SG",
+    "skn": "KN",
+    "slo": "SI",
+    "sol": "SB",
+    "sri": "LK",
+    "sud": "SD",
+    "sui": "CH",
+    "tan": "TZ",
+    "tga": "TO",
+    "tog": "TG",
+    "tpe": "TW",
+    "uae": "AE",
+    "uru": "UY",
+    "van": "VU",
+    "vie": "VN",
+    "vin": "VC",
+    "zam": "ZM",
+    "zim": "ZW",
+}
+
 
 def iso_alpha2(text: str) -> str | None:
     """The text as the alpha-2 code of an ISO 3166-1 country, upper-cased, or
@@ -123,7 +214,7 @@ def iso_alpha2(text: str) -> str | None:
 
 def country_code(text: str | None) -> str | None:
     """The ISO 3166 alpha-2 of a country named in any vocabulary — either code,
-    English name, or official name — or None where the text names no country we
+    a sporting code, English name, or official name — or None where the text names no country we
     can identify.
 
     Two characters, the vocabulary registrations are written in.
@@ -136,7 +227,7 @@ def country_code(text: str | None) -> str | None:
             return pycountry.countries.lookup(candidate).alpha_2
         except LookupError:
             pass
-    return _COUNTRY_ALIASES.get(folded)
+    return _COUNTRY_ALIASES.get(folded) or _SPORTING_CODES.get(folded)
 
 
 def profile_nationality(profile: HRProfile) -> str | None:

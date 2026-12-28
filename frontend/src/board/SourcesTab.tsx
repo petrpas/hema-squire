@@ -8,15 +8,17 @@ import {
   boardApi,
   type ColumnRole,
   type DisciplineBoard,
+  type FencingTimePreview as FencingTimeEvents,
   type Preview,
   type Replacing,
 } from "./boardApi";
+import FencingTimePreview from "./FencingTimePreview";
 import ImportPreview from "./ImportPreview";
 import ReplaceWarning from "./ReplaceWarning";
 import { momentText, refusalText } from "./refusal";
 
 /** Zdroje: where the chosen discipline's standing comes from now, and the
- *  two ways to load one — the office roster or a table
+ *  ways to load one — the office roster, a table or a Fencing Time file
  *  (spec board-sources). */
 export default function SourcesTab({
   slug,
@@ -40,6 +42,13 @@ export default function SourcesTab({
     replacing: Replacing;
   } | null>(null);
   const [tableError, setTableError] = useState<string | null>(null);
+  const fencingTimeInput = useRef<HTMLInputElement>(null);
+  const [fencingTime, setFencingTime] = useState<{
+    file: File;
+    preview: FencingTimeEvents;
+    replacing: Replacing;
+  } | null>(null);
+  const [fencingTimeError, setFencingTimeError] = useState<string | null>(null);
 
   async function run<T>(work: () => Promise<T>): Promise<T | undefined> {
     setBusy(true);
@@ -113,6 +122,39 @@ export default function SourcesTab({
     }
   }
 
+  async function chooseFencingTime(file: File) {
+    // the server refuses it too, but only once an event is chosen
+    if (discipline.team) {
+      setError(t("board.error.fencing_time_team_discipline"));
+      return;
+    }
+    const answers = await run(() =>
+      Promise.all([
+        boardApi.previewFencingTime(slug, file),
+        boardApi.replacing(slug, discipline.slug),
+      ]),
+    );
+    if (answers === undefined) return;
+    const [preview, replacing] = answers;
+    setFencingTimeError(null);
+    setFencingTime({ file, preview, replacing });
+  }
+
+  async function loadFencingTime(event: string) {
+    if (fencingTime === null) return;
+    setBusy(true);
+    setFencingTimeError(null);
+    try {
+      await boardApi.loadFencingTime(slug, discipline.slug, fencingTime.file, event);
+      setFencingTime(null);
+      onChanged();
+    } catch (failure) {
+      setFencingTimeError(refusalText(t, failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const panel = (
     <section className="rail-card">
       <h2>{t("board.sources.load", { discipline: discipline.name })}</h2>
@@ -143,6 +185,25 @@ export default function SourcesTab({
         onClick={() => input.current?.click()}
       >
         {t("board.sources.uploadTable")}
+      </button>
+      <input
+        ref={fencingTimeInput}
+        type="file"
+        accept=".ftx4"
+        style={{ display: "none" }}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) void chooseFencingTime(file);
+        }}
+      />
+      <button
+        type="button"
+        className="secondary param-save"
+        disabled={busy}
+        onClick={() => fencingTimeInput.current?.click()}
+      >
+        {t("board.sources.uploadFencingTime")}
       </button>
       {error && <p className="field-error">{error}</p>}
     </section>
@@ -190,6 +251,18 @@ export default function SourcesTab({
             onClose={() => setTable(null)}
           />
         )}
+        {fencingTime !== null && (
+          <FencingTimePreview
+            fileName={fencingTime.file.name}
+            discipline={discipline.name}
+            events={fencingTime.preview.events}
+            replacing={fencingTime.replacing}
+            error={fencingTimeError}
+            busy={busy}
+            onConfirm={(event) => void loadFencingTime(event)}
+            onClose={() => setFencingTime(null)}
+          />
+        )}
       </div>
     </TabLayout>
   );
@@ -200,7 +273,7 @@ function SourceLine({ source }: { source: BoardSource }) {
   return (
     <p>
       {t(`board.sources.kind.${source.kind}`)}
-      {/* a table is named by its file; the roster needs no name beyond its kind */}
+      {/* a file source is named by its file; the roster needs no name beyond its kind */}
       {source.label && <> · {source.label}</>} · {t("board.sources.rows", { count: source.rows })} ·{" "}
       {t("board.sources.loadedBy", {
         who: source.loaded_by,

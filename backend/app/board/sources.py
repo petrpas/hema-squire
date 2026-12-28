@@ -12,6 +12,7 @@ from app.models import BoardSource, Discipline, DisciplineKind, Fencer, Tourname
 
 OFFICE = "office"
 TABLE = "table"
+FENCING_TIME = "fencing_time"
 
 
 def take_roster(

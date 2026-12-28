@@ -10,13 +10,16 @@ from sqlalchemy import select
 
 from app import importer, typstprint
 from app.auth import require_console_access
-from app.board import columns, printout, resultscsv, sources, standing, store
+from app.board import columns, fencingtime, printout, resultscsv, sources, standing, store
 from app.board.schemas import (
     BoardOut,
     ColumnOut,
     DisciplineBoardOut,
     DroppedOut,
     EntryOut,
+    FencingTimeEventOut,
+    FencingTimePreviewOut,
+    FencingTimeRowOut,
     JournalEntryOut,
     OrderIn,
     OrphanOut,
@@ -183,12 +186,17 @@ class _Table(NamedTuple):
     sheet: str | None
 
 
-async def _read(file: UploadFile, sheet: str | None) -> _Table:
-    """The table's rows, from `sheet` of a workbook when one is named, else
-    from the sheet the workbook opens on."""
+async def _bytes(file: UploadFile) -> bytes:
     data = await file.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
         raise HTTPException(status_code=413, detail="file_too_large")
+    return data
+
+
+async def _read(file: UploadFile, sheet: str | None) -> _Table:
+    """The table's rows, from `sheet` of a workbook when one is named, else
+    from the sheet the workbook opens on."""
+    data = await _bytes(file)
     filename = file.filename or "upload.csv"
     try:
         sheets, opened = importer.workbook_sheets(filename, data)
@@ -277,6 +285,88 @@ def _label(filename: str, table: _Table) -> str:
     if len(table.sheets) > 1 and table.sheet is not None:
         return f"{filename} · {table.sheet}"
     return filename
+
+
+async def _events(file: UploadFile) -> list[fencingtime.Event]:
+    """The Fencing Time file's events, refused where none can be loaded."""
+    try:
+        events = fencingtime.read(await _bytes(file))
+    except fencingtime.NotFencingTimeError:
+        raise HTTPException(status_code=422, detail="not_fencing_time") from None
+    except fencingtime.IncompleteFileError as incomplete:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "fencing_time_incomplete", "missing": incomplete.missing},
+        ) from None
+    if all(event.reason is not None for event in events):
+        raise HTTPException(status_code=422, detail="no_event_to_load")
+    return events
+
+
+@router.post("/board/fencing-time/preview", response_model=FencingTimePreviewOut)
+async def preview_fencing_time(
+    file: UploadFile, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
+) -> FencingTimePreviewOut:
+    """The file's events, each with its first rows or the reason it cannot be
+    loaded. Stores nothing."""
+    _board_access(session, tournament, fencer)
+    return FencingTimePreviewOut(
+        events=[
+            FencingTimeEventOut(
+                guid=event.guid,
+                name=event.name,
+                weapon=event.weapon,
+                gender=event.gender,
+                start=event.start,
+                fencers=event.fencers,
+                reason=event.reason,
+                samples=[
+                    FencingTimeRowOut(
+                        place=row["place"],
+                        name=row["name"],
+                        club=row["club"],
+                        nationality=row["nationality"],
+                    )
+                    for row in event.rows[:5]
+                ],
+            )
+            for event in await _events(file)
+        ]
+    )
+
+
+@router.post("/board/{discipline}/fencing-time", status_code=201)
+async def load_fencing_time(
+    discipline: str,
+    file: UploadFile,
+    event: Annotated[str, Form(max_length=100)],
+    tournament: TournamentDep,
+    session: SessionDep,
+    fencer: FencerDep,
+) -> dict[str, int]:
+    """One event of the file as the discipline's source. The event is named by
+    its guid, so a file other than the one previewed is refused rather than
+    read wrongly (design add-ftx4-board-source D4)."""
+    _board_access(session, tournament, fencer)
+    target = _discipline(tournament, discipline)
+    if target.kind is DisciplineKind.TEAM:
+        raise HTTPException(status_code=422, detail="fencing_time_team_discipline")
+    chosen = next((e for e in await _events(file) if e.guid == event), None)
+    if chosen is None:
+        raise HTTPException(status_code=422, detail="unknown_event")
+    if chosen.reason is not None:
+        raise HTTPException(status_code=422, detail=f"event_{chosen.reason}")
+    source = sources.load(
+        session,
+        tournament,
+        target,
+        fencer,
+        sources.FENCING_TIME,
+        f"{file.filename or 'upload'} · {chosen.title}",
+        chosen.rows,
+        {"event": chosen.guid, "name": chosen.name},
+    )
+    return {"source": source.id, "rows": len(chosen.rows)}
 
 
 @router.post("/board/{discipline}/order", status_code=201)

@@ -19,7 +19,7 @@ export interface BoardEntry {
 
 export interface BoardSource {
   id: number;
-  kind: "office" | "table";
+  kind: "office" | "table" | "fencing_time";
   label: string;
   rows: number;
   loaded_by: string;
@@ -100,6 +100,24 @@ export interface Preview {
   sheet: string | null;
 }
 
+export interface FencingTimeEvent {
+  guid: string;
+  /** Empty where the event has no name of its own. */
+  name: string;
+  /** As Fencing Time writes them: Epee, Mixed. */
+  weapon: string;
+  gender: string;
+  start: string | null;
+  fencers: number;
+  /** Why the event cannot be loaded; null where it can. */
+  reason: "team" | "not_final" | null;
+  samples: Pick<BoardEntry, "place" | "name" | "club" | "nationality">[];
+}
+
+export interface FencingTimePreview {
+  events: FencingTimeEvent[];
+}
+
 export type OrderOp =
   | { op: "place"; key: string; position?: number }
   | { op: "share"; key: string; on: boolean }
@@ -165,6 +183,10 @@ export const boardApi = {
       surname_first: String(surnameFirst),
       ...(sheet === null ? {} : { sheet }),
     }),
+  previewFencingTime: (slug: string, file: File) =>
+    upload<FencingTimePreview>(`${base(slug)}/fencing-time/preview`, file),
+  loadFencingTime: (slug: string, discipline: string, file: File, event: string) =>
+    upload<{ rows: number }>(`${base(slug)}/${discipline}/fencing-time`, file, { event }),
   order: (slug: string, discipline: string, op: OrderOp) =>
     request<{ rule: number }>(`${base(slug)}/${discipline}/order`, post(op)),
   dropOrder: (slug: string, discipline: string) =>

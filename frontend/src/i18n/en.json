@@ -2328,7 +2328,14 @@
       "failed": "That did not work. Please try again.",
       "no_name_column": "The table needs a name column, or a first name and a last name.",
       "samePersonRows": "Rows {{rows}} are the same person by name. Tell them apart in the file.",
-      "samePersonNames": "The roster holds the same person twice: {{names}}.",
+      "samePersonNames": "The source holds the same person twice: {{names}}.",
+      "not_fencing_time": "The file is not a Fencing Time tournament (.ftx4).",
+      "fencingTimeIncomplete": "The Fencing Time file is missing something the results need: {{missing}}.",
+      "no_event_to_load": "The file holds no finished individual event.",
+      "unknown_event": "The file no longer holds the chosen event. Upload it again.",
+      "event_team": "A team event cannot be loaded.",
+      "event_not_final": "The event's results are not final.",
+      "fencing_time_team_discipline": "Team results cannot be loaded from Fencing Time.",
       "roster_empty": "This discipline's roster is empty: nobody holds a place in it.",
       "unsupported_format": "The table must be a CSV or an XLSX.",
       "unreadable_file": "The file could not be read.",
@@ -2351,18 +2358,20 @@
     },
     "sources": {
       "load": "Source for {{discipline}}",
-      "loadHint": "Taking the roster or uploading a table replaces the current source. The hand order is dropped; corrections of people stay.",
+      "loadHint": "Taking the roster or uploading a file replaces the current source. The hand order is dropped; corrections of people stay.",
       "takeRoster": "Take the roster",
       "uploadTable": "Upload a table…",
+      "uploadFencingTime": "Upload from Fencing Time…",
       "current": "Current source",
-      "none": "No source yet. Take the roster of entrants, or upload a table with the standing.",
+      "none": "No source yet. Take the roster of entrants, or upload the standing as a table or a Fencing Time file.",
       "rosterConfirm": "Take the roster for {{discipline}}?",
       "rows_one": "{{count}} row",
       "rows_other": "{{count}} rows",
       "loadedBy": "{{who}}, {{when}}",
       "kind": {
         "office": "Roster",
-        "table": "Table"
+        "table": "Table",
+        "fencing_time": "Fencing Time"
       }
     },
     "preview": {
@@ -2373,6 +2382,28 @@
       "roleOf": "What column {{column}} holds",
       "surnameFirst": "Names have the surname first",
       "load": "Load"
+    },
+    "fencingTime": {
+      "title": "Events in {{file}}",
+      "hint": "Choose the event that holds the results of {{discipline}}.",
+      "fencers_one": "{{count}} fencer",
+      "fencers_other": "{{count}} fencers",
+      "samples": "First rows",
+      "reason": {
+        "team": "Team event, cannot be loaded",
+        "not_final": "Results are not final"
+      },
+      "weapon": {
+        "Epee": "épée",
+        "Foil": "foil",
+        "Saber": "sabre",
+        "Sabre": "sabre"
+      },
+      "gender": {
+        "Men": "men",
+        "Women": "women",
+        "Mixed": "mixed"
+      }
     },
     "role": {
       "place": "Place",

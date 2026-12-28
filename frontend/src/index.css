@@ -6492,6 +6492,37 @@ td.col-number .cell-marked {
   margin-top: 0.3rem;
 }
 
+.board-events {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: none;
+}
+
+.board-events label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  border-bottom: var(--border-w) solid var(--hairline);
+  color: var(--ink);
+  font-size: var(--body-size);
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: pointer;
+}
+
+.board-events label:has(:disabled) {
+  cursor: default;
+}
+
+.board-events input {
+  accent-color: var(--stamp);
+}
+
+.board-events .muted {
+  font-size: var(--label-size);
+}
+
 .board-preview-header {
   font-family: var(--font-data);
   text-transform: none;
