@@ -230,6 +230,19 @@ def country_code(text: str | None) -> str | None:
     return _COUNTRY_ALIASES.get(folded) or _SPORTING_CODES.get(folded)
 
 
+def sporting_code(text: str | None) -> str | None:
+    """The three letters sport knows a country by — GER, not DEU — or None
+    where the text names no country we can identify."""
+    code = country_code(text)
+    if code is None:
+        return None
+    sporting = next((own for own, iso in _SPORTING_CODES.items() if iso == code), None)
+    if sporting is not None:
+        return sporting.upper()
+    country = pycountry.countries.get(alpha_2=code)
+    return country.alpha_3 if country is not None else None
+
+
 def profile_nationality(profile: HRProfile) -> str | None:
     """A profile's nationality as an account stores it: the alpha-2 code where a
     country can be read from the index's spelling, the spelling itself where

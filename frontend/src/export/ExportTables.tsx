@@ -366,6 +366,11 @@ export default function ExportTables({
             english={english}
             finances={finances}
             onFinancesChange={setFinances}
+            fencingTime={
+              tabs.some((candidate) => candidate.kind === "discipline" && !candidate.teams)
+                ? { active }
+                : undefined
+            }
           />
         </>,
       )}

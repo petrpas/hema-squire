@@ -8,6 +8,7 @@ from app import (
     exportrevenue,
     exportsummary,
     exporttables,
+    fencingtime_export,
     hr_sync,
     qualification,
     rosterprint,
@@ -32,6 +33,8 @@ from app.schemas import (
     ExportSummaryLineOut,
     ExportSummaryOut,
     ExportTableOut,
+    FencingTimeEventOut,
+    FencingTimeExportIn,
 )
 
 router = APIRouter(prefix="/api/tournaments", tags=["export"])
@@ -287,6 +290,54 @@ def export_roster(
         content=content,
         media_type=_ROSTER_MEDIA[fmt],
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/{slug}/export/fencing-time", response_model=list[FencingTimeEventOut])
+def fencing_time_events(
+    tournament: TournamentDep, session: SessionDep, fencer: FencerDep
+) -> list[FencingTimeEventOut]:
+    """The disciplines a Fencing Time file can hold, each with the weapon
+    offered for it."""
+    require_console_access(session, tournament, fencer)
+    require_published(tournament)
+    return [
+        FencingTimeEventOut(
+            slug=discipline.slug,
+            name=discipline.name or discipline.slug,
+            weapon=fencingtime_export.default_weapon(discipline),
+        )
+        for discipline in exporttables.individual_disciplines(tournament)
+    ]
+
+
+@router.post("/{slug}/export/fencing-time")
+def export_fencing_time(
+    tournament: TournamentDep,
+    session: SessionDep,
+    fencer: FencerDep,
+    body: FencingTimeExportIn,
+) -> Response:
+    """The tournament's individual disciplines as one Fencing Time file, under
+    the tabs' active-only switch (spec fencing-time-export). A discipline the
+    body states no weapon for takes the one offered."""
+    require_console_access(session, tournament, fencer)
+    require_published(tournament)
+    replayed, _ = rules.replay(
+        sheet.base_rows(session, tournament),
+        rules.active_rules(session, tournament),
+        sheet.rating_lookup(session, tournament),
+    )
+    try:
+        content = fencingtime_export.export(
+            tournament, list(replayed.values()), body.active, body.weapons
+        )
+    except fencingtime_export.NobodyToExportError:
+        raise HTTPException(status_code=409, detail="nobody_to_export") from None
+    return Response(
+        content=content,
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{tournament.slug}.ftx4"'},
     )
 
 

@@ -84,6 +84,7 @@
       "sheetLink": "Otevře výstupní tabulku v nové záložce.",
       "forgetSheet": "Zapomene odkaz na výstupní tabulku. Tabulka i všechno v ní zůstane; příští export se zeptá na odkaz znovu — takto se tabulka mění.",
       "downloadJson": "Úplný záložní export turnaje v JSON — z něj se dá turnaj celý obnovit.",
+      "fencingTime": "Stáhne turnaj pro Fencing Time: všechny disciplíny jednotlivců v jednom souboru, s nasazením podle ratingu. Nejdřív se zeptá na zbraně.",
       "copy": "Zkopíruje tabulku do schránky, v pořadí a s filtrem, jak je na obrazovce — k vložení do tabulky nebo zprávy.",
       "pdf": "Stáhne soupisku disciplíny jako PDF, řádek po řádku jako tabulka na obrazovce, s čarou pod posledním přijatým.",
       "png": "Stáhne soupisku disciplíny jako obrázek PNG, k vyvěšení na sociální sítě. Řádky jsou stejné jako na obrazovce.",
@@ -104,6 +105,14 @@
     },
     "runSheets": "Export do Google Sheets",
     "downloadJson": "Stáhnout JSON",
+    "fencingTime": "Stáhnout pro Fencing Time",
+    "fencingTimeNobody": "Není koho exportovat: žádná disciplína jednotlivců nikoho neuvádí.",
+    "fencingTimeDialog": {
+      "title": "Export pro Fencing Time",
+      "weapons": "Fencing Time zná jen tři zbraně. Vyberte, pod kterou se která disciplína povede; jméno si disciplína nechá.",
+      "scope": "Soubor se řídí přepínačem aktivních. Čekající pod čarou a týmy v něm nejsou. Pohlaví je vyplněné jen u šermířů ženských a mužských disciplín, ostatní Fencing Time ukáže jako muže.",
+      "download": "Stáhnout"
+    },
     "done": "Hotovo · {{fencers}} šermířů exportováno.",
     "failed": "Export se nezdařil.",
     "tablesTitle": "Exportní tabulky",

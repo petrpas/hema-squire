@@ -162,4 +162,5 @@ HINTS: dict[str, str] = {
     # ---------------------------------------------------------- export
     "unknown_export_table": "The tournament exports no table with this kind and key.",
     "roster_width": "Each row needs 7 cells, or 8 for a team discipline.",
+    "nobody_to_export": "No individual discipline lists anyone to export.",
 }

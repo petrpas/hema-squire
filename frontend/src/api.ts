@@ -86,6 +86,15 @@ export async function upload<T>(
   return response.json();
 }
 
+export type FencingTimeWeapon = "Epee" | "Foil" | "Saber";
+
+/** A discipline a Fencing Time file can hold, with the weapon offered for it. */
+export interface FencingTimeEvent {
+  slug: string;
+  name: string;
+  weapon: FencingTimeWeapon;
+}
+
 /** A POST answered by a file rather than JSON: the body goes as JSON, the
  *  answer comes back as a Blob for the caller to offer as a download. */
 export async function requestBlob(path: string, body: unknown): Promise<Blob> {
@@ -2354,6 +2363,12 @@ export const api = {
     request<{ lines: ExportSummaryLine[] }>(`/api/tournaments/${slug}/export/summary`),
   exportRoster: (slug: string, format: RosterFormat, body: RosterPrint) =>
     requestBlob(`/api/tournaments/${slug}/export/roster.${format}`, body),
+  fencingTimeEvents: (slug: string) =>
+    request<FencingTimeEvent[]>(`/api/tournaments/${slug}/export/fencing-time`),
+  exportFencingTime: (
+    slug: string,
+    body: { active: boolean; weapons: Record<string, FencingTimeWeapon> },
+  ) => requestBlob(`/api/tournaments/${slug}/export/fencing-time`, body),
   exportTable: (slug: string, kind: string, key: string) =>
     request<ExportTable>(
       `/api/tournaments/${slug}/export/table?kind=${encodeURIComponent(kind)}&key=${encodeURIComponent(key)}`,

@@ -80,6 +80,7 @@
       "sheetLink": "Opens the output spreadsheet in a new tab.",
       "forgetSheet": "Forgets the link to the output spreadsheet. The spreadsheet and everything in it stay; the next export asks for a link again — which is how the spreadsheet is changed.",
       "downloadJson": "The tournament's full backup export as JSON — the whole tournament can be restored from it.",
+      "fencingTime": "Downloads the tournament for Fencing Time: every individual discipline in one file, seeded by rating. It asks for the weapons first.",
       "copy": "Copies the table to the clipboard, in the order and with the filter on screen — to paste into a spreadsheet or a message.",
       "pdf": "Downloads the discipline's roster as a PDF, row for row as the table on screen, with a rule under the last fencer in.",
       "png": "Downloads the discipline's roster as a PNG image, to post on social media. The rows are the ones on screen.",
@@ -98,6 +99,14 @@
     },
     "runSheets": "Export to Google Sheets",
     "downloadJson": "Download JSON",
+    "fencingTime": "Download for Fencing Time",
+    "fencingTimeNobody": "Nobody to export: no individual discipline lists anyone.",
+    "fencingTimeDialog": {
+      "title": "Export for Fencing Time",
+      "weapons": "Fencing Time knows three weapons only. Choose which one each discipline runs under; the discipline keeps its name.",
+      "scope": "The file follows the active-only switch. Those waiting below the line and teams are left out. Gender is stated only for fencers in women's and men's disciplines; Fencing Time shows the others as men.",
+      "download": "Download"
+    },
     "done": "Done · {{fencers}} fencers exported.",
     "failed": "Export failed.",
     "tablesTitle": "Export tables",

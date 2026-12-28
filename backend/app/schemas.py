@@ -2445,6 +2445,20 @@ RosterRowIn = Annotated[
 ]
 
 
+class FencingTimeEventOut(BaseModel):
+    """A discipline a Fencing Time file can hold."""
+
+    slug: str
+    name: str
+    weapon: Literal["Epee", "Foil", "Saber"]
+
+
+class FencingTimeExportIn(BaseModel):
+    active: bool = False
+    # by discipline slug
+    weapons: dict[str, Literal["Epee", "Foil", "Saber"]] = Field(default_factory=dict)
+
+
 class ExportRosterIn(BaseModel):
     """A discipline roster to typeset: the rows the tab displays, in its order
     and under its switch. The server neither reorders nor filters them, so the

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, type ExportSheetConfig, getToken } from "./api";
+import FencingTimeAction from "./export/FencingTimeAction";
 import HintedAction from "./export/HintedAction";
 import SheetWizard from "./export/SheetWizard";
 
@@ -27,6 +28,7 @@ export default function ExportPanel({
   english,
   finances,
   onFinancesChange,
+  fencingTime,
 }: {
   slug: string;
   english: boolean;
@@ -34,6 +36,9 @@ export default function ExportPanel({
    *  Revenue worksheet. Off whenever the phase is opened, and never stored. */
   finances: boolean;
   onFinancesChange: (finances: boolean) => void;
+  /** Offered where the tournament has an individual discipline; `active` is
+   *  the tabs' active-only switch, which this file follows. */
+  fencingTime?: { active: boolean };
 }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
@@ -186,6 +191,7 @@ export default function ExportPanel({
             </button>
           )}
         </HintedAction>
+        {fencingTime !== undefined && <FencingTimeAction slug={slug} active={fencingTime.active} />}
       </div>
       {/* offered in every language: unlike the English tick, it changes what
           an English-speaking organizer's spreadsheet carries too */}
