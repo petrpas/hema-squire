@@ -13,6 +13,8 @@
 
 #let input = json(bytes(sys.inputs.results))
 
+#set text(number-width: "tabular")
+
 // the insets are in em, so a team grows with its text
 #let part-teams(rows) = table(
   columns: (2.5em, 1fr),

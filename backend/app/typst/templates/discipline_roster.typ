@@ -20,7 +20,7 @@
 #let a4 = input.at("paper", default: "long") == "a4"
 #set page(margin: 0.7cm, height: auto, width: 48em) if not a4
 #set page(paper: "a4", margin: 0.7cm) if a4
-#set text(font: input.font, size: 12pt)
+#set text(font: input.font, size: 12pt, number-width: "tabular")
 #let data = input.rows
 
 #place(
