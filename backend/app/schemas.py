@@ -1845,8 +1845,8 @@ class AmendmentPlacementOut(BaseModel):
 
 
 class PaymentInstructionsOut(BaseModel):
-    # the stored total; for a claim, what is still to pay of it, which a
-    # forfeited deposit may leave off a whole amount
+    # what is still to pay of the stored total, or of the claim; a payment
+    # already credited may leave it off a whole amount
     amount: int | float
     currency: Currency = Currency.CZK
     iban: str

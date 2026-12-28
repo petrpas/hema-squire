@@ -15,7 +15,7 @@ from app.db import get_session
 from app.i18n import format_date
 from app.mail import get_mailer
 from app.main import app
-from app.models import Registration, Tournament
+from app.models import Currency, Registration, Tournament
 from app.setup import local_date
 from tests.conftest import credit_registration, enable_payments, publish, set_fio_token
 
@@ -440,6 +440,36 @@ def test_a_czk_and_eur_confirmation_carries_spayd_and_epc(
     data = client.get("/api/tournaments/cup/my-registration/payment", headers=fencer).json()
     assert data["spayd"] == drawn["platba-celkem.png"]
     assert data["eur_spayd"] == drawn["platba-celkem-eur.png"]
+
+
+def test_the_page_asks_for_what_a_part_payment_left_as_the_mail_does(
+    client, auth_headers, mailbox, readable_qr
+):
+    """Each currency states its own remainder: 400 Kč credited leaves 1100 Kč
+    of 1500 and, no EUR having come, the whole 60 €; 20.50 € more leaves
+    39.50 €."""
+    eur_tournament(client, auth_headers(), eur_payments_enabled=True)
+    fencer = auth_headers(email="jan@example.com", name="Jan")
+    register(client, fencer)
+    session = db_session()
+    registration = session.scalar(select(Registration))
+    assert registration is not None
+
+    for cents, currency, local_due, eur_due in (
+        (40000, Currency.CZK, 1100, 60),
+        (2050, Currency.EUR, 1100, 39.5),
+    ):
+        credit_registration(session, registration, cents, currency=currency)
+        page = client.get("/api/tournaments/cup/my-registration/payment", headers=fencer).json()
+        assert (page["amount"], page["eur_amount"]) == (local_due, eur_due)
+
+        emails.send_payment_reminder(
+            mailbox, registration.tournament, registration.fencer, registration
+        )
+        drawn = raw_codes(mailbox.sent[-1])
+        assert f"AM:{local_due}.00*CC:CZK" in page["spayd"]
+        assert page["spayd"] == drawn["platba-doplatek.png"]
+        assert page["eur_spayd"] == drawn["platba-doplatek-eur.png"]
 
 
 def test_a_eur_only_tournament_draws_an_epc_code(client, auth_headers, mailbox, readable_qr):

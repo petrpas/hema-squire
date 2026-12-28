@@ -1105,9 +1105,16 @@ def my_registration_payment(
             eur_qr_png_base64=_qr_base64(eur),
             claim=True,
         )
-    primary, eur = emails.payment_codes(tournament, registration)
+    # what is still owed in each currency, which for a first payment is the
+    # stored total; never negative, since an overpaid lane reads as settled
+    local_due = _cents_to_amount(registration.outstanding_cents)
+    eur_cents = registration.outstanding_eur_cents
+    eur_due = None if eur_cents is None else _cents_to_amount(eur_cents)
+    primary, eur = emails.payment_codes(
+        tournament, registration, local_amount=local_due, eur_amount=eur_due
+    )
     return PaymentInstructionsOut(
-        amount=registration.total_amount,
+        amount=_plain(local_due),
         currency=tournament.local_currency,
         iban=tournament.bank_account,
         account_domestic=accounts.to_domestic(tournament.bank_account),
@@ -1116,7 +1123,7 @@ def my_registration_payment(
         expires_at=registration.expires_at,
         spayd=primary,
         qr_png_base64=_qr_base64(primary),
-        eur_amount=registration.total_eur,
+        eur_amount=None if eur_due is None else _plain(eur_due),
         eur_spayd=eur,
         eur_qr_png_base64=_qr_base64(eur),
     )
