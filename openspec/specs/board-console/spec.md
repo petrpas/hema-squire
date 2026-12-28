@@ -64,8 +64,8 @@ SHALL be a narrow rail of outline icons down the left edge, in this order:
 | Tab | Label |
 |---|---|
 | `sources` | Zdroje |
-| `standing` | Pořadí |
 | `people` | Osoby |
+| `standing` | Pořadí |
 
 **What a rail tab is.**
 - A tab's name SHALL appear as a hint on hover and on keyboard focus, and SHALL be its
@@ -84,10 +84,10 @@ organizer leaves the tab and comes back.
 
 #### Scenario: The rail's order
 - **WHEN** the organizer opens Board
-- **THEN** the rail offers Zdroje, Pořadí and Osoby in that order, with Pořadí current
+- **THEN** the rail offers Zdroje, Osoby and Pořadí in that order, with Pořadí current
 
 #### Scenario: A name on hover only
-- **WHEN** the pointer rests on the rail's third icon
+- **WHEN** the pointer rests on the rail's second icon
 - **THEN** a hint reads "Osoby", and no tab name is drawn while nothing is hovered or focused
 
 #### Scenario: An unknown tab
