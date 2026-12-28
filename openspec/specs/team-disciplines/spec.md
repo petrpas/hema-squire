@@ -6,7 +6,9 @@ team is entered and priced through its entrant's registration, how a roster of
 named members is composed and edited without touching money, how the optional
 composition deadline checks (but never enforces) roster completeness, and the
 organizer's read-only view of teams.
+
 ## Requirements
+
 ### Requirement: A discipline is individual or team
 Every discipline SHALL carry a kind: individual or team. An individual discipline is
 entered by one fencer and behaves exactly as disciplines behave today. A team discipline
@@ -86,7 +88,7 @@ registration and SHALL be validated and gated exactly as any other amendment is.
 - **THEN** the attempt is rejected with the closed-window reason
 
 ### Requirement: Team capacity and the team waitlist
-A team discipline's capacity SHALL be consumed by teams on confirmed registrations and by teams on reservations within their validity window. When a team discipline is full, further teams SHALL be recorded as waitlisted, in waitlist order — for a team waitlisted at entry, its entry moment. A waitlist position SHALL count only teams on live registrations.
+A team discipline's capacity SHALL be consumed by teams on every reserved registration, paid or not, until the registration stops being reserved, as `registration` fixes under **Capacity and substitutes**. When a team discipline is full, further teams SHALL be recorded as waitlisted, in waitlist order — for a team waitlisted at entry, its entry moment. A waitlist position SHALL count only teams on live registrations.
 
 A waitlisted team SHALL NOT be charged: its fee SHALL be excluded from the entering fencer's total, exactly as an individual substitute placement is excluded. A team's waitlisted state SHALL be shown to the entering fencer and to the organizer.
 
@@ -791,4 +793,3 @@ snapshot without being reported as a failure, on the same terms as an individual
 #### Scenario: A team carries no rating of its own
 - **WHEN** a snapshot has been taken for a tournament with a team discipline
 - **THEN** each matched roster member carries a rating and a rank, and no team carries either
-

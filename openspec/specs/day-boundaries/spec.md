@@ -6,7 +6,9 @@ present moment in many places, and the answer depends on what kind of date it
 is: one the organizer entered, which belongs to the tournament's own timezone,
 or an operational window with nobody's calendar behind it, which is UTC. The
 local timezone of the server process is neither, and decides nothing.
+
 ## Requirements
+
 ### Requirement: A date threshold is read on the clock its meaning names
 Squire asks "what day is it" in many places, and the answer SHALL depend on what
 kind of date is being compared, never on where the process happens to run.
@@ -20,7 +22,9 @@ where the tournament is held, and it means what it says there.
 **An operational window with nobody's calendar behind it** — the range a bank
 feed is fetched over, which tournaments the lifecycle passes still walk, a feed
 token's liveness check, and the boundary the public tournament listing splits on
-— SHALL be read in **UTC**.
+— SHALL be read in **UTC**, except that the range the scheduler fetches a bank
+feed over SHALL end on the later of today in UTC and today in the tournament's
+timezone.
 
 The local timezone of the server process SHALL NOT decide any boundary. It is
 neither of the two meanings above, and it makes the same deployment answer
@@ -36,7 +40,11 @@ differently from a different `TZ`.
 
 #### Scenario: An operational window is fixed
 - **WHEN** a bank feed is fetched, or the set of tournaments still running is selected
-- **THEN** the window is bounded by the UTC day, whatever the process timezone
+- **THEN** the window is bounded by the UTC day, or for the end of the scheduler's bank feed range by the tournament's day where that is later, whatever the process timezone
+
+#### Scenario: A payment made just after local midnight
+- **WHEN** a fencer pays before their window lapses, the bank dates the payment by a day that has begun where the tournament is held but not yet in UTC, and the scheduler's next pass runs after the window has lapsed
+- **THEN** that pass fetches the payment and credits it, and the registration does not expire
 
 ### Requirement: A boundary decision is given an instant, never a day
 Every function that decides whether one of the organizer's deadlines has passed

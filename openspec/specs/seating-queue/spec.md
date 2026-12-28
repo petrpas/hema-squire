@@ -6,7 +6,9 @@ settled: that a queued registration holds no money, how the organizer promotes a
 queued registration into a free seat and returns a seated one to the queue, how
 the organizer settles seating by hand ahead of the deadline, and what the
 organizer sees when reading a queue.
+
 ## Requirements
+
 ### Requirement: The substitute queue holds no money
 A substitute placement SHALL owe nothing. Substitute placements SHALL NOT be priced, SHALL NOT be billed, and SHALL NOT be offered payment instructions, whatever else the registration carrying them holds. Money SHALL be requested for a queued placement only when the organizer promotes it.
 
@@ -14,7 +16,7 @@ This is what keeps the queue free of money that would otherwise need refunding f
 
 Four consequences follow and SHALL hold:
 
-- Queue length and queue position SHALL be counted from substitute placements on **live** registrations — those reserved within their validity window, and those paid — rather than from the registration's state. A registration that has paid for a seated placement SHALL still be counted, at the place its queue moment gives it, for a placement it holds in the queue. Counting from reserved registrations alone would drop a paid fencer out of the queue they are waiting in and hand their position to somebody else.
+- Queue length and queue position SHALL be counted from substitute placements on **live** registrations — those that are reserved, paid or not, whether or not their payment window has passed. A registration that has paid for a seated placement SHALL still be counted, at the place its queue moment gives it, for a placement it holds in the queue. Leaving it out would drop a paid fencer out of the queue they are waiting in and hand their position to somebody else.
 - A registration holding a substitute placement SHALL NOT expire on a lapsed payment window; it is demoted instead, as `registration` fixes. Money owed for a seat SHALL NOT cost the fencer a queue place they never owed for.
 - Money arriving on a registration sitting entirely in the queue SHALL NOT be credited to it **while it sits there**. Where the tournament lets paying substitutes take free places (`tournament-admin`), such a registration MAY be told what it would owe — its claim — and a payment of it SHALL seat the registration before it is credited, as **A paying substitute takes free places** fixes; the money is never credited to a registration that holds no seat. It SHALL be held for the organizer's decision, as `payments` fixes under **Payments arriving on a queued registration**, and a registration sitting entirely in the queue SHALL NOT read as paid whatever it has been credited, as `payment-ledger` fixes. Money it already held when it was moved there — a forfeited deposit — stays recorded against it and counts on promotion.
 - Returning a placement to the queue SHALL be refused once the registration has been paid. Demoting a seat that has been paid for would leave money in the queue, and the organizer's route for a paid registration is cancellation, which carries the existing refund handling.
@@ -343,7 +345,7 @@ A registration whose clocks are dormant SHALL have no claim, SHALL be offered no
 ### Requirement: The team waitlist in the Queue phase
 While the tournament's team disciplines feature is on, the Queue phase SHALL carry one tab per team discipline, after the individual disciplines' tabs, in the tournament's discipline order, counted as seated teams and waitlisted teams.
 
-Each tab SHALL list the discipline's teams on live registrations — reserved within their validity window, or paid: seated teams above a line at the discipline's capacity, waitlisted teams below it in waitlist order. A row SHALL state the team's name, its entering fencer, its member count against the discipline's minimum and maximum, and the money of the entering fencer's registration as an individual seated row states it; a waitlisted row SHALL state its position and its moment, as a queued individual placement does. The tab SHALL state the discipline's free slots.
+Each tab SHALL list the discipline's teams on live registrations — those that are reserved, paid or not, whether or not their payment window has passed: seated teams above a line at the discipline's capacity, waitlisted teams below it in waitlist order. A row SHALL state the team's name, its entering fencer, its member count against the discipline's minimum and maximum, and the money of the entering fencer's registration as an individual seated row states it; a waitlisted row SHALL state its position and its moment, as a queued individual placement does. The tab SHALL state the discipline's free slots.
 
 The organizer SHALL be able to **admit** a waitlisted team while the discipline has a free slot. Admission SHALL seat the team, bill its fee to the entering fencer's registration as the difference it adds, open a payment window where the registration's clocks run and not otherwise, and notify the entering fencer — naming the team and the discipline and stating what is now due — unless the registration is one Squire sends nothing to. It SHALL be refused when the discipline has no free slot or the registration cannot hold a place. An admission not paid for SHALL be taken back alone when its window lapses, as **Organizer promotion from the queue** fixes for every promotion.
 

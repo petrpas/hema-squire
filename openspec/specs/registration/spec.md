@@ -553,7 +553,7 @@ The account SHALL be stated in the same form as the in-app instructions: a Czech
 - **THEN** the confirmation states they are queued and carries instructions and a QR code for their claim, with its condition
 
 ### Requirement: Capacity and substitutes
-Discipline capacity SHALL be consumed by confirmed registrations and by reservations within their validity window. When an individual discipline is full, further registrations SHALL join a substitute queue, in the queue order `seating-queue` fixes — for a placement queued at registration, its registration time. When a team discipline is full, further teams SHALL join a team waitlist in entry order, counted in teams rather than fencers, as fixed by `team-disciplines`. When a spot frees, the organizer SHALL be able to admit substitutes from the individual queue and waitlisted teams from a team waitlist, as `seating-queue` fixes.
+Discipline capacity SHALL be consumed by every reserved registration, paid or not. A seat SHALL be free when its registration has stopped being reserved, or no longer holds it, and not when its payment window has passed: until the expiry pass has acted on a lapsed window, the seat, the queue place and the items SHALL stay taken. When an individual discipline is full, further registrations SHALL join a substitute queue, in the queue order `seating-queue` fixes — for a placement queued at registration, its registration time. When a team discipline is full, further teams SHALL join a team waitlist in entry order, counted in teams rather than fencers, as fixed by `team-disciplines`. When a spot frees, the organizer SHALL be able to admit substitutes from the individual queue and waitlisted teams from a team waitlist, as `seating-queue` fixes.
 
 **Each discipline in a submission without a participation condition SHALL be placed against its own capacity**, independently of every other discipline in the same submission. A submission carrying a participation condition is placed as **Participation condition** fixes. A selection mixing full and open disciplines SHALL seat the open ones and queue the full ones, in one operation. A full discipline SHALL NOT cost the fencer a seat in an open one, and an open discipline SHALL NOT seat a fencer in a full one. Teams follow the same rule per team, as they already do.
 
@@ -564,6 +564,10 @@ A registration holding both seated and queued placements SHALL be billed for its
 #### Scenario: Discipline full
 - **WHEN** a fencer registers for a discipline at capacity
 - **THEN** the registration enters the substitute queue and the fencer is informed of their position
+
+#### Scenario: A passed window frees nothing by itself
+- **WHEN** the payment window of the fencer holding a discipline's last seat has passed, the expiry pass has not yet run, and another fencer registers for that discipline
+- **THEN** the first fencer still holds the seat and is listed among the entrants, and the second enters the substitute queue
 
 #### Scenario: Team discipline full
 - **WHEN** a fencer enters a team into a team discipline holding teams to capacity
