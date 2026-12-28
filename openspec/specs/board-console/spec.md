@@ -2,7 +2,9 @@
 
 ## Purpose
 Define Board, the results console a tournament has after the day: its address, the stage control that leads between Office and Board, its rail of tabs and operations panel, who may open it, and which tournaments have it.
+
 ## Requirements
+
 ### Requirement: The results board has a console of its own
 A tournament with at least one discipline SHALL have a results console, Board, at
 `/organizer/:slug/board/:tab`, beside the office console; a tab that works on one
@@ -100,8 +102,8 @@ office console's rail is. Its title reads "Operace · <tab label>".
 
 | Tab | Its operations panel |
 |---|---|
-| `sources` | taking the office roster; uploading a table; both for the discipline chosen |
-| `standing` | publishing or withdrawing the discipline; printing its results to PDF or PNG (`results-print`); adding a fencer by hand; dropping the hand order |
+| `sources` | taking the office roster; uploading a table; uploading a Fencing Time file; each for the discipline chosen |
+| `standing` | publishing or withdrawing the discipline; printing its results to PDF or PNG (`results-print`); downloading all disciplines' results as XLSX or JSON (`results-data-export`); adding a fencer by hand; dropping the hand order |
 | `people` | the journal of Board's rules |
 
 An action on one row SHALL stay in that row: moving it up or down, sharing a place,
@@ -115,9 +117,8 @@ On a narrow screen the panel SHALL open as a drawer with its own close control.
 
 #### Scenario: Printing stands beside publishing
 - **WHEN** the organizer opens Pořadí at Longsword
-- **THEN** the panel holds Longsword's export card, with PDF, PNG and the English tick, below the publish card
+- **THEN** the panel holds Longsword's export card, with PDF, PNG and the English tick, below the publish card, and in the same card XLSX and JSON for all disciplines
 
 #### Scenario: A row's action stays in the row
 - **WHEN** the organizer moves a fencer one place up
 - **THEN** the control used sits in that fencer's row, not in the panel
-

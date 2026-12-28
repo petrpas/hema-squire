@@ -2,11 +2,14 @@
 
 ## Purpose
 Typeset a Board standing to PDF and PNG, as the organizer prints it for the venue and posts it after the day: which rows print and how they are numbered, the three-part heading and its language, the individual columns and the team template, the paging of the PDF and the split of the PNG, and how the files are named and offered.
+
 ## Requirements
+
 ### Requirement: A discipline's standing prints to PDF and PNG
 Pořadí's operations panel SHALL offer, for the discipline chosen, an export card with
-two actions, **PDF** and **PNG**. Each SHALL download the discipline's standing typeset
-as a document of that format.
+the actions **PDF** and **PNG**. Each SHALL download the discipline's standing typeset
+as a document of that format. The same card carries the two actions that cover all
+disciplines, which `results-data-export` fixes.
 
 **When it is offered.** Both actions SHALL be available on any discipline with at least
 one placed row, whether or not it is published. On a discipline with no placed row they
@@ -233,4 +236,3 @@ the right.
 #### Scenario: Seventeen teams
 - **WHEN** a team discipline has 17 placed teams and the organizer downloads its PDF
 - **THEN** the PDF has two pages, the first holding 16 teams
-
