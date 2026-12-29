@@ -357,6 +357,37 @@ def test_amendment_wholly_into_the_queue_closes_the_payment_window(client, auth_
     assert body["vs"] == initial["vs"]
 
 
+def test_amendment_from_the_queue_to_a_free_seat_opens_a_payment_window(client, auth_headers):
+    """The seat is owed for from the amendment on, so it has a window of the
+    ordinary length to be paid in and is not held unpaid without a deadline."""
+    organizer = auth_headers()
+    setup_tournament(client, organizer, capacity=10, reservation_validity_days=7)
+    client.post(
+        "/api/tournaments/cup/disciplines",
+        json={"slug": "SB", "weapon": "SB", "capacity": 1, "fee": 500},
+        headers=organizer,
+    )
+    other = auth_headers(email="f2@example.com", name="F2")
+    register(client, other, disciplines=["SB"])  # fills SB
+    fencer = auth_headers(email="f1@example.com", name="F1")
+    initial = register(client, fencer, disciplines=["LS"]).json()
+    queued = amend(client, fencer, disciplines=["SB"]).json()
+    assert queued["expires_at"] is None
+
+    before = datetime.now(UTC)
+    amended = amend(client, fencer, disciplines=["LS"])
+    after = datetime.now(UTC)
+
+    assert amended.status_code == 200, amended.text
+    body = amended.json()
+    assert [e["is_substitute"] for e in body["entries"]] == [False]
+    assert body["outstanding_amount"] == "1000.00"
+    assert body["vs"] == initial["vs"]
+    assert body["expires_at"] is not None
+    opened = datetime.fromisoformat(body["expires_at"]) - timedelta(days=7)
+    assert before <= opened <= after
+
+
 def test_amendment_refused_after_amendments_close(client, auth_headers):
     organizer = auth_headers()
     yesterday = (datetime.now(UTC).date() - timedelta(days=1)).isoformat()

@@ -305,10 +305,15 @@ def apply_amendment(
     # newly requested gets a window to be paid in, by the one rule every path
     # that takes the paid reading away shares (`setup.reopen_window`).
     #
-    # Only where the registration was settled and no longer is. `expires_at`
-    # otherwise stays read-only through this path: amending must not renew the
-    # hold of a registration that was already owing (Decision 3).
-    setup.reopen_window(tournament, registration, was_paid)
+    # A registration that waited wholly in the queue owed nothing and carried no
+    # window either, so a seat the amendment gives it is money newly requested
+    # too, however it came to be in the queue (spec registration, Registration
+    # amendment). A seat that costs nothing opens none.
+    #
+    # `expires_at` otherwise stays read-only through this path: amending must
+    # not renew the hold of a registration that was already owing (Decision 3).
+    seat_owed = not held_a_seat and registration.balance_cents(tournament)[0] > 0
+    setup.reopen_window(tournament, registration, was_paid or seat_owed)
     # nothing is owed from the queue, so no window may keep running against it
     if registration.fully_queued:
         registration.expires_at = None
