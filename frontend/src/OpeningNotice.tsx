@@ -22,7 +22,7 @@ export default function OpeningNotice({
   /** Whether the moment is close enough for a countdown to be worth watching. */
   counting: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const opensOn = detail.registration_opens;
 
   return (
@@ -33,7 +33,7 @@ export default function OpeningNotice({
             ? t("detail.opensAtNotice", {
                 date: new Date(opensOn).toLocaleDateString("cs"),
                 time: detail.registration_opens_time.slice(0, 5),
-                zone: zoneAbbreviation(detail),
+                zone: zoneAbbreviation(detail, i18n.language),
               })
             : t("detail.opensOnNotice", { date: new Date(opensOn).toLocaleDateString("cs") })
           : t("detail.notYetOpen")}

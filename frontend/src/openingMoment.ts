@@ -34,12 +34,13 @@ export function openingMomentMs(opensAt: string | null): number | null {
 /** How the tournament's zone is named beside its opening hour — the short
  *  form the zone itself uses on that date ("SELČ", "CEST"), which is what a
  *  reader recognizes, falling back to the identifier when the browser cannot
- *  produce one. */
-export function zoneAbbreviation(detail: FencerTournament): string {
+ *  produce one. Written in the page's language, never the browser's. English
+ *  is asked for as `en-GB`: plain `en` calls Prague "GMT+1" instead of "CET". */
+export function zoneAbbreviation(detail: FencerTournament, language: string): string {
   const at = openingMomentMs(detail.registration_opens_at);
   if (at === null) return detail.timezone;
   try {
-    const parts = new Intl.DateTimeFormat(undefined, {
+    const parts = new Intl.DateTimeFormat(language.startsWith("en") ? "en-GB" : language, {
       timeZone: detail.timezone,
       timeZoneName: "short",
     }).formatToParts(new Date(at));

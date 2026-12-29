@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { FencerTournament } from "./api";
 import {
   COUNTDOWN_WINDOW_MS,
   correctedNow,
@@ -7,6 +8,7 @@ import {
   openingMomentMs,
   serverSkewMs,
   withinCountdownWindow,
+  zoneAbbreviation,
 } from "./openingMoment";
 
 describe("serverSkewMs", () => {
@@ -71,5 +73,19 @@ describe("formatCountdown", () => {
   it("stops at zero rather than going negative", () => {
     expect(formatCountdown(0)).toBe("00:00");
     expect(formatCountdown(-5_000)).toBe("00:00");
+  });
+});
+
+describe("zoneAbbreviation", () => {
+  const opening = (at: string) =>
+    ({ registration_opens_at: at, timezone: "Europe/Prague" }) as FencerTournament;
+
+  it("names the zone in the page's language, as it stands on that date", () => {
+    const winter = opening("2026-12-01T17:00:00Z");
+    const summer = opening("2026-07-01T16:00:00Z");
+    expect(zoneAbbreviation(winter, "en")).toBe("CET");
+    expect(zoneAbbreviation(summer, "en")).toBe("CEST");
+    expect(zoneAbbreviation(winter, "cs")).toBe("SEČ");
+    expect(zoneAbbreviation(summer, "cs")).toBe("SELČ");
   });
 });

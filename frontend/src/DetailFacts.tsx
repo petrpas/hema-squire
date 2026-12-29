@@ -28,7 +28,7 @@ function Fact({
 /** The tournament's facts under its title: when, where, who may enter, when
  *  registration runs, and who organizes it (spec fencer-home). */
 export default function DetailFacts({ detail }: { detail: FencerTournament }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const city = detail.city?.trim() ? detail.city : null;
   const address = detail.address?.trim() ? detail.address : null;
   const opens = detail.registration_opens;
@@ -75,7 +75,7 @@ export default function DetailFacts({ detail }: { detail: FencerTournament }) {
                   t("detail.opensAt", {
                     date: new Date(opens).toLocaleDateString("cs"),
                     time: detail.registration_opens_time.slice(0, 5),
-                    zone: zoneAbbreviation(detail),
+                    zone: zoneAbbreviation(detail, i18n.language),
                   })
                 : t("detail.opensOn", { date: new Date(opens).toLocaleDateString("cs") })}
             </dd>
