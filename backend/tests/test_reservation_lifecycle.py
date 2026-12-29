@@ -450,6 +450,46 @@ def test_payment_inside_grace_with_seat_taken_stays_flagged_no_substitute_displa
     assert unmatched_transaction(client, organizer)["status_reason"] == "expired_seat_taken"
 
 
+def test_payment_inside_grace_with_team_slot_taken_stays_flagged(
+    client, auth_headers, fio, mailbox
+):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+    created = client.post(
+        "/api/tournaments/cup/disciplines",
+        json={
+            "slug": "LS-T",
+            "weapon": "LS",
+            "kind": "team",
+            "team_min": 1,
+            "team_max": 3,
+            "capacity": 1,
+            "fee": 3000,
+        },
+        headers=organizer,
+    )
+    assert created.status_code == 201, created.text
+    fencer = auth_headers(email="f1@example.com", name="F1")
+    initial = register(
+        client, fencer, disciplines=[], teams=[{"slug": "LS-T", "name": "First"}]
+    ).json()
+    expire(initial["vs"], hours_ago=12)
+    other = auth_headers(email="f2@example.com", name="F2")
+    taker = register(client, other, teams=[{"slug": "LS-T", "name": "Second"}]).json()
+    assert registration_by_vs(taker["vs"]).teams[0].waitlisted is False  # took the freed slot
+    mailbox.sent.clear()
+
+    fio.transactions = [transfer(initial["vs"], 3000)]
+    poll = client.post("/api/tournaments/cup/payments/fio-poll", headers=organizer).json()
+
+    assert poll["flagged"] == 1 and poll["matched"] == 0
+    assert registration_by_vs(initial["vs"]).state == RegistrationState.EXPIRED
+    flagged = unmatched_transaction(client, organizer)
+    assert flagged["status_reason"] == "expired_seat_taken"
+    assert flagged["reinstate_available"] is False
+    assert len(mailbox.to("f1@example.com")) == 1  # told the payment came too late
+
+
 def test_payment_outside_grace_stays_flagged_with_its_own_reason(client, auth_headers, fio):
     organizer = auth_headers()
     setup_tournament(client, organizer, capacity=10)
