@@ -31,10 +31,12 @@ from app.models import (
     Discipline,
     DisciplineKind,
     ExtraCategory,
+    ExtraItem,
     RegistrationsKeptBy,
     Tournament,
 )
 from app.rules import Row
+from app.setup import charges_money
 
 FENCERS = "fencers"
 DISCIPLINE = "discipline"
@@ -54,6 +56,17 @@ _CATEGORY_ORDER = [c for c in ExtraCategory if c not in ACTION_CATEGORIES] + [
 
 
 @dataclass(frozen=True)
+class SeminarList:
+    """One seminar as print lists it apart from the others of its tab (spec
+    roster-print, Each seminar prints as its own list). Told by the item's id,
+    which each row's selection carries, since two seminars may share a name."""
+
+    item_id: int
+    name: str
+    free: bool
+
+
+@dataclass(frozen=True)
 class Tab:
     """One table of the band.
 
@@ -69,6 +82,11 @@ class Tab:
     teams, and it offers no seeding tick (spec export-tables). A tab that
     happens to hold no team is still one — the shape of a tab follows the
     discipline, never its contents.
+
+    `free` says that nothing the table lists costs anything: it then has no
+    paid column and the active-only switch does not reach it (spec
+    export-tables, A table of free things has no paid column). `lists` are the
+    seminars tab's lists in print, and empty on every other tab.
     """
 
     kind: str
@@ -77,6 +95,8 @@ class Tab:
     capacity: int | None = None
     line: str | None = None
     teams: bool = False
+    free: bool = False
+    lists: tuple[SeminarList, ...] = ()
 
 
 def _line_kind(tournament: Tournament) -> str:
@@ -111,8 +131,48 @@ def offered_categories(tournament: Tournament) -> list[ExtraCategory]:
     return [category for category in _CATEGORY_ORDER if category in offered]
 
 
+def _free(*prices: int | None) -> bool:
+    """Whether every price stated is zero, at least one being stated."""
+    stated = [price for price in prices if price is not None]
+    return bool(stated) and not any(stated)
+
+
+def is_free_discipline(discipline: Discipline) -> bool:
+    """A fee not yet decided is not a free entry."""
+    return discipline.fee is not None and _free(
+        discipline.fee, discipline.fee_early, discipline.fee_eur, discipline.fee_early_eur
+    )
+
+
+def _is_free_item(item: ExtraItem) -> bool:
+    return _free(item.price, item.price_eur)
+
+
+def _is_free_tournament(tournament: Tournament) -> bool:
+    return all(d.fee is not None for d in tournament.disciplines) and not charges_money(tournament)
+
+
+def _category_tab(tournament: Tournament, category: ExtraCategory) -> Tab:
+    # by id, the order the summary lists a category's items in
+    items = sorted(
+        (item for item in tournament.extra_items if item.category is category),
+        key=lambda item: item.id,
+    )
+    return Tab(
+        kind=CATEGORY,
+        key=category.value,
+        label=category.value,
+        free=all(_is_free_item(item) for item in items),
+        lists=tuple(
+            SeminarList(item_id=item.id, name=item.name, free=_is_free_item(item)) for item in items
+        )
+        if category is ExtraCategory.SEMINAR
+        else (),
+    )
+
+
 def tabs(tournament: Tournament) -> list[Tab]:
-    band = [Tab(kind=FENCERS, key="", label=FENCERS)]
+    band = [Tab(kind=FENCERS, key="", label=FENCERS, free=_is_free_tournament(tournament))]
     line = _line_kind(tournament)
     band += [
         Tab(
@@ -122,13 +182,11 @@ def tabs(tournament: Tournament) -> list[Tab]:
             capacity=discipline.capacity,
             line=line,
             teams=discipline.kind is DisciplineKind.TEAM,
+            free=is_free_discipline(discipline),
         )
         for discipline in band_disciplines(tournament)
     ]
-    band += [
-        Tab(kind=CATEGORY, key=category.value, label=category.value)
-        for category in offered_categories(tournament)
-    ]
+    band += [_category_tab(tournament, category) for category in offered_categories(tournament)]
     # every tournament has one, whatever it offers: disciplines alone are
     # something to total
     band.append(Tab(kind=SUMMARY, key="", label=SUMMARY))

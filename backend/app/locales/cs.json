@@ -313,11 +313,20 @@
       "club": "Klub",
       "hr_id": "HRID",
       "rank": "Rank",
-      "paid": "Zapl."
+      "paid": "Zapl.",
+      "person": "Jméno",
+      "items": "Položky",
+      "quantity": "Počet",
+      "disciplines": "Disciplíny"
     },
     "team": {
       "enteredBy": "přihlásil {name}",
       "members": "{members}/{min}–{max} na soupisce"
+    },
+    "tab": {
+      "fencers": "Šermíři",
+      "summary": "Souhrn",
+      "revenue": "Příjmy"
     }
   },
   "board": {

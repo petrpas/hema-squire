@@ -2,7 +2,9 @@
 
 ## Purpose
 Export tournament data in the canonical JSON format and as a Google Sheets workbook mirroring the console's export tables.
+
 ## Requirements
+
 ### Requirement: Exporting waits for publication
 Every export SHALL be refused on an unpublished tournament, with a stated reason naming
 publication. This covers the worksheet export and the canonical JSON document alike.
@@ -190,6 +192,11 @@ Ratings identifier where it has one, else the fighter's name, folded — and on
 every other worksheet by the fighter alone in the same way. A fighter named on
 two teams is therefore two rows, each kept under its own team.
 
+On a free table's worksheet, a Paid cell holding the export's own word for no, in any
+language Squire speaks, SHALL be emptied: an earlier export wrote it. Anything else in
+that cell is staff's and SHALL be kept, except on a team discipline's worksheet, whose
+paid is refreshed whole.
+
 The `Summary` and `Revenue` worksheets SHALL be written whole on every export,
 replacing what they held. Each is a report of figures, not a list staff work
 through. Neither has a row
@@ -245,12 +252,23 @@ every time, because it is what the tournament currently holds.
 - **WHEN** the spreadsheet holds a team discipline's worksheet with team rows and fighter rows and no team column, and the organizer exports
 - **THEN** the worksheet is replaced by the flat shape, and a note staff had typed into it is gone
 
+#### Scenario: An earlier no is emptied
+- **WHEN** a free discipline's worksheet holds Ne in its Paid column from an earlier export and the organizer exports again
+- **THEN** those cells are empty, and a Paid cell where staff wrote a note still holds it
+
 ### Requirement: Export scope
-Deleted (withdrawn) rows SHALL be excluded from exports. Payment state SHALL be exported in the Paid column.
+Deleted (withdrawn) rows SHALL be excluded from exports. Payment state SHALL be exported in the Paid column. Where
+a table lists only free things (`export-tables`, A table of free things has no paid
+column), its worksheet SHALL keep the Paid column under its header with the cells left
+empty.
 
 #### Scenario: Withdrawn fencer
 - **WHEN** a row was deleted in the console before export
 - **THEN** the fencer appears in no exported worksheet
+
+#### Scenario: A free discipline's worksheet
+- **WHEN** a discipline with a zero entry fee is exported to a new worksheet
+- **THEN** the worksheet has its Paid column with every cell under the header empty
 
 ### Requirement: Hand-recorded payments and waivers survive an export
 The canonical JSON document SHALL carry every payment an organizer recorded by hand — its registration, amount, currency, the date the money arrived, how it arrived, the note, who recorded it and when — and SHALL carry both payment journals: every credit with its amount, currency, arrival day, origin, the source row that carried it and its reversal where it has one, and every waiver with its reason, who granted it and who revoked it.
@@ -438,7 +456,8 @@ nothing to forget.
 ### Requirement: The rail states the destination as a link
 Where the tournament has a stored destination, the Export phase's rail SHALL state it as a
 link that opens the spreadsheet. The export control, the link, the control that forgets
-the destination and the JSON download SHALL stand on one row, in that order, each as an
+the destination, the JSON download and the PDF of every table (`roster-print`) SHALL
+stand on one row, in that order, each as an
 icon whose word is its accessible name and whose hint says what it does. The card holding
 them SHALL be headed **Export all** (`Exportovat vše`). The English tick SHALL stand above
 this card and the open tab's card, not in either (`export-tables`).
@@ -464,6 +483,10 @@ success — the spreadsheet is still where it is — with the failure stated sep
 #### Scenario: A failed run still leaves the link
 - **WHEN** an export fails
 - **THEN** the failure is stated and the destination is stated as a link beside it
+
+#### Scenario: The PDF needs no Google access
+- **WHEN** the server holds no Google credentials
+- **THEN** the card still offers the JSON download and the PDF of every table
 
 ### Requirement: Discount codes survive an export
 The canonical export document SHALL carry the tournament's discount codes, and each registration SHALL state the code it carries and whether a code covered its total. A restore SHALL reconstruct them, so that a registration's total, what it owes and whether it reads as paid are unchanged. A document produced before codes existed SHALL load as a tournament with none. The export document is available only to console access, as it is today.
@@ -553,7 +576,8 @@ team's roster order. A team with no fighter on its roster SHALL be one row stati
 its team cells, with the fighter cells empty.
 
 Every row SHALL state its team's number as the position, as the tab numbers teams,
-and its team's name and paid. These three SHALL be repeated on every row of the
+and its team's name and paid, the paid being empty where the discipline is free
+(`Export scope`). These three SHALL be repeated on every row of the
 team, so the worksheet filters and sorts without parting a fighter from their
 team. Unlike every other worksheet, its position therefore numbers teams, not the
 worksheet's rows, and is refreshed from the console on every export.
@@ -621,4 +645,3 @@ Board data.
 #### Scenario: An older document
 - **WHEN** a v26 document is restored
 - **THEN** the tournament has no Board source and no published results
-

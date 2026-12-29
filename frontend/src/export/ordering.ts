@@ -1,4 +1,4 @@
-import type { SheetRow } from "../api";
+import type { ExportTab, SheetRow } from "../api";
 import { ratingOf } from "./columns";
 
 /** Where a discipline tab draws its line, and what the line means.
@@ -31,6 +31,19 @@ export function activeTeamsOnly(rows: SheetRow[], active: boolean): SheetRow[] {
     if (keeping) kept.push(row);
   }
   return kept;
+}
+
+/** A tab's rows under the active-only switch, as the screen, the copy and the
+ *  printouts all narrow them. A table of free things is not narrowed: nobody on
+ *  it has anything to settle (spec export-tables, Every tab filters to the
+ *  paid). A team tab narrows by the team, which is what is paid for. */
+export function narrowed(
+  rows: SheetRow[],
+  tab: Pick<ExportTab, "teams" | "free">,
+  active: boolean,
+): SheetRow[] {
+  const narrow = active && !tab.free;
+  return tab.teams ? activeTeamsOnly(rows, narrow) : activeOnly(rows, narrow);
 }
 
 /** A team discipline's tab in display order, where its line falls, and the

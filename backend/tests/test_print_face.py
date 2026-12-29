@@ -84,8 +84,18 @@ def test_every_template_finds_the_face(face, warnings_seen):
     rows = [["1", "Šermíř Ř", "CZ", "Klub", "10234", "12", "Ano"]]
     team_rows = [["1", "Wolves", "Šermíř Ř", "CZ", "Klub", "10234", "12", "Ano"]]
 
-    rosterprint.render("Cup — LS", ["h"] * 7, rows, 1, "pdf", face)
-    rosterprint.render("Cup — LS-T", ["h"] * 8, team_rows, 1, "pdf", face, "team", [0])
+    columns = ["position", "name", "nat", "club", "hr_id", "rank", "paid"]
+    team_columns = ["position", "team", *columns[1:]]
+    rosterprint.render(
+        [
+            rosterprint.PrintedList("Cup — LS", columns, ["h"] * 7, rows, 1),
+            rosterprint.PrintedList(
+                "Cup — LS-T", team_columns, ["h"] * 8, team_rows, 1, "team", [0]
+            ),
+        ],
+        "pdf",
+        face,
+    )
     printout.render(
         ("Cup", "Final Standings", "LS"), ["h"] * 4, [["1", "Šermíř", "CZ", "Klub"]], "pdf", face
     )

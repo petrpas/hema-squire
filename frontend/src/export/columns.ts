@@ -91,6 +91,7 @@ export function itemsColumn(category: string): ExportColumn {
 }
 
 export interface ItemSelection {
+  item_id?: number;
   name: string;
   qty: number;
   option: string | null;
@@ -115,14 +116,20 @@ export function rankOf(row: SheetRow, slug: string): number | null {
   return ranks?.[slug] ?? null;
 }
 
-export const FENCERS_COLUMNS = (t: TFunction): ExportColumn[] => [
+/** The paid column of a table, or none where the table is free: a "no" on
+ *  every row would read as a debt nobody has (spec export-tables, A table of
+ *  free things has no paid column). */
+const paidUnlessFree = (column: ExportColumn, free: boolean): ExportColumn[] =>
+  free ? [] : [column];
+
+export const FENCERS_COLUMNS = (t: TFunction, free = false): ExportColumn[] => [
   POSITION,
   NAME,
   NATIONALITY,
   CLUB,
   HR_ID,
   DISCIPLINES,
-  paidColumn(t),
+  ...paidUnlessFree(paidColumn(t), free),
 ];
 
 /** The position a team discipline's tab states: the team's number, and nothing
@@ -166,6 +173,7 @@ export const TEAM_COLUMNS = (
   t: TFunction,
   slug: string,
   numbers: Map<string, number>,
+  free = false,
 ): ExportColumn[] => [
   teamPositionColumn(numbers),
   TEAM_NAME,
@@ -174,10 +182,10 @@ export const TEAM_COLUMNS = (
   HR_ID,
   ratingColumn(slug),
   rankColumn(slug),
-  teamPaidColumn(t),
+  ...paidUnlessFree(teamPaidColumn(t), free),
 ];
 
-export const ROSTER_COLUMNS = (t: TFunction, slug: string): ExportColumn[] => [
+export const ROSTER_COLUMNS = (t: TFunction, slug: string, free = false): ExportColumn[] => [
   POSITION,
   NAME,
   NATIONALITY,
@@ -185,16 +193,16 @@ export const ROSTER_COLUMNS = (t: TFunction, slug: string): ExportColumn[] => [
   HR_ID,
   ratingColumn(slug),
   rankColumn(slug),
-  paidColumn(t),
+  ...paidUnlessFree(paidColumn(t), free),
 ];
 
-export const ITEM_COLUMNS = (t: TFunction, category: string): ExportColumn[] => [
+export const ITEM_COLUMNS = (t: TFunction, category: string, free = false): ExportColumn[] => [
   POSITION,
   NAME,
   NATIONALITY,
   CLUB,
   itemsColumn(category),
-  paidColumn(t),
+  ...paidUnlessFree(paidColumn(t), free),
 ];
 
 /** The visible table as tab-separated values with a header row, in the order

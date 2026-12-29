@@ -82,10 +82,13 @@
       "downloadJson": "The tournament's full backup export as JSON — the whole tournament can be restored from it.",
       "fencingTime": "Downloads the tournament for Fencing Time: every individual discipline in one file, seeded by rating. It asks for the weapons first.",
       "copy": "Copies the table to the clipboard, in the order and with the filter on screen — to paste into a spreadsheet or a message.",
-      "pdf": "Downloads the discipline's roster as a PDF, row for row as the table on screen, with a rule under the last fencer in.",
-      "png": "Downloads the discipline's roster as a PNG image, to post on social media. The rows are the ones on screen.",
+      "pdf": "Downloads the table as a PDF, row for row as on screen. A discipline's roster has a rule under the last fencer in.",
+      "png": "Downloads the table as a PNG image, to post on social media. The rows are the ones on screen.",
       "fetchRatings": "Fetches current ratings from HEMA Ratings. Refreshes the whole tournament's ratings, not this discipline alone.",
-      "downloadJson_event": "The event's full backup export as JSON — the whole event can be restored from it."
+      "downloadJson_event": "The event's full backup export as JSON — the whole event can be restored from it.",
+      "pdfSeminars": "Downloads one PDF with a list for each seminar, each from a new page.",
+      "pngSeminars": "Downloads a PNG image for each seminar.",
+      "printAll": "Downloads every table as one PDF, each from a new page. It follows the active-only switch and the seeding order."
     },
     "fetchRatings": "Fetch HR ratings",
     "ratingsDone": "Ratings fetched · {{ratings}} values for {{fencers}} fencers.",
@@ -104,7 +107,7 @@
     "fencingTimeDialog": {
       "title": "Export for Fencing Time",
       "weapons": "Fencing Time knows three weapons only. Choose which one each discipline runs under; the discipline keeps its name.",
-      "scope": "The file follows the active-only switch. Those waiting below the line and teams are left out. Gender is stated only for fencers in women's and men's disciplines; Fencing Time shows the others as men.",
+      "scope": "The file follows the active-only switch, except for free disciplines. Those waiting below the line and teams are left out. Gender is stated only for fencers in women's and men's disciplines; Fencing Time shows the others as men.",
       "download": "Download"
     },
     "done": "Done · {{fencers}} fencers exported.",
@@ -158,7 +161,7 @@
     "copied": "Copied · {{count}} rows.",
     "english": "Export in English",
     "finances": "Include finances",
-    "financesHint": "Unticked, no Revenue worksheet is written; one from an earlier export is left as it was.",
+    "financesHint": "Unticked, the PDF of all tables has no revenue and no Revenue worksheet is written; one from an earlier export is left as it was.",
     "wizard": {
       "title": "Output spreadsheet",
       "create": "Create a new, empty Google spreadsheet.",
@@ -223,7 +226,10 @@
       "failing": "{{count}} outside the criteria",
       "acceptedCount": "{{count}} accepted",
       "freeText": "Free-text conditions are not checked."
-    }
+    },
+    "printAll": "Download all tables as PDF",
+    "images_one": "{{count}} image downloaded.",
+    "images_other": "{{count}} images downloaded."
   },
   "dedup": {
     "title": "Deduplication",

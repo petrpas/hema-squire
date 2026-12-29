@@ -644,3 +644,43 @@ def test_a_source_row_states_the_ratings_a_snapshot_found(client, auth_headers):
     stated = {row["hr_id"]: (row["ratings"].get("SA"), row["ranks"].get("SA")) for row in rows}
     assert stated[1234] == (1500.5, 12)
     assert stated[77] == (1300.0, 40)
+
+
+def test_a_free_worksheet_keeps_an_empty_paid_column(client, auth_headers):
+    """The column stays and is empty; a "no" an earlier export wrote goes, a
+    note staff wrote stays, and a price fills the column again (spec
+    data-export, Repeat-export preservation semantics)."""
+    organizer = auth_headers(language="cs")
+    setup(client, auth_headers, organizer)
+    sheets = InMemorySheets()
+    wire(sheets)
+
+    def price(fee):
+        response = client.patch(
+            "/api/tournaments/cup/disciplines/SA",
+            json={"slug": "SA", "weapon": "SA", "capacity": 10, "fee": fee},
+            headers=organizer,
+        )
+        assert response.status_code == 200, response.text
+
+    def paid():
+        header, *body = sheets.worksheets["SA"]
+        return [row[header.index("Zaplaceno")] for row in body]
+
+    price(0)
+    export(client, organizer)
+    assert paid() == ["", ""]
+
+    price(1000)
+    export(client, organizer)
+    assert paid() == ["Ne", "Ne"]
+
+    price(0)
+    sheets.worksheets["SA"][2][-1] = "dorazí v neděli"
+    export(client, organizer)
+    assert paid() == ["", "dorazí v neděli"]
+
+    # an English export's word is Squire's as much as the Czech one
+    sheets.worksheets["SA"][1][-1] = "No"
+    export(client, organizer)
+    assert paid() == ["", "dorazí v neděli"]

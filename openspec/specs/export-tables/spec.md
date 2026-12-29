@@ -2,7 +2,9 @@
 
 ## Purpose
 Fix what leaves a tournament as a table: the Export phase's band of tabs — the fencer list, one per individual discipline, one per extra-item category — their columns and order, the paid filter, the seeding roster and its capacity line, the organizer's correction of a rating, and the two ways a table leaves the screen.
+
 ## Requirements
+
 ### Requirement: The Export phase is a band of tables
 The Export phase SHALL replace the single fencer table with a band of tabs, each
 tab one table. The band SHALL be derived from the tournament rather than fixed:
@@ -158,6 +160,9 @@ profile does not carry SHALL leave the fencer's own standing. A row with no
 profile SHALL state what the fencer gave. The nationality SHALL be stated as its
 ISO code in every case.
 
+Every paid column this requirement names SHALL be left out where `A table of free
+things has no paid column` says so.
+
 The paid column SHALL state the registration's settled state as yes or no and
 nothing else — settled as `payment-ledger` derives it, from a live waiver or a
 lane credited to within tolerance, never from a mark a reader could find
@@ -226,7 +231,7 @@ that is sometimes a word and sometimes a sum can be neither counted nor filtered
 - **THEN** a hint states that Petr Paščenko entered the team
 
 ### Requirement: Every tab filters to the paid
-Each tab but Summary and Revenue SHALL offer a switch between all rows and active
+Each tab but Summary, Revenue and a table of free things SHALL offer a switch between all rows and active
 rows only. The Summary and Revenue tabs SHALL NOT offer it: their columns already
 state the paid and the unpaid side by side, and narrowing them would empty one
 of them. Active SHALL
@@ -235,6 +240,12 @@ organizer waived the price by hand — so that the switch answers the same quest
 on a tournament whose payments Squire does not handle. A registration credited
 nothing and waived by nobody SHALL NOT be active, whatever it owes.
 
+A table of free things (`A table of free things has no paid column`) SHALL NOT offer the
+switch and SHALL list all its rows whatever the switch holds: nobody on it has anything
+to settle, and narrowing it would empty it. This SHALL hold wherever the table goes. In
+print a free seminar's list SHALL hold everyone who selected it, even where the Seminars
+tab also offers priced ones and is narrowed on screen.
+
 On an item tab the switch SHALL narrow the tab's own population: those who
 ordered the item **and** paid.
 
@@ -242,7 +253,7 @@ The switch SHALL filter and nothing else: it SHALL NOT change the order a tab
 lists its rows in.
 
 The switch SHALL hold one value for the whole band. Moving between tabs SHALL
-keep it, so that an organizer who has narrowed to the paid keeps reading the paid
+keep it, a free table between them included, so that an organizer who has narrowed to the paid keeps reading the paid
 on every tab they open.
 
 #### Scenario: The switch narrows to the paid
@@ -268,6 +279,18 @@ on every tab they open.
 #### Scenario: An item tab narrows twice
 - **WHEN** four fencers ordered a T-shirt and two of them have paid, and the organizer switches the Merch tab to active only
 - **THEN** those two are listed
+
+#### Scenario: A free table is not narrowed
+- **WHEN** the organizer has switched Sabre Open to active only and opens the Seminars tab, where every seminar is free
+- **THEN** everyone signed up is listed and no switch is offered, and on returning to Sabre Open its switch is still on
+
+#### Scenario: A free event
+- **WHEN** nothing an event offers costs anything
+- **THEN** neither its Fencers tab nor any item tab offers the switch, and each lists everyone
+
+#### Scenario: A free seminar printed beside a priced one
+- **WHEN** the Seminars tab offers a free and a priced seminar and is switched to active only, and the organizer prints it
+- **THEN** the free seminar's list holds everyone who selected it and the priced one's the paid only
 
 ### Requirement: A discipline tab is a seeding roster
 An individual discipline tab SHALL offer, beside its active-only switch, a tick
@@ -463,10 +486,11 @@ already English, where it would change nothing.
 Above its table, the Export phase SHALL show only the band. The controls acting on
 the open tab SHALL be offered in the phase's operations rail, as every other
 phase offers its operations there:
-- the active-only switch, on every tab but Summary and Revenue,
+- the active-only switch, on every tab but Summary, Revenue and a table of free things,
 - on a discipline tab, the seeding order tick,
 - the copy action,
-- on a discipline tab, the HR ratings refresh, and the PDF and PNG actions
+- on a discipline tab, the HR ratings refresh,
+- on a discipline tab and an item category tab, the PDF and PNG actions
   (`roster-print`).
 
 The copy, the ratings refresh, the PDF and the PNG SHALL stand in one row as
@@ -481,14 +505,15 @@ These controls SHALL be grouped in one card headed by the open tab's name, so
 that the organizer can see which table a switch or a copy acts on without looking
 back at the band. The card SHALL follow the selected tab: moving to another tab
 SHALL keep the switch and the seeding order as they were, and SHALL offer the
-seeding order, the ratings refresh and the PDF and PNG only where that tab is a
-discipline.
+seeding order and the ratings refresh only where that tab is a discipline, and the
+PDF and PNG only where it is a discipline or an item category.
 
 The English tick SHALL stand in the rail above both cards — the open tab's and
 the export card, headed **Export all** (`Exportovat vše`) — because it governs
 what leaves the phase by the copy, the printouts and the spreadsheet alike, not
 what one tab shows. The **Include finances** tick (`export-revenue`) SHALL sit in
-the export card, because it governs what the spreadsheet write carries.
+the export card, because it governs what the spreadsheet write and the PDF of every
+table carry.
 
 The outcome of a copy or a ratings refresh SHALL be stated in the card that
 offered it.
@@ -499,7 +524,7 @@ offered it.
 
 #### Scenario: The card names the tab it acts on
 - **WHEN** the organizer opens the Merch tab
-- **THEN** the rail holds a card headed Merch with the active-only switch and the copy action, and neither the seeding order, the ratings refresh, nor the PDF and PNG actions
+- **THEN** the rail holds a card headed Merch with the active-only switch, the copy, the PDF and the PNG, and neither the seeding order nor the ratings refresh
 
 #### Scenario: The card follows the tab
 - **WHEN** the organizer switches Merch to active only and opens the Sabre Open tab
@@ -616,3 +641,56 @@ empty rank as before.
 - **WHEN** a fencer's page holds no sabre rating at all
 - **THEN** the sabre tab's rating and rank cells are both empty
 
+### Requirement: A table of free things has no paid column
+A table SHALL carry no paid column where nothing it lists costs anything, since a "no"
+on every row would read as a debt nobody has:
+
+- a discipline's table, where the discipline's entry fee is zero
+- an item category's table, where every item the tournament offers in that category is
+  priced at zero
+- the Fencers table, where nothing the tournament offers costs anything
+
+A thing SHALL count as free only where every price it states is zero: its early price
+and its EUR price as well as its ordinary one. A price not yet decided SHALL NOT count
+as zero. Discounts, discount codes and waivers SHALL NOT make a table free, since they
+lower what a person owes and not what the thing costs.
+
+The column SHALL be left out on screen, in the copy and in the printouts. The
+worksheet SHALL keep the column and leave its cells empty (`data-export`), so that the
+shape of the spreadsheet does not depend on a price. The column SHALL return once
+something in the table is priced. A category offering both free and priced items SHALL
+keep it for all its rows on screen and in the copy. In print each seminar is a list of
+its own (`roster-print`) and SHALL be judged by its own price.
+
+Leaving the column out SHALL change nothing else. Rows keep the order they had. That the
+active-only switch does not reach such a table is fixed by `Every tab filters to the
+paid`. The Summary and the Revenue
+keep their columns, which hold counts and amounts.
+
+#### Scenario: A free seminar at a paid tournament
+- **WHEN** a tournament with paid disciplines offers seminars, all at zero, and the organizer opens the Seminars tab
+- **THEN** the table has no paid column, and the Fencers tab and the paid disciplines keep theirs
+
+#### Scenario: A free discipline
+- **WHEN** a discipline's entry fee is zero and the organizer opens, copies and prints its tab
+- **THEN** neither the screen, the copy nor the printout has a paid column
+
+#### Scenario: One priced item keeps the column
+- **WHEN** a tournament offers one free seminar and one for 300
+- **THEN** the Seminars tab states paid on every row, and in print the free seminar's list has no paid column and the other's has
+
+#### Scenario: Free only until a date
+- **WHEN** a discipline's early fee is zero and its ordinary fee is 500
+- **THEN** its table keeps the paid column
+
+#### Scenario: A free event
+- **WHEN** nothing an event offers costs anything
+- **THEN** neither its Fencers table nor any item table has a paid column, and the Summary still counts its lines
+
+#### Scenario: A discount is not a free thing
+- **WHEN** every fencer of a priced discipline holds a code covering the whole fee
+- **THEN** the discipline's table keeps its paid column
+
+#### Scenario: A price brings the column back
+- **WHEN** the organizer prices a seminar that was free, the only one offered
+- **THEN** the Seminars tab states paid again

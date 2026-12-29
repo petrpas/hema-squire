@@ -2,9 +2,20 @@
 correction of one (spec export-tables, The rating is the organizer's to
 correct)."""
 
+import pytest
+
 from app import exporttables
 from app.hr_sync import get_hr_fetcher
 from app.main import app
+from app.models import (
+    Currency,
+    Discipline,
+    DisciplineKind,
+    ExtraCategory,
+    ExtraItem,
+    RegistrationsKeptBy,
+    Tournament,
+)
 from tests.conftest import let_lapse, publish
 from tests.test_sheets_export import FakeHRFetcher, fighter_page
 
@@ -496,3 +507,83 @@ def test_the_summary_and_the_revenue_are_tabs_but_not_fencer_tables(client, auth
             headers=organizer,
         )
         assert response.status_code == 404
+
+
+# ---------------------------------------------------------------- free tables
+
+
+def offering(disciplines=(), items=(), **fields):
+    return Tournament(
+        registrations_kept_by=RegistrationsKeptBy.SQUIRE,
+        local_currency=Currency.CZK,
+        disciplines=[
+            Discipline(slug=f"D{i}", kind=DisciplineKind.INDIVIDUAL, **prices)
+            for i, prices in enumerate(disciplines)
+        ],
+        extra_items=[
+            ExtraItem(id=i, name=name, category=category, price=price)
+            for i, name, category, price in items
+        ],
+        **fields,
+    )
+
+
+def free_tabs(tournament):
+    return {tab.key or tab.kind for tab in exporttables.tabs(tournament) if tab.free}
+
+
+@pytest.mark.parametrize(
+    ("prices", "free"),
+    [
+        ({"fee": 0}, True),
+        ({"fee": 0, "fee_early": 0, "fee_eur": 0}, True),
+        ({"fee": 500, "fee_early": 0}, False),
+        ({"fee": 0, "fee_early": 300}, False),
+        ({"fee": 0, "fee_eur": 20}, False),
+        ({"fee": None}, False),
+        ({"fee": None, "fee_early": 0}, False),
+    ],
+)
+def test_an_entry_is_free_where_every_price_it_states_is_zero(prices, free):
+    assert free_tabs(offering([prices])) == ({"fencers", "D0"} if free else set())
+
+
+def test_a_category_is_free_only_where_all_its_items_are():
+    seminar, merch = ExtraCategory.SEMINAR, ExtraCategory.MERCH
+    mixed = offering(
+        [{"fee": 1000}], [(2, "Messer", seminar, 300), (1, "Rapír", seminar, 0), (3, "T", merch, 0)]
+    )
+    assert free_tabs(mixed) == {"merch"}
+    event = offering([], [(1, "Rapír", seminar, 0)])
+    assert free_tabs(event) == {"fencers", "seminar"}
+
+
+def test_seminars_are_listed_apart_by_identity():
+    """In the order the summary counts them; two of one name stay two."""
+    tab = exporttables.find_tab(
+        offering(
+            [],
+            [
+                (3, "Rapír", ExtraCategory.SEMINAR, 0),
+                (2, "Rapír", ExtraCategory.SEMINAR, 300),
+                (1, "Triko", ExtraCategory.MERCH, 0),
+            ],
+        ),
+        exporttables.CATEGORY,
+        "seminar",
+    )
+    assert tab is not None
+    assert [(entry.item_id, entry.name, entry.free) for entry in tab.lists] == [
+        (2, "Rapír", False),
+        (3, "Rapír", True),
+    ]
+
+
+def test_the_band_and_the_table_say_what_is_free(client, auth_headers):
+    organizer = organizer_with_tournament(client, auth_headers)
+    item = add_item(client, organizer, "Rapír", "seminar", price=0)["id"]
+    expected = (True, [{"item_id": item, "name": "Rapír", "free": True}])
+    band = next(tab for tab in tabs(client, organizer) if tab["key"] == "seminar")
+    read = table(client, organizer, "category", "seminar")
+    assert (band["free"], band["lists"]) == expected
+    assert (read["free"], read["lists"]) == expected

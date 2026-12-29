@@ -25,12 +25,15 @@ export default function TeamRosterTable({
   rows,
   slug,
   lineKind,
+  free,
   edited,
   onRate,
 }: {
   rows: SheetRow[];
   slug: string;
   lineKind: "queue" | "capacity";
+  /** A free discipline's table has no paid column. */
+  free?: boolean;
   /** Whether this row's rating carries an organizer's correction, marked the
    *  way every other manual edit is. */
   edited: (row: SheetRow) => boolean;
@@ -38,7 +41,7 @@ export default function TeamRosterTable({
 }) {
   const { t } = useTranslation();
   const { rows: ordered, line, numbers } = teamOrder(rows, lineKind);
-  const columns = TEAM_COLUMNS(t, slug, numbers);
+  const columns = TEAM_COLUMNS(t, slug, numbers, free);
 
   function cell(row: SheetRow, column: ExportColumn, index: number) {
     const isTeam = row._team !== undefined;

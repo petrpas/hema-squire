@@ -151,6 +151,8 @@ const BAND: ExportBandTab[] = [
     capacity: null,
     line: null,
     teams: false,
+    free: false,
+    lists: [],
     count: 3,
     queued: 0,
   },
@@ -161,6 +163,8 @@ const BAND: ExportBandTab[] = [
     capacity: null,
     line: null,
     teams: false,
+    free: false,
+    lists: [],
     count: null,
     queued: 0,
   },
@@ -271,7 +275,13 @@ describe("the finances tick in English", () => {
   it("is offered where the English tick is not", async () => {
     await i18n.changeLanguage("en");
     const html = renderToStaticMarkup(
-      <ExportPanel slug="cup" english={false} finances={false} onFinancesChange={() => {}} />,
+      <ExportPanel
+        slug="cup"
+        english={false}
+        finances={false}
+        onFinancesChange={() => {}}
+        onPrintAll={async () => {}}
+      />,
     );
     expect(html).not.toContain(en("export.english"));
     expect(html).toContain(en("export.finances"));

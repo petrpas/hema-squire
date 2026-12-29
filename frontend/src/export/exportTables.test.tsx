@@ -16,9 +16,16 @@ import {
 import ExportTables from "./ExportTables";
 import FencersTable from "./FencersTable";
 import ItemsTable from "./ItemsTable";
-import { activeOnly, activeTeamsOnly, rosterOrder, seedingOrder, teamOrder } from "./ordering";
+import {
+  activeOnly,
+  activeTeamsOnly,
+  narrowed,
+  rosterOrder,
+  seedingOrder,
+  teamOrder,
+} from "./ordering";
 import RosterTable from "./RosterTable";
-import { rosterPrint } from "./roster";
+import { printTables } from "./roster";
 import TableOperations from "./TableOperations";
 import TeamRosterTable from "./TeamRosterTable";
 import { tabCount, tabLabel } from "./tabs";
@@ -351,6 +358,8 @@ describe("the rail card of the open tab", () => {
       capacity: null,
       line: null,
       teams: false,
+      free: false,
+      lists: [],
     };
     expect(tabLabel(t, tab)).toBe(t("export.category.rental"));
   });
@@ -362,7 +371,13 @@ describe("the Export card", () => {
     try {
       const cs = i18n.getFixedT("cs");
       const html = renderToStaticMarkup(
-        <ExportPanel slug="cup" english={false} finances={false} onFinancesChange={() => {}} />,
+        <ExportPanel
+          slug="cup"
+          english={false}
+          finances={false}
+          onFinancesChange={() => {}}
+          onPrintAll={async () => {}}
+        />,
       );
       expect(html).toContain(cs("export.title"));
       // The Sheets control waits on the server's configuration, which a static
@@ -595,7 +610,7 @@ describe("a team discipline's tab", () => {
   });
 
   it("prints flat: the teams numbered on their first row, the fighters beside", () => {
-    const print = rosterPrint(
+    const [print] = printTables(
       t,
       rows,
       {
@@ -605,19 +620,52 @@ describe("a team discipline's tab", () => {
         capacity: 1,
         line: "capacity",
         teams: true,
+        free: false,
+        lists: [],
       },
-      false,
-      false,
+      { active: false, seeded: false },
     );
     // flat, eight cells a row, the team's cells on its first row only
-    expect(print.rows).toEqual([
+    expect(print?.rows).toEqual([
       ["1", "Wolves", "Fighter One", "CZ", "", "10234", "7", t("export.yes")],
       ["", "", "Fighter Two", "CZ", "", "10234", "", ""],
       ["2", "Bears", "Fighter Three", "CZ", "", "10234", "7", t("export.no")],
     ]);
-    expect(print.team_starts).toEqual([0, 2]);
+    expect(print?.team_starts).toEqual([0, 2]);
     // the line falls under the last fighter of the last team above it
-    expect(print.line_after).toBe(2);
+    expect(print?.line_after).toBe(2);
     expect(JSON.stringify(print)).not.toContain("F1");
+  });
+});
+
+describe("a table of free things", () => {
+  const rows = [row("reg:1", "Paid One", { paid: true }), row("reg:2", "Unpaid Two")];
+
+  it("has no paid column, on any kind of tab", () => {
+    const numbers = new Map<string, number>();
+    const ids = (free: boolean) =>
+      [
+        FENCERS_COLUMNS(t, free),
+        ROSTER_COLUMNS(t, "LS", free),
+        TEAM_COLUMNS(t, "LS", numbers, free),
+        ITEM_COLUMNS(t, "merch", free),
+      ].map((columns) => columns.some((column) => column.id === "paid"));
+    expect(ids(false)).toEqual([true, true, true, true]);
+    expect(ids(true)).toEqual([false, false, false, false]);
+  });
+
+  it("copies a free team tab without the team's paid", () => {
+    const team = row("team:1", "Wolves", { paid: true });
+    const flat = [{ fighter: null, team, number: 1, first: true }];
+    const lines = teamCopyTsv(t, "LS", flat, (id) => id, true).split("\n");
+    expect(lines[0]?.split("\t")).not.toContain("paid");
+    expect(lines[1]?.split("\t")).toHaveLength(lines[0]?.split("\t").length ?? 0);
+  });
+
+  it("is not narrowed by the active-only switch", () => {
+    expect(narrowed(rows, { teams: false, free: true }, true)).toHaveLength(2);
+    expect(narrowed(rows, { teams: false, free: false }, true)).toHaveLength(1);
+    const team = { ...row("team:1", "Wolves"), _team: {} } as SheetRow;
+    expect(narrowed([team], { teams: true, free: true }, true)).toHaveLength(1);
   });
 });

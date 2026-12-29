@@ -4,8 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ExportTab, SheetRow } from "../api";
 import i18n from "../i18n";
-import { activeOnly } from "./ordering";
-import { rosterPrint } from "./roster";
+import { printTables, rosterBody } from "./roster";
 import TableOperations from "./TableOperations";
 
 // The printed discipline roster: which actions the rail card offers, and that
@@ -36,6 +35,8 @@ const sabre: ExportTab = {
   capacity: 2,
   line: "queue",
   teams: false,
+  free: false,
+  lists: [],
 };
 
 const card = (discipline: boolean) =>
@@ -64,7 +65,7 @@ describe("the rail card's actions", () => {
     }
   });
 
-  it("offers PDF and PNG on a discipline only, in the copy's row", () => {
+  it("offers PDF and PNG only where the tab prints, in the copy's row", () => {
     const names = (html: string) =>
       [
         ...new DOMParser()
@@ -116,6 +117,13 @@ describe("the rail card's actions", () => {
   });
 });
 
+/** The one table a tab prints as. */
+function printed(...args: Parameters<typeof printTables>) {
+  const tables = printTables(...args);
+  expect(tables).toHaveLength(1);
+  return tables[0]!;
+}
+
 describe("the roster sent to be typeset", () => {
   const low = row("reg:1", "Low One", { ratings: { SA: 1000 }, paid: true } as Partial<SheetRow>);
   const high = row("reg:2", "High Two", { ratings: { SA: 1500 } } as Partial<SheetRow>);
@@ -129,7 +137,7 @@ describe("the roster sent to be typeset", () => {
   const rows = [low, high, mid, queued];
 
   it("lists the tab's rows in seeding order, numbered as on screen, with the line", () => {
-    const body = rosterPrint(t, rows, sabre, true, false);
+    const body = printed(t, rows, sabre, { active: false, seeded: true });
     expect(body.rows.map((cells) => cells.slice(0, 2))).toEqual([
       ["1", "High Two"],
       ["2", "Mid Three"],
@@ -137,11 +145,11 @@ describe("the roster sent to be typeset", () => {
       ["4", "Queued Four"],
     ]);
     expect(body.line_after).toBe(3);
-    expect(body.discipline).toBe("SA");
+    expect(rosterBody(body, false)).toMatchObject({ discipline: "SA", english: false });
   });
 
   it("follows the active-only switch", () => {
-    const body = rosterPrint(t, activeOnly(rows, true), sabre, false, false);
+    const body = printed(t, rows, sabre, { active: true, seeded: false });
     expect(body.rows.map((cells) => [cells[0], cells[1]])).toEqual([
       ["1", "Low One"],
       ["2", "Mid Three"],
@@ -150,9 +158,8 @@ describe("the roster sent to be typeset", () => {
   });
 
   it("carries the seven printed cells, the paid in the language asked for", () => {
-    const body = rosterPrint(en, [low], { ...sabre, capacity: 10 }, false, true);
+    const body = printed(en, [low], { ...sabre, capacity: 10 }, { active: false, seeded: false });
     expect(body.rows).toEqual([["1", "Low One", "CZE", "Klub", "", "", en("export.yes")]]);
     expect(body.line_after).toBeNull();
-    expect(body.english).toBe(true);
   });
 });

@@ -261,6 +261,11 @@ def test_file_tools_answer_an_address_and_no_token(client, auth_headers):
     assert pdf["url"].endswith("/api/v1/tournaments/cup/export/roster.pdf")
     assert "-o cup-LS.pdf" in pdf["curl"]
     assert "-o cup.json" in export["curl"]
+    rentals = {"category": "rental", "rows": []}
+    listed = call_tool(
+        client, token, "export_roster", {"slug": "cup", "format": "png", "roster": rentals}
+    )
+    assert "-o cup-rental.png" in listed["answer"]["curl"]
     assert "-F file=@entrants.xlsx" in upload["curl"]
 
 

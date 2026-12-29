@@ -181,9 +181,9 @@ async def download_export_json(
     response_class=Response,
     **operation(
         "download_roster",
-        "Typeset a discipline roster",
-        "The rows given, typeset as the console prints them. Send the rows of the "
-        "discipline's export table as displayed. Published tournaments only.",
+        "Typeset a roster or an item list",
+        "The rows given, typeset as the console prints them. Send the rows of the export "
+        "table of a discipline or an item category as displayed. Published tournaments only.",
         responses=_file_responses("application/pdf", "image/png"),
     ),
 )

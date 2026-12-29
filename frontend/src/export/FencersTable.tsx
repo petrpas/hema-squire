@@ -6,7 +6,7 @@ import ExportGrid from "./ExportGrid";
 
 /** The fencer table as the Export phase states it: every fencer the tournament
  *  knows, in registration order, with their disciplines and their paid mark. */
-export default function FencersTable({ rows }: { rows: SheetRow[] }) {
+export default function FencersTable({ rows, free }: { rows: SheetRow[]; free?: boolean }) {
   const { t } = useTranslation();
-  return <ExportGrid columns={FENCERS_COLUMNS(t)} rows={rows} />;
+  return <ExportGrid columns={FENCERS_COLUMNS(t, free)} rows={rows} />;
 }

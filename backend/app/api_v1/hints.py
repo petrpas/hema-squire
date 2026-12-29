@@ -161,6 +161,10 @@ HINTS: dict[str, str] = {
     "row_was_absorbed": "The row was merged into another; change that one.",
     # ---------------------------------------------------------- export
     "unknown_export_table": "The tournament exports no table with this kind and key.",
-    "roster_width": "Each row needs 7 cells, or 8 for a team discipline.",
+    "roster_width": "Each row needs 7 cells, 8 for a team discipline, or 6 for a category.",
+    "roster_one_table": "State either `discipline` or `category`, and only one of them.",
+    "repeated_export_table": "State each table once.",
+    "roster_item": "The seminar category needs `item`, one of the table's `lists`; no other "
+    "table takes it.",
     "nobody_to_export": "No individual discipline lists anyone to export.",
 }

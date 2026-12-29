@@ -131,6 +131,39 @@ def _yes_no(value: bool, locale: str) -> str:
     return catalog.translate("export.yes" if value else "export.no", locale)
 
 
+def _without_paid(
+    roster: list[tuple[str, dict[str, str]]],
+) -> list[tuple[str, dict[str, str]]]:
+    """The roster of a table of free things: the column stays, so the sheet's
+    shape does not hang on a price, and its cells are empty (spec data-export,
+    Export scope)."""
+    return [(key, {**values, PAID.id: ""}) for key, values in roster]
+
+
+def _without_written_no(existing: list[list[str]] | None) -> list[list[str]] | None:
+    """A free table's grid with the "no" an earlier export wrote in its Paid
+    column emptied, in whatever language it was written. The merge keeps any
+    cell that is not blank, so it would otherwise stand for good; anything
+    else in the column is staff's (design print-item-lists D9)."""
+    if not existing:
+        return existing
+    header, *rows = existing
+    labels = _labels(PAID)
+    index = next((i for i, label in enumerate(header) if label in labels), None)
+    if index is None:
+        return existing
+    noes = {_yes_no(False, locale) for locale in catalog.available()}
+    return [
+        header,
+        *(
+            [*row[:index], "", *row[index + 1 :]]
+            if index < len(row) and str(row[index]).strip() in noes
+            else row
+            for row in rows
+        ),
+    ]
+
+
 def _common_values(row: Row, locale: str) -> dict[str, str]:
     return {
         NAME.id: row.get("name") or "",
@@ -373,6 +406,41 @@ def summary_label(line: exportsummary.SummaryLine, locale: str) -> str:
     return line.name
 
 
+@dataclass(frozen=True)
+class FiguresBlock:
+    """One table of the Summary or the Revenue: its header row, None where it
+    has none, and its lines."""
+
+    header: list[Cell] | None
+    lines: list[list[Cell]]
+
+
+def _figures_grid(blocks: Sequence[FiguresBlock], width: int) -> list[list[Cell]]:
+    """The blocks as one worksheet, a blank row between two."""
+    grid: list[list[Cell]] = []
+    for block in blocks:
+        if grid:
+            grid.append([""] * width)
+        if block.header is not None:
+            grid.append(block.header)
+        grid += block.lines
+    return grid
+
+
+def summary_blocks(tournament: Tournament, rows: list[Row], locale: str) -> list[FiguresBlock]:
+    """The Summary's tables: one per group the console shows, each headed by
+    what it counts and the two count columns."""
+    counts: list[Cell] = [*header_for([PAID, UNPAID], locale)]
+    lines = exportsummary.summary_lines(tournament, rows)
+    return [
+        FiguresBlock(
+            [summary_group_title(category, locale), *counts],
+            [[summary_label(line, locale), line.paid, line.unpaid] for line in group],
+        )
+        for category, group in exportsummary.summary_groups(lines)
+    ]
+
+
 def summary_grid(tournament: Tournament, rows: list[Row], locale: str) -> list[list[Cell]]:
     """The Summary worksheet, whole: one table per group the console shows,
     each headed by what it counts and the two count columns, a blank row
@@ -380,15 +448,7 @@ def summary_grid(tournament: Tournament, rows: list[Row], locale: str) -> list[l
     identity a cell could be kept by, and a count preserved from the last
     export would be a stale one (spec data-export, Repeat-export preservation
     semantics)."""
-    counts: list[Cell] = [*header_for([PAID, UNPAID], locale)]
-    grid: list[list[Cell]] = []
-    lines = exportsummary.summary_lines(tournament, rows)
-    for category, group in exportsummary.summary_groups(lines):
-        if grid:
-            grid.append(["", "", ""])
-        grid.append([summary_group_title(category, locale), *counts])
-        grid += ([summary_label(line, locale), line.paid, line.unpaid] for line in group)
-    return grid
+    return _figures_grid(summary_blocks(tournament, rows, locale), 3)
 
 
 def summary_group_title(category: str, locale: str) -> str:
@@ -443,55 +503,66 @@ def _price_cell(line: exportrevenue.RevenueLine) -> Cell:
     return line.price
 
 
-def revenue_grid(revenue: exportrevenue.Revenue, locale: str) -> list[list[Cell]]:
-    """The Revenue worksheet, whole: one table per block, the count as two
-    numeric cells, the grand total after the last block, then the
-    reconciliation; a blank row between two tables. Written whole every time,
-    as the Summary is (spec data-export, Repeat-export preservation
-    semantics)."""
+def revenue_blocks(revenue: exportrevenue.Revenue, locale: str) -> list[FiguresBlock]:
+    """The Revenue's tables: one per priced block, the count as two numeric
+    cells, the grand total on its own, then the reconciliation."""
     columns: list[Cell] = [*header_for([PRICE, COUNT_PAID, COUNT_ALL, PAID, TO_PAY], locale)]
-    blank: list[Cell] = [""] * (len(columns) + 1)
-    grid: list[list[Cell]] = []
-    for block in revenue.blocks:
-        if grid:
-            grid.append(list(blank))
-        grid.append([revenue_block_title(block.key, locale), *columns])
-        grid += (
+    blocks = [
+        FiguresBlock(
+            [revenue_block_title(block.key, locale), *columns],
             [
-                revenue_label(line, block.key, locale),
-                _price_cell(line),
-                line.paid_count,
-                line.count,
-                line.paid,
-                line.to_pay,
-            ]
-            for line in block.lines
+                [
+                    revenue_label(line, block.key, locale),
+                    _price_cell(line),
+                    line.paid_count,
+                    line.count,
+                    line.paid,
+                    line.to_pay,
+                ]
+                for line in block.lines
+            ],
         )
+        for block in revenue.blocks
+    ]
     total = revenue.total
-    grid.append(list(blank))
-    grid.append(
-        [
-            revenue_label(total, "", locale),
-            "",
-            total.paid_count,
-            total.count,
-            total.paid,
-            total.to_pay,
-        ]
-    )
-    grid.append(list(blank))
-    grid.append(
-        [
-            catalog.translate("export.revenue.reconciliation", locale),
-            catalog.translate("export.column.amount", locale),
-        ]
-    )
-    for line in revenue.reconciliation:
-        amount: Cell = (
-            _whole(line.amount_cents) if line.amount_cents is not None else line.count or 0
+    blocks.append(
+        FiguresBlock(
+            None,
+            [
+                [
+                    revenue_label(total, "", locale),
+                    "",
+                    total.paid_count,
+                    total.count,
+                    total.paid,
+                    total.to_pay,
+                ]
+            ],
         )
-        grid.append([reconciliation_label(line, locale), amount])
-    return grid
+    )
+    blocks.append(
+        FiguresBlock(
+            [
+                catalog.translate("export.revenue.reconciliation", locale),
+                catalog.translate("export.column.amount", locale),
+            ],
+            [
+                [
+                    reconciliation_label(line, locale),
+                    _whole(line.amount_cents) if line.amount_cents is not None else line.count or 0,
+                ]
+                for line in revenue.reconciliation
+            ],
+        )
+    )
+    return blocks
+
+
+def revenue_grid(revenue: exportrevenue.Revenue, locale: str) -> list[list[Cell]]:
+    """The Revenue worksheet, whole: its tables with a blank row between two.
+    Written whole every time, as the Summary is (spec data-export,
+    Repeat-export preservation semantics)."""
+    return _figures_grid(revenue_blocks(revenue, locale), 6)
 
 
 def export_to_sheets(
@@ -540,6 +611,8 @@ def export_to_sheets(
                 (_team_row_identity(values), values)
                 for values in (_team_values(row, tab.key, locale) for row in flat)
             ]
+            if tab.free:
+                roster = _without_paid(roster)
             merged = merge_grid(
                 _team_grid(client.read(name)),
                 columns,
@@ -560,7 +633,10 @@ def export_to_sheets(
             roster = _roster(
                 table, lambda row, category=tab.key: _category_values(row, category, locale)
             )
-        merged = merge_grid(client.read(name), columns, roster, locale)
+        existing = client.read(name)
+        if tab.free:
+            roster, existing = _without_paid(roster), _without_written_no(existing)
+        merged = merge_grid(existing, columns, roster, locale)
         client.write(name, typed_grid(merged, columns))
         written.append(name)
     return {"worksheets": written, "fencers": fencers}

@@ -313,11 +313,20 @@
       "club": "Club",
       "hr_id": "HRID",
       "rank": "Rank",
-      "paid": "Paid"
+      "paid": "Paid",
+      "person": "Name",
+      "items": "Items",
+      "quantity": "Quantity",
+      "disciplines": "Disciplines"
     },
     "team": {
       "enteredBy": "entered by {name}",
       "members": "{members}/{min}–{max} members"
+    },
+    "tab": {
+      "fencers": "Fencers",
+      "summary": "Summary",
+      "revenue": "Revenue"
     }
   },
   "link_preview": {

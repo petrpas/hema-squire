@@ -1748,6 +1748,11 @@
             "description": "How many it lists; null on the summary table.",
             "title": "Count"
           },
+          "free": {
+            "description": "Whether nothing the table lists costs anything.",
+            "title": "Free",
+            "type": "boolean"
+          },
           "key": {
             "description": "Which one: a discipline slug or a category; empty otherwise.",
             "title": "Key",
@@ -1773,6 +1778,14 @@
             ],
             "description": "What its capacity line means, or null."
           },
+          "lists": {
+            "description": "The seminars table: its seminars, in order.",
+            "items": {
+              "$ref": "#/components/schemas/SeminarList"
+            },
+            "title": "Lists",
+            "type": "array"
+          },
           "queued": {
             "description": "A discipline's queued entries; 0 on every other table.",
             "title": "Queued",
@@ -1791,6 +1804,8 @@
           "capacity",
           "line",
           "teams",
+          "free",
+          "lists",
           "count",
           "queued"
         ],
@@ -1811,6 +1826,11 @@
             ],
             "description": "A discipline's capacity, or null.",
             "title": "Capacity"
+          },
+          "free": {
+            "description": "Whether nothing the table lists costs anything.",
+            "title": "Free",
+            "type": "boolean"
           },
           "key": {
             "description": "A discipline slug or a category; empty otherwise.",
@@ -1836,6 +1856,14 @@
               }
             ],
             "description": "What its capacity line means, or null."
+          },
+          "lists": {
+            "description": "The seminars table: its seminars, in order.",
+            "items": {
+              "$ref": "#/components/schemas/SeminarList"
+            },
+            "title": "Lists",
+            "type": "array"
           },
           "qualification": {
             "description": "Discipline tables: the HEMA Ratings conditions in force, in order.",
@@ -1895,6 +1923,8 @@
           "capacity",
           "line",
           "teams",
+          "free",
+          "lists",
           "rows",
           "ratings_fetched_at",
           "ratings_missing",
@@ -3520,18 +3550,48 @@
       },
       "RosterIn": {
         "additionalProperties": false,
-        "description": "A discipline's roster to typeset: the rows as the client displays them, in\nits order. Squire neither reorders nor filters them.",
+        "description": "A list to typeset: a discipline's, an item category's, or one seminar's. The\nrows are the ones the client displays, in its order; Squire neither reorders nor\nfilters them. State either `discipline` or `category`.",
         "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemCategory"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item category, where the list is not a discipline's."
+          },
           "discipline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "description": "The discipline's slug, which names the title.",
-            "title": "Discipline",
-            "type": "string"
+            "title": "Discipline"
           },
           "english": {
             "default": false,
             "description": "Headers in English rather than the account's language.",
             "title": "English",
             "type": "boolean"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With the seminar category only, and required there: which seminar, by `item_id` of the export table's `lists`.",
+            "title": "Item"
           },
           "line_after": {
             "anyOf": [
@@ -3547,15 +3607,15 @@
             "title": "Line After"
           },
           "rows": {
-            "description": "One list per row: No., Fencer, Nat., Club, HRID, Rank, Paid; a team discipline has Team after No. (8 cells). Read them from the discipline's export table.",
+            "description": "One list per row: No., Fencer, Nat., Club, HRID, Rank, Paid; a team discipline has Team after No. (8 cells). A category: No., Name, Nat., Club, Items, Paid; for a seminar, Items is the answer to its option and any quantity above one. Always send Paid: Squire leaves it out where the table is free. Read them from the export table.",
             "items": {
               "items": {
                 "description": "One cell, as displayed.",
-                "maxLength": 200,
+                "maxLength": 2000,
                 "type": "string"
               },
               "maxItems": 8,
-              "minItems": 7,
+              "minItems": 6,
               "type": "array"
             },
             "maxItems": 1000,
@@ -3574,7 +3634,6 @@
           }
         },
         "required": [
-          "discipline",
           "rows"
         ],
         "title": "RosterIn",
@@ -3746,6 +3805,33 @@
           "rental": "Rental items.",
           "seminar": "Seminar items."
         }
+      },
+      "SeminarList": {
+        "description": "One seminar, which prints as a list of its own.",
+        "properties": {
+          "free": {
+            "description": "Whether it costs nothing.",
+            "title": "Free",
+            "type": "boolean"
+          },
+          "item_id": {
+            "description": "The seminar's identifier, as a row's selection states it.",
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "name": {
+            "description": "Its name.",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "name",
+          "free"
+        ],
+        "title": "SeminarList",
+        "type": "object"
       },
       "SetupSuggestions": {
         "description": "Values this account used on its own earlier tournaments, offered back for a\nnew setup. Derived on request; nothing is stored.",
@@ -6622,7 +6708,7 @@
     },
     "/tournaments/{slug}/export/roster.{format}": {
       "post": {
-        "description": "The rows given, typeset as the console prints them. Send the rows of the discipline's export table as displayed. Published tournaments only.\n\nToken permission: **data** at **read**.",
+        "description": "The rows given, typeset as the console prints them. Send the rows of the export table of a discipline or an item category as displayed. Published tournaments only.\n\nToken permission: **data** at **read**.",
         "operationId": "download_roster",
         "parameters": [
           {
@@ -6701,7 +6787,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Typeset a discipline roster",
+        "summary": "Typeset a roster or an item list",
         "tags": [
           "data"
         ],

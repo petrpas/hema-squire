@@ -192,7 +192,7 @@ def test_the_roster_is_set_in_the_owners_face(client, auth_headers, monkeypatch,
     monkeypatch.setattr(settings, "house_font_owners", listed)
     seen: list[str] = []
 
-    def fake(title, headers, rows, last_in, fmt, face, template="discipline", team_starts=None):
+    def fake(tables, fmt, face):
         seen.append(face)
         return b"%PDF-fake"
 
@@ -203,3 +203,198 @@ def test_the_roster_is_set_in_the_owners_face(client, auth_headers, monkeypatch,
 
     assert response.status_code == 200, response.text
     assert seen == [face]
+
+
+# ---------------------------------------------------------------- item lists
+
+
+@pytest.fixture
+def printed(monkeypatch):
+    """What the routes hand to be typeset, the typesetting itself left out."""
+    seen: list = []
+
+    def fake(tables, fmt, face):
+        seen.append(tables)
+        return b"%PDF-fake"
+
+    monkeypatch.setattr(rosterprint, "render", fake)
+    return seen
+
+
+def add_item(client, organizer, name, category, **fields):
+    response = client.post(
+        "/api/tournaments/cup/extra-items",
+        json={"name": name, "category": category, "price": 0, **fields},
+        headers=organizer,
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def person(items=""):
+    return ["1", "Jan Novák", "CZE", "Klub", items, "Ne"]
+
+
+def print_category(client, organizer, category, fmt="pdf", **body):
+    return client.post(
+        f"/api/tournaments/cup/export/roster.{fmt}",
+        json={"category": category, "rows": [person()], **body},
+        headers=organizer,
+    )
+
+
+def test_an_item_category_typesets_to_both_formats(client, auth_headers):
+    organizer = organizer_with_tournament(client, auth_headers)
+    add_item(client, organizer, "Šavle", "rental", price=100)
+
+    for fmt, signature in (("pdf", b"%PDF"), ("png", PNG_SIGNATURE)):
+        response = print_category(
+            client, organizer, "rental", fmt, rows=[person("Šavle x2, " * 60)]
+        )
+        assert response.status_code == 200, response.text
+        assert response.content.startswith(signature)
+        assert f'filename="cup-rental.{fmt}"' in response.headers["content-disposition"]
+
+
+def test_a_free_list_is_typeset_without_paid(client, auth_headers, printed):
+    organizer = organizer_with_tournament(client, auth_headers)
+    add_item(client, organizer, "Šavle", "rental", price=100)
+    add_item(client, organizer, "Triko", "merch", price=0)
+    client.post(
+        "/api/tournaments/cup/disciplines",
+        json={"slug": "FREE", "weapon": "LS", "capacity": 10, "fee": 0},
+        headers=organizer,
+    )
+
+    for response in (
+        print_category(client, organizer, "rental", english=True),
+        print_category(client, organizer, "merch", english=True),
+        print_roster(client, organizer, discipline="FREE", english=True),
+    ):
+        assert response.status_code == 200, response.text
+
+    (priced,), (free,), (discipline,) = printed
+    assert priced.headers == ["No.", "Name", "Nat.", "Club", "Items", "Paid"]
+    assert free.headers == ["No.", "Name", "Nat.", "Club", "Items"]
+    assert free.rows == [person()[:-1]]
+    # the full seven cells were sent, as v1's clients always have
+    assert discipline.headers == ["No.", "Fencer", "Nat.", "Club", "HRID", "Rank"]
+    assert {len(row) for row in discipline.rows} == {6}
+
+
+def test_a_seminar_prints_under_its_own_name_and_price(client, auth_headers, printed):
+    organizer = organizer_with_tournament(client, auth_headers)
+    free = add_item(client, organizer, "Rapír", "seminar")
+    priced = add_item(
+        client, organizer, "Messer", "seminar", price=300, option_label="Úroveň", max_qty=1
+    )
+
+    for item in (free, priced):
+        response = print_category(client, organizer, "seminar", item=item, english=True)
+        assert response.status_code == 200, response.text
+
+    (first,), (second,) = printed
+    assert (first.title, first.headers) == ("Cup — Rapír", ["No.", "Name", "Nat.", "Club"])
+    assert second.title == "Cup — Messer"
+    assert second.headers == ["No.", "Name", "Nat.", "Club", "Úroveň", "Paid"]
+
+
+def test_a_list_must_name_one_table_the_tournament_has(client, auth_headers):
+    organizer = organizer_with_tournament(client, auth_headers)
+    add_item(client, organizer, "Šavle", "rental")
+    seminar = add_item(client, organizer, "Rapír", "seminar")
+
+    def refusal(**body):
+        response = client.post(
+            "/api/tournaments/cup/export/roster.pdf",
+            json={"rows": [person()], **body},
+            headers=organizer,
+        )
+        return response.status_code, response.json()["detail"]
+
+    assert refusal()[0] == 422
+    assert refusal(discipline="LS", category="rental")[0] == 422
+    assert refusal(category="merch") == (404, "unknown_export_table")
+    assert refusal(category="rental", item=seminar) == (422, "roster_item")
+    assert refusal(category="seminar") == (422, "roster_item")
+    assert refusal(category="seminar", item=seminar + 100) == (404, "unknown_export_table")
+    assert refusal(category="rental", rows=roster_rows(1)) == (422, "roster_width")
+
+
+# ---------------------------------------------------------------- every table
+
+
+def print_tables(client, headers, tables, **body):
+    return client.post(
+        "/api/tournaments/cup/export/tables.pdf",
+        json={"tables": tables, "english": True, **body},
+        headers=headers,
+    )
+
+
+def test_every_table_prints_in_the_bands_order(client, auth_headers, printed):
+    organizer = organizer_with_tournament(client, auth_headers)
+    add_item(client, organizer, "Šavle", "rental", price=100)
+    first = add_item(client, organizer, "Rapír", "seminar")
+    second = add_item(client, organizer, "Messer", "seminar", price=300)
+    tables = [
+        {"kind": "category", "key": "seminar", "item": second, "rows": []},
+        {"kind": "category", "key": "seminar", "item": first, "rows": [person()]},
+        {"kind": "discipline", "key": "SA", "rows": roster_rows(2), "line_after": 1},
+        {"kind": "category", "key": "rental", "rows": [person("Šavle")]},
+        {"kind": "discipline", "key": "LS", "rows": []},
+        {"kind": "fencers", "rows": [["1", "Jan", "CZE", "Klub", "", "LS, SA", "Ne"]]},
+    ]
+
+    bare = print_tables(client, organizer, tables)
+    whole = print_tables(client, organizer, tables, summary=True, finances=True)
+
+    assert whole.status_code == 200, whole.text
+    assert 'filename="cup-export.pdf"' in whole.headers["content-disposition"]
+    lists = ["Fencers", "Longsword Open", "Sabre Open", "Rentals", "Rapír", "Messer"]
+    assert bare.status_code == 200, bare.text
+    assert [table.title for table in printed[0]] == [f"Cup — {name}" for name in lists]
+    assert [table.title for table in printed[1]] == [
+        f"Cup — {name}" for name in (*lists, "Summary", "Revenue (CZK)")
+    ]
+    assert printed[1][2].last_in == 1
+
+
+def test_the_summary_and_the_revenue_typeset(client, auth_headers):
+    organizer = organizer_with_tournament(client, auth_headers)
+    add_item(client, organizer, "Šavle", "rental", price=100)
+
+    response = print_tables(
+        client, organizer, [{"kind": "fencers", "rows": []}], summary=True, finances=True
+    )
+
+    assert response.status_code == 200, response.text
+    # fencers, summary, revenue: a page each
+    assert len(re.findall(rb"/MediaBox", response.content)) == 3
+
+
+def test_a_table_unknown_or_repeated_is_refused(client, auth_headers):
+    organizer = organizer_with_tournament(client, auth_headers)
+    fencers = {"kind": "fencers", "rows": []}
+    unknown = {"kind": "category", "key": "merch", "rows": []}
+
+    repeated = print_tables(client, organizer, [fencers, fencers])
+    missing = print_tables(client, organizer, [fencers, unknown])
+
+    assert (repeated.status_code, repeated.json()["detail"]) == (422, "repeated_export_table")
+    assert (missing.status_code, missing.json()["detail"]) == (404, "unknown_export_table")
+    outsider = auth_headers(email="outsider@example.com", name="Outsider")
+    assert print_tables(client, outsider, [fencers]).status_code == 403
+
+
+def test_a_draft_prints_no_tables(client, auth_headers):
+    organizer = auth_headers()
+    client.post(
+        "/api/tournaments",
+        json={"slug": "cup", "display_name": "Cup", "date": "2099-12-05"},
+        headers=organizer,
+    )
+
+    response = print_tables(client, organizer, [{"kind": "fencers", "rows": []}])
+
+    assert response.status_code == 409, response.text

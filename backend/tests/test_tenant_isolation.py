@@ -78,6 +78,9 @@ BODIES: dict[tuple[str, str], object] = {
     },
     ("POST", "/api/tournaments/{slug}/payments/link"): {"transaction_id": 1, "vs": [1]},
     ("POST", "/api/tournaments/{slug}/export/roster.{fmt}"): {"discipline": "LS", "rows": []},
+    ("POST", "/api/tournaments/{slug}/export/tables.pdf"): {
+        "tables": [{"kind": "fencers", "rows": []}]
+    },
     ("POST", "/api/tournaments/{slug}/rules"): {
         "phase": "arrival",
         "kind": "note",

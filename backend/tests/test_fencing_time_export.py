@@ -161,3 +161,12 @@ def test_the_route_answers_a_file_board_can_open(client, auth_headers):
         ("Saber", 1, "not_final"),
     ]
     assert client.post(url, json={}, headers=fencer).status_code == 403
+
+
+def test_a_free_discipline_is_not_narrowed_to_the_paid():
+    free, priced = discipline("SA", "SA"), discipline("LS", "LS")
+    free.fee, priced.fee = 0, 1000
+    rows = [row("Ada Paid", ["SA", "LS"]), row("Bo Unpaid", ["SA", "LS"], paid=False)]
+    events, _ = read(tournament(free, priced), rows, active=True)
+    assert [name for name, _ in events["SA event"][1]] == ["Paid", "Unpaid"]
+    assert [name for name, _ in events["LS event"][1]] == ["Paid"]

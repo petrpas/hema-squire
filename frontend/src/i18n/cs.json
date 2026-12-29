@@ -86,10 +86,13 @@
       "downloadJson": "Úplný záložní export turnaje v JSON — z něj se dá turnaj celý obnovit.",
       "fencingTime": "Stáhne turnaj pro Fencing Time: všechny disciplíny jednotlivců v jednom souboru, s nasazením podle ratingu. Nejdřív se zeptá na zbraně.",
       "copy": "Zkopíruje tabulku do schránky, v pořadí a s filtrem, jak je na obrazovce — k vložení do tabulky nebo zprávy.",
-      "pdf": "Stáhne soupisku disciplíny jako PDF, řádek po řádku jako tabulka na obrazovce, s čarou pod posledním přijatým.",
-      "png": "Stáhne soupisku disciplíny jako obrázek PNG, k vyvěšení na sociální sítě. Řádky jsou stejné jako na obrazovce.",
+      "pdf": "Stáhne tabulku jako PDF, řádek po řádku jako na obrazovce. Soupiska disciplíny má čáru pod posledním přijatým.",
+      "png": "Stáhne tabulku jako obrázek PNG, k vyvěšení na sociální sítě. Řádky jsou stejné jako na obrazovce.",
       "fetchRatings": "Stáhne aktuální ratingy z HEMA Ratings. Obnoví ratingy celého turnaje, ne jen této disciplíny.",
-      "downloadJson_event": "Úplný záložní export akce v JSON — z něj se dá akce celá obnovit."
+      "downloadJson_event": "Úplný záložní export akce v JSON — z něj se dá akce celá obnovit.",
+      "pdfSeminars": "Stáhne jedno PDF se seznamem pro každý seminář, každý od nové stránky.",
+      "pngSeminars": "Stáhne obrázek PNG pro každý seminář.",
+      "printAll": "Stáhne všechny tabulky v jednom PDF, každou od nové stránky. Řídí se přepínačem aktivních a pořadím dle HR."
     },
     "fetchRatings": "Stáhnout HR ratingy",
     "ratingsDone": "Ratingy staženy · {{ratings}} hodnot pro {{fencers}} šermířů.",
@@ -110,7 +113,7 @@
     "fencingTimeDialog": {
       "title": "Export pro Fencing Time",
       "weapons": "Fencing Time zná jen tři zbraně. Vyberte, pod kterou se která disciplína povede; jméno si disciplína nechá.",
-      "scope": "Soubor se řídí přepínačem aktivních. Čekající pod čarou a týmy v něm nejsou. Pohlaví je vyplněné jen u šermířů ženských a mužských disciplín, ostatní Fencing Time ukáže jako muže.",
+      "scope": "Soubor se řídí přepínačem aktivních, kromě disciplín zdarma. Čekající pod čarou a týmy v něm nejsou. Pohlaví je vyplněné jen u šermířů ženských a mužských disciplín, ostatní Fencing Time ukáže jako muže.",
       "download": "Stáhnout"
     },
     "done": "Hotovo · {{fencers}} šermířů exportováno.",
@@ -164,7 +167,7 @@
     "copied": "Zkopírováno · {{count}} řádků.",
     "english": "Export v angličtině",
     "finances": "Zahrnout finance",
-    "financesHint": "Bez zaškrtnutí se list Revenue nezapíše; list z dřívějšího exportu zůstane, jak byl.",
+    "financesHint": "Bez zaškrtnutí nejsou příjmy v PDF všech tabulek a list Revenue se nezapíše; list z dřívějšího exportu zůstane, jak byl.",
     "wizard": {
       "title": "Výstupní tabulka",
       "create": "Založ novou prázdnou tabulku v Google Sheets.",
@@ -229,7 +232,12 @@
       "failing": "{{count}} mimo kritéria",
       "acceptedCount": "{{count}} přijato",
       "freeText": "Volný text se nekontroluje."
-    }
+    },
+    "printAll": "Stáhnout všechny tabulky jako PDF",
+    "images_one": "Stažen {{count}} obrázek.",
+    "images_few": "Staženy {{count}} obrázky.",
+    "images_many": "Staženo {{count}} obrázků.",
+    "images_other": "Staženo {{count}} obrázků."
   },
   "dedup": {
     "title": "Deduplikace",

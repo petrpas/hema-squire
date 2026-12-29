@@ -29,7 +29,8 @@ would list nobody SHALL be refused with a stated reason.
 
 ### Requirement: The file lists whom the tabs list above the line
 Each event SHALL list the fencers its discipline tab shows above the capacity line under
-the same active-only switch. Fencers in the queue, and those past the capacity where the
+the same active-only switch, which does not reach a free discipline (`export-tables`,
+Every tab filters to the paid). Fencers in the queue, and those past the capacity where the
 tournament has no queue, SHALL be left out. A deleted row SHALL be left out.
 
 A person entered in several disciplines SHALL be one fencer of the file entered in each.
@@ -46,6 +47,10 @@ Everybody SHALL be listed as absent, for the check-in desk to mark.
 #### Scenario: One person, two events
 - **WHEN** a fencer is entered in both disciplines
 - **THEN** the file holds that fencer once and both events refer to them
+
+#### Scenario: A free discipline is not narrowed
+- **WHEN** the switch is on active only and one discipline's entry is free
+- **THEN** its event lists everyone seated in it, and the priced disciplines' events the paid only
 
 ### Requirement: Each event is seeded as Squire seeds
 Each event SHALL be seeded from a point list of its own, in which a fencer's rank is their

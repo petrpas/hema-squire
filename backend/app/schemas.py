@@ -2339,6 +2339,17 @@ class SheetOut(BaseModel):
     edits: list[NetChangeOut]
 
 
+class SeminarListOut(BaseModel):
+    """One seminar as print lists it apart from the others of its tab: told by
+    the id each row's selection carries, since two may share a name."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    item_id: int
+    name: str
+    free: bool
+
+
 class ExportTabOut(BaseModel):
     """One table of the Export phase's band (spec export-tables). `key` names
     what the table is of — a discipline's slug, an extra-item category — and is
@@ -2354,6 +2365,11 @@ class ExportTabOut(BaseModel):
     # a discipline tab whose population is teams: its rows are of two kinds,
     # its capacity and its counts are in teams, and it offers no seeding tick
     teams: bool = False
+    # nothing the table lists costs anything: it has no paid column and the
+    # active-only switch does not reach it
+    free: bool = False
+    # the seminars tab's lists in print, empty on every other tab
+    lists: list[SeminarListOut] = []
 
 
 class ExportBandTabOut(ExportTabOut):
@@ -2452,8 +2468,10 @@ class ExportRevenueOut(BaseModel):
 # Fencer, Nat., Club, HRID, Rank, Paid for an individual discipline, with Team
 # after No. for a team one. The width a discipline's kind expects is the
 # route's to check (design team-export-layouts D1).
+# An item category's row has six: No., Name, Nat., Club, Items, Paid. A cell is
+# long enough for several items joined with their options.
 RosterRowIn = Annotated[
-    list[Annotated[str, Field(max_length=200)]], Field(min_length=7, max_length=8)
+    list[Annotated[str, Field(max_length=2000)]], Field(min_length=6, max_length=8)
 ]
 
 
@@ -2472,11 +2490,16 @@ class FencingTimeExportIn(BaseModel):
 
 
 class ExportRosterIn(BaseModel):
-    """A discipline roster to typeset: the rows the tab displays, in its order
-    and under its switch. The server neither reorders nor filters them, so the
-    printout cannot drift from the tab (design roster-print D1)."""
+    """A list to typeset: a discipline's, an item category's, or one seminar's.
+    Its rows are the ones the tab displays, in its order and under its switch.
+    The server neither reorders nor filters them, so the printout cannot drift
+    from the tab (design roster-print D1)."""
 
-    discipline: str
+    # exactly one of the two names the table; `item` is the seminar's id,
+    # stated with the seminar category and no other (design print-item-lists D3)
+    discipline: str | None = None
+    category: ExtraCategory | None = None
+    item: int | None = None
     rows: list[RosterRowIn] = Field(max_length=1000)
     # how many rows stand above the capacity line, as the tab's line counts
     # them; None where the tab draws none
@@ -2485,6 +2508,34 @@ class ExportRosterIn(BaseModel):
     # a team discipline's flat rows: the 0-based index of each team's first
     # row, above which the roster draws a rule between teams
     team_starts: list[Annotated[int, Field(ge=0)]] = Field(default_factory=list, max_length=1000)
+
+    @model_validator(mode="after")
+    def _names_one_table(self) -> ExportRosterIn:
+        if (self.discipline is None) == (self.category is None):
+            raise ValueError("roster_one_table")
+        return self
+
+
+class ExportPrintTableIn(BaseModel):
+    """One table of the PDF of every table, its rows as `ExportRosterIn`'s."""
+
+    kind: Literal["fencers", "discipline", "category"]
+    key: str = ""
+    item: int | None = None
+    rows: list[RosterRowIn] = Field(max_length=1000)
+    line_after: int | None = Field(default=None, ge=0)
+    team_starts: list[Annotated[int, Field(ge=0)]] = Field(default_factory=list, max_length=1000)
+
+
+class ExportPrintIn(BaseModel):
+    """The tables to typeset as one PDF. The summary and the revenue carry no
+    state of the reader's, so the server composes them and the body only asks
+    for them (design print-item-lists D4)."""
+
+    tables: list[ExportPrintTableIn] = Field(min_length=1, max_length=100)
+    summary: bool = False
+    finances: bool = False
+    english: bool = False
 
 
 class ExportSheetConfigOut(BaseModel):

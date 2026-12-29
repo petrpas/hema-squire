@@ -8,8 +8,9 @@ import HintedAction from "./HintedAction";
 const PRINT_ICONS = { pdf: IconFileTypePdf, png: IconFileTypePng } as const;
 
 /** The rail card acting on the open export tab: its active-only switch (on
- *  every tab but the summary), the copy, and — on a discipline — the seeding
- *  order, the PDF and PNG of its roster, and the ratings refresh.
+ *  every tab but the summary, the revenue and a free table), the copy, on a
+ *  discipline the seeding order and the ratings refresh, and on a discipline or
+ *  an item category the PDF and PNG.
  *
  *  The copy, the ratings refresh and the printouts stand in one row of icons,
  *  each its own hint marker, as the export card's actions do.
@@ -39,10 +40,15 @@ export default function TableOperations({
    *  only, and independent of the active-only switch. */
   seeded?: { checked: boolean; onChange: (seeded: boolean) => void };
   onCopy: () => void;
-  /** Offered on a discipline tab only: the roster typeset to a file.
-   *  `printing` is the format being typeset, whose button waits, with no
-   *  spinner. */
-  print?: { onPrint: (format: RosterFormat) => void; printing: RosterFormat | null };
+  /** Offered on a discipline tab and an item category tab: the table typeset
+   *  to a file. `printing` is the format being typeset, whose button waits,
+   *  with no spinner; `seminars` says that the tab prints one list per
+   *  seminar, which the hints then explain. */
+  print?: {
+    onPrint: (format: RosterFormat) => void;
+    printing: RosterFormat | null;
+    seminars?: boolean;
+  };
   /** Offered on a discipline tab only, where the ratings being read are. */
   onRefreshRatings?: () => void;
   refreshing: boolean;
@@ -116,7 +122,10 @@ export default function TableOperations({
           (["pdf", "png"] as const).map((format) => {
             const Icon = PRINT_ICONS[format];
             return (
-              <HintedAction key={format} hint={t(`export.hints.${format}`)}>
+              <HintedAction
+                key={format}
+                hint={t(`export.hints.${format}${print.seminars ? "Seminars" : ""}`)}
+              >
                 {(hintId) => (
                   <button
                     type="button"

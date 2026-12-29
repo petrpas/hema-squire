@@ -2,7 +2,9 @@
 
 ## Purpose
 Fix the Export phase's Revenue tab: what each discipline, extra item and discount has brought in and has still to bring — which blocks and lines it holds, how a line is priced and counted, where a discount stands, the block and grand totals, the reconciliation of the paid figure against the payment journal, and how the table leaves the screen and, only by the Include finances tick, reaches the spreadsheet.
+
 ## Requirements
+
 ### Requirement: The revenue is a table per block
 The Revenue tab SHALL be a stack of tables, one per block, in this order:
 - **Entry fees** (`Startovné`): the tournament's individual disciplines in its
@@ -220,8 +222,11 @@ When the tick is off, the export SHALL NOT write, clear or delete a `Revenue`
 worksheet the spreadsheet already holds, and the card SHALL state, under the
 tick, that a revenue worksheet from an earlier export is left as it was.
 
-The tick SHALL govern the spreadsheet alone: the Revenue tab, its copy and the
-JSON download SHALL be the same whether it is on or off.
+The PDF of every table (`roster-print`, Every table prints as one PDF) SHALL carry the
+Revenue only when the tick is on.
+
+The tick SHALL govern the spreadsheet and that PDF alone: the Revenue tab, its copy and
+the JSON download SHALL be the same whether it is on or off.
 
 #### Scenario: Off by default
 - **WHEN** the organizer opens the Export phase and writes to Sheets without touching the tick
@@ -242,6 +247,10 @@ JSON download SHALL be the same whether it is on or off.
 #### Scenario: Offered in English too
 - **WHEN** an organizer working in English opens the export card
 - **THEN** no English tick is shown, and the Include finances tick is
+
+#### Scenario: The PDF without the tick
+- **WHEN** the organizer downloads the PDF of every table without touching the tick
+- **THEN** it holds no Revenue
 
 ### Requirement: The revenue leaves as the other tables do
 The Revenue tab's copy action SHALL put its tables on the clipboard as
@@ -272,4 +281,3 @@ a credit.
 #### Scenario: An English copy
 - **WHEN** a Czech-speaking organizer ticks English and copies the revenue
 - **THEN** the first block is headed Entry fees and its total line reads Entry fees total
-

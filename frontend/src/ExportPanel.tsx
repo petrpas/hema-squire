@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { api, type ExportSheetConfig, getToken } from "./api";
 import FencingTimeAction from "./export/FencingTimeAction";
 import HintedAction from "./export/HintedAction";
+import PrintAllAction from "./export/PrintAllAction";
 import SheetWizard from "./export/SheetWizard";
 
 /** Whether the English tick is offered. Not to an organizer already working in
@@ -28,14 +29,18 @@ export default function ExportPanel({
   english,
   finances,
   onFinancesChange,
+  onPrintAll,
   fencingTime,
 }: {
   slug: string;
   english: boolean;
   /** The Include finances tick: whether the spreadsheet write carries the
-   *  Revenue worksheet. Off whenever the phase is opened, and never stored. */
+   *  Revenue worksheet and the PDF of every table the revenue. Off whenever
+   *  the phase is opened, and never stored. */
   finances: boolean;
   onFinancesChange: (finances: boolean) => void;
+  /** Downloads every table as one PDF; rejects where it fails. */
+  onPrintAll: () => Promise<void>;
   /** Offered where the tournament has an individual discipline; `active` is
    *  the tabs' active-only switch, which this file follows. */
   fencingTime?: { active: boolean };
@@ -191,6 +196,10 @@ export default function ExportPanel({
             </button>
           )}
         </HintedAction>
+        <PrintAllAction
+          onPrint={onPrintAll}
+          onFailed={(failed) => setError(failed ? t("export.printFailed") : null)}
+        />
         {fencingTime !== undefined && <FencingTimeAction slug={slug} active={fencingTime.active} />}
       </div>
       {/* offered in every language: unlike the English tick, it changes what

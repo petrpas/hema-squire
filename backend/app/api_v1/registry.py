@@ -196,6 +196,7 @@ CONTACT_EMAIL = Withheld("the contact address is confirmed from a mailbox, by a 
 MAIL = Withheld("message texts are personal correspondence and stay in the browser")
 IMAGES = Withheld("logo and cover photo upload stays in the browser")
 SHEETS = Withheld("Google Sheets export is not offered in v1")
+EXPORT_PDF = Withheld("composed by the console from every table; v1 prints each list by itself")
 FENCING_TIME = Withheld("the Fencing Time file is not offered in v1 yet")
 CLEAR_IMPORT = Withheld("clearing an import is irreversible and stays in the browser")
 PAYMENT_WRITE = Withheld("writing payments and settling registrations stays in the browser")
@@ -415,6 +416,7 @@ CONSOLE_ROUTES: dict[tuple[str, str], Offered | Withheld] = {
     ("GET", f"{_T}/export/summary"): Offered("read_export_summary"),
     ("GET", f"{_T}/export/revenue"): Offered("read_export_revenue"),
     ("POST", f"{_T}/export/roster.{{fmt}}"): Offered("download_roster"),
+    ("POST", f"{_T}/export/tables.pdf"): EXPORT_PDF,
     ("GET", f"{_T}/export/fencing-time"): FENCING_TIME,
     ("POST", f"{_T}/export/fencing-time"): FENCING_TIME,
     ("GET", f"{_T}/export/sheet-config"): SHEETS,

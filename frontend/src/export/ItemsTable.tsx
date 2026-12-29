@@ -8,7 +8,15 @@ import ExportGrid from "./ExportGrid";
  *  chose and how many, and whether they have paid. The paid column is the
  *  registration's — a credit is held against a registration, never against one
  *  of the items it bought. */
-export default function ItemsTable({ rows, category }: { rows: SheetRow[]; category: string }) {
+export default function ItemsTable({
+  rows,
+  category,
+  free,
+}: {
+  rows: SheetRow[];
+  category: string;
+  free?: boolean;
+}) {
   const { t } = useTranslation();
-  return <ExportGrid columns={ITEM_COLUMNS(t, category)} rows={rows} />;
+  return <ExportGrid columns={ITEM_COLUMNS(t, category, free)} rows={rows} />;
 }

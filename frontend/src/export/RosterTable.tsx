@@ -34,6 +34,7 @@ export default function RosterTable({
   capacity,
   lineKind,
   seeded,
+  free,
   edited,
   onRate,
   conditions = [],
@@ -47,6 +48,8 @@ export default function RosterTable({
    *  the list of who is entered in registration order. Independent of the
    *  active-only switch. */
   seeded: boolean;
+  /** A free discipline's table has no paid column. */
+  free?: boolean;
   /** Whether this row's rating carries an organizer's correction, marked the
    *  way every other manual edit is. */
   edited: (row: SheetRow) => boolean;
@@ -58,7 +61,7 @@ export default function RosterTable({
   onAccept?: (row: SheetRow) => void;
 }) {
   const { t } = useTranslation();
-  const columns = ROSTER_COLUMNS(t, slug);
+  const columns = ROSTER_COLUMNS(t, slug, free);
   const { rows: ordered, line } = rosterOrder(rows, slug, capacity, lineKind, seeded);
 
   function cell(row: SheetRow, column: ExportColumn, index: number) {

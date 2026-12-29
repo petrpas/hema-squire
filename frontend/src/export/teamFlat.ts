@@ -102,10 +102,12 @@ export function teamCopyTsv(
   slug: string,
   rows: FlatTeamRow[],
   header: (id: string) => string,
+  free = false,
 ): string {
   const rating = ratingColumn(slug);
   const rank = rankColumn(slug);
-  const lines = [TEAM_COPY_COLUMN_IDS.map(header).join("\t")];
+  const ids = TEAM_COPY_COLUMN_IDS.filter((id) => id !== "paid" || !free);
+  const lines = [ids.map(header).join("\t")];
   for (const row of rows) {
     const own = (read: (row: SheetRow) => string) => blank(row.fighter, read);
     lines.push(
@@ -118,7 +120,7 @@ export function teamCopyTsv(
         own((r) => HR_ID.value(r, 0)),
         own((r) => rating.value(r, 0)),
         own((r) => rank.value(r, 0)),
-        t(row.team.paid ? "export.yes" : "export.no"),
+        ...(free ? [] : [t(row.team.paid ? "export.yes" : "export.no")]),
       ].join("\t"),
     );
   }

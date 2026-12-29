@@ -75,11 +75,12 @@ async def export_roster(
     roster: RosterIn,
     ctx: Context,
 ) -> CallToolResult:
+    table = roster.category.value if roster.category is not None else roster.discipline or "roster"
     return address(
         ctx,
         "POST",
         path("tournaments", slug, "export", f"roster.{format.value}"),
-        output=f"{_file_safe(slug)}-{_file_safe(roster.discipline)}.{format.value}",
+        output=f"{_file_safe(slug)}-{_file_safe(table)}.{format.value}",
         json_body=body(roster),
     )
 

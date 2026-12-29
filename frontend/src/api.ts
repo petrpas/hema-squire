@@ -1067,6 +1067,15 @@ export interface ExportTeamRow {
   waitlist_position: number | null;
 }
 
+/** One seminar as print lists it apart from the others of its tab (spec
+ *  `roster-print`): told by the id a row's selection carries, since two may
+ *  share a name. */
+export interface SeminarList {
+  item_id: number;
+  name: string;
+  free: boolean;
+}
+
 /** One table of the Export phase's band, derived from the tournament: the
  *  fencer list, one per discipline — individual and team alike — one per
  *  extra-item category it offers something in. `key` names what the table is of
@@ -1083,6 +1092,12 @@ export interface ExportTab {
    *  are of two kinds, its capacity and its counts are in teams, and it offers
    *  no seeding tick (spec `export-tables`). */
   teams: boolean;
+  /** Nothing the table lists costs anything: it has no paid column, and the
+   *  active-only switch does not reach it (spec `export-tables`, A table of
+   *  free things has no paid column). */
+  free: boolean;
+  /** The seminars tab's lists in print; empty on every other tab. */
+  lists: SeminarList[];
 }
 
 /** A tab as the band lists it, with how many it holds: `queued` counts a
@@ -1164,16 +1179,39 @@ export interface ExportSummaryLine {
 
 export type RosterFormat = "pdf" | "png";
 
-/** A discipline roster to typeset (spec roster-print): the rows the tab
- *  displays, already formatted — seven cells No., Fencer, Nat., Club, HRID,
- *  Rank and Paid for an individual discipline, eight with Team after No. for a
- *  team one. `line_after` is how many rows stand above the capacity line, null
+/** A list to typeset (spec roster-print): the rows the tab displays, already
+ *  formatted — seven cells No., Fencer, Nat., Club, HRID, Rank and Paid for an
+ *  individual discipline, eight with Team after No. for a team one, six for an
+ *  item category. `line_after` is how many rows stand above the capacity line, null
  *  where the tab draws none; `team_starts` the rows a team begins at. */
-export interface RosterPrint {
-  discipline: string;
+export interface PrintedRows {
   rows: string[][];
   line_after: number | null;
   team_starts?: number[];
+}
+
+/** One list alone: a discipline's, an item category's, or one seminar's,
+ *  which `item` names. */
+export interface RosterPrint extends PrintedRows {
+  discipline?: string;
+  category?: string;
+  item?: number;
+  english: boolean;
+}
+
+/** One list among those of a PDF of several. */
+export interface PrintTable extends PrintedRows {
+  kind: "fencers" | "discipline" | "category";
+  key: string;
+  item?: number;
+}
+
+/** Several lists as one PDF. The server composes the summary and the revenue
+ *  itself: neither follows a switch of the reader's. */
+export interface TablesPrint {
+  tables: PrintTable[];
+  summary: boolean;
+  finances: boolean;
   english: boolean;
 }
 
@@ -2372,6 +2410,8 @@ export const api = {
     request<{ lines: ExportSummaryLine[] }>(`/api/tournaments/${slug}/export/summary`),
   exportRoster: (slug: string, format: RosterFormat, body: RosterPrint) =>
     requestBlob(`/api/tournaments/${slug}/export/roster.${format}`, body),
+  exportTablesPdf: (slug: string, body: TablesPrint) =>
+    requestBlob(`/api/tournaments/${slug}/export/tables.pdf`, body),
   fencingTimeEvents: (slug: string) =>
     request<FencingTimeEvent[]>(`/api/tournaments/${slug}/export/fencing-time`),
   exportFencingTime: (

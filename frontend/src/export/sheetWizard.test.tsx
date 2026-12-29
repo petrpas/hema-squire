@@ -38,7 +38,13 @@ async function mount(config: Partial<ExportSheetConfig> = {}) {
   const root = createRoot(host);
   await act(async () => {
     root.render(
-      <ExportPanel slug="cup" english={false} finances={false} onFinancesChange={() => {}} />,
+      <ExportPanel
+        slug="cup"
+        english={false}
+        finances={false}
+        onFinancesChange={() => {}}
+        onPrintAll={async () => {}}
+      />,
     );
   });
   return host;

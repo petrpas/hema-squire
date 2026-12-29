@@ -7,7 +7,6 @@ import {
   type ExportRevenue,
   type ExportSummaryLine,
   type NetChange,
-  type RosterFormat,
   type SheetRow,
 } from "../api";
 import ExportPanel, { offersEnglishTick } from "../ExportPanel";
@@ -15,7 +14,7 @@ import { useTabBand } from "../useTabBand";
 import { FENCERS_COLUMNS, ITEM_COLUMNS, ROSTER_COLUMNS, toTsv } from "./columns";
 import FencersTable from "./FencersTable";
 import ItemsTable from "./ItemsTable";
-import { activeOnly, activeTeamsOnly, rosterOrder, teamOrder } from "./ordering";
+import { narrowed, rosterOrder, teamOrder } from "./ordering";
 import QualificationBlock, {
   holdsRatingsConditions,
   NO_QUALIFICATION,
@@ -25,13 +24,13 @@ import RevenueTable from "./RevenueTable";
 import RosterTable from "./RosterTable";
 import { ratingsState } from "./ratingsState";
 import { revenueLineCount, revenueTsv } from "./revenue";
-import { rosterPrint, saveBlob } from "./roster";
 import SummaryTable from "./SummaryTable";
 import { summaryTsv } from "./summary";
 import TableOperations from "./TableOperations";
 import TeamRosterTable from "./TeamRosterTable";
 import { tabCount, tabId, tabLabel } from "./tabs";
 import { flatTeamRows, teamCopyTsv } from "./teamFlat";
+import { usePrinting } from "./usePrinting";
 
 /** The Export phase: a band of tables derived from the tournament, in place of
  *  the single fencer table.
@@ -90,8 +89,12 @@ export default function ExportTables({
   const [message, setMessage] = useState<string | null>(null);
   const [ratingsMessage, setRatingsMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // the format being typeset, so its button waits without a spinner
-  const [printing, setPrinting] = useState<RosterFormat | null>(null);
+  const { printing, printTab, printAll } = usePrinting(
+    slug,
+    english,
+    { active, seeded },
+    setMessage,
+  );
 
   const tab = tabs.find((candidate) => tabId(candidate) === selected) ?? null;
   const band = useTabBand(selected);
@@ -127,10 +130,7 @@ export default function ExportTables({
 
   useEffect(reload, [reload, revision]);
 
-  // a team discipline's tab narrows by the team, which is what is paid for: a
-  // fighter holds no registration, and filtering on the rows' own paid cell
-  // would leave the tab empty
-  const listed = tab?.teams === true ? activeTeamsOnly(rows, active) : activeOnly(rows, active);
+  const listed = tab === null ? rows : narrowed(rows, tab, active);
 
   async function rate(row: SheetRow, raw: string) {
     const typed = raw.trim();
@@ -199,41 +199,22 @@ export default function ExportTables({
       // leaves by the clipboard)
       const teams = teamOrder(listed, tab.line ?? "capacity");
       const flat = flatTeamRows(teams.rows, teams.numbers, teams.line).rows;
-      void navigator.clipboard.writeText(teamCopyTsv(locale, tab.key, flat, header));
+      void navigator.clipboard.writeText(teamCopyTsv(locale, tab.key, flat, header, tab.free));
       setMessage(t("export.copied", { count: flat.length }));
       return;
     }
     const columns =
       tab.kind === "fencers"
-        ? FENCERS_COLUMNS(locale)
+        ? FENCERS_COLUMNS(locale, tab.free)
         : tab.kind === "discipline"
-          ? ROSTER_COLUMNS(locale, tab.key)
-          : ITEM_COLUMNS(locale, tab.key);
+          ? ROSTER_COLUMNS(locale, tab.key, tab.free)
+          : ITEM_COLUMNS(locale, tab.key, tab.free);
     const ordered =
       tab.kind === "discipline"
         ? rosterOrder(listed, tab.key, tab.capacity, tab.line ?? "capacity", seeded).rows
         : listed;
     void navigator.clipboard.writeText(toTsv(columns, ordered, header));
     setMessage(t("export.copied", { count: ordered.length }));
-  }
-
-  async function print(format: RosterFormat) {
-    if (tab === null || tab.kind !== "discipline") return;
-    const locale = english ? i18n.getFixedT("en") : t;
-    setPrinting(format);
-    setMessage(null);
-    try {
-      const blob = await api.exportRoster(
-        slug,
-        format,
-        rosterPrint(locale, listed, tab, seeded, english),
-      );
-      saveBlob(blob, `${slug}-${tab.key}.${format}`);
-    } catch {
-      setMessage(t("export.printFailed"));
-    } finally {
-      setPrinting(null);
-    }
   }
 
   const rated = (row: SheetRow) =>
@@ -273,12 +254,13 @@ export default function ExportTables({
         ) : tab.kind === "revenue" ? (
           <RevenueTable revenue={revenue} />
         ) : tab.kind === "fencers" ? (
-          <FencersTable rows={listed} />
+          <FencersTable rows={listed} free={tab.free} />
         ) : tab.teams ? (
           <TeamRosterTable
             rows={listed}
             slug={tab.key}
             lineKind={tab.line ?? "capacity"}
+            free={tab.free}
             edited={rated}
             onRate={(row, raw) => void rate(row, raw)}
           />
@@ -289,13 +271,14 @@ export default function ExportTables({
             capacity={tab.capacity}
             lineKind={tab.line ?? "capacity"}
             seeded={seeded}
+            free={tab.free}
             edited={rated}
             onRate={(row, raw) => void rate(row, raw)}
             conditions={qualification.conditions}
             onAccept={(row) => void accept(row)}
           />
         ) : (
-          <ItemsTable rows={listed} category={tab.key} />
+          <ItemsTable rows={listed} category={tab.key} free={tab.free} />
         )}
       </main>
 
@@ -318,9 +301,10 @@ export default function ExportTables({
               title={tabLabel(t, tab)}
               // the summary and the revenue state paid and unpaid side by side:
               // narrowing them would empty one of their columns, so they offer
-              // no switch
+              // no switch; nor does a table of free things, where nobody has
+              // anything to settle
               active={
-                tab.kind === "summary" || tab.kind === "revenue"
+                tab.kind === "summary" || tab.kind === "revenue" || tab.free
                   ? undefined
                   : { checked: active, onChange: setActive }
               }
@@ -335,8 +319,12 @@ export default function ExportTables({
               }
               onCopy={copy}
               print={
-                tab.kind === "discipline"
-                  ? { onPrint: (format) => void print(format), printing }
+                tab.kind === "discipline" || tab.kind === "category"
+                  ? {
+                      onPrint: (format) => void printTab(tab, rows, format),
+                      printing,
+                      seminars: tab.lists.length > 0,
+                    }
                   : undefined
               }
               onRefreshRatings={tab.kind === "discipline" ? () => void refreshRatings() : undefined}
@@ -366,6 +354,7 @@ export default function ExportTables({
             english={english}
             finances={finances}
             onFinancesChange={setFinances}
+            onPrintAll={() => printAll(tabs, finances)}
             fencingTime={
               tabs.some((candidate) => candidate.kind === "discipline" && !candidate.teams)
                 ? { active }

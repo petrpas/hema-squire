@@ -19,11 +19,13 @@ from app import (
 )
 from app.auth import require_console_access, require_published, require_role
 from app.i18n import catalog
-from app.models import DisciplineCriterion, DisciplineKind, Role
+from app.models import DisciplineCriterion, ExtraItem, Role, Tournament
 from app.routers.tournaments import FencerDep, SessionDep, TournamentDep
 from app.schemas import (
     CriterionOut,
     ExportBandTabOut,
+    ExportPrintIn,
+    ExportPrintTableIn,
     ExportReconciliationLineOut,
     ExportRevenueBlockOut,
     ExportRevenueLineOut,
@@ -234,10 +236,88 @@ def export_revenue(
     )
 
 
-# the roster's columns, in the template's order (spec roster-print)
-_ROSTER_HEADERS = ("position", "name", "nat", "club", "hr_id", "rank", "paid")
-_TEAM_ROSTER_HEADERS = ("position", "team", "name", "nat", "club", "hr_id", "rank", "paid")
+# each printed list's columns, in the order a row states them (spec
+# roster-print). A client always sends the full width; what a list has no use
+# for is left out here (design print-item-lists D2)
+_DISCIPLINE_PRINT = ("position", "name", "nat", "club", "hr_id", "rank", "paid")
+_TEAM_PRINT = ("position", "team", "name", "nat", "club", "hr_id", "rank", "paid")
+_FENCERS_PRINT = ("position", "name", "nat", "club", "hr_id", "disciplines", "paid")
+_CATEGORY_PRINT = ("position", "name", "nat", "club", "items", "paid")
+# the answer column stands where a category's items do
+_SEMINAR_PRINT = ("position", "name", "nat", "club", "answer", "paid")
 _ROSTER_MEDIA = {"pdf": "application/pdf", "png": "image/png"}
+
+
+def _printed_list(
+    tournament: Tournament,
+    tab: exporttables.Tab,
+    item_id: int | None,
+    sent: ExportRosterIn | ExportPrintTableIn,
+    locale: str,
+) -> rosterprint.PrintedList:
+    """One list as it is typeset: the rows as sent, under the title and the
+    headings the tab, or the seminar, has in `locale`."""
+    seminar: ExtraItem | None = None
+    if tab.lists:
+        if item_id is None:
+            raise HTTPException(status_code=422, detail="roster_item")
+        listed = next((entry for entry in tab.lists if entry.item_id == item_id), None)
+        seminar = next((item for item in tournament.extra_items if item.id == item_id), None)
+        if listed is None or seminar is None:
+            raise HTTPException(status_code=404, detail="unknown_export_table")
+        columns, name, free = _SEMINAR_PRINT, listed.name, listed.free
+    elif item_id is not None:
+        raise HTTPException(status_code=422, detail="roster_item")
+    elif tab.kind == exporttables.FENCERS:
+        columns, free = _FENCERS_PRINT, tab.free
+        name = catalog.translate("export.tab.fencers", locale)
+    elif tab.kind == exporttables.CATEGORY:
+        columns, free = _CATEGORY_PRINT, tab.free
+        name = catalog.translate(f"export.category.{tab.key}", locale)
+    else:
+        columns, name, free = _TEAM_PRINT if tab.teams else _DISCIPLINE_PRINT, tab.label, tab.free
+    # a stale client sending the other kind's width would misprint every
+    # column after the first; refuse it rather than typeset it
+    if any(len(row) != len(columns) for row in sent.rows):
+        raise HTTPException(status_code=422, detail="roster_width")
+
+    def heading(column: str) -> str:
+        if column == "answer":
+            if seminar is not None and seminar.option_label:
+                return seminar.option_label
+            return catalog.translate("export.roster.quantity", locale)
+        # only a discipline's list calls the people on it fencers
+        if column == "name" and tab.kind != exporttables.DISCIPLINE:
+            column = "person"
+        return catalog.translate(f"export.roster.{column}", locale)
+
+    dropped = {"paid"} if free else set()
+    if seminar is not None and not seminar.takes_option and seminar.max_qty <= 1:
+        dropped.add("answer")
+    return rosterprint.PrintedList(
+        title=f"{tournament.display_name} — {name}",
+        columns=list(columns),
+        headers=[heading(column) for column in columns],
+        rows=sent.rows,
+        # with no capacity line the rule falls under the last row, as
+        # hema-agent drew it where no limit was set
+        last_in=sent.line_after if sent.line_after is not None else len(sent.rows),
+        kind="team" if tab.teams else "list",
+        team_starts=sent.team_starts if tab.teams else [],
+    ).without(dropped)
+
+
+def _printed_figures(title: str, blocks: list[sheets_export.FiguresBlock]):
+    return rosterprint.PrintedFigures(
+        title=title,
+        blocks=[
+            rosterprint.PrintedBlock(
+                header=None if block.header is None else [str(cell) for cell in block.header],
+                rows=[[str(cell) for cell in line] for line in block.lines],
+            )
+            for block in blocks
+        ],
+    )
 
 
 @router.post("/{slug}/export/roster.{fmt}")
@@ -248,48 +328,99 @@ def export_roster(
     fmt: rosterprint.RosterFormat,
     body: ExportRosterIn,
 ) -> Response:
-    """A discipline tab's roster typeset to PDF or PNG.
+    """A discipline tab, an item category tab or one seminar typeset to PDF or
+    PNG.
 
     The rows are the ones the tab displays, sent as the copy sends them, so
     the order, the switch and a corrected rating stay facts of the tab alone
-    (design roster-print D1). The server checks only that the discipline is one
-    of this tournament's — a team discipline included, whose tab typesets the
-    teams and their fighters exactly as it shows them — which names the title,
-    and states the headers in the console's language or in English."""
+    (design roster-print D1). The server checks only that the table is one of
+    this tournament's, which names the title, and states the headers in the
+    console's language or in English."""
     require_console_access(session, tournament, fencer)
     require_published(tournament)
-    discipline = next(
-        (d for d in exporttables.band_disciplines(tournament) if d.slug == body.discipline),
-        None,
-    )
-    if discipline is None:
+    if body.category is not None:
+        kind, key = exporttables.CATEGORY, body.category.value
+    else:
+        kind, key = exporttables.DISCIPLINE, body.discipline or ""
+    tab = exporttables.find_tab(tournament, kind, key)
+    if tab is None:
         raise HTTPException(status_code=404, detail="unknown_export_table")
-    is_team = discipline.kind is DisciplineKind.TEAM
-    keys = _TEAM_ROSTER_HEADERS if is_team else _ROSTER_HEADERS
-    # a stale client sending the other kind's width would misprint every
-    # column after the first; refuse it rather than typeset it
-    if any(len(row) != len(keys) for row in body.rows):
-        raise HTTPException(status_code=422, detail="roster_width")
     locale = "en" if body.english else fencer.language
-    headers = [catalog.translate(f"export.roster.{key}", locale) for key in keys]
-    # with no capacity line the rule falls under the last row, as hema-agent
-    # drew it where no limit was set
-    last_in = body.line_after if body.line_after is not None else len(body.rows)
-    content = rosterprint.render(
-        f"{tournament.display_name} — {discipline.name or discipline.slug}",
-        headers,
-        body.rows,
-        last_in,
-        fmt,
-        typstprint.face_for(tournament),
-        template="team" if is_team else "discipline",
-        team_starts=body.team_starts if is_team else None,
-    )
-    filename = f"{tournament.slug}-{discipline.slug}.{fmt}"
+    printed = _printed_list(tournament, tab, body.item, body, locale)
+    content = rosterprint.render([printed], fmt, typstprint.face_for(tournament))
+    filename = f"{tournament.slug}-{tab.key}.{fmt}"
     return Response(
         content=content,
         media_type=_ROSTER_MEDIA[fmt],
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/{slug}/export/tables.pdf")
+def export_tables_pdf(
+    tournament: TournamentDep,
+    session: SessionDep,
+    fencer: FencerDep,
+    body: ExportPrintIn,
+) -> Response:
+    """Several export tables as one PDF, each from a new page (spec
+    roster-print, Every table prints as one PDF).
+
+    The lists' rows are the console's, as a single roster's are. The summary
+    and the revenue have no state of the reader's, so they are composed here,
+    from what their worksheets are written from. Whatever order the lists
+    arrive in, they are printed in the band's."""
+    require_console_access(session, tournament, fencer)
+    require_published(tournament)
+    locale = "en" if body.english else fencer.language
+    band = exporttables.tabs(tournament)
+    placed: dict[tuple[int, int], rosterprint.PrintedList] = {}
+    for sent in body.tables:
+        index = next(
+            (i for i, tab in enumerate(band) if (tab.kind, tab.key) == (sent.kind, sent.key)), None
+        )
+        if index is None:
+            raise HTTPException(status_code=404, detail="unknown_export_table")
+        printed = _printed_list(tournament, band[index], sent.item, sent, locale)
+        items = [entry.item_id for entry in band[index].lists]
+        place = (index, items.index(sent.item) if sent.item is not None else 0)
+        if place in placed:
+            raise HTTPException(status_code=422, detail="repeated_export_table")
+        placed[place] = printed
+    tables: list[rosterprint.PrintedList | rosterprint.PrintedFigures] = [
+        placed[place] for place in sorted(placed)
+    ]
+    if body.summary or body.finances:
+        replayed, _ = rules.replay(
+            sheet.base_rows(session, tournament),
+            rules.active_rules(session, tournament),
+            sheet.rating_lookup(session, tournament),
+        )
+        rows = list(replayed.values())
+        if body.summary:
+            name = catalog.translate("export.tab.summary", locale)
+            tables.append(
+                _printed_figures(
+                    f"{tournament.display_name} — {name}",
+                    sheets_export.summary_blocks(tournament, rows, locale),
+                )
+            )
+        if body.finances:
+            revenue = exportrevenue.revenue(
+                tournament, rows, exportrevenue.tournament_registrations(session, tournament)
+            )
+            name = catalog.translate("export.tab.revenue", locale)
+            tables.append(
+                _printed_figures(
+                    f"{tournament.display_name} — {name} ({tournament.local_currency.value})",
+                    sheets_export.revenue_blocks(revenue, locale),
+                )
+            )
+    content = rosterprint.render(tables, "pdf", typstprint.face_for(tournament))
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{tournament.slug}-export.pdf"'},
     )
 
 

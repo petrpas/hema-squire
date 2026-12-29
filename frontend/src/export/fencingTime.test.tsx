@@ -18,7 +18,13 @@ afterEach(() => vi.restoreAllMocks());
 describe("the Fencing Time action", () => {
   it("is absent where the tournament has no individual discipline", () => {
     const html = renderToStaticMarkup(
-      <ExportPanel slug="cup" english={false} finances={false} onFinancesChange={() => {}} />,
+      <ExportPanel
+        slug="cup"
+        english={false}
+        finances={false}
+        onFinancesChange={() => {}}
+        onPrintAll={async () => {}}
+      />,
     );
     expect(html).not.toContain(i18n.t("export.fencingTime"));
   });

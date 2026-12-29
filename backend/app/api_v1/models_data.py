@@ -12,7 +12,7 @@ from typing import Annotated, Any
 from pydantic import BaseModel, Field
 
 from app.api_v1.described import DescribedEnum
-from app.api_v1.enums import OperationKind, OperationStatus
+from app.api_v1.enums import ItemCategory, OperationKind, OperationStatus
 from app.api_v1.instant import Instant
 from app.api_v1.models_setup import FORBID_UNKNOWN, CriterionOut
 
@@ -65,6 +65,14 @@ class LineKind(DescribedEnum):
     CAPACITY = "capacity", "A capacity mark only; a manual tournament queues nobody."
 
 
+class SeminarList(BaseModel):
+    """One seminar, which prints as a list of its own."""
+
+    item_id: int = Field(description="The seminar's identifier, as a row's selection states it.")
+    name: str = Field(description="Its name.")
+    free: bool = Field(description="Whether it costs nothing.")
+
+
 class ExportTab(BaseModel):
     """One table the tournament exports, with how many it lists."""
 
@@ -74,6 +82,8 @@ class ExportTab(BaseModel):
     capacity: int | None = Field(description="A discipline table's capacity, or null.")
     line: LineKind | None = Field(description="What its capacity line means, or null.")
     teams: bool = Field(description="True for a team discipline: rows are teams and fighters.")
+    free: bool = Field(description="Whether nothing the table lists costs anything.")
+    lists: list[SeminarList] = Field(description="The seminars table: its seminars, in order.")
     count: int | None = Field(description="How many it lists; null on the summary table.")
     queued: int = Field(description="A discipline's queued entries; 0 on every other table.")
 
@@ -87,6 +97,8 @@ class ExportTable(BaseModel):
     capacity: int | None = Field(description="A discipline's capacity, or null.")
     line: LineKind | None = Field(description="What its capacity line means, or null.")
     teams: bool = Field(description="True for a team discipline.")
+    free: bool = Field(description="Whether nothing the table lists costs anything.")
+    lists: list[SeminarList] = Field(description="The seminars table: its seminars, in order.")
     rows: list[dict[str, Any]] = Field(
         description="Its rows, as the fencer list's rows (see `list_fencers`). A team "
         "discipline's rows alternate a team (`_team`) and its fighters. A discipline row may "
@@ -174,20 +186,34 @@ class ExportRevenue(BaseModel):
     reconciliation: list[ReconciliationLine] = Field(description="The reconciliation lines.")
 
 
-RosterCell = Annotated[str, Field(max_length=200, description="One cell, as displayed.")]
+RosterCell = Annotated[str, Field(max_length=2000, description="One cell, as displayed.")]
 
 
 class RosterIn(BaseModel):
-    """A discipline's roster to typeset: the rows as the client displays them, in
-    its order. Squire neither reorders nor filters them."""
+    """A list to typeset: a discipline's, an item category's, or one seminar's. The
+    rows are the ones the client displays, in its order; Squire neither reorders nor
+    filters them. State either `discipline` or `category`."""
 
     model_config = FORBID_UNKNOWN
 
-    discipline: str = Field(description="The discipline's slug, which names the title.")
-    rows: list[Annotated[list[RosterCell], Field(min_length=7, max_length=8)]] = Field(
+    discipline: str | None = Field(
+        default=None, description="The discipline's slug, which names the title."
+    )
+    category: ItemCategory | None = Field(
+        default=None, description="The item category, where the list is not a discipline's."
+    )
+    item: int | None = Field(
+        default=None,
+        description="With the seminar category only, and required there: which seminar, by "
+        "`item_id` of the export table's `lists`.",
+    )
+    rows: list[Annotated[list[RosterCell], Field(min_length=6, max_length=8)]] = Field(
         max_length=1000,
         description="One list per row: No., Fencer, Nat., Club, HRID, Rank, Paid; a team "
-        "discipline has Team after No. (8 cells). Read them from the discipline's export table.",
+        "discipline has Team after No. (8 cells). A category: No., Name, Nat., Club, Items, "
+        "Paid; for a seminar, Items is the answer to its option and any quantity above one. "
+        "Always send Paid: Squire leaves it out where the table is free. Read them from the "
+        "export table.",
     )
     line_after: int | None = Field(
         default=None, ge=0, description="How many rows stand above the capacity line, or null."

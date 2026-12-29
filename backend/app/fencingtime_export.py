@@ -103,15 +103,17 @@ def export(
     active: bool,
     weapons: Mapping[str, Weapon] | None = None,
 ) -> bytes:
-    """The file for the replayed fencer table `rows`; `active` narrows it to
-    the paid, `weapons` states an event's weapon by the discipline's slug.
+    """The file for the replayed fencer table `rows`; `active` narrows its
+    priced disciplines to the paid, `weapons` states an event's weapon by the discipline's slug.
     Raises `NobodyToExportError` where it would list nobody."""
     events: list[tuple[Discipline, list[Row]]] = []
     for discipline in exporttables.individual_disciplines(tournament):
         tab = exporttables.find_tab(tournament, exporttables.DISCIPLINE, discipline.slug)
         if tab is None:
             continue
-        listed = [r for r in exporttables.table_rows(rows, tab) if r.get("paid") or not active]
+        # the switch does not reach a free discipline, as on its tab
+        everyone = tab.free or not active
+        listed = [r for r in exporttables.table_rows(rows, tab) if everyone or r.get("paid")]
         if above := _above_line(listed, tab):
             events.append((discipline, above))
     if not events:
