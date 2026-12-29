@@ -8,6 +8,7 @@ import json
 from sqlalchemy import select
 
 from app.db import get_session
+from app.export_json import SCHEMA_VERSION
 from app.main import app
 from app.models import BoardSource, Role
 from tests.conftest import post_restore, publish
@@ -360,7 +361,7 @@ def test_a_board_round_trips_through_the_export(client, auth_headers):
     client.post("/api/tournaments/cup/board/LS/publish", headers=organizer)
     before = board(client, organizer)
     document = client.get("/api/tournaments/cup/export/json", headers=organizer).json()
-    assert document["schema_version"] == 27
+    assert document["schema_version"] == SCHEMA_VERSION
 
     fresh_organizer, restore_client = fresh_deployment(client, auth_headers)
     assert post_restore(restore_client, fresh_organizer, document).status_code == 201
