@@ -8,6 +8,7 @@ transaction's status string, which is the one thing a broken implementation
 would get right."""
 
 import io
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -16,7 +17,7 @@ from app.bank import ParsedStatementRow, get_statement_parser
 from app.db import get_session
 from app.mail import get_mailer
 from app.main import app
-from app.models import BankTransaction, Registration
+from app.models import BankTransaction, PaymentEvent, Registration, RegistrationState
 from tests.conftest import enable_payments, publish
 
 
@@ -368,6 +369,44 @@ def test_confirming_credits_exactly_as_a_quoted_symbol_would(client, auth_header
     assert after.outstanding_cents == 0
     # and it sends what a credit sends
     assert any("Platba" in message["Subject"] for message in mailbox.sent)
+
+
+@pytest.mark.parametrize(("amount", "settles"), [(1000, True), (400, False)])
+def test_confirming_reinstates_an_expired_registration_as_a_quoted_symbol_would(
+    client, auth_headers, mailbox, parser, amount, settles
+):
+    """The payment arrived in time and only its confirmation came after the
+    expiry: with a place free the reservation comes back, and one still owing
+    gets a fresh window (spec payments, Payments arriving after expiry)."""
+    organizer = auth_headers()
+    setup(client, organizer)
+    _, vs = enroll(client, auth_headers, "Josef Vejda")
+    upload(
+        client,
+        organizer,
+        [
+            {"ref": "1", "date": "2026-08-01", "amount": str(amount), "named": "Josef Vejda"},
+        ],
+    )
+    session = db_session()
+    registration = session.scalars(select(Registration).where(Registration.vs == vs)).one()
+    registration.state = RegistrationState.EXPIRED
+    registration.expires_at = datetime.now(UTC) - timedelta(hours=1)
+    session.commit()
+    mailbox.sent.clear()
+
+    assert confirm(client, organizer, transactions()[0].id).status_code == 201
+
+    after = registration_by_vs(vs)
+    assert after.state == RegistrationState.RESERVED
+    assert after.credited_in("local") == amount * 100
+    assert after.settled is settles
+    if not settles:
+        assert after.expires_at.replace(tzinfo=UTC) > datetime.now(UTC)
+    # told once, and recorded apart from a payment that came on time
+    assert len(mailbox.sent) == 1
+    kinds = db_session().scalars(select(PaymentEvent.kind)).all()
+    assert "reinstated_in_grace" in kinds
 
 
 def test_a_confirmed_proposal_is_an_ordinary_payment_link(client, auth_headers, mailbox, parser):

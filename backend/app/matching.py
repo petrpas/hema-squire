@@ -1031,10 +1031,17 @@ def link_refusal(
     return None
 
 
-def apply_payment_links(session: Session, tournament: Tournament, mailer: Mailer) -> int:
+def apply_payment_links(
+    session: Session,
+    tournament: Tournament,
+    mailer: Mailer,
+    *,
+    reinstated: Registration | None = None,
+) -> int:
     """Re-assert active payment_link rules. Idempotent: an already-matched
     transaction is skipped, so reruns and re-ingestion converge on the same
-    state.
+    state. `reinstated` is the registration the caller has just brought back
+    from expiry for the link it wrote, which `_settle` answers accordingly.
 
     A link distributes the transaction across the registrations it covers —
     each its own outstanding balance in the transaction's own currency lane,
@@ -1098,6 +1105,7 @@ def apply_payment_links(session: Session, tournament: Tournament, mailer: Mailer
                 which,
                 f"VS {registration.vs}",
                 amount,
+                reinstated=registration is reinstated,
             )
         transaction.status = "matched"
         transaction.status_reason = "manual_link"

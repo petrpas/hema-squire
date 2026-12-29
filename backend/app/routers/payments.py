@@ -407,11 +407,33 @@ def confirm_proposal(
         select(Registration).where(
             Registration.tournament_id == tournament.id,
             Registration.fencer_id == transaction.proposed_fencer_id,
-            Registration.state == RegistrationState.RESERVED,
+            Registration.state.in_((RegistrationState.RESERVED, RegistrationState.EXPIRED)),
         )
     )
-    if registration is None:
+    # an expired one comes back on the terms a quoted symbol would bring it
+    # back on: the payment arrived within grace and its seats are still free
+    reinstate = registration is not None and registration.state == RegistrationState.EXPIRED
+    if registration is None or (
+        reinstate
+        and not (
+            matching.within_expiry_grace(registration, tournament, transaction)
+            and matching.seats_free(session, registration)
+        )
+    ):
         raise HTTPException(status_code=409, detail="no_registration_to_credit")
+    if reinstate:
+        # committed only with the credit below; a refusal leaves it expired
+        registration.state = RegistrationState.RESERVED
+        session.add(
+            PaymentEvent(
+                tournament_id=tournament.id,
+                registration_id=registration.id,
+                transaction_id=transaction.id,
+                kind="reinstated_in_grace",
+                detail=f"{registration.audit_label}: reinstated within "
+                f"{tournament.expiry_grace_hours}h grace",
+            )
+        )
 
     # addressed by id, not by symbol: the proposal named a person, and on a
     # tournament whose organizer keeps the roster there is no symbol to name
@@ -431,7 +453,9 @@ def confirm_proposal(
         payload=payload,
         commit=False,
     )
-    applied = matching.apply_payment_links(session, tournament, mailer)
+    applied = matching.apply_payment_links(
+        session, tournament, mailer, reinstated=registration if reinstate else None
+    )
     return {"rule_id": rule.id, "applied": applied}
 
 
