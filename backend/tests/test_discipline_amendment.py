@@ -205,6 +205,27 @@ def test_an_in_app_correction_queues(client, auth_headers, mailbox):
     assert selection(registration) == (["SA"], ["SB"])
 
 
+def test_the_table_follows_the_fencers_later_amendment(client, auth_headers, mailbox):
+    """The organizer's correction stands as a rule after the fencer has amended
+    the registration again; the table and the public roster state what the
+    registration holds, not what the correction once made it."""
+    organizer = auth_headers()
+    setup(client, organizer)
+    fencer = auth_headers("jan@example.com")
+    entry = {"disciplines": ["SA"]}
+    registered = client.post("/api/tournaments/cup/register", json=entry, headers=fencer)
+    assert registered.status_code == 201, registered.text
+    [listed] = sheet_rows(client, organizer)
+    assert amend(client, organizer, listed["id"], ["SB"]).status_code == 201
+
+    amended = client.post("/api/tournaments/cup/my-registration/amend", json=entry, headers=fencer)
+    assert amended.status_code == 200, amended.text
+
+    assert sheet_rows(client, organizer)[0]["disciplines"] == ["SA"]
+    rosters = client.get("/api/tournaments/cup/entrants").json()["rosters"]
+    assert {roster["slug"]: len(roster["seated"]) for roster in rosters} == {"SA": 1, "SB": 0}
+
+
 # --- withdrawal ------------------------------------------------------------
 
 

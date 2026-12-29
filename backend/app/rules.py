@@ -58,9 +58,10 @@ def _apply_registration_amendment(rows: dict[str, Row], target: str, payload: di
 
     What is left here is the audit line, so the decision reaches the fencer
     list's manual-edits log and can be withdrawn there like any other. The
-    projection is written too, but never as the point of the rule: the row's
-    disciplines are already read off the amended registration, so this only
-    keeps replay coherent for a row whose registration has since gone.
+    projection is written too, but never as the point of the rule: it keeps
+    replay coherent for a row whose registration has since gone. Where one
+    stands, `replay` states what the registration holds instead, which the
+    fencer's own amendment or a move to the queue may have changed since.
 
     `before` is the value the registration was issued with, recorded in the
     payload when the rule was created — not the row's current value, which is
@@ -440,6 +441,12 @@ def replay(
                     at=_utc(rule.created_at),
                 )
             )
+        source = base[rule.target]
+        if rule.kind == AMENDMENT and source.get("registration_id") is not None:
+            # the amendment was applied to the registration when it was made,
+            # so the row says what the registration holds now
+            field = rule.payload["field"]
+            rows[rule.target][field] = copy.deepcopy(source[field])
         # after the rule's own changes are in the audit, so a substitution's
         # reseed sees the hand-over it has just made
         if ratings is not None and (
