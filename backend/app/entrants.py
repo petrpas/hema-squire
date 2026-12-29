@@ -185,8 +185,8 @@ def _paid(conduct: _Conduct, settled: bool, window_running: bool) -> tuple[Paid,
     The window is the whole of the per-registration question, because
     `_initial_expires_at` has already applied the payment mode to decide
     whether one opened: it opens in immediate mode, in deposit mode until the
-    deposit arrives, for items held with no seat at all whatever the stored
-    mode says, and never for a seat the tournament holds unbilled. Reading it
+    deposit arrives, for items held with no seat on the same terms save that a
+    deposit is never asked of them, and never for a seat the tournament holds unbilled. Reading it
     rather than re-deriving the mode here leaves one place where that is
     decided.
 

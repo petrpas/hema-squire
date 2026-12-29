@@ -807,9 +807,12 @@ def _initial_expires_at(tournament: Tournament, registration: Registration) -> d
     makes the registration inert to expiry rather than a new state."""
     if not tournament.feature_payments:
         return None
-    if (
-        registration.fully_queued
-        or setup.owing_mode(tournament, registration) == PaymentMode.RESERVATION
+    if registration.fully_queued:
+        return None
+    if setup.owing_mode(tournament, registration) == PaymentMode.RESERVATION and not (
+        # items registered once the deadline is behind have no date left to be
+        # owed by, and no queue to wait in: they owe as if at once
+        registration.items_only and setup.seating_deadline_passed(tournament, _now())
     ):
         return None
     return registration.registered_at + timedelta(days=tournament.reservation_validity_days)

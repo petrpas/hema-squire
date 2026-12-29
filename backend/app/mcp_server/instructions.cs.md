@@ -84,7 +84,8 @@ U každého hesla je uvedena specifikace, ze které je převzato.
   zálohou*: pevná záloha je splatná při registraci a zbytek do uzávěrky míst;
   jen s tokenem bankovního feedu. *Rezervace bez zálohy*: při registraci se
   neplatí nic, celá částka do uzávěrky míst. **Záloha** je pevná částka,
-  nikdy procento.
+  nikdy procento. Akce bez disciplín zálohu nechce a frontu nemá: položky
+  nezaplacené do uzávěrky míst propadnou.
 - **Platnost rezervace** (anglicky payment window; specs `tournament-admin`,
   `registration` Reservation lifecycle). Počet dní (2–7) mezi tím, kdy Squire
   o peníze požádá, a tím, kdy jsou splatné. Běží pro každou registraci zvlášť

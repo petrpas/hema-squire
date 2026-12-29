@@ -101,13 +101,16 @@ def charges_money(tournament: Tournament) -> bool:
 
 
 def owing_mode(tournament: Tournament, registration: Registration | None = None) -> PaymentMode:
-    """The payment mode money is actually asked under. `deposit` and
-    `reservation` hold a seat, so a registration holding none owes in full at
-    once, whatever is stored; the stored mode is not rewritten and applies again
-    once a discipline makes the event a tournament (design events D5). Without a
+    """The payment mode money is actually asked under. A deposit holds a seat, so
+    a registration holding none is asked for no deposit and owes in full at once;
+    the stored mode is not rewritten and applies again once a discipline makes
+    the event a tournament (design events D5). `immediate` and `reservation` say
+    only when the total is due, and hold for items as for seats. Without a
     registration, the question is asked of the tournament's next one."""
     holds_no_seat = tournament.is_event if registration is None else registration.items_only
-    return PaymentMode.IMMEDIATE if holds_no_seat else tournament.payment_mode
+    if holds_no_seat and tournament.payment_mode == PaymentMode.DEPOSIT:
+        return PaymentMode.IMMEDIATE
+    return tournament.payment_mode
 
 
 def setup_missing(tournament: Tournament) -> list[str]:
@@ -391,6 +394,15 @@ def seating_deadline_for(tournament: Tournament) -> datetime.date:
     return registration_closes_on(tournament)
 
 
+def seating_deadline_passed(tournament: Tournament, now: datetime.datetime) -> bool:
+    """Whether the seating deadline itself is behind, the whole of its local day
+    included. Items reserved without a deposit are owed by this date and not by
+    settlement: they hold no seat, so an organizer settling seating early does
+    not bring forward the day their holder was told (spec
+    discipline-less-events)."""
+    return local_date(tournament, now) > seating_deadline_for(tournament)
+
+
 def seating_has_settled(tournament: Tournament, now: datetime.datetime) -> bool:
     """Whether seating is closed — asked by post-deadline registration, the
     reminder anchor, and the expiry branch alike (Decision 6a).
@@ -407,7 +419,7 @@ def seating_has_settled(tournament: Tournament, now: datetime.datetime) -> bool:
     so it is the whole of that day where the tournament is held."""
     if tournament.seating_settled_at is not None:
         return True
-    return local_date(tournament, now) > seating_deadline_for(tournament)
+    return seating_deadline_passed(tournament, now)
 
 
 def dormancy_cause(tournament: Tournament, registration: Registration) -> str | None:

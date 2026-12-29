@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from sqlalchemy import select
 
 from app import matching
@@ -727,10 +728,14 @@ def test_the_choice_outlives_a_change_of_category_and_can_be_taken_back(client, 
     assert str(item) in rosters(client)
 
 
-def test_a_side_events_item_owes_at_once_whatever_the_stored_mode(client, auth_headers):
-    """An entry holding no seat owes in full at registration whatever mode the
-    record stores (`setup.owing_mode`), so its roster has something to say from
-    the moment it is made — the mode's held seat being nothing it holds."""
+@pytest.mark.parametrize(
+    ("mode", "paid", "faded"),
+    [(PaymentMode.DEPOSIT, "no", True), (PaymentMode.RESERVATION, None, False)],
+)
+def test_a_side_events_item_is_due_when_its_mode_says(client, auth_headers, mode, paid, faded):
+    """An entry holding no seat is asked for no deposit and so owes in full at
+    registration; reserved without one, it owes by the seating deadline and its
+    roster claims nothing before then (`setup.owing_mode`)."""
     organizer = auth_headers()
     client.post(
         "/api/tournaments",
@@ -740,9 +745,8 @@ def test_a_side_events_item_owes_at_once_whatever_the_stored_mode(client, auth_h
     enable_payments(client, organizer, "cup")
     seminar = add_item(client, organizer, "Seminář Liechtenauer", "seminar")
     publish(client, organizer, "cup")
-    # the stored mode holds a seat; this registration holds none
     session = db_session()
-    tournament_row(session).payment_mode = PaymentMode.RESERVATION
+    tournament_row(session).payment_mode = mode
     session.commit()
     response = client.post(
         "/api/tournaments/cup/register",
@@ -751,7 +755,7 @@ def test_a_side_events_item_owes_at_once_whatever_the_stored_mode(client, auth_h
     )
     assert response.status_code == 201, response.text
 
-    assert seated(rosters(client)[str(seminar)]) == [(1, "Adéla", "no", True)]
+    assert seated(rosters(client)[str(seminar)]) == [(1, "Adéla", paid, faded)]
 
 
 def test_a_capped_seminar_draws_its_line_with_nothing_below(client, auth_headers):

@@ -1,7 +1,9 @@
 """Events without disciplines (spec discipline-less-events): what makes one, what
 it may be registered for, and how a registration of items alone owes."""
 
+import runpy
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
@@ -11,7 +13,14 @@ from app import setup as setup_rules
 from app.db import get_session
 from app.mail import get_mailer
 from app.main import app
-from app.models import Fencer, PaymentMode, Registration, RegistrationState, Tournament
+from app.models import (
+    ExtraItem,
+    Fencer,
+    PaymentMode,
+    Registration,
+    RegistrationState,
+    Tournament,
+)
 from tests.conftest import enable_payments, pay_registration, post_restore, publish, set_features
 
 URL = "/api/tournaments/cup"
@@ -220,9 +229,9 @@ def test_a_queued_registration_still_owes_nothing_for_its_items(client, auth_hea
     assert queued.total_amount == 0
 
 
-def test_a_stored_seat_mode_does_not_reach_items(client, auth_headers):
+def test_a_stored_deposit_mode_does_not_reach_items(client, auth_headers):
     organizer = auth_headers()
-    item = setup_event(client, organizer, mode=PaymentMode.RESERVATION)
+    item = setup_event(client, organizer, mode=PaymentMode.DEPOSIT)
     publish(client, organizer, "cup")
 
     register(client, auth_headers(email="f@example.com", name="F"), item)
@@ -231,7 +240,120 @@ def test_a_stored_seat_mode_does_not_reach_items(client, auth_headers):
     registration = stored(session)
     assert registration.expires_at is not None
     assert setup_rules.owing_mode(registration.tournament, registration) is PaymentMode.IMMEDIATE
-    assert registration.tournament.payment_mode is PaymentMode.RESERVATION
+    assert registration.tournament.payment_mode is PaymentMode.DEPOSIT
+
+
+def reserve_item(client, auth_headers, organizer, **event):
+    """One unpaid seminar on an event reserving without a deposit."""
+    item = setup_event(client, organizer, mode=PaymentMode.RESERVATION, **event)
+    publish(client, organizer, "cup")
+    fencer = auth_headers(email="f@example.com", name="F")
+    assert register(client, fencer, item).status_code == 201
+    return item
+
+
+def pass_deadline(session):
+    """The seating deadline is behind, the event still ahead."""
+    tournament = session.scalars(select(Tournament)).one()
+    tournament.seating_deadline = datetime.now(UTC).date() - timedelta(days=2)
+    session.commit()
+
+
+def test_items_reserved_without_a_deposit_are_held_until_the_deadline(
+    client, auth_headers, mailbox
+):
+    organizer = auth_headers()
+    reserve_item(client, auth_headers, organizer)
+    session = db_session()
+    registration = stored(session)
+    assert registration.expires_at is None
+    registration.registered_at = datetime.now(UTC) - timedelta(days=60)
+    session.commit()
+    body = mailbox.sent[-1].get_body(("plain",)).get_content()
+    assert "released automatically" in body or "automaticky uvolní" in body
+    assert "queue" not in body and "náhradník" not in body
+
+    client.post(f"{URL}/payments/process", headers=organizer)
+
+    assert stored(db_session()).state == RegistrationState.RESERVED
+
+
+def test_items_unpaid_at_the_deadline_expire(client, auth_headers, mailbox):
+    organizer = auth_headers()
+    reserve_item(client, auth_headers, organizer)
+    pass_deadline(db_session())
+
+    client.post(f"{URL}/payments/process", headers=organizer)
+
+    registration = stored(db_session())
+    assert registration.state == RegistrationState.EXPIRED
+    # what the grace for a late payment is measured from
+    assert registration.expires_at is not None
+
+
+def test_items_paid_by_the_deadline_stay(client, auth_headers):
+    organizer = auth_headers()
+    reserve_item(client, auth_headers, organizer)
+    session = db_session()
+    pay_registration(session, stored(session))
+    pass_deadline(session)
+
+    client.post(f"{URL}/payments/process", headers=organizer)
+
+    assert stored(db_session()).state == RegistrationState.RESERVED
+
+
+def test_settling_seating_early_does_not_expire_items(client, auth_headers):
+    organizer = auth_headers()
+    reserve_item(client, auth_headers, organizer)
+    session = db_session()
+    session.scalars(select(Tournament)).one().seating_settled_at = datetime.now(UTC)
+    session.commit()
+
+    client.post(f"{URL}/payments/process", headers=organizer)
+
+    assert stored(db_session()).state == RegistrationState.RESERVED
+
+
+def test_items_registered_after_the_deadline_get_a_window(client, auth_headers):
+    organizer = auth_headers()
+    item = reserve_item(client, auth_headers, organizer)
+    pass_deadline(db_session())
+
+    register(client, auth_headers(email="g@example.com", name="G"), item)
+
+    assert stored(db_session(), "g@example.com").expires_at is not None
+
+
+def test_the_repair_restores_lapsed_items_while_there_is_room(client, auth_headers):
+    path = Path(__file__).parents[2] / "scripts" / "restore_lapsed_items.py"
+    repair = runpy.run_path(str(path))["repair"]
+    organizer = auth_headers()
+    item = reserve_item(client, auth_headers, organizer)
+    for name in ("g", "h"):
+        register(client, auth_headers(email=f"{name}@example.com", name=name), item)
+    session = db_session()
+    past = datetime.now(UTC) - timedelta(days=1)
+    for email in ("f@example.com", "g@example.com"):
+        lapsed = stored(session, email)
+        lapsed.state, lapsed.expires_at, lapsed.reminded_at = RegistrationState.EXPIRED, past, past
+    running = stored(session, "h@example.com")
+    running.expires_at = datetime.now(UTC) + timedelta(days=3)
+    # room for one more beside the one still reserved
+    session.get_one(ExtraItem, item["id"]).capacity = 2
+    session.commit()
+
+    repair(session, session.scalars(select(Tournament)).one())
+    session.commit()
+
+    first, second = stored(session), stored(session, "g@example.com")
+    assert (first.state, first.expires_at, first.reminded_at) == (
+        RegistrationState.RESERVED,
+        None,
+        None,
+    )
+    assert second.state == RegistrationState.EXPIRED
+    assert running.expires_at is None
 
 
 def test_deposit_items_are_not_asked_of_an_event(client, auth_headers):

@@ -28,7 +28,14 @@ from app.models import (
     Tournament,
 )
 from app.outgoing import QueuedMailer, deliver_pending
-from app.setup import clocks_run, local_date, seating_deadline_for, seating_has_settled
+from app.setup import (
+    clocks_run,
+    local_date,
+    owing_mode,
+    seating_deadline_for,
+    seating_deadline_passed,
+    seating_has_settled,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -133,6 +140,31 @@ def close_settled_windows(session: Session, tournament: Tournament) -> None:
     session.flush()
 
 
+def close_items_at_deadline(session: Session, tournament: Tournament, now: datetime) -> None:
+    """End, at the seating deadline, the hold of unpaid items reserved without a
+    deposit, by giving them a window that closes now (spec
+    discipline-less-events). They have no queue for settlement to move them to,
+    so the expiry pass takes them as it takes any lapsed window — and the
+    instant written is what the grace for a late payment is measured from."""
+    if not seating_deadline_passed(tournament, now):
+        return
+    for registration in session.scalars(
+        select(Registration).where(
+            Registration.tournament_id == tournament.id,
+            Registration.state == RegistrationState.RESERVED,
+            ~Registration.settled,
+            Registration.expires_at.is_(None),
+        )
+    ):
+        if (
+            registration.items_only
+            and owing_mode(tournament, registration) is PaymentMode.RESERVATION
+            and clocks_run(tournament, registration)
+        ):
+            registration.expires_at = now
+    session.flush()
+
+
 def process_expiries(session: Session, tournament: Tournament, mailer: Mailer) -> int:
     """Expire unpaid reservations past their window, freeing capacity.
 
@@ -169,6 +201,7 @@ def process_expiries(session: Session, tournament: Tournament, mailer: Mailer) -
     it still exists and nothing it held was a promotion."""
     close_settled_windows(session, tournament)
     now = _now()
+    close_items_at_deadline(session, tournament, now)
     overdue = session.scalars(
         select(Registration).where(
             Registration.tournament_id == tournament.id,

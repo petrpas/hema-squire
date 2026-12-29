@@ -75,7 +75,9 @@ Each entry names the specification it is taken from.
   deposit is owed at registration and the balance by the seating deadline;
   offered only with a bank feed token. *Reservation without deposit*: nothing
   is owed at registration and the full amount by the seating deadline. The
-  **deposit** is a flat amount, never a percentage.
+  **deposit** is a flat amount, never a percentage. An event without
+  disciplines asks no deposit, and has no queue: items still unpaid at the
+  seating deadline expire.
 - **Payment window** (specs `tournament-admin`, `registration` Reservation
   lifecycle). The days (2–7) between money being requested and money being
   due; Setup calls it reservation validity. It belongs to one registration and

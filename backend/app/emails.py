@@ -764,8 +764,8 @@ def _payment_block(
     more, so following it never overpays, by the close of the window where a
     deposit-mode one is running again. Reservation mode owes the total by the
     seating deadline, when an unpaid seat goes to the queue rather than
-    expiring. Immediate mode owes the total by the window's close, when the
-    place is released."""
+    expiring — items alone have no queue and are released that day. Immediate
+    mode owes the total by the window's close, when the place is released."""
     mode = setup.owing_mode(tournament, registration)
     seating = _day(tournament, setup.seating_deadline_for(tournament), lang)
     window = _due_text(registration, lang) if registration.expires_at else seating
@@ -821,7 +821,8 @@ def _payment_block(
         )
         return lines, consequence, qrs
 
-    releases = mode == PaymentMode.IMMEDIATE or deposit_window
+    # items hold no place in any queue: unpaid, they are released in every mode
+    releases = mode == PaymentMode.IMMEDIATE or deposit_window or registration.items_only
     due = window if releases else seating
     consequence = t("email.due.releases" if releases else "email.due.queues", lang, due=due)
     if credited:
