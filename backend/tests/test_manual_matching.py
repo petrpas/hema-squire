@@ -245,6 +245,42 @@ def test_a_partial_payment_is_linked_elsewhere_only_once_reversed(client, auth_h
     assert (owed(fencer_a), owed(fencer_b)) == ("1000.00", "600.00")
 
 
+def test_a_reversed_link_stays_reversed_when_the_bank_is_read_again(client, auth_headers, mailbox):
+    """Reversing a linked payment is the organizer's decision, and no
+    automatic pass overrides it: the payment stays uncredited until somebody
+    pairs it afresh (spec payment-ledger, One credit entry may be reversed on
+    its own; payments, Automatic matching outcome)."""
+    organizer = auth_headers()
+    setup(client, organizer)
+    fencer_a, vs_a = enroll(client, auth_headers, "a@example.com", "Adéla")
+    fencer_b, vs_b = enroll(client, auth_headers, "b@example.com", "Boris")
+    import_csv(client, organizer)
+    transaction_id = unmatched_transaction_id(client, organizer)
+
+    def link(vs):
+        return client.post(
+            "/api/tournaments/cup/payments/link",
+            json={"transaction_id": transaction_id, "vs": [vs]},
+            headers=organizer,
+        )
+
+    assert link(vs_a).status_code == 201
+    reversal = client.post(
+        f"/api/tournaments/cup/payments/transactions/{transaction_id}/reverse", headers=organizer
+    )
+    assert reversal.status_code == 200, reversal.text
+
+    import_csv(client, organizer)
+
+    assert state_of(client, fencer_a) == "reserved"
+    assert unmatched_transaction_id(client, organizer) == transaction_id
+
+    # paired afresh, the payment goes to whom the new pairing names
+    assert link(vs_b).status_code == 201
+    assert state_of(client, fencer_a) == "reserved"
+    assert state_of(client, fencer_b) == "paid"
+
+
 class TestSimultaneousLinks:
     @pytest.fixture
     def engine(self, tmp_path):

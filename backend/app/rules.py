@@ -808,7 +808,9 @@ def update_rule(session: Session, rule: Rule, actor: Fencer, payload: dict) -> R
     return rule
 
 
-def delete_rule(session: Session, rule: Rule, actor: Fencer) -> None:
+def delete_rule(session: Session, rule: Rule, actor: Fencer, commit: bool = True) -> None:
+    """Withdraw one rule. `commit=False` leaves it to the caller to commit
+    together with what the withdrawal undoes."""
     rule.deleted_at = datetime.now(UTC)
     rule.deleted_by = actor.id
     _journal(session, rule, "deleted", actor)
@@ -817,7 +819,8 @@ def delete_rule(session: Session, rule: Rule, actor: Fencer) -> None:
             later.deleted_at = rule.deleted_at
             later.deleted_by = actor.id
             _journal(session, later, "deleted", actor)
-    session.commit()
+    if commit:
+        session.commit()
 
 
 # The rules that describe the person on a row rather than the seat: which HR

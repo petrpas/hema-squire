@@ -1103,6 +1103,11 @@ def reverse_transaction_credit(
     transaction.status = "unmatched"
     transaction.status_reason = "credit_reversed"
     transaction.matched_registration_id = None
+    # a link left standing would credit the payment again on the next pass, over
+    # the organizer's decision; pairing it afresh writes a link of its own
+    for rule in rules.active_rules(session, tournament, kind="payment_link"):
+        if matching.transaction_for_link(session, tournament, rule.target) is transaction:
+            rules.delete_rule(session, rule, fencer, commit=False)
     for entry in reversed_entries:
         session.add(
             PaymentEvent(
