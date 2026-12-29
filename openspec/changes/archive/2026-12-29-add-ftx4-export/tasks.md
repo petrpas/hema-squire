@@ -15,4 +15,4 @@
 
 - [x] 3.1 Code checks and affected tests pass
 - [x] 3.2 The generated file has the structure of the files Fencing Time loaded
-- [ ] 3.3 Na Duel! 2026 exported and loaded in a licensed Fencing Time
+- [x] 3.3 Na Duel! 2026 exported and loaded in a licensed Fencing Time

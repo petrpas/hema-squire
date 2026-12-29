@@ -400,6 +400,8 @@ A fencer SHALL be able to amend their own registration — changing disciplines,
 
 An amendment that leaves the registration **wholly in the substitute queue** SHALL close its payment window, whoever made the amendment and whatever the registration owed before: a registration waiting in the queue owes nothing, so it carries no expiry instant. Its VS SHALL remain unchanged.
 
+An amendment that takes a registration that was **wholly in the substitute queue** to one holding a free seat, and leaves it owing money, SHALL open a payment window of the ordinary length from the moment of the amendment, however the registration came to be in the queue and on the same terms as the window a promotion out of the queue opens. No window SHALL open where the registration's clocks do not run. Its VS SHALL remain unchanged. Without the window the seat would be held unpaid with no deadline.
+
 Adding an individual discipline that is at capacity SHALL place that discipline in the substitute queue rather than rejecting the amendment; adding a team to a full team discipline SHALL waitlist that team. Removing a team SHALL remove its roster with it. Amendment SHALL be refused for a cancelled or expired registration, which returns through re-registration instead. Amendment SHALL be refused once the tournament's amendment window has closed.
 
 Editing the members of a team already entered is **not** an amendment: it changes no total, is governed solely by `team-disciplines`, and SHALL remain available after the amendment window has closed.
@@ -411,6 +413,10 @@ Editing the members of a team already entered is **not** an amendment: it change
 #### Scenario: Amendment wholly into the queue closes the window
 - **WHEN** an unpaid registration under a payment window is amended, by the fencer or by the organizer, to hold only a discipline that is full
 - **THEN** it waits in the queue owing nothing, carries no payment window, and keeps its VS
+
+#### Scenario: Amendment from the queue to a free seat opens a window
+- **WHEN** a registration waiting wholly in the queue, whether it registered there or was amended or moved there, is amended to a priced discipline with a free place
+- **THEN** it holds the seat, owes for it under the same VS, and a payment window of the ordinary length runs from the moment of the amendment
 
 #### Scenario: Reserved amendment reissues the confirmation
 - **WHEN** a reserved registration is amended
