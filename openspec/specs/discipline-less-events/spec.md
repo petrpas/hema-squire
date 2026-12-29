@@ -2,7 +2,9 @@
 
 ## Purpose
 Define what an event is and when it becomes a tournament: what each may be registered for, how a registration of items alone is priced and owed, what an event omits, and which word every surface uses.
+
 ## Requirements
+
 ### Requirement: An event is a tournament only once it has a discipline
 Every record an organizer creates SHALL be an **event**, and an event SHALL be a **tournament** exactly while it has at least one discipline, individual or team. The kind SHALL be derived from the record's disciplines, SHALL NOT be stored, and SHALL NOT be chosen by anyone. Adding the first discipline SHALL make the record a tournament and removing the last SHALL make it an event, at any point in its life, with no other write. A discipline hidden by the team feature SHALL still count, since the kind reads contents and not features.
 
@@ -54,7 +56,12 @@ A registration carrying only items, made while its record was an event, SHALL st
 ### Requirement: An items-only registration is priced and owed in full
 An items-only registration — one holding items and neither a discipline placement nor a team — SHALL be priced from its items, through the same pricing evaluation as any registration, with discounts applied as configured. It SHALL NOT read as queued. It SHALL receive the ordinary confirmation mail with payment instructions, and with payments off the ordinary confirmation without them. A registration that waits in the queue SHALL still owe nothing for its items until it is admitted.
 
-An items-only registration SHALL owe its whole total at registration and SHALL hold the ordinary payment window from that moment, whatever payment mode the record stores. No deposit SHALL be asked of it. When the window lapses unpaid it SHALL expire, including after seating has settled. The stored payment mode SHALL NOT be rewritten, and SHALL apply again to registrations carrying disciplines once the record is a tournament.
+An items-only registration SHALL owe its whole total, and no deposit SHALL be asked of it. When it owes SHALL follow the stored payment mode:
+
+- **immediate payment** and **reservation with deposit** — at registration, under the ordinary payment window from that moment. When the window lapses unpaid the registration SHALL expire, including after seating has settled.
+- **reservation without deposit** — by the seating deadline, with no payment window until then. A registration still unpaid once the whole of that day has passed where the event is held SHALL expire and release its items, since it has no queue to be moved to. The grace for a late payment SHALL be measured from that expiry. The organizer settling seating earlier SHALL NOT bring the day forward. An items-only registration made after the seating deadline SHALL hold the ordinary payment window.
+
+The confirmation and the reminder SHALL name the date that applies and state that the place is released then, and SHALL NOT mention a queue. The stored payment mode SHALL NOT be rewritten, and SHALL apply as `registration` fixes to registrations carrying disciplines once the record is a tournament.
 
 #### Scenario: Items are billed
 - **WHEN** a fencer registers for a 500 Kč seminar on an event with payments on
@@ -70,7 +77,15 @@ An items-only registration SHALL owe its whole total at registration and SHALL h
 
 #### Scenario: Reservation mode stored on an event
 - **WHEN** an event storing the `reservation` payment mode takes an items-only registration
-- **THEN** the full total is owed within the ordinary payment window, not by a seating deadline
+- **THEN** no payment window opens, the items stay held past the ordinary window, and the full total is owed by the seating deadline
+
+#### Scenario: Reserved items unpaid at the deadline
+- **WHEN** the seating deadline has passed and an items-only registration reserved without a deposit is unpaid
+- **THEN** it expires, its items are free for others, and the fencer is notified
+
+#### Scenario: Items registered after the deadline
+- **WHEN** a fencer registers for a seminar on an event storing the `reservation` mode after its seating deadline
+- **THEN** the full total is owed within the ordinary payment window
 
 #### Scenario: Deposit mode stored on an event
 - **WHEN** an event storing the `deposit` payment mode takes an items-only registration
@@ -129,4 +144,3 @@ Identifiers SHALL NOT change: the `Tournament` model, routes, API paths and capa
 #### Scenario: Word follows the discipline
 - **WHEN** an organizer adds the first discipline and reopens `PUBLISH`
 - **THEN** it reads "Tento turnaj není zveřejněný"
-

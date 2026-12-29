@@ -2,7 +2,9 @@
 
 ## Purpose
 Define and configure tournaments in a multi-tournament deployment: disciplines, pricing, payment and reservation parameters, and organizer authorization.
+
 ## Requirements
+
 ### Requirement: Multiple tournaments in one deployment
 The system SHALL host multiple tournaments concurrently in a single deployment. Registrations, rules, operation parameters, pricing, and exports SHALL be tournament-scoped; fencer accounts SHALL be shared globally.
 
@@ -437,7 +439,7 @@ The **payment mode** SHALL be one of:
 
 It SHALL default to immediate payment, which is the behaviour of a tournament created before the mode existed.
 
-The mode SHALL be offered as a choice between three explained options rather than a bare list of names. Each option SHALL state its consequence in one line, expressed in the tournament's own configured values — the payment window in days and the effective seating deadline — so that changing either rewrites what the options say. The deposit amount SHALL be entered within its own option, as part of that option's statement, rather than as a separate field appearing elsewhere. The seating deadline SHALL be shown in these statements as text resolved from the timeline, including its fallback where it is unset, and SHALL NOT be editable there.
+The mode SHALL be offered as a choice between three explained options rather than a bare list of names. Each option SHALL state its consequence in one line, expressed in the tournament's own configured values — the payment window in days and the effective seating deadline — so that changing either rewrites what the options say. On an event without disciplines the options SHALL state what `discipline-less-events` fixes for items: that no deposit is asked, and that a registration unpaid at the seating deadline expires rather than moving to the queue. The deposit amount SHALL be entered within its own option, as part of that option's statement, rather than as a separate field appearing elsewhere. The seating deadline SHALL be shown in these statements as text resolved from the timeline, including its fallback where it is unset, and SHALL NOT be editable there.
 
 The **payment window** is the number of days between money being requested and money being due; it exists because bank transfers do not settle instantly. It SHALL apply wherever money is requested — at registration in immediate and deposit modes, and on promotion from the substitute queue in every mode. It SHALL be accepted between 2 and 7 days inclusive. A tournament configured before that range was introduced SHALL keep its stored value until the parameter is next edited.
 
@@ -512,6 +514,10 @@ The reminder day MUST fall before the payment window ends. A reminder day at or 
 #### Scenario: Parameters return unchanged with the feature
 - **WHEN** an organizer turns payments off on a tournament with a 5-day window and a day-3 reminder, and later turns payments back on
 - **THEN** the window is still 5 days and the reminder still day 3
+
+#### Scenario: Options on an event without disciplines
+- **WHEN** the organizer opens the payment mode on an event without disciplines
+- **THEN** reservation without deposit says an unpaid registration expires at the deadline, and nothing speaks of moving to the queue
 
 ### Requirement: Legacy fixed fees are cleared, not edited
 The fixed weapon-rental and afterparty parameters, and the tournament-wide early-bird date that switches disciplines between their standard and early prices, SHALL NOT be offered as editable fields. They are the superseded pricing path: extra-service items replace the fixed fees, and the early-bird discount condition replaces the tournament-wide date. Their stored values SHALL be retained so that pre-itemized tournaments keep repricing reproducibly.
@@ -1356,4 +1362,3 @@ it, without touching anything else of the tournament.
 #### Scenario: Entering it again recovers the feed
 - **WHEN** the organizer records a new token on a tournament whose stored token cannot be read
 - **THEN** the new token is stored under the current key and the feed reads again
-

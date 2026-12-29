@@ -9,4 +9,4 @@
 ## 2. Production data
 
 - [x] 2.1 `scripts/restore_lapsed_items.py`, dry run by default, with a test.
-- [ ] 2.2 Deploy, review the dry run, then apply it on the affected event.
+- [x] 2.2 Deploy, review the dry run, then apply it on the affected event.

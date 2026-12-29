@@ -110,8 +110,9 @@ substitute whose payment is held for the organizer. None of the three is a fact 
 the queued placement.
 
 An entry that holds no seat at all — the items of a side event bought on their own
-(`discipline-less-events`) — owes in full at once whatever mode the tournament stores,
-so its row's money is due from the moment it is made.
+(`discipline-less-events`) — is asked for no deposit. In the immediate and deposit modes
+its row's money is due from the moment it is made; in reservation mode, by the seating
+deadline, as a seat's is.
 
 #### Scenario: Unpaid shown faded
 - **WHEN** a visitor reads a roster of a tournament Squire collects for, holding a reservation not yet paid whose payment window is running
@@ -130,8 +131,12 @@ so its row's money is due from the moment it is made.
 - **THEN** its row leaves Paid empty and is not drawn faded, the balance being owed by a date that has not come
 
 #### Scenario: A side event's item owes at once
-- **WHEN** a visitor reads the roster of a side event bought by a registration holding no discipline and no team, unpaid
-- **THEN** that row reads no and is drawn faded, the mode's held seat being nothing it holds
+- **WHEN** a visitor reads the roster of a side event bought by a registration holding no discipline and no team, unpaid, in the immediate or deposit mode
+- **THEN** that row reads no and is drawn faded
+
+#### Scenario: A side event's item reserved without a deposit
+- **WHEN** a visitor reads the same roster in reservation mode before the seating deadline
+- **THEN** that row leaves Paid empty and is not drawn faded
 
 #### Scenario: A hand tick is the only mark where Squire does not collect
 - **WHEN** a payments-off tournament's organizer has settled three of twenty entrants by hand
