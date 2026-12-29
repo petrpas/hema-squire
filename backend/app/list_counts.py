@@ -11,9 +11,10 @@ An event has no discipline to be seated in, so its fencers are those its
 side-event rosters list: the people holding a place at a seminar or other
 program item (spec public-entrants).
 
-Computed for a whole list in a fixed number of queries rather than per entry. The figures are
-sums over what the public rosters already state, so they disclose nothing the
-rosters do not."""
+Computed for a whole list in a fixed number of queries rather than per entry.
+The fencer and club counts are sums over what the public rosters already state;
+a program item's fill is stated whether or not it has a roster, and names
+nobody."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -22,9 +23,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.availability import live_registration
-from app.entrants import PUBLIC_EVENT_CATEGORIES
+from app.entrants import publicly_rostered
 from app.hr_index import fold
 from app.models import (
+    ACTION_CATEGORIES,
     Discipline,
     DisciplineKind,
     ExtraItem,
@@ -230,7 +232,7 @@ def _program_entrants(session: Session, ids: list[int]) -> Sequence[_EntrantRow]
             .join(Fencer, Fencer.id == Registration.fencer_id)
             .where(
                 Registration.tournament_id.in_(ids),
-                ExtraItem.category.in_(PUBLIC_EVENT_CATEGORIES),
+                publicly_rostered(),
                 live_registration(),
             )
             .distinct()
@@ -257,8 +259,8 @@ def entrant_counts(seated: Mapping[int, list[SeatedEntrant]]) -> dict[int, tuple
 
 @dataclass(frozen=True)
 class ProgramMeter:
-    """One capped program item's fill on an event's card: the people its
-    roster lists against its capacity."""
+    """One capped program item's fill on an event's card: the people holding a
+    place at it against its capacity."""
 
     item_id: int
     name: str
@@ -266,45 +268,34 @@ class ProgramMeter:
     capacity: int
 
 
-def metered_program_items(session: Session, event_ids: Sequence[int]) -> Sequence[ExtraItem]:
-    """The items an event's card meters: each publicly rostered item that has a
-    capacity, in the order the items were offered. The one place that choice is
-    spelled — the list's meters and the link preview's capacity lines (spec
-    link-previews) both read it here. Capacities only; nothing is counted."""
+def capped_listed_items(session: Session, event_id: int) -> Sequence[ExtraItem]:
+    """The items an event's link preview lists: each capped item with a public
+    roster for its row to lead to, in the order the items were offered (spec
+    link-previews). Fewer than the list's card meters, which names no roster."""
     return session.scalars(
         select(ExtraItem)
         .where(
-            ExtraItem.tournament_id.in_(event_ids),
-            ExtraItem.category.in_(PUBLIC_EVENT_CATEGORIES),
+            ExtraItem.tournament_id == event_id,
+            publicly_rostered(),
             ExtraItem.capacity.is_not(None),
         )
         .order_by(ExtraItem.id)
     ).all()
 
 
-def program_meters(
-    session: Session,
-    tournaments: Sequence[Tournament],
-    removed: Mapping[int, set[int]],
-) -> dict[int, list[ProgramMeter]]:
-    """Per event id, a meter for each publicly rostered item that has a
-    capacity, in the order the items were offered; uncapped items have none,
-    and a tournament has none at all (its card meters its disciplines).
+def item_entrants(
+    session: Session, items: Sequence[ExtraItem], removed: Mapping[int, set[int]]
+) -> dict[int, int]:
+    """How many are entered at each item, by item id: live registrations holding
+    it whose row the organizer has not taken off the public table (`removed`, by
+    tournament id). For an item with a roster, what the roster lists.
 
-    `entered` counts what the item's roster lists — live registrations whose
-    row the organizer has not taken off the public table — not what holds a
-    piece of the capacity, as a discipline's card figure does (spec
-    public-entrants, A count states who is shown above the line). Program
-    items take one piece per registration, so registrations are pieces. Two
-    queries for the whole list."""
-    event_ids = [t.id for t in tournaments if t.is_event]
-    meters: dict[int, list[ProgramMeter]] = {event_id: [] for event_id in event_ids}
-    if not event_ids:
-        return meters
-    items = metered_program_items(session, event_ids)
-    if not items:
-        return meters
+    Not what holds a piece of the capacity, which is `availability.item_taken`
+    and decides whether a place can be bought (spec public-entrants, A count
+    states who is shown above the line). One query for all the items."""
     holders: dict[int, set[int]] = {item.id: set() for item in items}
+    if not holders:
+        return {}
     for tournament_id, item_id, registration_id in session.execute(
         select(Registration.tournament_id, RegistrationExtra.extra_item_id, Registration.id)
         .join(RegistrationExtra, RegistrationExtra.registration_id == Registration.id)
@@ -312,10 +303,39 @@ def program_meters(
     ).tuples():
         if registration_id not in removed.get(tournament_id, set()):
             holders[item_id].add(registration_id)
+    return {item_id: len(registrations) for item_id, registrations in holders.items()}
+
+
+def program_meters(
+    session: Session,
+    tournaments: Sequence[Tournament],
+    removed: Mapping[int, set[int]],
+) -> dict[int, list[ProgramMeter]]:
+    """Per event id, a meter for each program item that has a capacity, in the
+    order the items were offered; uncapped items and goods have none, and a
+    tournament has none at all (its card meters its disciplines).
+
+    Whether the item's attendees are listed publicly makes no difference: a
+    number names nobody (spec public-entrants, The organizer chooses which side
+    events are listed). Two queries for the whole list."""
+    event_ids = [t.id for t in tournaments if t.is_event]
+    meters: dict[int, list[ProgramMeter]] = {event_id: [] for event_id in event_ids}
+    if not event_ids:
+        return meters
+    items = session.scalars(
+        select(ExtraItem)
+        .where(
+            ExtraItem.tournament_id.in_(event_ids),
+            ExtraItem.category.in_(ACTION_CATEGORIES),
+            ExtraItem.capacity.is_not(None),
+        )
+        .order_by(ExtraItem.id)
+    ).all()
+    entered = item_entrants(session, items, removed)
     for item in items:
         # the query asked for capped items only; narrowed here for the checker
         if item.capacity is not None:
             meters[item.tournament_id].append(
-                ProgramMeter(item.id, item.name, len(holders[item.id]), item.capacity)
+                ProgramMeter(item.id, item.name, entered[item.id], item.capacity)
             )
     return meters

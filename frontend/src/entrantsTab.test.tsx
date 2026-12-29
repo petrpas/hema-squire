@@ -14,7 +14,7 @@ import {
   setToken,
 } from "./api";
 import i18n from "./i18n";
-import { DisciplinesInfo } from "./TournamentFace";
+import { DisciplinesInfo, OtherActionsInfo } from "./TournamentFace";
 
 // The detail page's Entrants tab: the public rosters, at an address of their
 // own (spec public-entrants, fencer-home, routing).
@@ -320,8 +320,9 @@ describe("the Entrants tab", () => {
 });
 
 describe("an event's Entrants tab", () => {
-  const item = (id: number, name: string, category: string) => ({
+  const item = (id: number, name: string, category: string, public_roster = true) => ({
     id,
+    public_roster,
     name,
     category,
     price: 300,
@@ -349,6 +350,17 @@ describe("an event's Entrants tab", () => {
     await settle();
 
     expect(offersEntrants(page)).toBe(true);
+  });
+
+  it("is not offered where the only program is kept private", async () => {
+    detailApi(
+      { as_of: null, rosters: [] },
+      event([item(7, "Dormitory", "other_action", false), item(8, "Party", "afterparty")]),
+    );
+    const page = mount("/t/spring-open");
+    await settle();
+
+    expect(offersEntrants(page)).toBe(false);
   });
 
   it("is offered for other program", async () => {
@@ -589,6 +601,68 @@ describe("a team roster", () => {
 
     const flags = [...page.querySelectorAll<HTMLImageElement>(".entrants-table img")];
     expect(flags.map((img) => img.alt)).toEqual(["Slovakia"]);
+  });
+});
+
+describe("the other actions' counts", () => {
+  const action = (id: number, name: string, category: string, public_roster = true) => ({
+    id,
+    name,
+    category,
+    public_roster,
+  });
+  const places = (id: number, entered: number, capacity: number) => ({
+    id,
+    capacity,
+    taken: entered,
+    entered,
+    free: capacity - entered,
+  });
+
+  function rows(linkCounts: boolean) {
+    host = document.createElement("div");
+    document.body.append(host);
+    const detail = {
+      ...DETAIL,
+      extra_items: [
+        action(7, "Seminar", "seminar"),
+        action(8, "Dormitory", "other_action", false),
+        action(9, "Party", "afterparty"),
+        action(10, "Workshop", "seminar"),
+      ],
+    } as unknown as FencerTournament;
+    const root = createRoot(host);
+    act(() =>
+      root.render(
+        <MemoryRouter>
+          <OtherActionsInfo
+            detail={detail}
+            itemPlaces={[places(7, 12, 20), places(8, 7, 10), places(9, 50, 50)]}
+            linkCounts={linkCounts}
+          />
+        </MemoryRouter>,
+      ),
+    );
+    return [...host.querySelectorAll("li")].map((row) => ({
+      count: row.querySelector(".detail-row")?.textContent?.match(/\d+\/\d+/)?.[0],
+      link: row.querySelector("a")?.getAttribute("href"),
+      fill: row.querySelector<HTMLElement>(".meter-fill")?.style.width,
+      full: row.querySelector(".detail-meter")?.hasAttribute("data-full"),
+    }));
+  }
+
+  it("state every capped item's fill and lead only to a public roster", () => {
+    expect(rows(true)).toEqual([
+      { count: "12/20", link: "/t/spring-open/entrants/events/7", fill: "60%", full: false },
+      { count: "7/10", link: undefined, fill: "70%", full: false },
+      { count: "50/50", link: undefined, fill: "100%", full: true },
+      // no capacity, nothing to state
+      { count: undefined, link: undefined, fill: undefined, full: undefined },
+    ]);
+  });
+
+  it("lead nowhere in the Setup preview", () => {
+    expect(rows(false).every((row) => row.link === undefined)).toBe(true);
   });
 });
 

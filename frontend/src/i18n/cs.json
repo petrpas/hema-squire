@@ -799,6 +799,8 @@
       },
       "when": "Kdy (nepovinné)",
       "where": "Kde (nepovinné)",
+      "publicRoster": "Zobrazit v seznamu přihlášených",
+      "publicRosterHint": "Kdo se na tuto akci přihlásí, toho uvidí každý na stránce turnaje. U soukromých věcí, například u ubytování, volbu vypni: službu půjde dál objednat a její účastníky uvidíš jen v konzoli.",
       "remark": "Poznámka (nepovinné)",
       "optionLabel": "Volba",
       "optionChoices": "Možnosti",

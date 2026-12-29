@@ -99,7 +99,8 @@ def test_closing_day_is_the_one_set(client, auth_headers):
 
 def make_event(client, organizer, items):
     """A record with no discipline offering `items`, (name, category,
-    capacity) each, published; their ids in that order."""
+    capacity) each and optionally whether it is listed, published; their ids
+    in that order."""
     client.post(
         "/api/tournaments",
         json={"slug": "cup", "display_name": "Cup", "date": str(today_utc() + timedelta(days=30))},
@@ -107,10 +108,16 @@ def make_event(client, organizer, items):
     )
     set_features(client, organizer, "cup", feature_extras=True)
     ids = []
-    for name, category, capacity in items:
+    for name, category, capacity, *listed in items:
         response = client.post(
             "/api/tournaments/cup/extra-items",
-            json={"name": name, "category": category, "price": 300, "capacity": capacity},
+            json={
+                "name": name,
+                "category": category,
+                "price": 300,
+                "capacity": capacity,
+                "public_roster": listed != [False],
+            },
             headers=organizer,
         )
         assert response.status_code == 201, response.text
@@ -150,7 +157,7 @@ def test_an_event_counts_its_program_once_and_not_the_party(client, auth_headers
 
 def test_an_event_meters_its_capped_program_only(client, auth_headers, engine):
     organizer = auth_headers()
-    seminar, _workshop, _party, tour = make_event(
+    seminar, _workshop, party, tour, _shirt = make_event(
         client,
         organizer,
         [
@@ -158,6 +165,7 @@ def test_an_event_meters_its_capped_program_only(client, auth_headers, engine):
             ("Workshop", "other_action", None),
             ("Afterparty", "afterparty", 50),
             ("Prohlídka", "other_action", 2),
+            ("Tričko", "merch", 40),
         ],
     )
     for i in range(3):
@@ -167,8 +175,30 @@ def test_an_event_meters_its_capped_program_only(client, auth_headers, engine):
     meters = cup_entry(client)["program_meters"]
     assert [(m["id"], m["name"], m["entered"], m["capacity"]) for m in meters] == [
         (seminar, "Seminář", 4, 20),
+        (party, "Afterparty", 0, 50),
         (tour, "Prohlídka", 1, 2),
     ]
+
+
+def test_an_unlisted_items_fill_is_stated_and_its_fencers_are_not(client, auth_headers, engine):
+    organizer = auth_headers()
+    seminar, dormitory = make_event(
+        client,
+        organizer,
+        [("Seminář", "seminar", 20), ("Ubytovna", "other_action", 30, False)],
+    )
+    both = fencer_with_club(auth_headers, engine, "a@example.com", "Klub A")
+    take(client, both, seminar, dormitory)
+    asleep = fencer_with_club(auth_headers, engine, "b@example.com", "Klub B")
+    take(client, asleep, dormitory)
+    clubmate = fencer_with_club(auth_headers, engine, "c@example.com", "Klub B")
+
+    entry = cup_entry(client)
+    assert (entry["entrant_count"], entry["club_count"]) == (1, 1)
+    meters = [(m["id"], m["entered"], m["capacity"]) for m in entry["program_meters"]]
+    assert meters == [(seminar, 1, 20), (dormitory, 2, 30)]
+    (seen,) = client.get("/api/tournaments/open", headers=clubmate).json()
+    assert "familiar" not in seen
 
 
 def test_a_removed_row_leaves_the_event_figures(client, auth_headers, engine):
@@ -197,6 +227,9 @@ def test_a_removed_row_leaves_the_event_figures(client, auth_headers, engine):
     entry = cup_entry(client)
     assert entry["entrant_count"] == 1
     assert [m["entered"] for m in entry["program_meters"]] == [1]
+    # the detail's figure is the card's, while the removed row keeps its place
+    (places,) = client.get("/api/tournaments/cup/item-availability").json()
+    assert (places["entered"], places["taken"], places["free"]) == (1, 2, 18)
 
 
 def test_a_tournament_ignores_its_seminar(client, auth_headers, engine):

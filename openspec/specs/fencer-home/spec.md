@@ -2,7 +2,9 @@
 
 ## Purpose
 Provide the fencer-facing GUI: a post-login Fencer Home landing listing open tournaments, a tournament detail page with the registration flow and in-app payment instructions, and registration management.
+
 ## Requirements
+
 ### Requirement: Fencer Home landing
 Every visitor SHALL land on the tournament list, whether or not they hold an account and whatever role they hold. The page SHALL be a full-screen view with a top bar and a grid of tournament cards, filtered by four tabs: Vyhlášené turnaje (Announced — published, non-cancelled, upcoming tournaments whose registration is not open: not yet opened or already closed), Otevřené turnaje (Open — published, non-cancelled, upcoming tournaments whose registration is open right now), Proběhlé turnaje (Past — every published, non-cancelled tournament dated before today, whoever was involved), and Moje turnaje (Mine — the account's own, per its own requirement). The first three SHALL be disjoint and SHALL together hold every published, non-cancelled tournament; Mine overlaps them by design. "Published" means the tournament carries a publication record, not that its setup happens to be complete. Upcoming tournaments SHALL be ordered by date ascending, tournaments already held by date descending.
 
@@ -1036,7 +1038,7 @@ Each individual or team discipline listed on the detail SHALL carry, beneath its
 - **THEN** its row states the count as before and beneath it a hidden-from-assistive-technology track is three quarters filled
 
 ### Requirement: An event's card meters its program
-A card for an event (`discipline-less-events`) SHALL show, where a tournament's card shows its discipline rows, one row per meter the entry's `program_meters` carries (`public-browsing`): the item's name at the left and its figure at the right over a capacity meter, drawn and stated exactly as a discipline's (`design-system`, A capacity meter is a static figure), with `plno` / `full` in place of the fraction once the figure reaches the capacity. An item keeps no queue, so no waiting count SHALL be stated. An item's name SHALL wrap as a discipline's does.
+A card for an event (`discipline-less-events`) SHALL show, where a tournament's card shows its discipline rows, one row per meter the entry's `program_meters` carries (`public-browsing`): the item's name at the left and its figure at the right over a capacity meter, drawn and stated exactly as a discipline's (`design-system`, A capacity meter is a static figure), with `plno` / `full` in place of the fraction once the figure reaches the capacity. An item keeps no queue, so no waiting count SHALL be stated. An item's name SHALL wrap as a discipline's does. Whether the item's attendees are listed publicly (`public-entrants`) SHALL make no difference to its meter.
 
 An event with no program meter SHALL show no meter rows. Its foot SHALL state the fencer and club counts its entry carries, as a tournament's foot does. A tournament's card SHALL show its discipline meters only, and no meter for any of its items.
 
@@ -1049,8 +1051,12 @@ An event with no program meter SHALL show no meter rows. Its foot SHALL state th
 - **THEN** its meter is filled in `--stamp` and reads `plno`, with no waiting count
 
 #### Scenario: Uncapped program and the afterparty
-- **WHEN** an event offers an uncapped workshop and an afterparty of capacity 50, and 14 fencers hold a place at the workshop
-- **THEN** its card shows no meter row and its foot states 14 fencers
+- **WHEN** an event offers an uncapped workshop holding 14 fencers and an afterparty of capacity 50 holding 30
+- **THEN** its card shows one meter row, the afterparty's reading `30/50`, and its foot states 14 fencers
+
+#### Scenario: An unlisted dormitory keeps its meter
+- **WHEN** an event's dormitory of capacity 10, whose attendees are not listed publicly, holds 7
+- **THEN** its card has a meter row reading the dormitory's name and `7/10`
 
 #### Scenario: A tournament's seminar has no meter
 - **WHEN** a tournament with one discipline also offers a seminar of capacity 20
@@ -1110,3 +1116,24 @@ A registration carrying a code SHALL state on the fencer's own registration view
 #### Scenario: Nothing to pay
 - **WHEN** a fencer's total was brought to zero by a code
 - **THEN** the registration states it is paid and shows no payment slip
+
+### Requirement: Detail other actions carry capacity meters
+Each seminar, afterparty and other program item listed in the detail's other-actions section that has a capacity SHALL state its count as entered/capacity in its row and carry beneath it the static capacity meter a discipline there carries (`design-system`, A capacity meter is a static figure). This SHALL hold on a tournament with disciplines and on an event alike, and whether or not the item's attendees are listed publicly (`public-entrants`). A full item's meter SHALL fill in `--stamp`. An item keeps no queue, so none SHALL be stated. An item without a capacity SHALL state no count and carry no meter.
+
+The figure SHALL be the one the event's card states for the item (`public-browsing`, A list entry states its public aggregates), so the list and the detail agree. The count SHALL be a link to the item's roster where it has one, and plain text where it has none and in the console's Setup preview.
+
+#### Scenario: A tournament's seminar
+- **WHEN** a visitor opens the detail of a tournament with one discipline and a seminar of capacity 20 holding 12
+- **THEN** the seminar's row states 12/20 over a meter and the count leads to the seminar's roster, while the tournament's card meters the discipline alone
+
+#### Scenario: An unlisted dormitory
+- **WHEN** a tournament's dormitory of capacity 10, whose attendees are not listed publicly, holds 7
+- **THEN** its row states 7/10 over a meter, and the count leads nowhere
+
+#### Scenario: A full item
+- **WHEN** every place of an item is taken
+- **THEN** its meter is filled in `--stamp` and no queue is stated
+
+#### Scenario: No capacity, no count
+- **WHEN** a workshop has no capacity
+- **THEN** its row states neither a count nor a meter

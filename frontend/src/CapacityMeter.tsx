@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { OpenDiscipline } from "./api";
 
 /** What a meter draws: a discipline's figures, or an event's program item
- *  with no queue (spec fencer-home, An event's card meters its program). */
+ *  with no queue, its attendees listed publicly or not (spec fencer-home, An event's card meters its program). */
 export type Meter = Pick<OpenDiscipline, "name" | "entered" | "capacity" | "queue_length">;
 
 /** One discipline's or program item's fill on a card (spec design-system, A capacity meter is a

@@ -34,7 +34,7 @@ def setup_tournament(client, organizer, capacity=5):
     )
 
 
-def add_item(client, organizer, capacity, category="seminar", max_qty=1, name="Seminar"):
+def add_item(client, organizer, capacity, category="seminar", max_qty=1, name="Seminar", **fields):
     response = client.post(
         ITEMS,
         json={
@@ -43,6 +43,7 @@ def add_item(client, organizer, capacity, category="seminar", max_qty=1, name="S
             "price": 100,
             "max_qty": max_qty,
             "capacity": capacity,
+            **fields,
         },
         headers=organizer,
     )
@@ -113,10 +114,25 @@ def test_pieces_are_counted(client, auth_headers):
 
     register(client, auth_headers(email="f@example.com", name="F"), item, qty=3)
 
-    assert places(client) == [{"id": item["id"], "capacity": 5, "taken": 3, "free": 2}]
+    assert places(client) == [
+        {"id": item["id"], "capacity": 5, "taken": 3, "entered": 1, "free": 2}
+    ]
     late = auth_headers(email="g@example.com", name="G")
     assert register(client, late, item, qty=3).status_code == 422
     assert register(client, late, item, qty=2).status_code == 201
+
+
+def test_an_item_with_no_public_roster_still_states_its_free_places(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+    item = add_item(client, organizer, 5, category="other_action", public_roster=False)
+    publish(client, organizer, "cup")
+
+    assert register(client, auth_headers(email="a@example.com"), item).status_code == 201
+
+    assert places(client) == [
+        {"id": item["id"], "capacity": 5, "taken": 1, "entered": 1, "free": 4}
+    ]
 
 
 def test_a_refused_submission_creates_nothing(client, auth_headers):
@@ -207,7 +223,13 @@ def test_lowering_a_capacity_takes_nothing_from_anyone(client, auth_headers):
     )
 
     assert response.status_code == 200
-    assert places(client)[0] == {"id": item["id"], "capacity": 1, "taken": 2, "free": 0}
+    assert places(client)[0] == {
+        "id": item["id"],
+        "capacity": 1,
+        "taken": 2,
+        "entered": 2,
+        "free": 0,
+    }
     selection = {"extra_item_id": item["id"], "qty": 1}
     assert amend(client, fencer, [selection]).status_code == 200
 

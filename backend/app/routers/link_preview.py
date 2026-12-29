@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, selectinload
 from app import cover
 from app.db import get_session
 from app.linkpreview import NOT_FOUND_DOCUMENT, card_document
-from app.list_counts import metered_program_items
+from app.list_counts import capped_listed_items
 from app.models import Tournament
 from app.resultspreview import Filter, results_document
 from app.routers.board_api import public_results
@@ -56,7 +56,7 @@ def tournament_preview(slug: str, session: SessionDep) -> HTMLResponse:
     tournament = _public(session, slug)
     if tournament is None:
         return HTMLResponse(NOT_FOUND_DOCUMENT, status_code=404)
-    items = metered_program_items(session, [tournament.id]) if tournament.is_event else []
+    items = capped_listed_items(session, tournament.id) if tournament.is_event else []
     return HTMLResponse(card_document(tournament, items, datetime.now(UTC)))
 
 

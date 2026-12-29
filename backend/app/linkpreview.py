@@ -129,7 +129,7 @@ def capacity_rows(tournament: Tournament, program_items: Sequence[ExtraItem]) ->
     """One row per discipline, or on an event per capped program item, with
     what it offers — never what is taken (spec link-previews) — and the
     address of its roster, where its link leads (frontend routes `entrants`,
-    `entrantsEvent`). `program_items` is `list_counts.metered_program_items`
+    `entrantsEvent`). `program_items` is `list_counts.capped_listed_items`
     for an event and ignored for a tournament, whose card lists its
     disciplines only."""
     rosters = f"{settings.public_base_url}/t/{tournament.slug}/entrants"

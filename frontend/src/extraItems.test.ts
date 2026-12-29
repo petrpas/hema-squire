@@ -18,6 +18,7 @@ function item(name: string, category: ExtraCategory): ExtraItem {
     price_eur: null,
     max_qty: 1,
     capacity: null,
+    public_roster: true,
     schedule_when: null,
     schedule_where: null,
     remark: null,

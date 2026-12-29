@@ -1150,3 +1150,30 @@ def test_a_v17_document_restores_without_its_unpaid_list_choice(client, auth_hea
     restore = post_restore(restore_client, new_organizer, document)
 
     assert restore.status_code == 201, restore.text
+
+
+@pytest.mark.parametrize(("version", "listed"), [(SCHEMA_VERSION, False), (27, True)])
+def test_an_items_public_roster_choice_survives_and_an_older_document_lists_it(
+    client, auth_headers, version, listed
+):
+    """Spec public-entrants, The organizer chooses which side events are listed."""
+    organizer = auth_headers()
+    client.post(
+        "/api/tournaments",
+        json={"slug": "cup", "display_name": "Cup", "date": "2030-12-05"},
+        headers=organizer,
+    )
+    item = {"name": "Ubytovna", "category": "other_action", "price": 0, "public_roster": False}
+    client.post("/api/tournaments/cup/extra-items", json=item, headers=organizer)
+    publish(client, organizer, "cup")
+    document = client.get("/api/tournaments/cup/export/json", headers=organizer).json()
+    if version != SCHEMA_VERSION:
+        document["schema_version"] = version
+        del document["extra_items"][0]["public_roster"]
+
+    client.delete("/api/tournaments/cup", headers=organizer)
+    response = post_restore(client, organizer, document)
+
+    assert response.status_code == 201, response.text
+    (restored,) = client.get("/api/tournaments/cup", headers=organizer).json()["extra_items"]
+    assert restored["public_roster"] is listed

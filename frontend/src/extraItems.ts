@@ -21,6 +21,19 @@ export function isAction(item: ExtraItem): boolean {
   return ACTION_CATEGORIES.includes(item.category as (typeof ACTION_CATEGORIES)[number]);
 }
 
+/** Whether an item of this category can have a public roster: seminars and
+ *  other program. The afterparty and goods are listed nowhere. */
+export function canBeListed(category: ExtraCategory): boolean {
+  return category === "seminar" || category === "other_action";
+}
+
+/** Whether the public entrants name who takes this item (spec
+ *  public-entrants, The organizer chooses which side events are listed).
+ *  Mirrors `has_public_roster` in `backend/app/entrants.py`. */
+export function hasPublicRoster(item: ExtraItem): boolean {
+  return item.public_roster && canBeListed(item.category);
+}
+
 export interface GoodsGroup {
   category: (typeof ITEM_CATEGORIES)[number];
   items: ExtraItem[];

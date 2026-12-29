@@ -17,7 +17,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import exporttables, rules, setup, sheet
@@ -43,13 +43,26 @@ from app.rules import Row
 Paid = Literal["yes", "no"] | None
 RosterKind = Literal["individual", "team", "event"]
 
-# The side events whose attendees are listed: seminars and the organizer's
-# other programme. The afterparty is left out by owner decision (2026-10-11) —
-# who goes drinking is not the tournament's to publish — and goods are not
-# events at all.
-# The frontend keeps a copy to offer an event's Entrants tab: `ROSTERED` in
-# `frontend/src/TournamentDetail.tsx`.
+# The side events whose attendees may be listed: seminars and the organizer's
+# other programme, each unless the organizer keeps it private (`public_roster`).
+# The afterparty is left out by owner decision (2026-10-11) — who goes drinking
+# is not the tournament's to publish — and goods are not events at all.
+# Read it through the two forms of the one rule below, never on its own: a
+# reader that forgets the organizer's choice names people it was meant to keep.
+# The frontend keeps a copy of the rule to offer an event's Entrants tab:
+# `hasPublicRoster` in `frontend/src/extraItems.ts`.
 PUBLIC_EVENT_CATEGORIES = (ExtraCategory.SEMINAR, ExtraCategory.OTHER_ACTION)
+
+
+def has_public_roster(item: ExtraItem) -> bool:
+    """Whether the public is told who takes this item (spec public-entrants, The
+    organizer chooses which side events are listed)."""
+    return item.public_roster and item.category in PUBLIC_EVENT_CATEGORIES
+
+
+def publicly_rostered() -> ColumnElement[bool]:
+    """`has_public_roster` as a condition on a query over `ExtraItem`."""
+    return and_(ExtraItem.public_roster, ExtraItem.category.in_(PUBLIC_EVENT_CATEGORIES))
 
 
 @dataclass(frozen=True)
@@ -469,6 +482,6 @@ def rosters(session: Session, tournament: Tournament) -> list[Roster]:
     events = [
         _event(item, rows, live, conduct)
         for item in sorted(tournament.extra_items, key=lambda item: item.id)
-        if item.category in PUBLIC_EVENT_CATEGORIES
+        if has_public_roster(item)
     ]
     return disciplines + events

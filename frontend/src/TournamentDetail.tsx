@@ -13,7 +13,6 @@ import {
   ApiError,
   type Availability,
   api,
-  type ExtraCategory,
   type ItemAvailability,
   isRejectedCredential,
   type RegistrationDetail,
@@ -21,6 +20,7 @@ import {
 } from "./api";
 import ExternalRegistrationNotice from "./ExternalRegistrationNotice";
 import EntrantsTab from "./entrants/EntrantsTab";
+import { hasPublicRoster } from "./extraItems";
 import type { FencerOutletContext } from "./FencerHome";
 import type { HomeTab } from "./FencerShell";
 import i18n from "./i18n";
@@ -393,18 +393,13 @@ function RegistrationPanel({
   );
 }
 
-/** The item categories with a public roster: seminars and other program.
- *  Mirrors `PUBLIC_EVENT_CATEGORIES` in `backend/app/entrants.py`. */
-const ROSTERED: ReadonlySet<ExtraCategory> = new Set(["seminar", "other_action"]);
-
 export default function TournamentDetail() {
   const [detail, setDetail] = useState<TournamentDetailData | null>(null);
   const isEvent = detail?.is_event ?? false;
   // an event's band holds only its program's rosters, so it is offered once
-  // there is a program to list, even before anyone has taken a place (spec
+  // there is a publicly listed program, even before anyone has taken a place (spec
   // discipline-less-events)
-  const entrantsTabOffered =
-    !isEvent || (detail?.extra_items ?? []).some((item) => ROSTERED.has(item.category));
+  const entrantsTabOffered = !isEvent || (detail?.extra_items ?? []).some(hasPublicRoster);
   const { t } = useTranslation(undefined, { i18n: wordingI18n(isEvent) });
   const navigate = useNavigate();
   const location = useLocation();
@@ -699,7 +694,7 @@ export default function TournamentDetail() {
                   />
                   <DisciplinesInfo detail={detail} availability={availability} linkCounts />
                   <DiscountList detail={detail} />
-                  <OtherActionsInfo detail={detail} />
+                  <OtherActionsInfo detail={detail} itemPlaces={itemPlaces} linkCounts />
                   {!readOnly &&
                     !secondTabOffered &&
                     (registrationStatus(detail, opening.now) === "elsewhere" ? (

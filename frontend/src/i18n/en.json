@@ -778,6 +778,8 @@
       },
       "when": "When (optional)",
       "where": "Where (optional)",
+      "publicRoster": "Show in the public entrants list",
+      "publicRosterHint": "Everyone can see who takes this on the tournament page. Turn it off for private matters such as accommodation: the service can still be ordered, and only the console lists who took it.",
       "remark": "Remark (optional)",
       "optionLabel": "Option",
       "optionChoices": "Choices",

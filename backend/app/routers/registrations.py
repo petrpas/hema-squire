@@ -16,6 +16,7 @@ from app import (
     entrants,
     exclusivity,
     ledger,
+    list_counts,
     managekey,
     matching,
     placement,
@@ -303,8 +304,12 @@ def availability(tournament: TournamentDep, session: SessionDep, fencer: Optiona
 @router.get("/item-availability", response_model=list[ItemAvailabilityOut])
 def item_availability(tournament: TournamentDep, session: SessionDep, fencer: OptionalFencerDep):
     require_public_or_console(session, tournament, fencer)
+    removed = {tournament.id: entrants.removed_registration_ids(session, tournament)}
+    capped = [item for item in tournament.extra_items if item.capacity is not None]
+    entered = list_counts.item_entrants(session, capped, removed)
     result = []
-    for item in tournament.extra_items:
+    for item in capped:
+        # `capped` holds only these; narrowed here for the checker
         if item.capacity is None:
             continue
         taken = item_taken(session, item)
@@ -313,6 +318,7 @@ def item_availability(tournament: TournamentDep, session: SessionDep, fencer: Op
                 id=item.id,
                 capacity=item.capacity,
                 taken=taken,
+                entered=entered[item.id],
                 free=max(item.capacity - taken, 0),
             )
         )

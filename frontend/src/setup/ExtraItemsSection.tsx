@@ -2,27 +2,21 @@ import { IconX } from "@tabler/icons-react";
 import { type ChangeEvent, Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  api,
-  type Currency,
-  type ExtraCategory,
-  type ExtraItem,
-  type ExtraItemInput,
-  type ItemAvailability,
-  type TournamentDetail,
-} from "../api";
-import { EXTRA_ITEM_MAX_QTY_CEILING } from "../constraints";
+import { api, type ExtraCategory, type ItemAvailability, type TournamentDetail } from "../api";
 import FieldError, { invalidProps } from "../FieldError";
-import HelpHint from "../HelpHint";
 import { showsEur } from "../money";
 import { useFieldValidation } from "../useFieldValidation";
+import { apiErrors, type FieldError as FieldErrorValue } from "../validation";
+import ExtraItemSubrow from "./ExtraItemSubrow";
 import {
-  apiErrors,
-  checkMoney,
-  checkNumeric,
-  checkString,
-  type FieldError as FieldErrorValue,
-} from "../validation";
+  blankExtraRow,
+  type ExtraRow,
+  extraItemToRow,
+  extraRowChecks,
+  extraRowDirty,
+  extraRowInput,
+  extraRowTouchesPrice,
+} from "./extraItemRows";
 import {
   _int,
   EXTRA_CATEGORIES,
@@ -31,143 +25,8 @@ import {
   type SaveOutcome,
   type SaverRegistry,
   saveFailureMessage,
-  splitChoices,
   useSectionSaver,
 } from "./shared";
-
-type ExtraRow = Omit<ExtraItem, "id"> & {
-  rowId: string;
-  id: number | null;
-  isNew: boolean;
-  error: string | null;
-  // The raw text of the choices input, kept separate from the parsed
-  // `option_choices` array so typing a comma isn't immediately stripped by
-  // re-deriving the field's displayed value from the trimmed/filtered array.
-  optionChoicesText: string;
-};
-
-function extraItemToRow(item: ExtraItem): ExtraRow {
-  return {
-    ...item,
-    rowId: String(item.id),
-    isNew: false,
-    error: null,
-    optionChoicesText: item.option_choices.join(", "),
-  };
-}
-
-function blankExtraRow(rowId: string): ExtraRow {
-  return {
-    rowId,
-    id: null,
-    isNew: true,
-    error: null,
-    name: "",
-    category: "rental",
-    price: 0,
-    price_eur: null,
-    max_qty: 1,
-    capacity: null,
-    schedule_when: null,
-    schedule_where: null,
-    remark: null,
-    option_label: null,
-    option_choices: [],
-    optionChoicesText: "",
-  };
-}
-
-function extraRowDirty(row: ExtraRow, detail: TournamentDetail): boolean {
-  const item = detail.extra_items.find((i) => i.id === row.id);
-  if (!item) return false;
-  return (
-    row.name !== item.name ||
-    row.category !== item.category ||
-    row.price !== item.price ||
-    row.price_eur !== item.price_eur ||
-    row.max_qty !== item.max_qty ||
-    row.capacity !== item.capacity ||
-    (row.schedule_when ?? "") !== (item.schedule_when ?? "") ||
-    (row.schedule_where ?? "") !== (item.schedule_where ?? "") ||
-    (row.remark ?? "") !== (item.remark ?? "") ||
-    (row.option_label ?? "") !== (item.option_label ?? "") ||
-    row.option_choices.join(",") !== item.option_choices.join(",")
-  );
-}
-
-function extraRowTouchesPrice(row: ExtraRow, detail: TournamentDetail): boolean {
-  if (row.isNew) return true;
-  const item = detail.extra_items.find((i) => i.id === row.id);
-  if (!item) return false;
-  return row.price !== item.price || row.price_eur !== item.price_eur;
-}
-
-/** Per-field checks for one extra-item row, scoped by row id the same way
- * `disciplineRowChecks` is (design D3, task 6.1/6.4). */
-function extraRowChecks(
-  row: ExtraRow,
-  currency: Currency,
-): Record<string, () => FieldErrorValue | null> {
-  const scoped = (field: string) => `${field}-${row.rowId}`;
-  return {
-    name: () => checkString(scoped("name"), "ExtraItemIn.name", row.name, { required: true }),
-    price: () => checkMoney(scoped("price"), String(row.price), currency),
-    price_eur: () =>
-      checkMoney(scoped("price_eur"), row.price_eur === null ? "" : String(row.price_eur), "EUR"),
-    max_qty: () => {
-      if (isActionCategory(row.category)) return null;
-      const key = scoped("max_qty");
-      const basic = checkNumeric(key, "ExtraItemIn.max_qty", String(row.max_qty), {
-        required: true,
-      });
-      if (basic) return basic;
-      const ceiling = EXTRA_ITEM_MAX_QTY_CEILING[row.category];
-      if (ceiling !== undefined && row.max_qty > ceiling) {
-        return { field: key, code: "out_of_range", params: { min: 1, max: ceiling } };
-      }
-      return null;
-    },
-    capacity: () =>
-      checkNumeric(
-        scoped("capacity"),
-        "ExtraItemIn.capacity",
-        row.capacity === null ? "" : String(row.capacity),
-      ),
-    schedule_when: () =>
-      isActionCategory(row.category)
-        ? checkString(scoped("schedule_when"), "ExtraItemIn.schedule_when", row.schedule_when ?? "")
-        : null,
-    schedule_where: () =>
-      isActionCategory(row.category)
-        ? checkString(
-            scoped("schedule_where"),
-            "ExtraItemIn.schedule_where",
-            row.schedule_where ?? "",
-          )
-        : null,
-    remark: () =>
-      checkString(scoped("remark"), "ExtraItemIn.remark", row.remark ?? "", { multiline: true }),
-    option_label: () =>
-      checkString(scoped("option_label"), "ExtraItemIn.option_label", row.option_label ?? ""),
-  };
-}
-
-function extraRowInput(row: ExtraRow): ExtraItemInput {
-  return {
-    name: row.name,
-    category: row.category,
-    price: row.price,
-    price_eur: row.price_eur,
-    max_qty: row.max_qty,
-    capacity: row.capacity,
-    schedule_when: row.schedule_when || null,
-    schedule_where: row.schedule_where || null,
-    remark: row.remark || null,
-    option_label: row.option_label || null,
-    // an option-less item must not carry leftover choices
-    option_choices: row.option_label ? row.option_choices : [],
-  };
-}
 
 export function ExtraItemsSection({
   detail,
@@ -491,87 +350,13 @@ export function ExtraItemsSection({
                     </button>
                   </td>
                 </tr>
-                <tr className="detail-subrow">
-                  <td colSpan={eur ? 7 : 6}>
-                    <div className="param-fields">
-                      {isActionCategory(row.category) && (
-                        <>
-                          <label className="param-field">
-                            <span>{t("setup.extras.when")}</span>
-                            <input
-                              {...fieldProps("schedule_when", row.schedule_when ?? "", (value) => ({
-                                schedule_when: value,
-                              }))}
-                            />
-                            <FieldError
-                              field={`schedule_when-${row.rowId}`}
-                              error={validation.errors[`schedule_when-${row.rowId}`]}
-                            />
-                          </label>
-                          <label className="param-field">
-                            <span>{t("setup.extras.where")}</span>
-                            <input
-                              {...fieldProps(
-                                "schedule_where",
-                                row.schedule_where ?? "",
-                                (value) => ({ schedule_where: value }),
-                              )}
-                            />
-                            <FieldError
-                              field={`schedule_where-${row.rowId}`}
-                              error={validation.errors[`schedule_where-${row.rowId}`]}
-                            />
-                          </label>
-                        </>
-                      )}
-                      <label className="param-field">
-                        <span>{t("setup.extras.remark")}</span>
-                        <input
-                          {...fieldProps("remark", row.remark ?? "", (value) => ({
-                            remark: value,
-                          }))}
-                        />
-                        <FieldError
-                          field={`remark-${row.rowId}`}
-                          error={validation.errors[`remark-${row.rowId}`]}
-                        />
-                      </label>
-                      <label className="param-field">
-                        <span>
-                          {t("setup.extras.optionLabel")}
-                          <HelpHint text={t("setup.extras.optionLabelHint")} />
-                        </span>
-                        <input
-                          {...fieldProps("option_label", row.option_label ?? "", (value) => ({
-                            option_label: value,
-                          }))}
-                        />
-                        <FieldError
-                          field={`option_label-${row.rowId}`}
-                          error={validation.errors[`option_label-${row.rowId}`]}
-                        />
-                      </label>
-                      {row.option_label && (
-                        <label className="param-field">
-                          <span>
-                            {t("setup.extras.optionChoices")}
-                            <HelpHint text={t("setup.extras.optionChoicesHint")} />
-                          </span>
-                          <input
-                            value={row.optionChoicesText}
-                            onChange={(event) =>
-                              patchRow(row.rowId, {
-                                optionChoicesText: event.target.value,
-                                option_choices: splitChoices(event.target.value),
-                              })
-                            }
-                          />
-                        </label>
-                      )}
-                    </div>
-                    {row.error && <span className="login-error">{row.error}</span>}
-                  </td>
-                </tr>
+                <ExtraItemSubrow
+                  row={row}
+                  colSpan={eur ? 7 : 6}
+                  fieldProps={fieldProps}
+                  errors={validation.errors}
+                  onPatch={(patch) => patchRow(row.rowId, patch)}
+                />
               </Fragment>
             );
           })}

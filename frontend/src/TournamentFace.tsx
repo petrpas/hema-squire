@@ -23,7 +23,7 @@ import { DiscountCodeField, DiscountCodeLine } from "./DiscountCodeField";
 import DotJoined from "./DotJoined";
 import ExclusionLine from "./ExclusionLine";
 import { blockers, exclusiveRefusal } from "./exclusivity";
-import { isAction } from "./extraItems";
+import { hasPublicRoster, isAction } from "./extraItems";
 import GuestIdentityLine from "./GuestIdentityLine";
 import InlineProse from "./InlineProse";
 import ItemSections, { extrasPayload, unansweredItem } from "./ItemSections";
@@ -33,7 +33,7 @@ import { registrationClosesOn, registrationStatus } from "./openingMoment";
 import PrivacyNotice from "./PrivacyNotice";
 import Prose from "./Prose";
 import QualificationLine from "./QualificationLine";
-import { entrants } from "./routes";
+import { entrants, entrantsEvent } from "./routes";
 import ScheduleLines from "./ScheduleLines";
 import { StatusBlock } from "./StatusBlock";
 import TeamEntries, { type TeamDraft } from "./TeamEntries";
@@ -269,8 +269,19 @@ export function DisciplinesInfo({
   );
 }
 
-export function OtherActionsInfo({ detail }: { detail: TournamentDetailData }) {
+export function OtherActionsInfo({
+  detail,
+  itemPlaces,
+  linkCounts = false,
+}: {
+  detail: TournamentDetailData;
+  itemPlaces: ItemAvailability[];
+  /** Whether a count leads to its item's roster, where it has one. Off in the
+   *  Setup preview, as for the disciplines. */
+  linkCounts?: boolean;
+}) {
   const { t } = useTranslation();
+  const placesById = new Map(itemPlaces.map((p) => [p.id, p]));
   const actions = detail.extra_items.filter(isAction);
   if (actions.length === 0) return null;
   return (
@@ -279,10 +290,28 @@ export function OtherActionsInfo({ detail }: { detail: TournamentDetailData }) {
       <ul className="detail-list">
         {actions.map((item) => {
           const hasExtra = Boolean(item.schedule_when || item.schedule_where || item.remark);
+          // stated for every capped item, its attendees listed publicly or
+          // not: a number names nobody (spec fencer-home, Detail other actions
+          // carry capacity meters)
+          const places = placesById.get(item.id);
+          const roster =
+            linkCounts && hasPublicRoster(item)
+              ? entrantsEvent(detail.slug, String(item.id))
+              : null;
           return (
             <li key={item.id}>
               <div className="detail-row">
                 <strong>{item.name}</strong>
+                {places && (
+                  <span className="muted">
+                    <CountLink to={roster}>
+                      {t("detail.fencersCount", {
+                        taken: places.entered,
+                        capacity: places.capacity,
+                      })}
+                    </CountLink>
+                  </span>
+                )}
               </div>
               {hasExtra && (
                 <div className="detail-extra">
@@ -291,6 +320,11 @@ export function OtherActionsInfo({ detail }: { detail: TournamentDetailData }) {
                     parts={[item.schedule_when, item.schedule_where, item.remark]}
                   />
                 </div>
+              )}
+              {places && (
+                <span className="detail-meter" data-full={places.free <= 0 || undefined}>
+                  <MeterTrack entered={places.entered} capacity={places.capacity} />
+                </span>
               )}
             </li>
           );

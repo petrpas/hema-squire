@@ -605,6 +605,9 @@ export interface ExtraItemInput {
   max_qty: number;
   /** Pieces across all registrations; null is unlimited. */
   capacity?: number | null;
+  /** Whether the public entrants name who takes it; without effect outside
+   *  seminars and other program. */
+  public_roster?: boolean;
   schedule_when?: string | null;
   schedule_where?: string | null;
   remark?: string | null;
@@ -623,6 +626,9 @@ export interface ExtraItem {
   max_qty: number;
   /** Pieces across all registrations; null is unlimited. */
   capacity: number | null;
+  /** Whether the public entrants name who takes it; without effect outside
+   *  seminars and other program (`hasPublicRoster`). */
+  public_roster: boolean;
   schedule_when: string | null;
   schedule_where: string | null;
   remark: string | null;
@@ -1281,7 +1287,7 @@ export interface OpenTournament {
    *  clubs among them (spec public-browsing). */
   entrant_count: number;
   club_count: number;
-  /** An event's capped seminar and other-program items, metered on its card
+  /** An event's capped side events, the afterparty included, metered on its card
    *  where a tournament's disciplines are; always empty on a tournament (spec
    *  public-browsing). */
   program_meters: ProgramMeter[];
@@ -1365,7 +1371,10 @@ export interface Entrants {
 export interface ItemAvailability {
   id: number;
   capacity: number;
+  /** What counts against the capacity, and so whether a place can be bought. */
   taken: number;
+  /** Who is entered as the public reads it: the figure a count states. */
+  entered: number;
   free: number;
 }
 

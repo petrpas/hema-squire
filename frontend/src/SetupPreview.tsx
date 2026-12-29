@@ -93,7 +93,7 @@ export default function SetupPreview({
           <InfoHeader detail={detail} />
           <DisciplinesInfo detail={detail} availability={availability} />
           <DiscountList detail={detail} />
-          <OtherActionsInfo detail={detail} />
+          <OtherActionsInfo detail={detail} itemPlaces={itemPlaces} />
         </>
       ) : (
         <RegistrationForm

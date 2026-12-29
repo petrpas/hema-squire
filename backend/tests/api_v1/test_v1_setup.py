@@ -228,7 +228,13 @@ def test_an_extra_item_is_added_changed_in_part_and_deleted(client, auth_headers
     create(client, token)
     added = client.post(
         f"{V1}/tournaments/cup/extra-items",
-        json={"name": "Triko", "category": "merch", "price": 300, "max_qty": 2},
+        json={
+            "name": "Triko",
+            "category": "merch",
+            "price": 300,
+            "max_qty": 2,
+            "public_roster": False,
+        },
         headers=token,
     )
     assert added.status_code == 201, added.text
@@ -241,6 +247,8 @@ def test_an_extra_item_is_added_changed_in_part_and_deleted(client, auth_headers
     assert changed.json()["price"] == 350
     assert changed.json()["name"] == "Triko"
     assert changed.json()["max_qty"] == 2
+    # a change of something else never puts a private item back on show
+    assert changed.json()["public_roster"] is False
     assert (
         client.delete(f"{V1}/tournaments/cup/extra-items/{item_id}", headers=token).status_code
         == 204

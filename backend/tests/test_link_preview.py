@@ -465,14 +465,22 @@ def test_an_event_lists_its_capped_program_items(client, auth_headers):
         headers=organizer,
     )
     set_features(client, organizer, "cup", feature_extras=True)
-    for name, category, capacity in (
-        ("Seminář", "seminar", 20),
-        ("Workshop", "other_action", None),
-        ("Afterparty", "afterparty", 50),
+    for name, category, capacity, listed in (
+        ("Seminář", "seminar", 20, True),
+        ("Workshop", "other_action", None, True),
+        ("Afterparty", "afterparty", 50, True),
+        # no roster for its row to lead to
+        ("Ubytovna", "other_action", 30, False),
     ):
         response = client.post(
             "/api/tournaments/cup/extra-items",
-            json={"name": name, "category": category, "price": 300, "capacity": capacity},
+            json={
+                "name": name,
+                "category": category,
+                "price": 300,
+                "capacity": capacity,
+                "public_roster": listed,
+            },
             headers=organizer,
         )
         assert response.status_code == 201, response.text

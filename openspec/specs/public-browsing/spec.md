@@ -4,7 +4,9 @@
 Define what a visitor with no account may read: which fencer-facing endpoints and
 screens answer without a credential, what an anonymous payload leaves out, and how
 an action that needs an account leads to sign-in rather than to a refusal.
+
 ## Requirements
+
 ### Requirement: The tournament list and a tournament's detail are public
 The fencer-facing tournament list — its upcoming scope and its held scope — and a
 published tournament's fencer-facing detail SHALL be readable without a
@@ -257,11 +259,11 @@ Each entry of the tournament list SHALL carry three facts that do not depend on 
 
 In a team discipline the seated fencers SHALL be the live members of its seated teams, as their rosters name them, each with the club and nationality the roster states for that member; a waitlisted team's members, and the members of a team whose entering registration is cancelled or taken off the public table, SHALL NOT count. A member has no account, so a member SHALL count as the same fencer as another entrant where both are bound to the same hemaratings profile, or, where either is bound to none, where their names are equal after the same folding as clubs. Two different profiles are two fencers whatever their names. A fencer seated alone and on a team, or on two teams, SHALL count once.
 
-On an event (`discipline-less-events`), which has no discipline to be seated in, the fencers counted SHALL instead be those listed on its side-event rosters (`public-entrants`, Side events have rosters, the afterparty does not): live registrations holding a place at a seminar or other program item, whose row the organizer has not taken off the public table. A fencer holding places at two such items SHALL count once. Registrations holding only an afterparty or goods SHALL NOT count. A tournament's figures SHALL NOT include side-event attendees.
+On an event (`discipline-less-events`), which has no discipline to be seated in, the fencers counted SHALL instead be those listed on its side-event rosters (`public-entrants`, Side events have rosters, the afterparty does not): live registrations holding a place at a seminar or other program item, that the organizer lists publicly (`public-entrants`, The organizer chooses which side events are listed), whose row the organizer has not taken off the public table. A fencer holding places at two such items SHALL count once. Registrations holding only an afterparty, goods or an unlisted item SHALL NOT count. A tournament's figures SHALL NOT include side-event attendees.
 
-An event's entry SHALL also carry `program_meters`: one meter for each seminar or other program item the event offers that has a capacity, in the order the items were offered, each stating the item's name, the number of fencers its roster lists, and its capacity. An uncapped item SHALL have no meter. A tournament's entry SHALL carry `program_meters` empty.
+An event's entry SHALL also carry `program_meters`: one meter for each seminar, afterparty or other program item the event offers that has a capacity, in the order the items were offered, whether or not its attendees are listed publicly, each stating the item's name, the number of fencers holding a place at it by a live registration whose row the organizer has not taken off the public table, and its capacity. For an item with a roster that is the number its roster lists. An uncapped item and goods SHALL have no meter. A tournament's entry SHALL carry `program_meters` empty.
 
-These are aggregates of what the public rosters already state, and disclose nothing they do not. The list SHALL compute them for all its entries together, not with a query per entry.
+These are aggregates and name nobody. The fencer and club counts disclose nothing the public rosters do not; a meter of an item without a roster discloses its fill and nothing else. The list SHALL compute them for all its entries together, not with a query per entry.
 
 #### Scenario: A fencer in two disciplines
 - **WHEN** a tournament has one fencer seated in both its longsword and its sabre discipline, and two others seated in one each
@@ -296,8 +298,8 @@ These are aggregates of what the public rosters already state, and disclose noth
 - **THEN** its entry states two fencers and carries no program meter
 
 #### Scenario: Event meters
-- **WHEN** an event offers a seminar of capacity 20 holding 12, an uncapped workshop, and an afterparty of capacity 50
-- **THEN** its entry carries one program meter, the seminar's, stating 12 of 20
+- **WHEN** an event offers a seminar of capacity 20 holding 12, an uncapped workshop, an afterparty of capacity 50 holding 30, and a T-shirt of capacity 40
+- **THEN** its entry carries two program meters, the seminar's stating 12 of 20 and the afterparty's stating 30 of 50
 
 #### Scenario: Aggregates are not personal
 - **WHEN** an anonymous visitor and a registered fencer read the same tournament's entry
@@ -306,6 +308,14 @@ These are aggregates of what the public rosters already state, and disclose noth
 #### Scenario: Closing date matches the detail
 - **WHEN** a tournament with no explicit closing date is listed
 - **THEN** its entry's closing date is the tournament's date, the same day its detail states
+
+#### Scenario: An unlisted item is metered but its fencers are not counted
+- **WHEN** an event offers a listed seminar of capacity 20 holding 12 and an unlisted dormitory of capacity 30 holding 8 fencers, 3 of whom take nothing else
+- **THEN** its entry states twelve fencers, and carries two program meters, 12 of 20 and 8 of 30
+
+#### Scenario: An unlisted item names no acquaintance
+- **WHEN** a signed-in fencer's only clubmate at an event holds a place at its unlisted dormitory alone
+- **THEN** the entry's `familiar` does not count or name that clubmate
 
 ### Requirement: A signed-in caller is shown familiar entrants
 A list entry answered for a signed-in caller SHALL carry `familiar` when the selection below finds anyone, and SHALL omit it otherwise. It SHALL be absent from every entry of a payload answered without a credential, for the same reason the other bond fields are (`An anonymous payload carries no bond`).
@@ -366,4 +376,3 @@ The public tournament detail answered for a signed-in caller SHALL carry `organi
 #### Scenario: Anonymous reads the detail
 - **WHEN** the same detail is requested without a credential
 - **THEN** it carries no `organized` field
-

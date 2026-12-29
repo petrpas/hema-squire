@@ -661,6 +661,9 @@ class ExtraItemIn(BaseModel):
         ge=constraints.EXTRA_ITEM_CAPACITY_MIN,
         le=constraints.EXTRA_ITEM_CAPACITY_MAX,
     )
+    # whether a seminar's or other side event's attendees are listed publicly;
+    # without effect in any other category
+    public_roster: bool = True
     # optional descriptive fields; informational, never affect pricing
     schedule_when: ExtraItemScheduleWhenStr | None = None
     schedule_where: ExtraItemScheduleWhereStr | None = None
@@ -1781,7 +1784,10 @@ class ItemAvailabilityOut(BaseModel):
 
     id: int
     capacity: int
+    # what counts against the capacity, and so whether a place can be bought
     taken: int
+    # who is entered as the public reads it: the figure a count states
+    entered: int
     free: int
 
 

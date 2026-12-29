@@ -268,7 +268,7 @@ describe("the items of an automatic tournament", () => {
 
   it("states a sold-out item and still lets the organizer take it", async () => {
     vi.spyOn(api, "itemAvailability").mockResolvedValue([
-      { id: 7, capacity: 2, taken: 2, free: 0 },
+      { id: 7, capacity: 2, taken: 2, entered: 2, free: 0 },
     ] as never);
     mount(
       <ManualEntryDialog

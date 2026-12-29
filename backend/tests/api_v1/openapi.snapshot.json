@@ -1976,6 +1976,11 @@
             "description": "Price. Whole euros; used only when the tournament accepts EUR beside a local currency.",
             "title": "Price Eur"
           },
+          "public_roster": {
+            "description": "Whether the public entrants name who takes it. Has an effect for `seminar` and `other_action` only: no other category is ever listed.",
+            "title": "Public Roster",
+            "type": "boolean"
+          },
           "remark": {
             "anyOf": [
               {
@@ -2021,6 +2026,7 @@
           "price_eur",
           "max_qty",
           "capacity",
+          "public_roster",
           "schedule_when",
           "schedule_where",
           "remark",
@@ -2106,6 +2112,12 @@
             ],
             "description": "Price. Whole euros; used only when the tournament accepts EUR beside a local currency.",
             "title": "Price Eur"
+          },
+          "public_roster": {
+            "default": true,
+            "description": "Whether the public entrants name who takes it. Has an effect for `seminar` and `other_action` only: no other category is ever listed.",
+            "title": "Public Roster",
+            "type": "boolean"
           },
           "remark": {
             "anyOf": [
@@ -2265,6 +2277,18 @@
             ],
             "description": "Price. Whole euros; used only when the tournament accepts EUR beside a local currency.",
             "title": "Price Eur"
+          },
+          "public_roster": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the public entrants name who takes it. Has an effect for `seminar` and `other_action` only: no other category is ever listed.",
+            "title": "Public Roster"
           },
           "remark": {
             "anyOf": [

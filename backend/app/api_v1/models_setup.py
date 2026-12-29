@@ -334,6 +334,11 @@ class ExtraItemIn(BaseModel):
         le=constraints.EXTRA_ITEM_CAPACITY_MAX,
         description="Pieces across all registrations; null is unlimited.",
     )
+    public_roster: bool = Field(
+        default=True,
+        description="Whether the public entrants name who takes it. Has an effect for `seminar` "
+        "and `other_action` only: no other category is ever listed.",
+    )
     schedule_when: ExtraItemScheduleWhenStr | None = Field(
         default=None, description="When it happens, in words; action categories only."
     )
@@ -370,6 +375,11 @@ class ExtraItemPatch(BaseModel):
         le=constraints.EXTRA_ITEM_CAPACITY_MAX,
         description="Pieces across all registrations.",
     )
+    public_roster: bool | None = Field(
+        default=None,
+        description="Whether the public entrants name who takes it. Has an effect for `seminar` "
+        "and `other_action` only: no other category is ever listed.",
+    )
     schedule_when: ExtraItemScheduleWhenStr | None = Field(default=None, description="When.")
     schedule_where: ExtraItemScheduleWhereStr | None = Field(default=None, description="Where.")
     remark: ExtraItemRemarkStr | None = Field(default=None, description="A note for fencers.")
@@ -387,6 +397,10 @@ class ExtraItem(BaseModel):
     price_eur: int | None = Field(description=f"Price. {EUR_NOTE}")
     max_qty: int = Field(description="How many one registration may take.")
     capacity: int | None = Field(description="Pieces across all registrations; null unlimited.")
+    public_roster: bool = Field(
+        description="Whether the public entrants name who takes it. Has an effect for `seminar` "
+        "and `other_action` only: no other category is ever listed."
+    )
     schedule_when: str | None = Field(description="When it happens, in words.")
     schedule_where: str | None = Field(description="Where it happens, in words.")
     remark: str | None = Field(description="A note for fencers.")

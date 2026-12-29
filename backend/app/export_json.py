@@ -25,6 +25,9 @@ as slug pairs. A restore accepts them only as a save of the pairs would
 names, which is what the migration wrote for every tournament existing then
 (design add-discipline-exclusivity D8).
 
+Since v28 each extra item carries whether its attendees are listed publicly; an
+older document restores every item listed, as it was before there was a choice.
+
 What stays behind, by design: password hashes; the logo and the cover photo,
 which the organizer uploads again; and what belongs to the deployment rather
 than the tournament — the owner, the publication moment and author, the
@@ -79,7 +82,7 @@ from app.models import (
 )
 from app.routers.tournaments import _lowest_free_series
 
-SCHEMA_VERSION = 27
+SCHEMA_VERSION = 28
 
 _TOURNAMENT_FIELDS = [
     "slug",
@@ -454,6 +457,7 @@ def export_tournament(session: Session, tournament: Tournament) -> dict:
                     "price_eur",
                     "max_qty",
                     "capacity",
+                    "public_roster",
                     "option_label",
                     "option_choices",
                 ],
@@ -898,10 +902,11 @@ def restore_tournament(session: Session, data: dict, actor: Fencer) -> Tournamen
 
     extra_items: dict[tuple[str, str], ExtraItem] = {}
     for entry in data.get("extra_items", []):
-        # option fields arrived in v3, capacity in v21; an older file's items
-        # declare no option and no limit
+        # option fields arrived in v3, capacity in v21, public_roster in v28; an
+        # older file's items declare no option and no limit, and are listed
         fields = {
             "capacity": None,
+            "public_roster": True,
             "option_label": None,
             "option_choices": [],
             **entry,

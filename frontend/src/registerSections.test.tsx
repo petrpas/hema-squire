@@ -21,6 +21,7 @@ function item(name: string, category: ExtraItem["category"]): ExtraItem {
     price_eur: null,
     max_qty: 1,
     capacity: null,
+    public_roster: true,
     schedule_when: null,
     schedule_where: null,
     remark: null,
@@ -198,7 +199,7 @@ describe("an item's places", () => {
       discounts: [],
       extra_items: [seminar],
     } as unknown as TournamentDetail;
-    const places = [{ id: seminar.id, capacity: 20, taken: 20 - free, free }];
+    const places = [{ id: seminar.id, capacity: 20, taken: 20 - free, entered: 20 - free, free }];
     return {
       seminar,
       html: (m = mode) =>

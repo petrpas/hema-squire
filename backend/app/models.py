@@ -1078,6 +1078,9 @@ class ExtraItem(Base):
     # pieces the tournament has to give across all registrations; null is
     # unlimited. A full item is sold out and has no queue (spec item-capacity)
     capacity: Mapped[int | None]
+    # the organizer lists the item's attendees publicly. Kept as set whatever
+    # the category, and read only together with it (`entrants.has_public_roster`)
+    public_roster: Mapped[bool] = mapped_column(default=True)
     # optional descriptive fields shown when the item is presented
     # informationally; never affect pricing
     schedule_when: Mapped[str | None] = mapped_column(String(200))

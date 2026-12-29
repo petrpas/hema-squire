@@ -11,6 +11,7 @@ It is always in English, with Central European dates. Discord gets its own
 component card; every other crawler reads plain Open Graph tags.
 
 ## Requirements
+
 ### Requirement: A link-preview crawler is answered with the tournament's card
 A request for a tournament's public address, `/t/{slug}` or any path below it, SHALL be answered with that tournament's link preview when its User-Agent names a known link-preview crawler. Every other request for those paths SHALL be answered with the static application exactly as before, with no call to the backend.
 
@@ -90,7 +91,7 @@ The link to the tournament SHALL read "Open event" and SHALL NOT read "Register"
 ### Requirement: The card lists capacities, not fill
 A tournament's card SHALL list its disciplines in their order, each with its name and capacity. The capacity SHALL be counted in fencers for an individual discipline and in teams for a team discipline. It SHALL NOT list the tournament's items.
 
-An event's card (spec `discipline-less-events`) SHALL instead list each seminar or other program item that has a capacity, in the order the items were offered, each with its name and capacity counted in places. These are the items the event's list entry meters (spec `public-browsing`). An uncapped item, an afterparty and goods SHALL NOT be listed. An event with no capped program item SHALL list nothing.
+An event's card (spec `discipline-less-events`) SHALL instead list each publicly listed seminar or other program item (`public-entrants`, The organizer chooses which side events are listed) that has a capacity, in the order the items were offered, each with its name and capacity counted in places. These are the items whose roster a row can lead to, fewer than the event's list entry meters (spec `public-browsing`). An uncapped item, an unlisted item, an afterparty and goods SHALL NOT be listed; an unlisted item has no roster for its row to lead to. An event with no capped program item SHALL list nothing.
 
 Each listed discipline or item SHALL be one row: its name at the left and, at the row's right edge, its capacity as a link to its roster on the public detail (`/t/{slug}/entrants/{discipline}`, `/t/{slug}/entrants/events/{item}`). The row SHALL be a section whose accessory is that link, since Discord sets a section's accessory at its right edge and no spacing in its proportional text could (owner, 2026-12-02). The tournament's date and city stay one line, `6.2.2027 · Praha`.
 
@@ -111,6 +112,10 @@ A count of one SHALL take the singular ("1 team"), and every other count the plu
 #### Scenario: An event lists capped program items
 - **WHEN** an event offers a seminar of capacity 20, an uncapped workshop and an afterparty of capacity 50
 - **THEN** its card lists the seminar with "20 places" and nothing else
+
+#### Scenario: An unlisted item stays off the card
+- **WHEN** an event offers a listed seminar of capacity 20 and an unlisted dormitory of capacity 30
+- **THEN** its card lists the seminar with "20 places" and not the dormitory
 
 ### Requirement: The card is English and its dates Central European
 The card SHALL be in English whatever the tournament's language, as every page is for a visitor without an account (spec `localization`). Text the organizer wrote, such as the name, the city and the names of disciplines and items, SHALL appear as written.
@@ -246,4 +251,3 @@ These SHALL state nothing the card does not.
 #### Scenario: WhatsApp reads the tags
 - **WHEN** WhatsApp's crawler asks for a tournament with a logo, dated 6.9.2028 in Brno, opening registration on 15.7.2028, a date still ahead
 - **THEN** the answer's `og:title` is the tournament's name, its `og:description` holds `6.9.2028`, `Brno` and the window line, and its `og:image` is the absolute address of its `preview.png`
-

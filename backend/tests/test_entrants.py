@@ -640,10 +640,10 @@ def test_a_removed_row_is_not_counted_but_keeps_its_seat(client, auth_headers):
 # ------------------------------------------------------------ side events
 
 
-def add_item(client, organizer, name, category, capacity=None):
+def add_item(client, organizer, name, category, capacity=None, **fields):
     response = client.post(
         "/api/tournaments/cup/extra-items",
-        json={"name": name, "category": category, "price": 300, "capacity": capacity},
+        json={"name": name, "category": category, "price": 300, "capacity": capacity, **fields},
         headers=organizer,
     )
     assert response.status_code == 201, response.text
@@ -682,6 +682,49 @@ def test_seminars_and_other_events_have_rosters_the_afterparty_does_not(client, 
     assert seated(by_slug[str(seminar)]) == [(1, "Boris", "yes", False), (2, "Adéla", "no", True)]
     assert [row["name"] for row in by_slug[str(walk)]["seated"]] == ["Boris"]
     assert by_slug[str(seminar)]["line"] is False
+
+
+def test_an_unlisted_side_event_has_no_roster_and_is_not_mentioned(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+    seminar = add_item(client, organizer, "Seminář", "seminar")
+    dormitory = add_item(client, organizer, "Ubytovna", "other_action", public_roster=False)
+    # listed as far as the flag goes, and still an afterparty
+    add_item(client, organizer, "Afterparty", "afterparty", public_roster=True)
+    register(
+        client,
+        auth_headers(email="a@example.com", name="Adéla"),
+        extras=[{"extra_item_id": dormitory}],
+    )
+
+    by_slug = rosters(client)
+
+    assert list(by_slug) == ["LS", "SB", str(seminar)]
+    # still listed where she fences, and nothing there mentions the dormitory
+    assert [row["name"] for row in by_slug["LS"]["seated"]] == ["Adéla"]
+    assert by_slug[str(seminar)]["seated"] == []
+    assert "Ubytovna" not in client.get("/api/tournaments/cup/entrants").text
+
+
+def test_the_choice_outlives_a_change_of_category_and_can_be_taken_back(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+    item = add_item(client, organizer, "Ubytovna", "other_action", public_roster=False)
+
+    def save(**fields):
+        response = client.patch(
+            f"/api/tournaments/cup/extra-items/{item}",
+            json={"name": "Ubytovna", "category": "other_action", "price": 300, **fields},
+            headers=organizer,
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["public_roster"]
+
+    assert save(category="other_item", public_roster=False) is False
+    assert save(public_roster=False) is False
+    assert str(item) not in rosters(client)
+    assert save(public_roster=True) is True
+    assert str(item) in rosters(client)
 
 
 def test_a_side_events_item_owes_at_once_whatever_the_stored_mode(client, auth_headers):
