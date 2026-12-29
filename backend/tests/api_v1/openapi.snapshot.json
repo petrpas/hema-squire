@@ -1361,7 +1361,6 @@
           "max_uses": {
             "anyOf": [
               {
-                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -1421,6 +1420,7 @@
           "max_uses": {
             "anyOf": [
               {
+                "maximum": 10000.0,
                 "minimum": 1.0,
                 "type": "integer"
               },

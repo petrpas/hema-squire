@@ -7,7 +7,7 @@ Fix private discount codes: how an organizer defines them, how a fencer redeems 
 ### Requirement: An organizer defines discount codes
 An account with console access SHALL be able to define, for a tournament, discount codes, each with a **name**, a **code**, an optional **limit on uses**, and an **effect**. A code SHALL exist in the tournament's automatic registration only: a manual tournament SHALL offer none.
 
-The code SHALL be prefilled as a slug of the name, following the name until the organizer edits it, and SHALL be unique within the tournament; two tournaments MAY use the same code independently. An empty limit SHALL mean unlimited uses. A limit SHALL be at least 1.
+The code SHALL be prefilled as a slug of the name, following the name until the organizer edits it, and SHALL be unique within the tournament; two tournaments MAY use the same code independently. An empty limit SHALL mean unlimited uses. A limit SHALL be at least 1 and at most 10,000.
 
 The effect SHALL be either a **fixed amount** off the whole total, carrying an amount per configured currency as any fixed discount does, or a **percentage**, which is currency-neutral and SHALL apply to the whole total or to the categories the organizer selects, drawn from the same categories automatic discounts are scoped by. A fixed effect's missing EUR amount on a tournament that prices in EUR SHALL be reported as a missing discount price, exactly as an automatic discount's is.
 

@@ -420,6 +420,7 @@ class DiscountCodeIn(BaseModel):
     max_uses: int | None = Field(
         default=None,
         ge=constraints.DISCOUNT_CODE_MAX_USES_MIN,
+        le=constraints.DISCOUNT_CODE_MAX_USES_MAX,
         description="How many registrations may carry it; null is unlimited.",
     )
     effect: Effect = Field(description="How much it takes off.")
@@ -436,6 +437,10 @@ class DiscountCode(DiscountCodeIn):
     model_config = ConfigDict(extra="ignore")
 
     id: int = Field(description="The code's identifier.")
+    # as stored: a limit saved before the ceiling existed still reads back
+    max_uses: int | None = Field(
+        default=None, description="How many registrations may carry it; null is unlimited."
+    )
     uses: int = Field(description="How many live registrations carry it.")
     locked: bool = Field(
         description="True once a registration carries it: its text and effect are then fixed."

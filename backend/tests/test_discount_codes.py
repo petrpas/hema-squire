@@ -366,6 +366,18 @@ def test_a_limit_below_the_uses_is_refused(client, auth_headers):
     assert response.json()["detail"]["errors"][0]["field"] == "max_uses"
 
 
+def test_a_limit_past_the_ceiling_is_refused(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer)
+    body = {"name": "T", "code": "trener", "effect": fixed(200)}
+
+    # past what the database can hold, which used to be a server error
+    response = client.post(CODES, json={**body, "max_uses": 2**63}, headers=organizer)
+
+    assert response.status_code == 422
+    assert client.get(CODES, headers=organizer).json() == []
+
+
 def test_an_unused_code_can_be_deleted(client, auth_headers):
     organizer = auth_headers()
     setup_tournament(client, organizer)

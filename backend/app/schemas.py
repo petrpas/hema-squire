@@ -766,7 +766,11 @@ class DiscountCodeIn(BaseModel):
     name: DiscountCodeNameStr
     code: DiscountCodeStr
     # None is unlimited
-    max_uses: int | None = Field(default=None, ge=constraints.DISCOUNT_CODE_MAX_USES_MIN)
+    max_uses: int | None = Field(
+        default=None,
+        ge=constraints.DISCOUNT_CODE_MAX_USES_MIN,
+        le=constraints.DISCOUNT_CODE_MAX_USES_MAX,
+    )
     effect: DiscountEffect
     # the categories a percentage reaches; empty is the whole total, which is
     # what a fixed amount always reaches
@@ -781,6 +785,8 @@ class DiscountCodeIn(BaseModel):
 
 class DiscountCodeOut(DiscountCodeIn):
     id: int
+    # as stored: a limit saved before the ceiling existed still reads back
+    max_uses: int | None = None
     uses: int
     # some registration carries it, so what it means can no longer change
     locked: bool

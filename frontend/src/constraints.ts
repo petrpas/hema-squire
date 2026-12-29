@@ -66,7 +66,7 @@ export const FIELD_CONSTRAINTS: Record<string, FieldConstraint> = {
   "DiscountIn.name": { "minLength": 1, "maxLength": 200 },
   "DiscountCodeIn.name": { "minLength": 1, "maxLength": 200 },
   "DiscountCodeIn.code": { "minLength": 2, "maxLength": 32 },
-  "DiscountCodeIn.max_uses": { "minimum": 1 },
+  "DiscountCodeIn.max_uses": { "minimum": 1, "maximum": 10000 },
   "OrganizerIn.name": { "minLength": 1, "maxLength": 200 },
   "OrganizerIn.link": { "maxLength": 500 },
   "TournamentCreate.slug": { "pattern": "^[a-z0-9][a-z0-9-]{1,98}$" },
