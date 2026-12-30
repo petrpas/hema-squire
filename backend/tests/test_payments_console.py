@@ -7,6 +7,7 @@ see it.
 """
 
 import contextlib
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import create_engine, select
@@ -511,7 +512,7 @@ def test_a_payment_after_expiry_leads_from_its_row_to_the_uncredited_table(
     organizer = auth_headers()
     setup(client, organizer)
     _, vs = enroll(client, auth_headers)
-    force_expired(vs, hours_ago=72)  # past the 48 h grace
+    force_expired(vs, at=datetime(2026, 7, 20, tzinfo=UTC))  # past the 48 h grace
     import_rows(client, organizer, [f"1;01.08.2026;1000,00;CZK;{vs};;;;;"])
 
     (payment,) = uncredited(client, organizer).json()
@@ -546,7 +547,7 @@ def test_a_flagged_payment_wins_over_held_credit(client, auth_headers, mailbox):
     setup(client, organizer)
     _, vs = enroll(client, auth_headers)
     expire_holding_payment(client, organizer, vs)
-    force_expired(vs, hours_ago=72)
+    force_expired(vs, at=datetime(2026, 7, 20, tzinfo=UTC))
     import_rows(client, organizer, [f"2;05.08.2026;400,00;CZK;{vs};;;;;"])
 
     (payment,) = uncredited(client, organizer).json()
@@ -559,7 +560,7 @@ def test_several_late_payments_lead_to_the_most_recent(client, auth_headers, mai
     organizer = auth_headers()
     setup(client, organizer)
     _, vs = enroll(client, auth_headers)
-    force_expired(vs, hours_ago=72)
+    force_expired(vs, at=datetime(2026, 7, 20, tzinfo=UTC))
     import_rows(
         client,
         organizer,
@@ -586,7 +587,7 @@ def test_reinstating_takes_the_mark_away(client, auth_headers, mailbox):
     organizer = auth_headers()
     setup(client, organizer)
     _, vs = enroll(client, auth_headers)
-    force_expired(vs, hours_ago=72)
+    force_expired(vs, at=datetime(2026, 7, 20, tzinfo=UTC))
     import_rows(client, organizer, [f"1;01.08.2026;1000,00;CZK;{vs};;;;;"])
     (payment,) = uncredited(client, organizer).json()
 

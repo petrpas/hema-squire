@@ -205,9 +205,11 @@ def match_currency(transaction: BankTransaction, tournament: Tournament) -> Matc
 def within_expiry_grace(
     registration: Registration, tournament: Tournament, transaction: BankTransaction
 ) -> bool:
-    """Whether the transaction arrived within the grace — judged by when it was
-    ingested, not by when it is evaluated: every pass re-evaluates a flagged
-    transaction, and one that came in time does not become late by waiting."""
+    """Whether the transaction arrived within the grace — judged by the bank's
+    date, not by when it was ingested or is evaluated: one that came in time
+    does not become late because Squire read it late. The bank states a day
+    and no hour, so the whole day on which the grace ends where the tournament
+    is held is still in time."""
     if registration.expires_at is None:
         return False
     # SQLite drops tzinfo on round-trip even for a DateTime(timezone=True)
@@ -215,11 +217,8 @@ def within_expiry_grace(
     expires_at = registration.expires_at
     if expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=UTC)
-    arrived_at = transaction.ingested_at
-    if arrived_at.tzinfo is None:
-        arrived_at = arrived_at.replace(tzinfo=UTC)
     deadline = expires_at + timedelta(hours=tournament.expiry_grace_hours)
-    return arrived_at <= deadline
+    return transaction.date <= setup.local_date(tournament, deadline)
 
 
 def seats_free(session: Session, registration: Registration) -> bool:

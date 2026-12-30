@@ -119,12 +119,13 @@ def registration_by_vs(vs) -> Registration:
     return db_session().scalar(select(Registration).where(Registration.vs == vs))
 
 
-def expire(vs, hours_ago=1):
-    """Force a registration straight to EXPIRED, `hours_ago` past its window."""
+def expire(vs, hours_ago=1, at=None):
+    """Force a registration straight to EXPIRED, `hours_ago` past its window or
+    with its window closed at `at`."""
     session = db_session()
     registration = session.scalar(select(Registration).where(Registration.vs == vs))
     registration.state = RegistrationState.EXPIRED
-    registration.expires_at = datetime.now(UTC) - timedelta(hours=hours_ago)
+    registration.expires_at = at or datetime.now(UTC) - timedelta(hours=hours_ago)
     session.commit()
 
 
@@ -526,7 +527,7 @@ def test_payment_outside_grace_stays_flagged_with_its_own_reason(client, auth_he
     setup_tournament(client, organizer, capacity=10)
     fencer = auth_headers(email="f1@example.com", name="F1")
     initial = register(client, fencer).json()
-    expire(initial["vs"], hours_ago=72)  # past the default 48h grace
+    expire(initial["vs"], at=datetime(2026, 7, 10, tzinfo=UTC))  # past the default 48h grace
 
     fio.transactions = [transfer(initial["vs"], 1000)]
     poll = client.post("/api/tournaments/cup/payments/fio-poll", headers=organizer).json()
@@ -574,6 +575,37 @@ def test_grace_is_judged_by_when_the_payment_arrived_not_when_it_is_reevaluated(
     assert now["state"] == "paid"
 
 
+def test_grace_is_judged_by_the_banks_date_however_late_the_payment_is_read(
+    client, auth_headers, fio
+):
+    """Both payments are dated 15 July and read long afterwards. The grace of
+    the first ends at half past midnight on the 15th where the tournament is
+    held, still the 14th in UTC, and that whole day is in time; the grace of the
+    second ends an hour earlier, on the 14th."""
+    organizer = auth_headers()
+    setup_tournament(client, organizer, capacity=10)
+    in_time = auth_headers(email="f1@example.com", name="F1")
+    in_time_vs = register(client, in_time).json()["vs"]
+    late = auth_headers(email="f2@example.com", name="F2")
+    late_vs = register(client, late).json()["vs"]
+    expire(in_time_vs, at=datetime(2026, 7, 12, 22, 30, tzinfo=UTC))
+    expire(late_vs, at=datetime(2026, 7, 12, 21, 30, tzinfo=UTC))
+
+    fio.transactions = [
+        transfer(in_time_vs, 400, external_id="1"),
+        transfer(late_vs, 400, external_id="2"),
+    ]
+    client.post("/api/tournaments/cup/payments/fio-poll", headers=organizer)
+
+    reinstated = registration_by_vs(in_time_vs)
+    assert reinstated.state == RegistrationState.RESERVED
+    assert reinstated.outstanding_cents == 60000
+    assert reinstated.expires_at is not None
+    assert reinstated.expires_at.replace(tzinfo=UTC) > datetime.now(UTC)  # a fresh window
+    assert registration_by_vs(late_vs).state == RegistrationState.EXPIRED
+    assert unmatched_transaction(client, organizer)["status_reason"] == "expired_outside_grace"
+
+
 # --- 9.8 Cancelled registration never reinstates ------------------------------
 
 
@@ -598,7 +630,8 @@ def test_organizer_reinstate_resolves_transaction_and_audits(client, auth_header
     setup_tournament(client, organizer, capacity=10)
     fencer = auth_headers(email="f1@example.com", name="F1")
     initial = register(client, fencer).json()
-    expire(initial["vs"], hours_ago=72)  # outside grace, so it stays flagged
+    # outside grace, so it stays flagged
+    expire(initial["vs"], at=datetime(2026, 7, 10, tzinfo=UTC))
 
     fio.transactions = [transfer(initial["vs"], 1000)]
     client.post("/api/tournaments/cup/payments/fio-poll", headers=organizer)
@@ -628,7 +661,7 @@ def test_organizer_reinstate_dates_the_registration_to_the_transaction(client, a
     setup_tournament(client, organizer, capacity=10)
     fencer = auth_headers(email="f1@example.com", name="F1")
     initial = register(client, fencer).json()
-    expire(initial["vs"], hours_ago=72)
+    expire(initial["vs"], at=datetime(2026, 7, 10, tzinfo=UTC))
 
     fio.transactions = [transfer(initial["vs"], 1000)]
     client.post("/api/tournaments/cup/payments/fio-poll", headers=organizer)
@@ -650,7 +683,7 @@ def test_organizer_mark_for_refund_resolves_transaction_and_audits(client, auth_
     setup_tournament(client, organizer, capacity=10)
     fencer = auth_headers(email="f1@example.com", name="F1")
     initial = register(client, fencer).json()
-    expire(initial["vs"], hours_ago=72)
+    expire(initial["vs"], at=datetime(2026, 7, 10, tzinfo=UTC))
 
     fio.transactions = [transfer(initial["vs"], 1000)]
     client.post("/api/tournaments/cup/payments/fio-poll", headers=organizer)
@@ -799,8 +832,8 @@ def test_expiry_grace_hours_zero_disables_automatic_reinstatement(client, auth_h
     session.commit()
     fencer = auth_headers(email="f1@example.com", name="F1")
     initial = register(client, fencer).json()
-    # 1 hour past expiry: well within the default 48h grace, but grace is 0 here
-    expire(initial["vs"], hours_ago=1)
+    # the day after expiry: well within the default 48h grace, but grace is 0 here
+    expire(initial["vs"], at=datetime(2026, 7, 14, 10, tzinfo=UTC))
 
     fio.transactions = [transfer(initial["vs"], 1000)]
     poll = client.post("/api/tournaments/cup/payments/fio-poll", headers=organizer).json()
@@ -820,7 +853,7 @@ def test_organizer_reinstate_on_a_short_payment_leaves_it_owing(client, auth_hea
     setup_tournament(client, organizer, capacity=10)
     fencer = auth_headers(email="f1@example.com", name="F1")
     initial = register(client, fencer).json()
-    expire(initial["vs"], hours_ago=72)
+    expire(initial["vs"], at=datetime(2026, 7, 10, tzinfo=UTC))
     fio.transactions = [transfer(initial["vs"], 400)]
     client.post("/api/tournaments/cup/payments/fio-poll", headers=organizer)
     flagged = unmatched_transaction(client, organizer)

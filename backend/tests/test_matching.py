@@ -84,13 +84,14 @@ def age_reserved(vs, *, expires_in_hours):
     session.commit()
 
 
-def force_expired(vs, hours_ago=1):
-    """Move a registration straight to EXPIRED, `hours_ago` past its window,
-    without touching any credit already recorded against it."""
+def force_expired(vs, hours_ago=1, at=None):
+    """Move a registration straight to EXPIRED, `hours_ago` past its window or
+    with its window closed at `at`, without touching any credit already
+    recorded against it."""
     session = db_session()
     registration = session.scalar(select(Registration).where(Registration.vs == vs))
     registration.state = RegistrationState.EXPIRED
-    registration.expires_at = datetime.now(UTC) - timedelta(hours=hours_ago)
+    registration.expires_at = at or datetime.now(UTC) - timedelta(hours=hours_ago)
     session.commit()
 
 
@@ -857,7 +858,7 @@ def test_a_late_payment_is_announced_once_however_often_it_is_reevaluated(
     organizer = auth_headers()
     setup(client, organizer)
     _fencer, vs = enroll(client, auth_headers)
-    force_expired(vs, hours_ago=72)  # past the 48h grace
+    force_expired(vs, at=datetime(2026, 7, 20, tzinfo=UTC))  # past the 48h grace
 
     import_rows(client, organizer, [f"1;01.08.2026;1 000,00;CZK;{vs};;;;;"])
     sent = len(mailbox.sent)
