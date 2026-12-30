@@ -492,27 +492,26 @@ def reapply_amendments(
     is for every other rule kind (spec edit-rules, Rule lifecycle): what the
     registration was issued with, with the remaining amendments applied over it.
     Each amendment states the whole of its own field, so the last one standing
-    per field is the answer — and where none stands for a field, the issued
-    value is (`rules.amended_state`).
+    is the answer — and where none stands, the issued value is
+    (`rules.amended_state`).
 
-    Every amendable field is rebuilt at once, whichever of them the rule that
-    occasioned this touched. `apply_amendment` states a whole registration
-    rather than a difference from one, so rebuilding a single field would
-    reprice it against whatever the others happened to hold.
+    A field `state` does not name is left as the registration holds it, which
+    may be a later amendment of the fencer's own.
 
     Priced and placed on the same terms the amendment itself was, and silent
     unless the result leaves the fencer owing more."""
-    rentals = state["weapon_rentals"]
+    disciplines = state.get("disciplines")
+    rentals = state.get("weapon_rentals")
     return apply_amendment(
         session,
         tournament,
         registration,
-        resolve_slugs(tournament, state["disciplines"]),
+        None if disciplines is None else resolve_slugs(tournament, disciplines),
         mailer,
         seat_all=dormant_by_origin(registration),
         notice=SURCHARGE_ONLY,
-        extras=rental_selections(tournament, registration, rentals),
+        extras=None if rentals is None else rental_selections(tournament, registration, rentals),
         # the list the fencer list displays and the confirmation mail reads,
         # and the only place a name nothing lends survives at all
-        fields={"weapon_rentals": list(rentals)},
+        fields=None if rentals is None else {"weapon_rentals": list(rentals)},
     )

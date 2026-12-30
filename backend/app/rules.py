@@ -609,24 +609,23 @@ def amended_state(
     tournament: Tournament,
     target: str,
     registration,
-    withdrawn: Rule | None = None,
+    rule: Rule,
 ) -> dict[str, list]:
-    """Every amendable field of the registration as the standing amendments
-    leave it: the last amendment of each field where there is one, and the
-    issued value where there is none.
+    """The field `rule` amends, as the standing amendments leave it: the last
+    amendment of that field where there is one, and the issued value where
+    `rule` was the only one and has been withdrawn.
 
-    All of them together, because an amendment is applied by restating the
-    whole registration: rebuilding one field alone would price it against
-    whatever the others happened to hold at the time."""
-    state = {}
-    for field in AMENDABLE_FIELDS:
-        standing = _amendments_of(session, tournament, target, field)
-        state[field] = (
-            standing[-1].payload["value"]
-            if standing
-            else issued_selection(session, tournament, target, registration, field, withdrawn)
-        )
-    return state
+    No other field is stated. The registration may have been amended by the
+    fencer since the organizer last corrected it, and restating that older
+    correction would undo a change nobody asked to undo (spec
+    discipline-amendment, Amendments of different fields stand side by side)."""
+    field = rule.payload["field"]
+    standing = _amendments_of(session, tournament, target, field)
+    return {
+        field: standing[-1].payload["value"]
+        if standing
+        else issued_selection(session, tournament, target, registration, field, rule)
+    }
 
 
 def _check_rating_override(tournament: Tournament, payload: dict) -> None:

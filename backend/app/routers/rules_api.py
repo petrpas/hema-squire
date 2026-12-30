@@ -129,10 +129,9 @@ def _settle_amendments(
         session,
         tournament,
         registration,
-        # every amendable field, not only the one this rule touched: the
-        # amendment restates a whole registration, and `rule` is passed as the
-        # withdrawn one so that a field whose last amendment has just gone can
-        # still find what it was issued with
+        # only the field this rule touched: every other one stays as the
+        # registration holds it. A field whose last amendment has just been
+        # withdrawn still finds in `rule` what it was issued with
         rules.amended_state(session, tournament, rule.target, registration, rule),
         mailer,
     )

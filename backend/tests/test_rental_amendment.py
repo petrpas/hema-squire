@@ -220,6 +220,40 @@ def test_withdrawing_one_field_leaves_the_other(client, auth_headers, mailbox):
     assert registration.total_amount == 850
 
 
+def test_a_rentals_correction_keeps_the_fencers_later_disciplines(client, auth_headers, mailbox):
+    """The organizer's earlier disciplines correction still stands as a rule,
+    but the fencer has amended the registration since: neither correcting the
+    rentals nor withdrawing that correction brings it back."""
+    organizer = auth_headers()
+    setup(client, organizer)
+    fencer = auth_headers("jan@example.com")
+    entry = {"disciplines": ["SA"]}
+    registered = client.post("/api/tournaments/cup/register", json=entry, headers=fencer)
+    assert registered.status_code == 201, registered.text
+    [listed] = sheet_rows(client, organizer)
+    assert amend(client, organizer, listed["id"], ["SB"], field="disciplines").status_code == 201
+    amended = client.post("/api/tournaments/cup/my-registration/amend", json=entry, headers=fencer)
+    assert amended.status_code == 200, amended.text
+
+    created = amend(client, organizer, listed["id"], ["Sabre"])
+    assert created.status_code == 201, created.text
+
+    registration = db_session().scalars(select(Registration)).one()
+    assert [e.discipline.slug for e in registration.entries] == ["SA"]
+    assert rentals_of(registration) == ["Sabre"]
+    assert registration.total_amount == 850
+
+    withdrawn = client.delete(
+        f"/api/tournaments/cup/rules/{created.json()['id']}", headers=organizer
+    )
+    assert withdrawn.status_code == 204, withdrawn.text
+
+    registration = db_session().scalars(select(Registration)).one()
+    assert [e.discipline.slug for e in registration.entries] == ["SA"]
+    assert rentals_of(registration) == []
+    assert registration.total_amount == 800
+
+
 def test_undoing_a_rentals_correction_restores_the_price(client, auth_headers, mailbox):
     organizer = auth_headers()
     setup(client, organizer)
