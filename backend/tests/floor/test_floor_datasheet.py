@@ -5,10 +5,10 @@ sheet is the snapshot)."""
 from sqlalchemy import func, select
 
 from app import hr_sync
-from app.floor.models import FloorSnapshotEntrant
+from app.floor.models import FloorLineup, FloorLocalPerson, FloorSnapshotEntrant
 from app.hr_sync import get_hr_fetcher
 from app.main import app
-from app.models import HRRatingSnapshot, Registration
+from app.models import HRRatingSnapshot, Registration, Team, TeamMember
 from tests.floor.test_floor_checkin import arrive, closed_sabre, desk, person, team_day
 from tests.floor.test_floor_roster import db_session, set_hr_id, tournament
 from tests.floor.test_floor_setup import BASE, discipline_ids
@@ -286,6 +286,142 @@ def test_a_newcomer_holding_a_floor_hr_id_is_that_person(client, auth_headers):
     )
     assert twice.status_code == 422, twice.text
     assert "in_another_lineup" in twice.text
+
+
+def team_sheet(client, auth_headers):
+    organizer, team = team_day(client, auth_headers)
+    found = client.get(f"{BASE}/roster", headers=organizer).json()
+    discipline = next(d["id"] for d in found["disciplines"] if d["kind"] == "team")
+    return organizer, team, discipline
+
+
+def edit_team(client, headers, discipline: int, team: str, name: str, members: list[dict]):
+    return client.put(
+        f"{BASE}/sheet/{discipline}/teams/{team}",
+        json={"name": name, "members": members},
+        headers=headers,
+    )
+
+
+def shown_team(client, headers, discipline: int, key: str) -> dict:
+    return next(t for t in sheet(client, headers, discipline)["teams"] if t["key"] == key)
+
+
+def test_a_substitute_takes_a_members_place(client, auth_headers):
+    organizer, team, discipline = team_sheet(client, auth_headers)
+    office = db_session().scalars(select(TeamMember.name).order_by(TeamMember.id)).all()
+    before = shown_team(client, organizer, discipline, team)
+    stay = [{"person_key": m["person"]} for m in before["members"][:2]]
+
+    saved = edit_team(
+        client,
+        organizer,
+        discipline,
+        team,
+        "Draci",
+        [*stay, {"person": {"name": "Petr Dvořák", "hr_id": 77}}],
+    )
+
+    assert saved.status_code == 204, saved.text
+    after = shown_team(client, organizer, discipline, team)
+    names = [m["name"] for m in before["members"][:2]]
+    assert [m["name"] for m in after["members"]] == [*names, "Petr Dvořák"]
+    assert after["renamed"] is False
+    assert person(desk(client, organizer), "Petr Dvořák")["local"] is True
+    assert db_session().scalars(select(TeamMember.name).order_by(TeamMember.id)).all() == office
+
+    # the office's own members again: the lineup follows the office's roster
+    back = [{"person_key": m["person"]} for m in before["members"]]
+    assert edit_team(client, organizer, discipline, team, "Draci", back).status_code == 204
+    assert db_session().scalar(select(func.count()).select_from(FloorLineup)) == 0
+    assert shown_team(client, organizer, discipline, team)["members"] == before["members"]
+
+
+def test_a_team_is_renamed_on_the_floor_alone(client, auth_headers):
+    organizer, team, discipline = team_sheet(client, auth_headers)
+    members = [
+        {"person_key": m["person"]}
+        for m in shown_team(client, organizer, discipline, team)["members"]
+    ]
+
+    assert edit_team(client, organizer, discipline, team, "Saně", members).status_code == 204
+
+    renamed = shown_team(client, organizer, discipline, team)
+    assert (renamed["name"], renamed["renamed"]) == ("Saně", True)
+    assert next(t["name"] for t in desk(client, organizer)["teams"] if t["key"] == team) == "Saně"
+    assert db_session().scalars(select(Team.name)).all() == ["Draci"]
+
+    # the office's name typed back is no correction
+    edit_team(client, organizer, discipline, team, "Draci", members)
+    assert shown_team(client, organizer, discipline, team)["renamed"] is False
+
+
+def test_a_refused_team_edit_changes_nothing(client, auth_headers):
+    organizer, team, discipline = team_sheet(client, auth_headers)
+    other = client.post(
+        f"{BASE}/sheet/{discipline}/teams",
+        json={"name": "Brno B", "members": [{"person": {"name": n}} for n in ("Jana", "Ota")]},
+        headers=organizer,
+    ).json()["key"]
+    jana = shown_team(client, organizer, discipline, other)["members"][0]["person"]
+    before = shown_team(client, organizer, discipline, team)
+    locals_before = db_session().scalar(select(func.count()).select_from(FloorLocalPerson))
+
+    taken = edit_team(
+        client,
+        organizer,
+        discipline,
+        team,
+        "Jiní",
+        [{"person_key": jana}, {"person": {"name": "Nový"}}],
+    )
+    short = edit_team(client, organizer, discipline, team, "Jiní", [{"person": {"name": "Nový"}}])
+
+    assert taken.json()["detail"]["errors"][0]["code"] == "in_another_lineup"
+    assert short.json()["detail"]["errors"][0]["code"] == "lineup_size"
+    assert shown_team(client, organizer, discipline, team) == before
+    after = db_session().scalar(select(func.count()).select_from(FloorLocalPerson))
+    assert after == locals_before
+    unknown = edit_team(client, organizer, discipline, "team:999", "X", [])
+    assert unknown.status_code == 404
+
+
+def test_a_team_formed_on_the_floor_is_edited_like_any(client, auth_headers):
+    organizer, _, discipline = team_sheet(client, auth_headers)
+    key = client.post(
+        f"{BASE}/sheet/{discipline}/teams",
+        json={"name": "Brno B", "members": [{"person": {"name": n}} for n in ("Jana", "Ota")]},
+        headers=organizer,
+    ).json()["key"]
+    jana = shown_team(client, organizer, discipline, key)["members"][0]["person"]
+
+    saved = edit_team(
+        client,
+        organizer,
+        discipline,
+        key,
+        "Brno C",
+        [{"person_key": jana}, {"person": {"name": "Iva"}}],
+    )
+
+    assert saved.status_code == 204, saved.text
+    team = shown_team(client, organizer, discipline, key)
+    assert (team["name"], [m["name"] for m in team["members"]]) == ("Brno C", ["Jana", "Iva"])
+
+
+def test_a_closed_discipline_refuses_a_team_edit(client, auth_headers):
+    organizer, team, discipline = team_sheet(client, auth_headers)
+    members = shown_team(client, organizer, discipline, team)["members"]
+    for member in members:
+        arrive(client, organizer, member["person"])
+    closed = client.post(f"{BASE}/checkin/{discipline}/close", headers=organizer)
+    assert closed.status_code == 204, closed.text
+
+    refused = edit_team(
+        client, organizer, discipline, team, "Saně", [{"person_key": m["person"]} for m in members]
+    )
+
+    assert refused.status_code == 409
 
 
 def test_a_closed_discipline_is_the_snapshot_and_refuses_writes(client, auth_headers):

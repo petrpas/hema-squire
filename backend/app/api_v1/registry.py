@@ -461,6 +461,7 @@ CONSOLE_ROUTES: dict[tuple[str, str], Offered | Withheld] = {
     ("POST", f"{_T}/floor/sheet/{{discipline_id}}/entries"): FLOOR,
     ("DELETE", f"{_T}/floor/sheet/{{discipline_id}}/entries/{{person_key}}"): FLOOR,
     ("POST", f"{_T}/floor/sheet/{{discipline_id}}/teams"): FLOOR,
+    ("PUT", f"{_T}/floor/sheet/{{discipline_id}}/teams/{{team_key}}"): FLOOR,
     ("DELETE", f"{_T}/floor/sheet/{{discipline_id}}/teams/{{team_key}}"): FLOOR,
     ("POST", f"{_T}/floor/sheet/{{discipline_id}}/ratings"): FLOOR,
     # import

@@ -396,7 +396,7 @@ class FloorLocalPerson(Base):
 class FloorSheetEdit(Base):
     """A hand correction of one cell. `subject` is a person key for name,
     club, nationality and hr_id, an entry key `<person>@<discipline id>` for
-    rating and rank."""
+    rating and rank, and an office team's key for the team's name."""
 
     __tablename__ = "floor_sheet_edits"
     __table_args__ = (UniqueConstraint("tournament_id", "subject", "field"),)

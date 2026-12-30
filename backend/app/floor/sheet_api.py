@@ -58,6 +58,8 @@ class SheetTeamOut(BaseModel):
     paid: bool | None
     withdrawn: bool
     added: bool
+    # an office team's name corrected on the sheet
+    renamed: bool
     members: list[SheetPersonOut]
 
 
@@ -136,7 +138,13 @@ class RefreshOut(BaseModel):
     fencers: int
 
 
-_NOT_FOUND = {"discipline_not_found", "subject_not_found", "person_not_found", "not_added"}
+_NOT_FOUND = {
+    "discipline_not_found",
+    "subject_not_found",
+    "person_not_found",
+    "team_not_found",
+    "not_added",
+}
 
 
 def _refused(error: datasheet.Refused) -> Exception:
@@ -281,6 +289,35 @@ def add_team(
         raise _refused(error) from None
     session.commit()
     return AddedOut(key=key)
+
+
+@router.put("/{slug}/floor/sheet/{discipline_id}/teams/{team_key}", status_code=204)
+def edit_team(
+    discipline_id: RowId,
+    team_key: str,
+    data: TeamIn,
+    tournament: TournamentDep,
+    session: SessionDep,
+    fencer: FencerDep,
+) -> None:
+    require_console_access(session, tournament, fencer)
+    _writable(tournament)
+    members = [_one(m.person_key, m.person) for m in data.members]
+    try:
+        datasheet.edit_team(
+            session,
+            tournament,
+            discipline_id,
+            team_key,
+            data.name,
+            members,
+            fencer.id,
+            datetime.now(UTC),
+        )
+    except datasheet.Refused as error:
+        session.rollback()
+        raise _refused(error) from None
+    session.commit()
 
 
 @router.delete("/{slug}/floor/sheet/{discipline_id}/teams/{team_key}", status_code=204)

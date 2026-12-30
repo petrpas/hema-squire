@@ -45,6 +45,10 @@ BODIES: dict[tuple[str, str], object] = {
         "name": "Brno B",
         "members": [],
     },
+    ("PUT", "/api/tournaments/{slug}/floor/sheet/{discipline_id}/teams/{team_key}"): {
+        "name": "Brno B",
+        "members": [],
+    },
     ("POST", "/api/tournaments/{slug}/floor/pools/{discipline_id}/swap"): {
         "a": "reg:1",
         "b": "reg:2",

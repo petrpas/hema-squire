@@ -1,8 +1,10 @@
+import { IconArrowBackUp, IconUserX } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 
 import type { ExportColumn } from "../../export/columns";
 import ExportGrid from "../../export/ExportGrid";
 import type { SheetPerson, SheetRow } from "../floorApi";
+import RowAction from "../RowAction";
 import { type IndividualLine, individualColumns, PERSON_COLUMNS, type SheetField } from "./columns";
 import SheetCell from "./SheetCell";
 
@@ -42,13 +44,13 @@ export default function SheetTable({
     }
     if (column.id !== "action" || locked) return column.id === "action" ? "" : null;
     return row.withdrawn ? (
-      <button type="button" className="link-button" onClick={() => onRestore(row)}>
-        {t("floor.data.restore")}
-      </button>
+      <RowAction
+        icon={IconArrowBackUp}
+        label={t("floor.data.restore")}
+        onClick={() => onRestore(row)}
+      />
     ) : (
-      <button type="button" className="link-button" onClick={() => onRemove(row)}>
-        {t("floor.data.remove")}
-      </button>
+      <RowAction icon={IconUserX} label={t("floor.data.remove")} onClick={() => onRemove(row)} />
     );
   }
 

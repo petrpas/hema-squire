@@ -2231,6 +2231,9 @@ select option {
 }
 
 .row-action {
+  /* holds its hidden name: positioned against the page, the names of a long
+     scrolled table would stretch the page itself */
+  position: relative;
   border: none;
   background: transparent;
   color: var(--ink-faded);
@@ -7212,6 +7215,14 @@ article.mail-preview {
   flex-direction: row;
   align-items: center;
   gap: 0.4rem;
+}
+
+/* a team's lineup in its edit window: name, HR ID, club, the way out */
+.team-edit-members li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
 }
 
 /* ----- floor Setup's tabs (rework-floor-setup) ----- */

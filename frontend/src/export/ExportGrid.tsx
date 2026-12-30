@@ -21,11 +21,13 @@ function columnClass<Row>(column: ExportColumn<Row>): string | undefined {
   const classes = [
     column.id === POSITION.id
       ? "col-gutter"
-      : column.numeric
-        ? "col-number"
-        : column.centered
-          ? "col-center"
-          : null,
+      : column.id === "action"
+        ? "col-actions"
+        : column.numeric
+          ? "col-number"
+          : column.centered
+            ? "col-center"
+            : null,
   ].filter(Boolean);
   return classes.length > 0 ? classes.join(" ") : undefined;
 }

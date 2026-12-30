@@ -931,6 +931,8 @@ export interface SheetTeam {
   paid: boolean | null;
   withdrawn: boolean;
   added: boolean;
+  /** an office team's name corrected on the sheet */
+  renamed: boolean;
   members: SheetPerson[];
 }
 
@@ -975,6 +977,17 @@ export const sheetApi = {
   addTeam: (slug: string, discipline: number, name: string, members: SheetMember[]) =>
     request<{ key: string }>(`${base(slug)}/sheet/${discipline}/teams`, {
       method: "POST",
+      body: JSON.stringify({ name, members }),
+    }),
+  editTeam: (
+    slug: string,
+    discipline: number,
+    team: string,
+    name: string,
+    members: SheetMember[],
+  ) =>
+    request<void>(`${base(slug)}/sheet/${discipline}/teams/${enc(team)}`, {
+      method: "PUT",
       body: JSON.stringify({ name, members }),
     }),
   removeTeam: (slug: string, discipline: number, team: string) =>

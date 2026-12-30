@@ -17,6 +17,7 @@ import AddEntrant from "./AddEntrant";
 import AddTeam from "./AddTeam";
 import { parsed, type SheetField } from "./columns";
 import DataPanel from "./DataPanel";
+import EditTeam from "./EditTeam";
 import SheetTable from "./SheetTable";
 import TeamSheetTable from "./TeamSheetTable";
 
@@ -41,6 +42,8 @@ export default function DataTab({
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // the key of the team whose edit window is open
+  const [editing, setEditing] = useState<string | null>(null);
 
   useEffect(() => {
     floorApi
@@ -71,6 +74,7 @@ export default function DataTab({
 
   useEffect(() => {
     setMessage(null);
+    setEditing(null);
     load();
   }, [load]);
 
@@ -92,6 +96,7 @@ export default function DataTab({
 
   const shown = sheet !== null && sheet.discipline.id === selected.id ? sheet : null;
   const locked = shown?.closed_at !== null;
+  const edited = shown?.teams.find((team) => team.key === editing) ?? null;
 
   // every write re-reads the sheet: the server orders and marks it
   async function act(write: () => Promise<unknown>): Promise<boolean> {
@@ -181,6 +186,7 @@ export default function DataTab({
               teams={shown.teams}
               locked={locked}
               onCell={onCell}
+              onEdit={(team) => setEditing(team.key)}
               onRemove={(team) =>
                 void act(() =>
                   team.added
@@ -203,6 +209,17 @@ export default function DataTab({
                 )
               }
               onRestore={(row) => void act(() => checkinApi.undoWithdrawal(slug, row.entry_key))}
+            />
+          )}
+          {edited !== null && !locked && (
+            <EditTeam
+              key={edited.key}
+              sheet={shown}
+              team={edited}
+              onSave={(name, members) =>
+                act(() => sheetApi.editTeam(slug, shown.discipline.id, edited.key, name, members))
+              }
+              onClose={() => setEditing(null)}
             />
           )}
         </>

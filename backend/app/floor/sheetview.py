@@ -110,6 +110,7 @@ def view(session: Session, tid: int, sheet: Roster, discipline: FloorDiscipline)
                         "paid": paid_of.get(row.entrant_key),
                         "withdrawn": False,
                         "added": row.entrant_key in added_teams,
+                        "renamed": False,
                         "members": member_rows(tuple(row.members), team_figures(row.entrant_key)),
                     }
                 )
@@ -157,6 +158,7 @@ def view(session: Session, tid: int, sheet: Roster, discipline: FloorDiscipline)
                     "paid": team.paid,
                     "withdrawn": team.key in gone,
                     "added": team.key in added_teams,
+                    "renamed": (team.key, "name") in edits.cells,
                     "members": member_rows(people.lineup_of(team, stated), figures),
                 }
             )

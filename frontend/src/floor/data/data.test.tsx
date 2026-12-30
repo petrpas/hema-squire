@@ -156,7 +156,7 @@ describe("the Data sheet", () => {
     expect(boris?.querySelector(".cell-edited")?.textContent).toBe("1700");
     expect(adela?.className).toBe("row-deleted");
 
-    click(button(t("floor.data.restore")));
+    click(adela?.querySelector(`button[title="${t("floor.data.restore")}"]`));
     await settle();
 
     expect(undo).toHaveBeenCalledWith("cup", "reg:Adéla@2");
@@ -190,6 +190,7 @@ describe("the Data sheet", () => {
             paid: true,
             withdrawn: false,
             added: false,
+            renamed: false,
             members: [member("Eva")],
           },
         ],
@@ -247,12 +248,92 @@ describe("the Data sheet", () => {
     ]);
   });
 
+  /** A team of two on a discipline whose teams number exactly two, one
+   *  fencer free on the floor and one on another team. */
+  function teams(): DataSheet {
+    const member = (name: string) => ({ ...person(name), person: `reg:${name}` });
+    const team = { paid: true, withdrawn: false, added: false, renamed: false };
+    return sheet({
+      discipline: { id: 2, slug: "SB", name: "Sabre", kind: "team", team_min: 2, team_max: 2 },
+      rows: [],
+      teams: [
+        { ...team, key: "team:1", name: "Draci", members: [member("Eva"), member("Filip")] },
+        { ...team, key: "team:2", name: "Lvi", members: [member("Gita")] },
+      ],
+      persons: ["Eva", "Filip", "Gita", "Ota"].map((name) => ({
+        key: `reg:${name}`,
+        name,
+        club: null,
+      })),
+    });
+  }
+
+  const titled = (label: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>("button")].filter((b) => b.title === label);
+  const save = () =>
+    [...document.querySelectorAll<HTMLButtonElement>("dialog button")].find(
+      (b) => b.textContent === t("floor.data.saveTeam"),
+    );
+
+  it("swaps a fencer in a team's edit window and saves the team as a whole", async () => {
+    const edit = vi.spyOn(sheetApi, "editTeam").mockResolvedValue();
+    await mount(teams());
+
+    // the edit and the removal stand on a team's row, never on a member's
+    expect(titled(t("floor.data.edit"))).toHaveLength(2);
+    expect(titled(t("floor.data.remove"))).toHaveLength(2);
+    click(titled(t("floor.data.edit"))[0]);
+    await settle();
+
+    click(titled(t("floor.data.takeOut", { name: "Eva" }))[0]);
+    expect(save()?.disabled).toBe(true);
+    const select = document.querySelector<HTMLSelectElement>("dialog select");
+    // whoever fences for another team is not offered; whoever was just taken out is
+    expect([...(select?.options ?? [])].map((o) => o.value)).toEqual(["", "reg:Eva", "reg:Ota"]);
+    act(() => {
+      if (select === null) return;
+      select.value = "reg:Ota";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(save()?.disabled).toBe(false);
+    click(save());
+    await settle();
+
+    expect(edit).toHaveBeenCalledTimes(1);
+    expect(edit).toHaveBeenCalledWith("cup", 2, "team:1", "Draci", [
+      { person_key: "reg:Filip" },
+      { person_key: "reg:Ota" },
+    ]);
+    expect(document.querySelector("dialog")).toBeNull();
+  });
+
+  it("keeps a refused edit open, and an abandoned one sends nothing", async () => {
+    const edit = vi.spyOn(sheetApi, "editTeam").mockRejectedValue(new Error("refused"));
+    await mount(teams());
+    click(titled(t("floor.data.edit"))[0]);
+    await settle();
+
+    click(save());
+    await settle();
+    expect(document.querySelector("dialog")?.textContent).toContain(t("floor.data.editRefused"));
+
+    edit.mockClear();
+    click(
+      [...document.querySelectorAll("dialog button")].find(
+        (b) => b.textContent === t("common.cancel"),
+      ),
+    );
+    await settle();
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(edit).not.toHaveBeenCalled();
+  });
+
   it("is the snapshot, read-only, once check-in closed", async () => {
     await mount(sheet({ closed_at: "2099-12-05T09:30:00Z" }));
 
     expect(host?.querySelector(".cell-editable")).toBeNull();
     expect(button(t("floor.data.add"))).toBeUndefined();
-    expect(button(t("floor.data.restore"))).toBeUndefined();
+    expect(host?.querySelector("tbody .row-action")).toBeNull();
     const panel = host?.querySelector("aside.rail");
     expect(panel?.querySelector("button.icon-action")).toBeNull();
     expect(panel?.textContent).toContain("Prezence uzavřena");

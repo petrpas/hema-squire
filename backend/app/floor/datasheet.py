@@ -161,7 +161,13 @@ def apply(base: Roster, edits: Edits) -> Roster:
             for index, member in enumerate(team.members)
         )
 
-    teams = [replace(t, ratings=figures(t, by_slug[t.discipline])) for t in base.teams]
+    def named(team: TeamEntry) -> str:
+        value = edits.cells.get((team.key, "name"))
+        return value if isinstance(value, str) else team.name
+
+    teams = [
+        replace(t, name=named(t), ratings=figures(t, by_slug[t.discipline])) for t in base.teams
+    ]
     for added in edits.teams:
         discipline = by_id.get(added.discipline_id)
         if discipline is None or discipline.kind != "team":
@@ -469,6 +475,30 @@ def add_team(
     _open(session, tid, discipline_id)
     cleaned = _clean("name", name)
     members = [_bound(sheet, m) for m in members]
+    errors = _team_errors(session, tid, sheet, discipline, members)
+    if errors:
+        raise Refused("invalid_team", errors)
+    keys = [m if isinstance(m, str) else _local(session, tid, m) for m in members]
+    row = FloorSheetTeam(
+        tournament_id=tid, discipline_id=discipline_id, name=str(cleaned), at=now, by=by
+    )
+    session.add(row)
+    session.flush()
+    key = f"{TEAM}{row.id}"
+    checkin.set_lineup(session, tid, key, keys)
+    return key
+
+
+def _team_errors(
+    session: Session,
+    tid: int,
+    sheet: Roster,
+    discipline: FloorDiscipline,
+    members: list[str | NewPerson],
+    own: str | None = None,
+) -> list[dict]:
+    """What keeps the members from standing as one team's lineup; `own` is the
+    key of the team they are for, where it exists already."""
     errors: list[dict] = []
     lo, hi = discipline.team_min or 1, discipline.team_max or max(len(members), 1)
     if not lo <= len(members) <= hi:
@@ -481,7 +511,7 @@ def add_team(
     taken = {
         member
         for team in sheet.teams
-        if team.discipline == discipline.slug
+        if team.discipline == discipline.slug and team.key != own
         for member in people.lineup_of(team, stated)
     }
     for index, member in enumerate(members):
@@ -491,17 +521,81 @@ def add_team(
             errors.append({"field": f"members.{index}", "code": "unknown_person"})
         elif member in taken:
             errors.append({"field": f"members.{index}", "code": "in_another_lineup"})
+    return errors
+
+
+def edit_team(
+    session: Session,
+    tournament: Tournament,
+    discipline_id: int,
+    team_key: str,
+    name: str,
+    members: list[str | NewPerson],
+    by: int | None,
+    now: datetime,
+) -> None:
+    """A team's name and its lineup for the day, written as a whole (spec
+    floor-data, The sheet is the floor's to correct). The office's team is
+    never changed."""
+    tid = tournament.id
+    base = office.roster(session, tournament)
+    sheet = apply(base, load(session, tid))
+    discipline = _discipline(sheet, discipline_id)
+    team = next(
+        (t for t in sheet.teams if t.key == team_key and t.discipline == discipline.slug), None
+    )
+    if team is None:
+        raise Refused("team_not_found")
+    _open(session, tid, discipline_id)
+    cleaned = str(_clean("name", name))
+    if cleaned != team.name:
+        _rename_team(session, tid, base, team_key, cleaned, by, now)
+
+    members = [_bound(sheet, m) for m in members]
+    if members == list(people.lineup_of(team, people.lineups(session, tid))):
+        # a team outside its bounds since the office can still be renamed
+        return
+    errors = _team_errors(session, tid, sheet, discipline, members, own=team_key)
     if errors:
         raise Refused("invalid_team", errors)
     keys = [m if isinstance(m, str) else _local(session, tid, m) for m in members]
-    row = FloorSheetTeam(
-        tournament_id=tid, discipline_id=discipline_id, name=str(cleaned), at=now, by=by
+    if not team_key.startswith(TEAM) and keys == list(team.members):
+        # back to the office's own members: follow them again
+        keys = []
+    checkin.set_lineup(session, tid, team_key, keys)
+
+
+def _rename_team(
+    session: Session,
+    tid: int,
+    base: Roster,
+    team_key: str,
+    name: str,
+    by: int | None,
+    now: datetime,
+) -> None:
+    if team_key.startswith(TEAM):
+        # a team formed on the floor has nothing beneath: the row itself changes
+        row = session.get(FloorSheetTeam, int(team_key.removeprefix(TEAM)))
+        if row is not None:
+            row.name = name
+            session.flush()
+        return
+    session.execute(
+        delete(FloorSheetEdit).where(
+            FloorSheetEdit.tournament_id == tid,
+            FloorSheetEdit.subject == team_key,
+            FloorSheetEdit.field == "name",
+        )
     )
-    session.add(row)
+    # the office's own name typed back is no correction
+    if all(t.key != team_key or t.name != name for t in base.teams):
+        session.add(
+            FloorSheetEdit(
+                tournament_id=tid, subject=team_key, field="name", value=name, at=now, by=by
+            )
+        )
     session.flush()
-    key = f"{TEAM}{row.id}"
-    checkin.set_lineup(session, tid, key, keys)
-    return key
 
 
 def remove_team(session: Session, tid: int, team_key: str) -> None:
