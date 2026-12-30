@@ -2811,7 +2811,8 @@
           "window": "held by a window",
           "day_end": "held by the day’s end",
           "min": "held by its minimum"
-        }
+        },
+        "together": "{{discipline}}: teammates cannot be kept apart. There are {{pools}} pools, the largest team has {{largest}} members, and at most {{most}} of one team share a pool."
       },
       "infeasible": {
         "structure": "{{name}} does not fit its format ({{detail}}). Change the pool size range.",
@@ -3167,16 +3168,36 @@
       "redraw": "Draw again",
       "announce": "Announce the draw",
       "score": "Draw score",
-      "previousScore": "Before the swap",
       "snake": "snake",
       "club": "clubs",
       "nationality": "nationalities",
       "waveScore": "waves",
-      "swapHint": "To swap, click two fencers. First-row seeds do not move.",
+      "scoreNow": "now",
+      "scoreDrawn": "as drawn",
+      "total": "total",
+      "allowSwaps": "Activate swap mode",
+      "reset": "Take swaps back",
+      "redrawLoses": "The swaps made will be lost and the pools drawn again.",
+      "swapHint": "Pick two fencers of different pools, or two pools by their numbers.",
+      "swapHintFencers": "Pick two fencers of different pools.",
+      "waveHead": "Wave {{wave}}",
+      "pisteHead": "Piste",
+      "piste": "piste {{name}}",
+      "fencerCount_one": "{{count}} fencer",
+      "fencerCount_other": "{{count}} fencers",
+      "boutCount_one": "{{count}} bout",
+      "boutCount_other": "{{count}} bouts",
+      "highlight": {
+        "title": "Highlight",
+        "none": "nothing",
+        "club": "club",
+        "nationality": "nationality",
+        "team": "team",
+        "unmarked_one": "{{count}} more shared value has no mark.",
+        "unmarked_other": "{{count}} more shared values have no mark."
+      },
       "pool": "Pool {{number}}",
-      "wave": "wave {{wave}}",
       "refusals": {
-        "locked_seed": "First-row seeds do not move.",
         "wave": "A fencer of a parallel discipline may not go into a parallel wave.",
         "checkin_open": "The draw waits for check-in to close.",
         "plan_not_published": "The draw reads its pools from the published plan; publish the plan first.",
@@ -3184,6 +3205,13 @@
         "pools_closed": "The pools are closed.",
         "draw_announced": "The draw is already announced.",
         "too_few": "A draw needs at least two fencers.",
+        "team_not_spread": "The swap would leave the team’s members unevenly spread over the pools: {{teams}}.",
+        "teams_not_spread": "The draw cannot be made. These teams cannot be spread evenly over the pools: {{teams}}. Some of their members may not enter these waves: {{waves}}.",
+        "pool_wave": "The pools cannot swap. These fencers may not go into the other pool’s wave: {{names}}.",
+        "no_schedule": "Whole pools can swap only with a schedule planned.",
+        "pool_not_found": "The pool is not in the draw; read it again.",
+        "not_in_draw": "The fencer is not in the draw; read it again.",
+        "no_draw": "Not drawn yet.",
         "failed": "That did not work."
       },
       "scoreOf": "Score: {{name}}",
@@ -3207,7 +3235,8 @@
         "unknown_fencer": "An unknown fencer in the results: {{name}}."
       },
       "takenOver": "This discipline fences no pools of its own; it takes over the results of {{name}}:",
-      "notDrawn": "Not drawn yet."
+      "notDrawn": "Not drawn yet.",
+      "together": "Teammates cannot be kept apart: there are {{pools}} pools, the largest team has {{largest}} members, and at most {{most}} of one team share a pool."
     },
     "ring": {
       "title": "Piste links",

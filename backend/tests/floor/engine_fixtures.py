@@ -63,6 +63,21 @@ def discipline(
     )
 
 
+def team_discipline(
+    id: int, teams: int, members: int, *, format: Format | None = None
+) -> DisciplineFacts:
+    """`teams` teams of `members` each."""
+    return DisciplineFacts(
+        id=id,
+        key=f"T{id}",
+        kind="team",
+        n_pool=teams * members,
+        n_bracket=teams,
+        format=format or fmt(team_match=20),
+        largest_team=members,
+    )
+
+
 def minutes(clock: str) -> int:
     hours, mins = clock.split(":")
     return int(hours) * 60 + int(mins)

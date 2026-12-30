@@ -74,24 +74,34 @@ def view(session: Session, tid: int, sheet: Roster, discipline: FloorDiscipline)
 
     def member_rows(keys: tuple[str, ...], figures: dict[str, tuple[float | None, int | None]]):
         return [
-            _person_row(persons.get(k), k, discipline.id, figures.get(k) or substitute(k), edits)
+            _person_row(persons.get(k), k, discipline.id, figures.get(k) or (None, None), edits)
             for k in keys
         ]
 
-    def substitute(key: str) -> tuple[float | None, int | None]:
-        """A lineup member the team's roster does not list: the floor's own
-        figures over nothing."""
-        found = persons.get(key)
-        hr_id = found.hr_id if found is not None else None
-        return datasheet.figure(
-            edits, people.entry_key(key, discipline.id), discipline.id, hr_id, (None, None)
-        )
+    def frozen_members(row: FloorSnapshotEntrant) -> list[Row]:
+        """A team's members as the snapshot froze them."""
+        if not row.lineup:
+            # taken before the members' figures were kept
+            return member_rows(tuple(row.members), team_figures(row.entrant_key))
+        out: list[Row] = []
+        for member in row.lineup:
+            person = Person(
+                key=member["key"],
+                name=member["name"],
+                club=member["club"],
+                nationality=member["nationality"],
+                hr_id=member["hr_id"],
+            )
+            figure = (member["rating"], member["rank"])
+            # the snapshot is frozen: nothing on it is the sheet's to mark
+            out.append(_person_row(person, person.key, discipline.id, figure, Edits()))
+        return out
 
     def team_figures(key: str) -> dict[str, tuple[float | None, int | None]]:
         team = next((t for t in teams if t.key == key), None)
         if team is None:
             return {}
-        return dict(zip(team.members, team.ratings, strict=False))
+        return team.figures()
 
     rows: list[Row] = []
     team_rows: list[Row] = []
@@ -111,7 +121,7 @@ def view(session: Session, tid: int, sheet: Roster, discipline: FloorDiscipline)
                         "withdrawn": False,
                         "added": row.entrant_key in added_teams,
                         "renamed": False,
-                        "members": member_rows(tuple(row.members), team_figures(row.entrant_key)),
+                        "members": frozen_members(row),
                     }
                 )
                 continue
@@ -150,7 +160,6 @@ def view(session: Session, tid: int, sheet: Roster, discipline: FloorDiscipline)
             rows.append(out)
         stated = people.lineups(session, tid)
         for team in teams:
-            figures = dict(zip(team.members, team.ratings, strict=False))
             team_rows.append(
                 {
                     "key": team.key,
@@ -159,7 +168,7 @@ def view(session: Session, tid: int, sheet: Roster, discipline: FloorDiscipline)
                     "withdrawn": team.key in gone,
                     "added": team.key in added_teams,
                     "renamed": (team.key, "name") in edits.cells,
-                    "members": member_rows(people.lineup_of(team, stated), figures),
+                    "members": member_rows(people.lineup_of(team, stated), team.figures()),
                 }
             )
 

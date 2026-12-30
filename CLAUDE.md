@@ -37,6 +37,12 @@ emoji — and Russia is written `rus` instead, since an emoji cannot be
 greyscale. The same card writes places 1 to 3 as the medal emoji 🥇 🥈 🥉, the
 only other emoji it carries. Neither reaches any screen Squire draws itself.
 
+A third carve-out, also by name: the draw's mark colors, `--mark-1` to
+`--mark-6` in `tokens.css` (spec `design-system`, The draw's marks). They are
+muted, each less saturated than `--stamp`, and are worn only as the frame
+of a fencer's tile whose highlighted value is shared, in the floor's draw —
+never as text or ground, and on no other screen. They do not count as a second saturated color.
+
 Everything else on this list binds both skins. The night skin is defined in
 `openspec/specs/design-system` (Requirement: Skins) and nowhere else.
 

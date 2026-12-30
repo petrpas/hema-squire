@@ -247,8 +247,13 @@ def floor_plan(
     _floor(tournament)
     facts = setup_facts(tournament)
     pins = [_pin_out(row) for row in planning.pins(session, facts.id)]
+    everyone = roster(session, tournament)
+    counts = {
+        discipline: list(ks)
+        for discipline, ks in planning.offered_counts(session, facts, everyone).items()
+    }
     try:
-        context = planning.build(session, facts, roster(session, tournament))
+        context = planning.build(session, facts, everyone)
     except planning.SkeletonIncomplete as missing:
         # the Plan tab still shows the skeleton, with these named beside its rows
         return FloorPlanStateOut(
@@ -261,6 +266,7 @@ def floor_plan(
             sensitivity=None,
             setup_missing=[],
             skeleton_missing=missing.missing,
+            pool_counts=counts,
         )
     except planning.SetupIncomplete as missing:
         return FloorPlanStateOut(
@@ -291,6 +297,7 @@ def floor_plan(
                 context, planning.sensitivity_of(session, context, facts.id)
             ),
             "setup_missing": [],
+            "pool_counts": counts,
         }
     )
 

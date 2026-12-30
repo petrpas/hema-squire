@@ -102,6 +102,8 @@ class DisciplineFacts:
     format: Format
     # the discipline whose pools it takes over; it then has no pools
     takes_from: int | None = None
+    # the members of its largest lineup; 0 for an individual discipline
+    largest_team: int = 0
 
 
 @dataclass(frozen=True)

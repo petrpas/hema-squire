@@ -425,6 +425,8 @@ CONSOLE_ROUTES: dict[tuple[str, str], Offered | Withheld] = {
     ("GET", f"{_T}/floor/pools/{{discipline_id}}"): FLOOR,
     ("POST", f"{_T}/floor/pools/{{discipline_id}}/draw"): FLOOR,
     ("POST", f"{_T}/floor/pools/{{discipline_id}}/swap"): FLOOR,
+    ("POST", f"{_T}/floor/pools/{{discipline_id}}/swap-pools"): FLOOR,
+    ("POST", f"{_T}/floor/pools/{{discipline_id}}/reset"): FLOOR,
     ("POST", f"{_T}/floor/pools/{{discipline_id}}/announce"): FLOOR,
     ("GET", f"{_T}/floor/pools/{{discipline_id}}/reopen"): FLOOR,
     ("POST", f"{_T}/floor/pools/{{discipline_id}}/reopen"): FLOOR,

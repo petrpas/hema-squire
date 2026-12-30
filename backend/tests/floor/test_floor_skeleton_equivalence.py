@@ -36,13 +36,19 @@ def _run(name: str):
     return spec, prob, schedule(prob, choices)
 
 
+def _unnumbered(activity: str) -> str:
+    """Pools are numbered by wave since (change rework-floor-draw-screen), so a
+    place is compared without its pool's number."""
+    return activity.rsplit(":", 1)[0] if ":pool:" in activity else activity
+
+
 @pytest.mark.parametrize("name", sorted(set(GOLDEN) - DIFFERS))
 def test_a_migrated_day_places_as_before(name):
     spec, _, outcome = _run(name)
 
     assert outcome.overrun is None
-    placed = [[a.id, a.piste, a.day, a.start, a.end] for a in outcome.activities]
-    assert sorted(placed) == sorted(spec["activities"])
+    placed = [[_unnumbered(a.id), a.piste, a.day, a.start, a.end] for a in outcome.activities]
+    assert sorted(placed) == sorted([_unnumbered(a[0]), *a[1:]] for a in spec["activities"])
     assert sorted({p for p, _ in outcome.reserve_used}) == spec["reserve_used"]
 
 

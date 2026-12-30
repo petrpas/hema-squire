@@ -8,9 +8,12 @@ import { FloorLayout } from "../FloorLayout";
 import { type FloorSetup, floorApi, type PoolsView, poolsApi } from "../floorApi";
 import { usePolled } from "../usePolled";
 import { ClosedActions, ClosedView } from "./ClosedView";
-import { DrawActions, DrawView } from "./DrawView";
+import { DrawPanel } from "./draw/DrawPanel";
+import { DrawView } from "./draw/DrawView";
+import { useDrawChoices } from "./draw/useDrawChoices";
 import { RingKeys } from "./RingKeys";
 import { RunningActions, RunningView } from "./RunningView";
+import { SpreadWarning } from "./SpreadWarning";
 
 /** Skupiny: the selected discipline in its state — the draw, the pools
  *  running or complete, or closed — in the work, and the state's operations
@@ -45,6 +48,7 @@ export default function PoolsTab({
     [slug, selected],
   );
   const { data, failed, reload } = usePolled(fetchView, selected?.id);
+  const choices = useDrawChoices(selected?.id);
 
   if (setup === null || selected === null) {
     return (
@@ -58,6 +62,8 @@ export default function PoolsTab({
   // a discipline that takes over fences no pools of its own (spec floor-pools)
   const sourceId = setup.formats.find((f) => f.discipline_id === selected.id)?.takes_pools_from;
   const source = setup.disciplines.find((d) => d.id === sourceId);
+  // the warning stands until the pools are closed (spec floor-draw)
+  const spread = data === null || data.state === "closed" ? null : (data.draw?.spread ?? null);
   const name = (key: string) => data?.names[key] ?? key;
   const schedule = setup.scope.plan_schedule;
   const common = {
@@ -84,7 +90,7 @@ export default function PoolsTab({
     ) : data === null ? null : !data.checkin_closed ? (
       <p className="rail-hint">{t("floor.ops.idle.checkinOpen")}</p>
     ) : data.state === "waiting" ? (
-      <DrawActions {...common} view={data} />
+      <DrawPanel {...common} view={data} choices={choices} teams={selected.kind === "team"} />
     ) : data.state === "closed" ? (
       <ClosedActions {...common} view={data} />
     ) : (
@@ -103,6 +109,7 @@ export default function PoolsTab({
         </>
       }
     >
+      {source === undefined && spread !== null && <SpreadWarning spread={spread} />}
       {source !== undefined ? (
         <p>
           {t("floor.pools.takenOver", { name: source.name })}{" "}
@@ -118,7 +125,7 @@ export default function PoolsTab({
           </Link>
         </p>
       ) : data.state === "waiting" ? (
-        <DrawView {...common} view={data} />
+        <DrawView {...common} view={data} choices={choices} />
       ) : data.state === "closed" ? (
         <ClosedView {...common} view={data} />
       ) : (

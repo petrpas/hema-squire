@@ -133,6 +133,7 @@ export function PlanDay({
         errorText={errorAt}
         missing={missing}
         k={workbench.k}
+        counts={plan.pool_counts ?? {}}
         onK={workbench.setK}
       />
     );

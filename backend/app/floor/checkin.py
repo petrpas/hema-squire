@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.floor import gates, people, planning, steps
 from app.floor.engine.model import Choice
-from app.floor.engine.structure import pool_counts, pool_sizes
+from app.floor.engine.structure import offered_counts, pool_counts, pool_sizes
 from app.floor.engine.variants import evaluate
 from app.floor.models import (
     FloorArrival,
@@ -153,10 +153,12 @@ def impact(
         for c in (current.variant if current is not None else [])
     }
     published_k = chosen.get(discipline.id)
+    largest = max((len(team.members) for team in found), default=0)
+    offered = offered_counts(n_pool, fmt_row.pool_min, fmt_row.pool_max, largest)
     k = (
         published_k
         if published_k in ks
-        else min(ks, key=lambda x: (abs(x - (published_k or x)), x))
+        else min(offered, key=lambda x: (abs(x - (published_k or x)), x))
     )
     out.update(
         {
@@ -171,7 +173,9 @@ def impact(
     changed = replace(
         context.problem,
         disciplines=tuple(
-            replace(d, n_pool=n_pool, n_bracket=len(found)) if d.id == discipline.id else d
+            replace(d, n_pool=n_pool, n_bracket=len(found), largest_team=largest)
+            if d.id == discipline.id
+            else d
             for d in context.problem.disciplines
         ),
     )
@@ -234,6 +238,18 @@ def close(
                 rating=entrant.rating,
                 rank=entrant.rank,
                 members=list(entrant.members),
+                lineup=[
+                    {
+                        "key": member.key,
+                        "name": member.name,
+                        "club": member.club,
+                        "nationality": member.nationality,
+                        "hr_id": member.hr_id,
+                        "rating": member.rating,
+                        "rank": member.rank,
+                    }
+                    for member in entrant.lineup
+                ],
             )
         )
     session.add(

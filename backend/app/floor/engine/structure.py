@@ -12,6 +12,33 @@ def pool_counts(n: int, lo: int, hi: int) -> tuple[int, ...]:
     return tuple(k for k in range(1, n + 1) if lo <= n // k and -(-n // k) <= hi)
 
 
+def offered_counts(n: int, lo: int, hi: int, largest_team: int = 0) -> tuple[int, ...]:
+    """The pool counts considered for a discipline whose largest lineup has
+    `largest_team` members, 0 for an individual one: those that can keep
+    teammates apart, or every count the format allows where none can (design
+    draw-teams-apart D6). A pinned k answers to the format alone."""
+    feasible = pool_counts(n, lo, hi)
+    return tuple(k for k in feasible if k >= largest_team) or feasible
+
+
+@dataclass(frozen=True)
+class Together:
+    """Teammates who cannot be kept apart: fewer pools than the largest team
+    has members (spec floor-draw, A team is spread evenly over the pools)."""
+
+    pools: int
+    largest: int
+
+    @property
+    def most(self) -> int:
+        """The most of one team who share a pool."""
+        return -(-self.largest // self.pools)
+
+
+def together(pools: int, largest_team: int) -> Together | None:
+    return Together(pools, largest_team) if 0 < pools < largest_team else None
+
+
 def pool_sizes(n: int, k: int) -> tuple[int, ...]:
     """The k pool sizes, the larger ones first; they differ by at most one."""
     small, extra = divmod(n, k)

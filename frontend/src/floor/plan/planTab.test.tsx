@@ -16,6 +16,7 @@ import {
   planApi,
   type SegmentPlan,
   type Skeleton,
+  type StoredPlan,
   type Variant,
 } from "../floorApi";
 import { ScheduleGrid } from "../schedule/ScheduleGrid";
@@ -634,6 +635,63 @@ describe("the Plan tab", () => {
 
     expect(save.mock.calls[0]?.[1]?.k).toEqual({ "1": 3 });
     expect(pin).not.toHaveBeenCalled();
+  });
+
+  it("offers the pool counts the planner considers, and the fixed one beside them", async () => {
+    await mount(plan({ pool_counts: { "1": [3, 4] } }));
+    const options = (name: string) => {
+      const count = host?.querySelector<HTMLSelectElement>(
+        `select[aria-label="${t("floor.plan.check.kLabel", { name })}"]`,
+      );
+      return [...(count?.options ?? [])].map((o) => o.value);
+    };
+
+    expect(options("Longsword")).toEqual(["", "3", "4"]);
+    // nobody has entered Sabre yet: no count can be ruled out
+    expect(options("Sabre")).toHaveLength(17);
+
+    act(() => root?.unmount());
+    host?.remove();
+    const noSchedule = { ...setup, scope: { ...setup.scope, plan_schedule: false } };
+    const fixed: Pin = { id: 9, kind: "k", target: "1", value: { k: 2 }, gate: null };
+    await mount(plan({ pool_counts: { "1": [3, 4] }, pins: [fixed] }), noSchedule);
+    vi.spyOn(planApi, "variants").mockResolvedValue(two);
+    await ask();
+    expect(options("Longsword")).toEqual(["", "2", "3", "4"]);
+  });
+
+  it("warns of a variant that cannot keep teammates apart, and lets it be published", async () => {
+    const spread = { discipline_id: 1, pools: 2, largest: 3, most: 2 };
+    const [first] = two.variants;
+    if (!first) throw new Error("no variant");
+    const warned = { ...first, metrics: { ...first.metrics, spread: [spread] } };
+    const stored: StoredPlan = {
+      ...warned,
+      version: 1,
+      status: "working",
+      created_at: "2099-12-01T10:00:00Z",
+    };
+    await mount(plan({ working: stored }));
+    vi.spyOn(planApi, "variants").mockResolvedValue({ ...two, variants: [warned] });
+    await ask();
+
+    expect(host?.querySelector(".floor-variant-figures")?.textContent).toContain(
+      t("floor.plan.variants.together", { discipline: "Longsword", ...spread }),
+    );
+    expect(button(t("floor.plan.working.publish"))?.disabled).toBe(false);
+  });
+
+  it("lists an announced draw's pool count with the step that fixed it", async () => {
+    const drawn: Pin = { id: 8, kind: "pools", target: "2", value: { pools: 5 }, gate: "draw:2" };
+    await mount(plan({ pins: [drawn] }));
+    vi.spyOn(planApi, "variants").mockResolvedValue(two);
+    await ask();
+
+    expect(host?.querySelector(".floor-pins")?.textContent).toBe(
+      `${t("floor.plan.pins.k", { name: "Sabre", k: "5" })} ${t("floor.plan.pins.gate", {
+        gate: t("floor.tabs.pools"),
+      })}`,
+    );
   });
 
   it("offers no pin in a variant's segment detail", async () => {

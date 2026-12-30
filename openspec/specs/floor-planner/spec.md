@@ -3,6 +3,7 @@
 ## Purpose
 TBD - created by archiving change add-floor-planner. Update Purpose after archive.
 ## Requirements
+
 ### Requirement: The planner reads a problem and has no other input
 The planner SHALL compute plans from a `Problem` and from nothing else. Every value
 that can change a plan SHALL be part of the `Problem`. The planner reads no clock,
@@ -16,7 +17,8 @@ A `Problem` has four parts, as the owner document names them:
     its items;
   - per discipline:
     - its kind;
-    - its entrant count N, and for a team discipline its member count as well;
+    - its entrant count N, and for a team discipline its member count and the number of
+      members in its largest lineup as well;
     - its format;
     - the discipline whose pools it takes over, if any;
   - the pistes;
@@ -69,6 +71,11 @@ counts k for which every pool size lies within the format's range. Pool sizes ar
 **Who the pool participants are.** For an individual discipline, its entrants. For a
 team discipline, the members of its teams, fencing individual pools.
 
+**Enough pools for a team.** In a team discipline, a k smaller than the largest lineup puts
+teammates in one pool (`floor-draw`, A team is spread evenly over the pools). The planner
+SHALL consider such a k only where the format's range allows no k at least as large as that
+lineup. A pinned k that the format's range allows is kept whatever the lineups are.
+
 **A discipline that takes over.** A discipline that takes over another's pool results
 (`floor-setup`) SHALL have no pools and no k. Only its elimination is planned.
 
@@ -88,6 +95,14 @@ pools.
 #### Scenario: No k fits
 - **WHEN** a discipline has N = 4 and a format of 5–7
 - **THEN** the discipline is reported infeasible, stating N = 4 and the range 5–7
+
+#### Scenario: A team discipline gets pools enough
+- **WHEN** a team discipline has 24 members in teams of four and a format of 5–8
+- **THEN** k = 4 (sizes 6) is considered, and k = 3 (sizes 8) is not, since it would put teammates in one pool
+
+#### Scenario: A small team discipline takes what the format allows
+- **WHEN** a team discipline has four teams of three and a format of 5–7
+- **THEN** k = 2 (sizes 6) is considered, though a team has three members
 
 #### Scenario: Byes fill the bracket
 - **WHEN** 20 advance

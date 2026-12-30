@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 
 import { ApiError } from "../../api";
 import { poolsApi } from "../floorApi";
-import type { ViewProps } from "./DrawView";
 import { StatsTable } from "./StatsTable";
+import type { ViewProps } from "./viewProps";
 
 /** Closed pools: the frozen ranking that seeds the elimination. Reopening
  *  is the tab's operation (ClosedActions). */

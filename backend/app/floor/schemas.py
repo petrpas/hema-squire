@@ -456,6 +456,16 @@ class ReserveUseOut(BaseModel):
     segment_id: int
 
 
+class TogetherOut(BaseModel):
+    """A team discipline whose teammates its pools cannot keep apart."""
+
+    discipline_id: int
+    pools: int
+    # the members of the largest lineup, and the most of one team in a pool
+    largest: int
+    most: int
+
+
 class PlanMetricsOut(BaseModel):
     last_end: dict[str, str]
     exclusion_load: int
@@ -479,6 +489,7 @@ class PlanMetricsOut(BaseModel):
     handovers: list[HandoverOut] = []
     finals_off: list[FinalsOffOut] = []
     finals_rest: list[FinalsRestOut] = []
+    spread: list[TogetherOut] = []
 
 
 class ExclusionOut(BaseModel):
@@ -556,8 +567,9 @@ class PinIn(BaseModel):
 
 class PinOut(BaseModel):
     id: int
-    # "n" is check-in's own pin: a closed discipline's N, added by its gate
-    kind: Literal["day", "k", "place", "n"]
+    # "n" and "pools" are the gates' own: a closed discipline's N, and an
+    # announced draw's pool count
+    kind: Literal["day", "k", "place", "n", "pools"]
     target: str
     value: dict[str, object]
     # the gate that added it; removed only by reopening that gate
@@ -607,6 +619,9 @@ class FloorPlanStateOut(BaseModel):
     # what the day skeleton leaves incomplete, named on the Plan tab (spec
     # floor-day-skeleton): "item:…", "order:…", "pistes:<segment id>"
     skeleton_missing: list[str] = []
+    # discipline id → the pool counts "Počet skupin" offers; none for a
+    # discipline nobody has entered or that fences no pools
+    pool_counts: dict[int, list[int]] = {}
 
 
 # ------------------------------------------------------------ check-in and today

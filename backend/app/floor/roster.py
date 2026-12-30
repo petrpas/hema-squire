@@ -64,6 +64,15 @@ class TeamEntry:
     # each member's (rating, rank) in the team discipline, parallel to
     # `members`; None where the row states none
     ratings: tuple[tuple[float | None, int | None], ...] = ()
+    # (person, rating, rank) of those the day's lineup fields though the team
+    # does not list them; the Data sheet fills it, the office knows none
+    substitutes: tuple[tuple[str, float | None, int | None], ...] = ()
+
+    def figures(self) -> dict[str, tuple[float | None, int | None]]:
+        """Everyone's (rating, rank) in the team discipline, by person."""
+        return {key: (rating, rank) for key, rating, rank in self.substitutes} | dict(
+            zip(self.members, self.ratings, strict=False)
+        )
 
 
 @dataclass(frozen=True)

@@ -8711,12 +8711,6 @@ button.floor-item-toggle {
 
 /* ----- floor pools and the piste screen (add-floor-pools) ----- */
 
-.floor-pool-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-
 .floor-pool {
   flex: 1 1 16rem;
 }
@@ -8729,6 +8723,266 @@ button.floor-item-toggle {
 .floor-pool ol {
   margin: 0;
   padding-left: 1.2rem;
+}
+
+/* the draw before it is announced: waves in columns, pistes in rows, and a
+   plain list without a schedule (rework-floor-draw-screen). A grid too wide
+   for the work scrolls within itself. */
+.floor-draw-scroll {
+  overflow-x: auto;
+}
+
+.floor-draw-grid {
+  width: 100%;
+  min-width: calc(4rem + var(--waves) * 13rem);
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.floor-draw-grid th,
+.floor-draw-grid td {
+  border-bottom: var(--border-w) solid var(--hairline);
+  padding: 0.6rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.floor-draw-grid th {
+  font-weight: 500;
+}
+
+.floor-draw-grid thead th {
+  border-bottom: 2px solid var(--rule-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.floor-draw-grid tr > th:first-child {
+  width: 4rem;
+  overflow-wrap: anywhere;
+}
+
+.floor-draw-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: 1.2rem 1rem;
+}
+
+.floor-draw-wave > h3 {
+  margin: 1.2rem 0 0.6rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 2px solid var(--rule-strong);
+  font-size: var(--body-size);
+}
+
+.floor-draw-wave > .floor-draw-pool {
+  margin-bottom: 1.2rem;
+}
+
+/* the pool measures itself, so its tiles pair up wherever it is wide enough */
+.floor-draw-pool {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.floor-draw-pool-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.6rem;
+  margin-bottom: 0.4rem;
+}
+
+.floor-draw-pool-head h3,
+.floor-draw-pool-head h4 {
+  margin: 0;
+  font-size: var(--body-size);
+}
+
+.floor-draw-pool-head .muted {
+  font-size: 12px;
+}
+
+.floor-tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container (min-width: 26rem) {
+  .floor-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.floor-tile {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0.35rem 0.5rem;
+  border: var(--border-w) solid var(--hairline);
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+  line-height: 1.35;
+}
+
+/* what can be picked is ruled in ink */
+.floor-tile-open {
+  border-color: var(--ink-faded);
+}
+
+.floor-pool-pick {
+  padding: 0.2rem 0.5rem;
+  border: var(--border-w) solid var(--ink-faded);
+  border-radius: var(--radius);
+  background: transparent;
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  .floor-tile-open:hover,
+  .floor-pool-pick:hover {
+    background: var(--paper-shade);
+  }
+}
+
+/* a highlighted value's mark: the whole frame in one of six hues and one of
+   three line styles (markLook). Three pixels, the least a double line needs,
+   the padding giving back the two they take, so highlighting moves nothing.
+   Worn here alone (spec design-system, The draw's marks). */
+.floor-tile.floor-mark {
+  border-width: 3px;
+  padding: calc(0.35rem - 2px) calc(0.5rem - 2px);
+}
+
+.floor-tile.floor-mark-dashed {
+  border-style: dashed;
+}
+
+.floor-tile.floor-mark-double {
+  border-style: double;
+}
+
+.floor-tile.floor-mark-1 {
+  border-color: var(--mark-1);
+}
+
+.floor-tile.floor-mark-2 {
+  border-color: var(--mark-2);
+}
+
+.floor-tile.floor-mark-3 {
+  border-color: var(--mark-3);
+}
+
+.floor-tile.floor-mark-4 {
+  border-color: var(--mark-4);
+}
+
+.floor-tile.floor-mark-5 {
+  border-color: var(--mark-5);
+}
+
+.floor-tile.floor-mark-6 {
+  border-color: var(--mark-6);
+}
+
+/* what is picked: a stamp frame on the stamp's tint, found at a glance in a
+   grid of sixty tiles. Two pixels, the padding giving back the one it takes. */
+.floor-tile.floor-picked,
+.floor-tile.floor-picked:hover {
+  border: 2px solid var(--stamp);
+  padding: calc(0.35rem - 1px) calc(0.5rem - 1px);
+  background: var(--stamp-tint);
+}
+
+.floor-pool-pick.floor-picked,
+.floor-pool-pick.floor-picked:hover {
+  border: 2px solid var(--stamp);
+  padding: calc(0.2rem - 1px) calc(0.5rem - 1px);
+  background: var(--stamp-tint);
+}
+
+.floor-tile-line {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.floor-tile-head {
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.floor-tile-seed {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.floor-tile-dot {
+  flex: none;
+  white-space: pre;
+}
+
+.floor-tile-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* a code is short and says nothing once cut, so the club gives way to it */
+.floor-tile-nationality {
+  flex: none;
+}
+
+/* the value the mark stands for */
+.floor-tile-marked {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.floor-draw-panel > * + * {
+  margin-top: 0.8rem;
+}
+
+.floor-score {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.floor-score caption {
+  text-align: left;
+  font-size: var(--label-size);
+}
+
+.floor-score th,
+.floor-score td {
+  border-bottom: var(--border-w) solid var(--hairline);
+  padding: 0.2rem 0;
+  font-weight: 400;
+  text-align: left;
+}
+
+.floor-score td,
+.floor-score thead th {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.floor-score tbody tr:last-child > * {
+  font-weight: 500;
 }
 
 .floor-bouts input[type="number"] {

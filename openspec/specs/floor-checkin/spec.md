@@ -145,7 +145,8 @@ feasible structure, the impact SHALL say so.
 - freeze the discipline's snapshot: for each entrant, their key, name, club,
   nationality, HEMA Ratings id and that discipline's rating and rank as the Data sheet
   stated them at that moment, with the floor's corrections and fetched figures included
-  (`floor-data`), and for a team discipline each present team and its lineup;
+  (`floor-data`), and for a team discipline each present team and its lineup, with the same
+  figures for each member it fields;
 - pin N for the planner, as the check-in gate's pin (`floor-plan`).
 
 **After closing.** Office changes after the close SHALL NOT change the snapshot. No
@@ -161,6 +162,10 @@ closed again.
 #### Scenario: A corrected rating is what the snapshot keeps
 - **WHEN** a fencer's Sabre rating was corrected on the Data sheet to 1550 and the desk then closes Sabre's check-in
 - **THEN** the snapshot holds 1550 for that fencer, and the draw seeds by it
+
+#### Scenario: A team member's rating is kept
+- **WHEN** Draci field a member whose Longsword Teams rating was corrected on the Data sheet to 1480 and the desk closes the discipline's check-in
+- **THEN** the snapshot holds 1480 for that member, and a later change of their club in the office does not change it
 
 #### Scenario: Teams are not mistaken for fencers
 - **WHEN** the desk asks to close Team Sabre Open with 17 teams present, fielding 62 arrived fencers

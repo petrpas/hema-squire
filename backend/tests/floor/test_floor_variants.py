@@ -6,7 +6,17 @@ from dataclasses import replace
 from app.floor.engine.model import KPin, Params
 from app.floor.engine.sensitivity import sensitivity
 from app.floor.engine.variants import plan
-from tests.floor.engine_fixtures import crew, day, discipline, fmt, items, lane, problem, segment
+from tests.floor.engine_fixtures import (
+    crew,
+    day,
+    discipline,
+    fmt,
+    items,
+    lane,
+    problem,
+    segment,
+    team_discipline,
+)
 
 
 def test_determinism():
@@ -191,3 +201,32 @@ def test_a_critical_lane_is_named():
     (critical,) = sensitivity(prob, variant).critical
 
     assert (critical.segment, critical.end - critical.content_end, critical.bound) == (3, 6, "max")
+
+
+# ------------------------------------------------------------ enough pools for a team
+
+
+def counts(result) -> set[int]:
+    return {choice.k for variant in result.variants for choice in variant.choices}
+
+
+def test_a_team_discipline_gets_pools_enough():
+    # 24 fencers in 5–8: k = 3 (eights) and k = 4 (sixes) both fit the format
+    teams = team_discipline(1, 6, 4, format=fmt(5, 8, team_match=20))
+
+    # without a schedule nothing is dominated, so every k considered is seen
+    assert counts(plan(problem(teams, schedule=False))) == {4}
+    alone = replace(teams, largest_team=0)
+    assert counts(plan(problem(alone, schedule=False))) == {3, 4}
+
+
+def test_a_small_team_discipline_takes_what_the_format_allows():
+    teams = team_discipline(1, 4, 3, format=fmt(5, 7, team_match=20))
+
+    assert counts(plan(problem(teams, schedule=False))) == {2}
+
+
+def test_a_pinned_k_answers_to_the_format_alone():
+    teams = team_discipline(1, 6, 4, format=fmt(5, 8, team_match=20))
+
+    assert counts(plan(problem(teams, pins=(KPin(1, 3),), schedule=False))) == {3}

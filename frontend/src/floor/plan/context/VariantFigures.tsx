@@ -9,7 +9,8 @@ import { reserveCalls } from "../referees";
  *  any shortage, the bracket collisions, the reserve pistes used, and with
  *  officials planned the reserve referees called, the busiest referee's
  *  load and the wave each fencing referee fences in (spec floor-plan, The
- *  variant's context box).
+ *  variant's context box). A team discipline with too few pools to keep
+ *  teammates apart is warned of here as long as the variant stands.
  *  A plan without a schedule has no times, waves or collisions. */
 export function VariantFigures({
   variant,
@@ -50,6 +51,16 @@ export function VariantFigures({
             <li>{t("floor.plan.variants.collisions", { count: metrics.collisions })}</li>
           </>
         )}
+        {(metrics.spread ?? []).map((s) => (
+          <li key={`spread-${s.discipline_id}`} className="floor-missing">
+            {t("floor.plan.variants.together", {
+              discipline: names.get(s.discipline_id) ?? "",
+              pools: s.pools,
+              largest: s.largest,
+              most: s.most,
+            })}
+          </li>
+        ))}
         {metrics.shortage > 0 && (
           <li>{t("floor.plan.variants.shortage", { count: metrics.shortage })}</li>
         )}

@@ -111,22 +111,25 @@ def test_the_draw_reproduces_from_its_seed(client, auth_headers):
     assert members[0] == members[1]
 
 
-def test_a_swap_shows_its_cost_and_a_locked_seed_is_refused(client, auth_headers):
+def test_a_swap_shows_its_cost_and_a_first_seed_may_move(client, auth_headers):
     organizer, ls = drawn(client, auth_headers, announce=False)
     draw = pools_of(client, organizer, ls)["draw"]
     seeds = {m["seed"]: m["key"] for p in draw["pools"] for m in p["members"]}
 
-    locked = client.post(
+    heads = client.post(
         f"{BASE}/pools/{ls}/swap", json={"a": seeds[1], "b": seeds[2]}, headers=organizer
     )
+    moved = pools_of(client, organizer, ls)["draw"]
     swapped = client.post(
         f"{BASE}/pools/{ls}/swap", json={"a": seeds[9], "b": seeds[10]}, headers=organizer
     )
 
-    assert locked.status_code == 409 and locked.json()["detail"] == "locked_seed"
+    assert heads.status_code == 204, heads.text
+    assert [p["members"][0]["seed"] for p in moved["pools"]] == [2, 1]
+    assert moved["score"]["snake"] > draw["score"]["snake"]
     assert swapped.status_code == 204, swapped.text
     after = pools_of(client, organizer, ls)["draw"]
-    assert after["previous_score"] == draw["score"]
+    assert after["drawn_score"] == draw["score"]
     assert set(after["score"]) == {"snake", "club", "nationality", "wave", "total"}
 
 

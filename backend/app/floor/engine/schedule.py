@@ -17,8 +17,8 @@ a start with the piste busy (design add-referee-planning D2).
 """
 
 import math
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Mapping, Sequence, Set
+from dataclasses import dataclass, field, replace
 from typing import NamedTuple
 
 from app.floor.engine import officials
@@ -40,6 +40,7 @@ from app.floor.engine.model import (
     Short,
     Stage,
 )
+from app.floor.engine.numbering import keeps_fencers_free, renumbered
 from app.floor.engine.structure import advancing, bracket, pool_bouts, pool_sizes
 
 # the rules a caller may lift to explain an empty result
@@ -84,7 +85,24 @@ def _gaps_ahead(rounds: int, index: int, rest: int) -> int:
     return sum(round_gap(rest, final=later == rounds) for later in range(index + 1, rounds + 1))
 
 
-def templates(discipline: DisciplineFacts, k: int, rest: int = 0) -> list[Template]:
+def _sizes(discipline: DisciplineFacts, k: int, started: Sequence[Activity]) -> list[int]:
+    """The pools' sizes by number. A started pool keeps its own, and the rest
+    share the sizes left, the larger first."""
+    sizes = list(pool_sizes(discipline.n_pool, k))
+    own = {a.ordinal: a.size for a in started if a.ordinal <= k}
+    left = list(sizes)
+    for size in own.values():
+        if size not in left:
+            # the count of entrants has changed since: nothing to share out
+            return sizes
+        left.remove(size)
+    rest = iter(left)
+    return [own[n] if n in own else next(rest) for n in range(1, k + 1)]
+
+
+def templates(
+    discipline: DisciplineFacts, k: int, rest: int = 0, started: Sequence[Activity] = ()
+) -> list[Template]:
     """A discipline's pools and elimination bouts for k pools. A discipline
     that takes over has no pools (k = 0). Tails count the gaps between
     rounds (design tune-floor-timing D3)."""
@@ -96,7 +114,7 @@ def templates(discipline: DisciplineFacts, k: int, rest: int = 0) -> list[Templa
     shape = bracket(advancing(discipline.n_bracket, None if team else fmt.advance))
     rounds = len(shape.rounds)
     elimination = rounds * bout + _gaps_ahead(rounds, 1, rest)
-    sizes = pool_sizes(discipline.n_pool, k) if k > 0 and discipline.takes_from is None else ()
+    sizes = _sizes(discipline, k, started) if k > 0 and discipline.takes_from is None else ()
     for number, size in enumerate(sizes, start=1):
         duration = pool_bouts(size) * fmt.slot_pool_bout
         out.append(
@@ -735,6 +753,32 @@ class _Floor:
                 self._seat(keeper, pool.id, (pool.day, pool.start, pool.end))
                 self._seat(holder, other.id, (other.day, other.start, other.end))
 
+    def number_pools(self, kept: Set[str]) -> None:
+        """Number each discipline's pools by wave, the pools in `kept` aside,
+        and carry the new ids to all that names a pool. Where that would seat an
+        official over the pool they are drawn in, which is known by its number,
+        the discipline keeps the numbers it was placed under."""
+        order = {p.id: p.ordinal for p in self.problem.pistes}
+        seated: dict[int, list[Activity]] = {}
+        for activity, people in self.seats.items():
+            for official in people:
+                seated.setdefault(official, []).append(self.index[activity])
+        new: dict[str, Activity] = {}
+        for discipline in {a.discipline for a in self.placed if a.kind == "pool"}:
+            pools = [a for a in self.placed if a.discipline == discipline and a.kind == "pool"]
+            found = renumbered(pools, waves(pools, discipline), order, kept)
+            if keeps_fencers_free(found, self.refs, discipline, seated):
+                new |= found
+
+        def named(activity: str) -> str:
+            return new[activity].id if activity in new else activity
+
+        self.placed = [new.get(a.id, a) for a in self.placed]
+        self.index = {a.id: a for a in self.placed}
+        self.seats = {named(k): v for k, v in self.seats.items()}
+        self.held = {o: {named(k): v for k, v in spans.items()} for o, spans in self.held.items()}
+        self.handovers = [replace(h, activity=named(h.activity)) for h in self.handovers]
+
     # -------------------------------------------------- pistes
 
     def fits(self, piste: int, template: Template, day: int, start: int) -> bool:
@@ -808,7 +852,7 @@ def waves(activities: Sequence[Activity], discipline: int) -> dict[str, int]:
     out: dict[str, int] = {}
     pools = sorted(
         (a for a in activities if a.discipline == discipline and a.kind == "pool"),
-        key=lambda a: (a.start, a.piste),
+        key=lambda a: (a.day, a.start, a.piste),
     )
     for pool in pools:
         counted[pool.piste] = counted.get(pool.piste, 0) + 1
@@ -907,7 +951,8 @@ def schedule(
 
     pending: dict[str, Template] = {}
     for discipline_id, choice in chosen.items():
-        for template in templates(by_id[discipline_id], choice.k, rest):
+        started = [a for a in problem.frozen if a.discipline == discipline_id and a.kind == "pool"]
+        for template in templates(by_id[discipline_id], choice.k, rest, started):
             pending[template.id] = template
 
     # what has started stays where it stands, with who sits on it
@@ -931,6 +976,8 @@ def schedule(
             pinned[pin.activity] = (index, pin)
         elif not any(a.id == pin.activity for a in problem.frozen):
             return Outcome(tuple(floor.placed), broken_pin=index)
+
+    pinned_ids = frozenset(pinned)
 
     def deadline(template: Template) -> _Position | None:
         positions = listings.get((template.discipline, template.item))
@@ -1226,6 +1273,7 @@ def schedule(
 
     if floor.rotate and floor.capped:
         floor.keep_pistes()
+    floor.number_pools({a.id for a in problem.frozen} | set(pinned_ids))
     placed = tuple(sorted(floor.placed, key=lambda a: (a.day, a.start, a.piste, a.id)))
     return Outcome(
         placed,

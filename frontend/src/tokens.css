@@ -31,6 +31,19 @@
   --ledger-red: #ddc0b4;
   --ledger-red-ink: #6e3b30;
 
+  /* The marks of the floor's draw: the frame of a tile whose
+     highlighted value is shared, and nothing else, on no other screen (spec design-system, The
+     draw's marks). Muted, so --stamp stays the only saturated color. The order
+     matters: the first six marks take the three line styles in turn, so
+     colors three apart share one, and those three pairs are the ones that stay
+     furthest apart for red-green color blindness (markLook). */
+  --mark-1: #2b65a2; /* blue */
+  --mark-2: #a98a1a; /* yellow */
+  --mark-3: #794589; /* violet */
+  --mark-4: #327a41; /* green */
+  --mark-5: #a84854; /* red */
+  --mark-6: #339797; /* teal */
+
   /* Typography */
   --font-ui: "IBM Plex Sans", system-ui, sans-serif;
   --font-data: "IBM Plex Mono", monospace;

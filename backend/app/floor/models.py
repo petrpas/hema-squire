@@ -10,6 +10,7 @@ without importing this module.
 """
 
 from datetime import date, datetime, time
+from typing import TypedDict
 
 from sqlalchemy import (
     JSON,
@@ -479,6 +480,18 @@ class FloorSnapshot(Base):
     n: Mapped[int] = mapped_column(Integer)
 
 
+class SnapshotMember(TypedDict):
+    """A team member as the snapshot froze them."""
+
+    key: str
+    name: str
+    club: str | None
+    nationality: str | None
+    hr_id: int | None
+    rating: float | None
+    rank: int | None
+
+
 class FloorSnapshotEntrant(Base):
     __tablename__ = "floor_snapshot_entrants"
 
@@ -495,10 +508,26 @@ class FloorSnapshotEntrant(Base):
     rank: Mapped[int | None] = mapped_column(Integer)
     # a team's arrived lineup, person keys in order
     members: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # the same members with their figures, which the draw seeds by; empty in
+    # a snapshot taken before they were kept (design draw-teams-apart D5)
+    lineup: Mapped[list[SnapshotMember]] = mapped_column(JSON, default=list, server_default="[]")
 
 
 # ------------------------------------------------------------ pools
 # (specs floor-draw, floor-pools, floor-ring; design add-floor-pools D3)
+
+
+class DrawnMember(TypedDict):
+    key: str
+    seed: int
+
+
+class DrawnPool(TypedDict):
+    """One pool of a draw as it was drawn, before any swap."""
+
+    number: int
+    snake: int
+    members: list[DrawnMember]
 
 
 class FloorDraw(Base):
@@ -514,8 +543,11 @@ class FloorDraw(Base):
     seed: Mapped[int] = mapped_column(BigInteger)
     weights: Mapped[dict[str, float]] = mapped_column(JSON, default=dict)
     score: Mapped[dict[str, float]] = mapped_column(JSON, default=dict)
-    # the score before the last swap, shown beside the current one
-    previous_score: Mapped[dict[str, float] | None] = mapped_column(JSON)
+    # the pools as they were drawn, which taking swaps back restores, and the
+    # score they had, shown beside the current one (design
+    # rework-floor-draw-screen D5)
+    drawn: Mapped[list[DrawnPool]] = mapped_column(JSON, default=list)
+    drawn_score: Mapped[dict[str, float]] = mapped_column(JSON, default=dict)
     announced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     announced_by: Mapped[int | None] = mapped_column(Integer)
     # the pools closed: the ranking is frozen
@@ -529,8 +561,12 @@ class FloorPool(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     draw_id: Mapped[int] = mapped_column(ForeignKey("floor_draws.id"), index=True)
+    # the number, wave, piste and start are the place's, which the plan gave
     number: Mapped[int] = mapped_column(Integer)
     wave: Mapped[int] = mapped_column(Integer)
+    # the fencers' place in the draw's snake, from 0: it goes with them when
+    # two pools swap (design rework-floor-draw-screen D1)
+    snake: Mapped[int] = mapped_column(Integer)
     # the published plan's activity this pool is, "SB:pool:3"
     activity_id: Mapped[str | None] = mapped_column(String(80))
     piste_id: Mapped[int | None] = mapped_column(Integer)

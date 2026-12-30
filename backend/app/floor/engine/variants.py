@@ -35,7 +35,7 @@ from app.floor.engine.schedule import (
     skeleton_overrun,
     waves,
 )
-from app.floor.engine.structure import pool_counts, pool_sizes
+from app.floor.engine.structure import offered_counts, pool_counts, pool_sizes
 
 CAP = 2000
 
@@ -46,11 +46,13 @@ def _k_choices(
     if discipline.takes_from is not None:
         return (0,)
     fmt = discipline.format
-    feasible = pool_counts(discipline.n_pool, fmt.pool_min, fmt.pool_max)
     for index, pin in enumerate(problem.pins):
         if index != ignored_pin and isinstance(pin, KPin) and pin.discipline == discipline.id:
-            return tuple(k for k in feasible if k == pin.k)
-    return feasible
+            # a pin answers to the format alone: a lineup that grew after an
+            # announced draw does not undo its count (design draw-teams-apart D6)
+            allowed = pool_counts(discipline.n_pool, fmt.pool_min, fmt.pool_max)
+            return tuple(k for k in allowed if k == pin.k)
+    return offered_counts(discipline.n_pool, fmt.pool_min, fmt.pool_max, discipline.largest_team)
 
 
 def _preferred(ks: Sequence[int], prefer_larger: bool) -> int:

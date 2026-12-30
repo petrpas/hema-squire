@@ -18,6 +18,11 @@ from app.floor.engine.pool_stats import BoutResult, check, compute
 FIXTURES = json.loads((Path(__file__).parent / "fixtures" / "hema_agent_draws.json").read_text())
 
 
+def waves(sizes: list[int]) -> tuple[int, ...]:
+    """The recorded pools per wave, as each pool's wave."""
+    return tuple(wave for wave, size in enumerate(sizes) for _ in range(size))
+
+
 def fencer(raw: dict) -> PoolFencer:
     return PoolFencer(
         key=raw["name"],
@@ -32,7 +37,7 @@ def test_the_draw_reproduces_every_recorded_case():
     for case in FIXTURES["draw"]:
         config = PoolConfig(
             num_pools=case["config"]["num_pools"],
-            wave_sizes=tuple(case["config"]["wave_sizes"]),
+            waves=waves(case["config"]["wave_sizes"]),
             parallel_waves=tuple(case["config"]["parallel_waves"]),
         )
         pools, score = solve(
@@ -78,7 +83,7 @@ def test_the_assignment_costs_no_more_than_brute_force(rows):
 def test_pool_heads_stay_in_the_first_row():
     case = FIXTURES["draw"][0]
     config = PoolConfig(
-        num_pools=case["config"]["num_pools"], wave_sizes=(case["config"]["num_pools"],)
+        num_pools=case["config"]["num_pools"], waves=(0,) * case["config"]["num_pools"]
     )
     pools, _ = solve([fencer(f) for f in case["fencers"]], config, Weights())
 
@@ -98,7 +103,7 @@ def test_other_disciplines_stay_out_of_parallel_waves_when_they_fit():
         )
         for i in range(1, 25)
     ]
-    config = PoolConfig(num_pools=4, wave_sizes=(2, 2), parallel_waves=(1,))
+    config = PoolConfig(num_pools=4, waves=(0, 0, 1, 1), parallel_waves=(1,))
 
     pools, score = solve(fencers, config, Weights())
 

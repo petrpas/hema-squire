@@ -2907,7 +2907,8 @@
           "window": "drží ho okno",
           "day_end": "drží ho konec dne",
           "min": "drží ho nejméně"
-        }
+        },
+        "together": "{{discipline}}: členy jednoho týmu nelze držet od sebe. Počet skupin: {{pools}}, členů nejpočetnějšího týmu: {{largest}}, z jednoho týmu v jedné skupině nejvýš: {{most}}."
       },
       "infeasible": {
         "structure": "{{name}} se nevejde do formátu ({{detail}}). Uprav rozsah skupin.",
@@ -3299,16 +3300,42 @@
       "redraw": "Rozlosovat znovu",
       "announce": "Vyhlásit los",
       "score": "Skóre losu",
-      "previousScore": "Před výměnou",
       "snake": "had",
       "club": "kluby",
       "nationality": "národnosti",
       "waveScore": "vlny",
-      "swapHint": "Výměna: klikni na dva šermíře. Nasazení z první řady se nemění.",
+      "scoreNow": "teď",
+      "scoreDrawn": "vylosováno",
+      "total": "celkem",
+      "allowSwaps": "Aktivovat režim výměn",
+      "reset": "Vrátit výměny",
+      "redrawLoses": "Provedené výměny se ztratí a skupiny se vylosují znovu.",
+      "swapHint": "Vyber dva šermíře z různých skupin, nebo dvě skupiny podle jejich čísla.",
+      "swapHintFencers": "Vyber dva šermíře z různých skupin.",
+      "waveHead": "Vlna {{wave}}",
+      "pisteHead": "Planš",
+      "piste": "planš {{name}}",
+      "fencerCount_one": "{{count}} šermíř",
+      "fencerCount_few": "{{count}} šermíři",
+      "fencerCount_many": "{{count}} šermíře",
+      "fencerCount_other": "{{count}} šermířů",
+      "boutCount_one": "{{count}} zápas",
+      "boutCount_few": "{{count}} zápasy",
+      "boutCount_many": "{{count}} zápasu",
+      "boutCount_other": "{{count}} zápasů",
+      "highlight": {
+        "title": "Zvýraznit",
+        "none": "nic",
+        "club": "klub",
+        "nationality": "národnost",
+        "team": "tým",
+        "unmarked_one": "Bez značky zůstává {{count}} další sdílená hodnota.",
+        "unmarked_few": "Bez značky zůstávají {{count}} další sdílené hodnoty.",
+        "unmarked_many": "Bez značky zůstává {{count}} další sdílené hodnoty.",
+        "unmarked_other": "Bez značky zůstává {{count}} dalších sdílených hodnot."
+      },
       "pool": "Skupina {{number}}",
-      "wave": "vlna {{wave}}",
       "refusals": {
-        "locked_seed": "Nasazení z první řady se nemění.",
         "wave": "Šermíř z jiné souběžné disciplíny nesmí do souběžné vlny.",
         "checkin_open": "Los čeká na uzavřenou prezenci.",
         "plan_not_published": "Los čte skupiny ze zveřejněného plánu; nejdřív plán publikuj.",
@@ -3316,6 +3343,13 @@
         "pools_closed": "Skupiny jsou uzavřené.",
         "draw_announced": "Los už je vyhlášený.",
         "too_few": "Na los jsou potřeba aspoň dva šermíři.",
+        "team_not_spread": "Po výměně by členové týmu nebyli ve skupinách rovnoměrně: {{teams}}.",
+        "teams_not_spread": "Los nelze provést. Tyto týmy nejde rozdělit do skupin rovnoměrně: {{teams}}. Někteří jejich členové nesmí do těchto vln: {{waves}}.",
+        "pool_wave": "Skupiny nelze vyměnit. Tito šermíři nesmí do vlny druhé skupiny: {{names}}.",
+        "no_schedule": "Celé skupiny lze vyměnit jen s naplánovaným rozvrhem.",
+        "pool_not_found": "Skupina v losu není; načti ho znovu.",
+        "not_in_draw": "Šermíř v losu není; načti ho znovu.",
+        "no_draw": "Los zatím nebyl proveden.",
         "failed": "Akce se nezdařila."
       },
       "scoreOf": "Body: {{name}}",
@@ -3341,7 +3375,8 @@
         "unknown_fencer": "Neznámý šermíř ve výsledcích: {{name}}."
       },
       "takenOver": "Disciplína nešermuje vlastní skupiny, přebírá výsledky z {{name}}:",
-      "notDrawn": "Los zatím nebyl proveden."
+      "notDrawn": "Los zatím nebyl proveden.",
+      "together": "Členy jednoho týmu nelze držet od sebe. Počet skupin: {{pools}}, členů nejpočetnějšího týmu: {{largest}}, z jednoho týmu v jedné skupině nejvýš: {{most}}."
     },
     "ring": {
       "title": "Odkazy pro planše",

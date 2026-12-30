@@ -18,6 +18,7 @@ export function SkeletonCheck({
   errorText,
   missing,
   k,
+  counts,
   onK,
 }: {
   days: SkeletonDay[];
@@ -30,6 +31,8 @@ export function SkeletonCheck({
   missing: string[];
   /** the draft's pinned pool counts */
   k: PinnedK;
+  /** the pool counts the planner considers, by discipline */
+  counts: Record<string, number[]>;
   onK: (discipline: number, k: number | null) => void;
 }) {
   const { t } = useTranslation();
@@ -116,6 +119,7 @@ export function SkeletonCheck({
                     <PoolCountSelect
                       name={d.name}
                       value={k[String(d.id)] ?? null}
+                      counts={counts[String(d.id)]}
                       onChange={(value) => onK(d.id, value)}
                     />
                   ) : (

@@ -6,7 +6,7 @@ minutes and day indexes; this module is where they become dates and instants
 in the tournament's zone.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.floor import fencing, people, progress, setup, skeleton
 from app.floor.engine import officials as seating
+from app.floor.engine import structure
 from app.floor.engine.model import (
     Activity,
     Choice,
@@ -112,24 +113,46 @@ def clock_minutes(clock: str) -> int:
 
 def _counts(
     session: Session, tid: int, tournament: Tournament, roster: Roster
-) -> tuple[dict[str, int], dict[str, int], dict[str, set[str]]]:
-    """Per discipline slug: pool participants, bracket entrants, and who.
+) -> tuple[dict[str, int], dict[str, int], dict[str, set[str]], dict[str, int]]:
+    """Per discipline slug: pool participants, bracket entrants, who, and a
+    team discipline's largest lineup.
     Read through `people.entrants`: the roster before a discipline's
     check-in closes, its snapshot after (spec floor-planner, Which N)."""
     n_pool: dict[str, int] = {}
     n_bracket: dict[str, int] = {}
     who: dict[str, set[str]] = {}
+    largest: dict[str, int] = {}
     for discipline in tournament.disciplines:
         found = people.entrants(session, tid, roster, discipline)
         if discipline.kind == "team":
             members = [key for team in found for key in team.members]
             n_pool[discipline.slug] = len(members)
+            largest[discipline.slug] = max((len(team.members) for team in found), default=0)
             who[discipline.slug] = set(members)
         else:
             n_pool[discipline.slug] = len(found)
             who[discipline.slug] = {e.key for e in found}
         n_bracket[discipline.slug] = len(found)
-    return n_pool, n_bracket, who
+    return n_pool, n_bracket, who, largest
+
+
+def offered_counts(
+    session: Session, tournament: Tournament, roster: Roster
+) -> dict[int, tuple[int, ...]]:
+    """Per discipline with entrants and pools of its own, the pool counts the
+    planner considers: what "Počet skupin" offers (spec floor-planner, Pool
+    structure follows the format and the hard rule)."""
+    n_pool, _, _, largest = _counts(session, tournament.id, tournament, roster)
+    formats = setup.effective(session, tournament).formats
+    out: dict[int, tuple[int, ...]] = {}
+    for discipline in tournament.disciplines:
+        row = formats.get(discipline.id)
+        n = n_pool[discipline.slug]
+        if row is not None and row.takes_pools_from is None and n > 0:
+            out[discipline.id] = structure.offered_counts(
+                n, row.pool_min, row.pool_max, largest.get(discipline.slug, 0)
+            )
+    return out
 
 
 def _format(row: FloorFormat, officials: bool) -> Format:
@@ -148,9 +171,12 @@ def _format(row: FloorFormat, officials: bool) -> Format:
 
 def _pins(session: Session, tid: int, ctx_dates: Sequence[date]) -> tuple[Pin, ...]:
     out: list[Pin] = []
-    for row in pins(session, tid):
+    # an announced draw's pool count comes first: it holds over one set by hand
+    for row in sorted(pins(session, tid), key=lambda row: row.kind != "pools"):
         value = row.value
-        if row.kind == "k":
+        if row.kind == "pools":
+            out.append(KPin(discipline=int(row.target), k=int(str(value["pools"]))))
+        elif row.kind == "k":
             out.append(KPin(discipline=int(row.target), k=int(str(value["k"]))))
         elif row.kind == "place":
             when = date.fromisoformat(str(value["day"]))
@@ -217,7 +243,7 @@ def build(
         )
     )
 
-    n_pool, n_bracket, who = _counts(session, tid, tournament, roster)
+    n_pool, n_bracket, who, largest = _counts(session, tid, tournament, roster)
     facts: list[DisciplineFacts] = []
     empty: list[int] = []
     for discipline in tournament.disciplines:
@@ -234,6 +260,7 @@ def build(
                 n_bracket=n_bracket[discipline.slug],
                 format=_format(row, seen.scope.plan_officials),
                 takes_from=row.takes_pools_from,
+                largest_team=largest.get(discipline.slug, 0),
             )
         )
     slug_of = {d.id: d.slug for d in tournament.disciplines}
@@ -886,11 +913,31 @@ def activity_json(context: Context, a: Activity) -> dict[str, object]:
     }
 
 
+def spread_json(found: structure.Together) -> dict[str, int]:
+    return {"pools": found.pools, "largest": found.largest, "most": found.most}
+
+
+def spread_of(context: Context, choices: Iterable[tuple[int, int]]) -> list[dict[str, int]]:
+    """The team disciplines a variant gives too few pools to keep teammates
+    apart, computed and never stored (spec floor-plan, A variant that cannot
+    keep teammates apart says so; design draw-teams-apart D7)."""
+    facts = {d.id: d for d in context.problem.disciplines}
+    out: list[dict[str, int]] = []
+    for discipline, k in choices:
+        found = (
+            structure.together(k, facts[discipline].largest_team) if discipline in facts else None
+        )
+        if found is not None:
+            out.append({"discipline_id": discipline, **spread_json(found)})
+    return out
+
+
 def variant_json(context: Context, chosen: Plan) -> dict[str, object]:
     return {
         "key": chosen.key,
         "choices": choices_json(context, chosen),
-        "metrics": metrics_json(context, chosen),
+        "metrics": metrics_json(context, chosen)
+        | {"spread": spread_of(context, ((c.discipline, c.k) for c in chosen.choices))},
         "exclusions": [
             {
                 "a": e.a,
@@ -917,7 +964,13 @@ def stored_json(session: Session, context: Context, plan: FloorPlan | None) -> d
         "status": plan.status,
         "created_at": plan.created_at,
         "choices": plan.variant,
-        "metrics": plan.metrics,
+        "metrics": plan.metrics
+        | {
+            "spread": spread_of(
+                context,
+                ((int(str(c["discipline_id"])), int(str(c["k"]))) for c in plan.variant),
+            )
+        },
         "exclusions": plan.exclusions,
         "collisions": plan.collisions,
         "activities": [

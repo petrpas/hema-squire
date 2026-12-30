@@ -14,7 +14,17 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 
 from app.auth import require_console_access, require_published
-from app.floor import bracket, officiating, people, poolbouts, pools, results, ring, sheets
+from app.floor import (
+    bracket,
+    officiating,
+    people,
+    planning,
+    poolbouts,
+    pools,
+    results,
+    ring,
+    sheets,
+)
 from app.floor.adapters.office import (
     FencerDep,
     SessionDep,
@@ -66,6 +76,14 @@ class SwapIn(BaseModel):
     b: Annotated[str, StringConstraints(min_length=1, max_length=80)]
 
 
+class SwapPoolsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # the two pools' numbers
+    a: RowId
+    b: RowId
+
+
 class KeyIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -114,9 +132,8 @@ def floor_pools(
     require_console_access(session, tournament, fencer)
     discipline = _discipline(tournament, discipline_id)
     tid = tournament.id
-    names = {
-        k: p.name for k, p in people.persons(session, tid, roster(session, tournament)).items()
-    }
+    found = roster(session, tournament)
+    names = {k: p.name for k, p in people.persons(session, tid, found).items()}
     draw = pools.draw_of(session, tid, discipline.id)
     out: dict[str, object] = {
         "state": poolbouts.state(session, tid, discipline.id),
@@ -127,9 +144,13 @@ def floor_pools(
     if draw is None:
         return out
     bouts = pools.bouts_of(session, tid, discipline.id)
+    members = pools.shown(session, tid, found, discipline, draw)
+    warned = pools.together(session, tid, found, discipline, draw)
     out["draw"] = {
+        "spread": planning.spread_json(warned) if warned is not None else None,
         "score": draw.score,
-        "previous_score": draw.previous_score,
+        "drawn_score": draw.drawn_score,
+        "altered": pools.altered(session, draw),
         "announced_at": draw.announced_at,
         "closed_at": draw.closed_at,
         "pools": [
@@ -138,9 +159,7 @@ def floor_pools(
                 "wave": pool.wave,
                 "piste_id": pool.piste_id,
                 "planned_start": pool.planned_start,
-                "members": [
-                    {"key": m.entrant_key, "seed": m.seed} for m in pools.members_of(session, pool)
-                ],
+                "members": members[pool.number],
                 "bouts": [
                     {
                         "id": b.id,
@@ -199,6 +218,40 @@ def floor_swap(
     discipline = _write(tournament, discipline_id)
     try:
         pools.swap(session, tournament.id, roster(session, tournament), discipline, data.a, data.b)
+    except pools.Refused as error:
+        raise _refused(error) from None
+    session.commit()
+
+
+@router.post("/{slug}/floor/pools/{discipline_id}/swap-pools", status_code=204)
+def floor_swap_pools(
+    discipline_id: RowId,
+    data: SwapPoolsIn,
+    tournament: TournamentDep,
+    session: SessionDep,
+    fencer: FencerDep,
+) -> None:
+    """Exchange the fencers of two pools; the places stay."""
+    require_console_access(session, tournament, fencer)
+    discipline = _write(tournament, discipline_id)
+    try:
+        pools.swap_pools(
+            session, tournament.id, roster(session, tournament), discipline, data.a, data.b
+        )
+    except pools.Refused as error:
+        raise _refused(error) from None
+    session.commit()
+
+
+@router.post("/{slug}/floor/pools/{discipline_id}/reset", status_code=204)
+def floor_draw_reset(
+    discipline_id: RowId, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
+) -> None:
+    """ "Vrátit výměny": the draw as it was drawn."""
+    require_console_access(session, tournament, fencer)
+    discipline = _write(tournament, discipline_id)
+    try:
+        pools.reset(session, tournament.id, discipline.id)
     except pools.Refused as error:
         raise _refused(error) from None
     session.commit()

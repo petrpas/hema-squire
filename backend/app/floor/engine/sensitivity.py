@@ -6,7 +6,7 @@ from typing import Literal
 
 from app.floor.engine.model import Plan, Problem, SegmentPlan
 from app.floor.engine.schedule import schedule
-from app.floor.engine.structure import pool_counts
+from app.floor.engine.structure import offered_counts
 
 # how far from N the structure thresholds are looked for
 REACH = 64
@@ -62,12 +62,13 @@ def sensitivity(problem: Problem, plan: Plan) -> Sensitivity:
     for discipline in problem.disciplines:
         fmt = discipline.format
         n = discipline.n_pool
-        here = pool_counts(n, fmt.pool_min, fmt.pool_max)
+        largest = discipline.largest_team
+        here = offered_counts(n, fmt.pool_min, fmt.pool_max, largest)
         below = next(
             (
                 m
                 for m in range(n - 1, max(n - REACH, 0), -1)
-                if pool_counts(m, fmt.pool_min, fmt.pool_max) != here
+                if offered_counts(m, fmt.pool_min, fmt.pool_max, largest) != here
             ),
             None,
         )
@@ -75,7 +76,7 @@ def sensitivity(problem: Problem, plan: Plan) -> Sensitivity:
             (
                 m
                 for m in range(n + 1, n + REACH)
-                if pool_counts(m, fmt.pool_min, fmt.pool_max) != here
+                if offered_counts(m, fmt.pool_min, fmt.pool_max, largest) != here
             ),
             None,
         )

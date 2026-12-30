@@ -52,6 +52,7 @@ BODIES: dict[tuple[str, str], object] = {
         "a": "reg:1",
         "b": "reg:2",
     },
+    ("POST", "/api/tournaments/{slug}/floor/pools/{discipline_id}/swap-pools"): {"a": 1, "b": 2},
     ("PUT", "/api/tournaments/{slug}/floor/pools/bouts/{bout_id}"): {
         "score_a": 5,
         "score_b": 3,

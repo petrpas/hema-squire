@@ -266,6 +266,15 @@ export interface PlanActivity {
   lane?: number | null;
 }
 
+/** Teammates who cannot be kept apart: the pools, the members of the largest
+ *  team, and the most of one team who share a pool (spec floor-draw, A team is
+ *  spread evenly over the pools). */
+export interface Spread {
+  pools: number;
+  largest: number;
+  most: number;
+}
+
 export interface PlanMetrics {
   last_end: Record<string, string>;
   exclusion_load: number;
@@ -305,6 +314,8 @@ export interface PlanMetrics {
     minutes: number;
     pause: number | null;
   }[];
+  /** team disciplines given fewer pools than their largest lineup has members */
+  spread?: (Spread & { discipline_id: number })[];
 }
 
 /** A reserve referee the variant calls for one block. */
@@ -383,8 +394,9 @@ export interface StoredPlan {
 
 export interface Pin {
   id: number;
-  /** "n" is check-in's own: a closed discipline's N, added by its gate */
-  kind: "k" | "place" | "n";
+  /** "n" and "pools" are the gates' own: a closed discipline's N, and an
+   *  announced draw's pool count */
+  kind: "k" | "place" | "n" | "pools";
   target: string;
   value: Record<string, unknown>;
   gate: string | null;
@@ -421,6 +433,9 @@ export interface PlanState {
   setup_missing: string[];
   /** what the day skeleton leaves incomplete, named beside its rows */
   skeleton_missing?: string[];
+  /** discipline id → the pool counts the planner considers; absent for a
+   *  discipline nobody has entered */
+  pool_counts?: Record<string, number[]>;
 }
 
 export const planApi = {
@@ -578,12 +593,21 @@ export interface PoolBout {
   version: number;
 }
 
+export interface DrawMember {
+  key: string;
+  seed: number;
+  club: string | null;
+  nationality: string | null;
+  /** The team's name, in a team discipline. */
+  team: string | null;
+}
+
 export interface DrawPool {
   number: number;
   wave: number;
   piste_id: number | null;
   planned_start: string | null;
-  members: { key: string; seed: number }[];
+  members: DrawMember[];
   bouts: PoolBout[];
 }
 
@@ -610,8 +634,13 @@ export interface PoolsView {
   checkin_closed: boolean;
   names: Record<string, string>;
   draw: {
+    /** null where teammates are kept apart, or no team fences */
+    spread: Spread | null;
     score: DrawScore;
-    previous_score: DrawScore | null;
+    /** The score of the pools as they were drawn. */
+    drawn_score: DrawScore;
+    /** Whether swaps left the pools other than they were drawn. */
+    altered: boolean;
     announced_at: string | null;
     closed_at: string | null;
     pools: DrawPool[];
@@ -656,6 +685,13 @@ export const poolsApi = {
       method: "POST",
       body: JSON.stringify({ a, b }),
     }),
+  swapPools: (slug: string, discipline: number, a: number, b: number) =>
+    request<void>(`${pools(slug, discipline)}/swap-pools`, {
+      method: "POST",
+      body: JSON.stringify({ a, b }),
+    }),
+  reset: (slug: string, discipline: number) =>
+    request<void>(`${pools(slug, discipline)}/reset`, { method: "POST" }),
   announce: (slug: string, discipline: number) =>
     request<void>(`${pools(slug, discipline)}/announce`, { method: "POST" }),
   reopenPreview: (slug: string, discipline: number) =>

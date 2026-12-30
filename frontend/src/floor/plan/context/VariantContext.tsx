@@ -38,7 +38,13 @@ export function VariantContext({
       {standing === "working" && plan.sensitivity && (
         <SensitivitySection sensitivity={plan.sensitivity} names={names} />
       )}
-      <PinsSection slug={slug} pins={plan.pins} setup={setup} onChanged={onChanged} />
+      <PinsSection
+        slug={slug}
+        pins={plan.pins}
+        counts={plan.pool_counts ?? {}}
+        setup={setup}
+        onChanged={onChanged}
+      />
     </>
   );
 }

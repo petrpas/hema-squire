@@ -7,8 +7,8 @@ closes and from its snapshot after. No consumer cares where a person came
 from; this is also the seam a second roster adapter will use.
 """
 
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from sqlalchemy import select
@@ -28,6 +28,19 @@ LOCAL = "local:"
 
 
 @dataclass(frozen=True)
+class Member:
+    """A person a team fields, with their own figures in its discipline."""
+
+    key: str
+    name: str
+    club: str | None
+    nationality: str | None
+    hr_id: int | None
+    rating: float | None
+    rank: int | None
+
+
+@dataclass(frozen=True)
 class Entrant:
     """One entrant of a discipline: a person, or a team with its members."""
 
@@ -42,6 +55,11 @@ class Entrant:
     paid: bool
     # a team's members, person keys in lineup order
     members: tuple[str, ...] = ()
+    # the same members with their figures; empty for a snapshot taken before
+    # they were kept (design draw-teams-apart D5)
+    lineup: tuple[Member, ...] = ()
+    # of a person fencing a team discipline's pools: the team that fields them
+    team: str | None = None
 
 
 def entry_key(person: str, discipline: int) -> str:
@@ -89,6 +107,30 @@ def lineup_of(team: TeamEntry, stated: dict[str, tuple[str, ...]]) -> tuple[str,
     return stated.get(team.key, team.members)
 
 
+def fielded(
+    keys: Iterable[str],
+    persons: Mapping[str, Person],
+    figures: Mapping[str, tuple[float | None, int | None]],
+) -> tuple[Member, ...]:
+    """The named persons as team members, each with their own figures."""
+    out: list[Member] = []
+    for key in keys:
+        person = persons.get(key)
+        rating, rank = figures.get(key, (None, None))
+        out.append(
+            Member(
+                key=key,
+                name=person.name if person is not None else key,
+                club=person.club if person is not None else None,
+                nationality=person.nationality if person is not None else None,
+                hr_id=person.hr_id if person is not None else None,
+                rating=rating,
+                rank=rank,
+            )
+        )
+    return tuple(out)
+
+
 def withdrawn(session: Session, tid: int) -> set[str]:
     return set(
         session.scalars(
@@ -130,6 +172,7 @@ def live(session: Session, tid: int, roster: Roster, discipline: FloorDiscipline
                 rank=None,
                 paid=team.paid,
                 members=lineup_of(team, stated),
+                lineup=fielded(lineup_of(team, stated), people, team.figures()),
             )
             for team in roster.teams
             if team.discipline == discipline.slug and team.key not in gone
@@ -186,20 +229,8 @@ def present(
     for team in found:
         members = tuple(key for key in team.members if key in here)
         if len(members) >= least:
-            out.append(
-                Entrant(
-                    key=team.key,
-                    kind="team",
-                    name=team.name,
-                    club=None,
-                    nationality=None,
-                    hr_id=None,
-                    rating=None,
-                    rank=None,
-                    paid=team.paid,
-                    members=members,
-                )
-            )
+            lineup = tuple(member for member in team.lineup if member.key in here)
+            out.append(replace(team, members=members, lineup=lineup))
     return out
 
 
@@ -224,6 +255,7 @@ def entrants(
             # the snapshot keeps who fences, not who paid
             paid=True,
             members=tuple(row.members),
+            lineup=tuple(Member(**member) for member in row.lineup),
         )
         for row in session.scalars(
             select(FloorSnapshotEntrant)

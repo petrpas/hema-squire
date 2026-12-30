@@ -4,13 +4,21 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ApiError } from "../../api";
 import i18n from "../../i18n";
-import { type DrawPool, type PoolsView, poolsApi, ringApi } from "../floorApi";
+import {
+  type DrawPool,
+  type FloorSetup,
+  floorApi,
+  type PoolsView,
+  poolsApi,
+  ringApi,
+} from "../floorApi";
 import RingScreen from "../ring/RingScreen";
-import { DrawView } from "./DrawView";
 import { PoolSheet } from "./PoolSheet";
+import PoolsTab from "./PoolsTab";
 
-// The draw, the sheet and the piste screen (specs floor-draw, floor-pools,
+// The pools, the sheet and the piste screen (specs floor-draw, floor-pools,
 // floor-ring).
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -23,9 +31,9 @@ const pool: DrawPool = {
   piste_id: 3,
   planned_start: null,
   members: [
-    { key: "a", seed: 1 },
-    { key: "b", seed: 3 },
-    { key: "c", seed: 5 },
+    { key: "a", seed: 1, club: null, nationality: null, team: null },
+    { key: "b", seed: 3, club: null, nationality: null, team: null },
+    { key: "c", seed: 5, club: null, nationality: null, team: null },
   ],
   bouts: [
     {
@@ -62,8 +70,10 @@ const view: PoolsView = {
   checkin_closed: true,
   names: { a: "Adéla", b: "Boris", c: "Cyril" },
   draw: {
+    spread: null,
     score: { snake: 1, club: 10, nationality: 0.5, wave: 0, total: 11.5 },
-    previous_score: null,
+    drawn_score: { snake: 1, club: 10, nationality: 0.5, wave: 0, total: 11.5 },
+    altered: false,
     announced_at: null,
     closed_at: null,
     pools: [pool],
@@ -110,45 +120,78 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("the draw", () => {
-  it("swaps the two fencers picked and shows the score broken down", async () => {
-    const swap = vi.spyOn(poolsApi, "swap").mockResolvedValue(undefined);
+describe("teams spread over the pools", () => {
+  const spread = { pools: 2, largest: 3, most: 2 };
+  const setup: FloorSetup = {
+    disciplines: [{ id: 2, slug: "TM", name: "Longsword Teams", kind: "team" }],
+    persons: [],
+    scope: {
+      plan_schedule: true,
+      multi_day: false,
+      plan_officials: false,
+      fencing_referees: false,
+    },
+    days: { stored: true, days: [] },
+    pistes: [],
+    formats: [],
+    officials: [],
+    params: { slack_percent: 10, min_rest_minutes: 10, rotate_referees: false },
+    preferences: { pool_size: "larger", club_weight: 10, nationality_weight: 3 },
+  };
+
+  async function open(state: PoolsView["state"]) {
+    const draw = view.draw;
+    if (draw === null) throw new Error("no draw");
+    vi.spyOn(floorApi, "setup").mockResolvedValue(setup);
+    vi.spyOn(poolsApi, "ringKeys").mockResolvedValue([]);
+    vi.spyOn(poolsApi, "view").mockResolvedValue({ ...view, state, draw: { ...draw, spread } });
     mount(
-      <DrawView
-        slug="cup"
-        discipline={2}
-        view={view}
-        name={(k) => view.names[k] ?? k}
-        pistes={new Map()}
-        schedule={true}
-        onChanged={() => {}}
-      />,
+      <MemoryRouter>
+        <PoolsTab slug="cup" />
+      </MemoryRouter>,
     );
-    const buttons = [...(host?.querySelectorAll(".floor-pool button") ?? [])];
-
-    act(() => (buttons[1] as HTMLButtonElement).click());
-    act(() => (buttons[2] as HTMLButtonElement).click());
     await settle();
+  }
 
-    expect(swap).toHaveBeenCalledWith("cup", 2, "b", "c");
-    expect(host?.textContent).toContain(t("floor.pools.club"));
+  const warning = () =>
+    [...(host?.querySelectorAll("p") ?? [])].find(
+      (p) => p.textContent === t("floor.pools.together", spread),
+    );
+
+  it.each(["waiting", "running", "complete"] as const)(
+    "warns while the draw is %s, with nothing to dismiss it",
+    async (state) => {
+      await open(state);
+
+      expect(warning()).toBeDefined();
+      expect(warning()?.querySelector("button")).toBeNull();
+    },
+  );
+
+  it("warns no more once the pools are closed", async () => {
+    await open("closed");
+
+    expect(host?.textContent).toContain(t("floor.pools.closedTitle"));
+    expect(warning()).toBeUndefined();
   });
 
-  it("names no wave when no schedule is planned", () => {
-    mount(
-      <DrawView
-        slug="cup"
-        discipline={2}
-        view={view}
-        name={(k) => view.names[k] ?? k}
-        pistes={new Map()}
-        schedule={false}
-        onChanged={() => {}}
-      />,
+  it("names the teams and the waves a refused draw could not reconcile", async () => {
+    await open("waiting");
+    vi.spyOn(poolsApi, "draw").mockRejectedValue(
+      new ApiError(409, {
+        reason: "teams_not_spread",
+        items: { teams: ["Draci", "Vlci"], waves: [1, 3] },
+      }),
     );
+    const redraw = [...(host?.querySelectorAll("button") ?? [])].find(
+      (b) => b.textContent === t("floor.pools.redraw"),
+    );
+    act(() => redraw?.click());
+    await settle();
 
-    expect(host?.textContent).not.toContain(t("floor.pools.wave", { wave: 1 }));
-    expect(host?.textContent).not.toContain(t("floor.pools.waveScore"));
+    expect(host?.querySelector('[role="alert"]')?.textContent).toBe(
+      t("floor.pools.refusals.teams_not_spread", { teams: "Draci, Vlci", waves: "1, 3" }),
+    );
   });
 });
 
@@ -211,7 +254,6 @@ describe("the piste screen", () => {
   }
 
   it("states that a revoked link is no longer valid", async () => {
-    const { ApiError } = await import("../../api");
     vi.spyOn(ringApi, "current").mockRejectedValue(new ApiError(404, "ring_key_invalid"));
     open("#old-key-0001");
     await settle();

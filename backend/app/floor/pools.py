@@ -8,6 +8,7 @@ its bouts in sheet order and pins its pools for the planner.
 
 import random
 import secrets
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -16,10 +17,12 @@ from sqlalchemy.orm import Session
 
 from app.floor import gates, people, planning, setup
 from app.floor.engine import draw as engine
+from app.floor.engine import structure
 from app.floor.engine.model import Activity
 from app.floor.engine.pool_order import order
 from app.floor.engine.variants import waves
 from app.floor.models import (
+    DrawnPool,
     FloorBout,
     FloorDraw,
     FloorFormat,
@@ -93,6 +96,8 @@ def bouts_of(session: Session, tid: int, discipline: int) -> list[FloorBout]:
 @dataclass(frozen=True)
 class PlannedPool:
     activity_id: str
+    # the pool's number in the plan, which Rozvrh shows
+    ordinal: int
     wave: int
     # None for a pool of a plan made without a schedule
     piste: int | None
@@ -100,7 +105,7 @@ class PlannedPool:
 
 
 def planned_pools(session: Session, tid: int, discipline: int) -> list[PlannedPool]:
-    """The published plan's pools of the discipline, by wave then number."""
+    """The published plan's pools of the discipline, by wave, start and number."""
     current = planning.published(session, tid)
     if current is None:
         return []
@@ -115,7 +120,7 @@ def planned_pools(session: Session, tid: int, discipline: int) -> list[PlannedPo
     if len(placed) < len(rows):
         # without a schedule there are no waves: every pool is wave 1
         unplaced = sorted(rows, key=lambda r: r.ordinal)
-        return [PlannedPool(r.activity_id, 1, r.piste_id, r.starts_at) for r in unplaced]
+        return [PlannedPool(r.activity_id, r.ordinal, 1, r.piste_id, r.starts_at) for r in unplaced]
     activities = [
         Activity(
             id=r.activity_id,
@@ -132,10 +137,11 @@ def planned_pools(session: Session, tid: int, discipline: int) -> list[PlannedPo
     ]
     wave_of = waves(activities, discipline)
     by_id = {r.activity_id: r for r in placed}
-    found = [PlannedPool(a.id, wave_of[a.id], a.piste, by_id[a.id].starts_at) for a in activities]
-    return sorted(
-        found, key=lambda p: (p.wave, p.start.timestamp() if p.start else 0, p.activity_id)
-    )
+    found = [
+        PlannedPool(a.id, a.ordinal, wave_of[a.id], a.piste, by_id[a.id].starts_at)
+        for a in activities
+    ]
+    return sorted(found, key=lambda p: (p.wave, p.start.timestamp() if p.start else 0, p.ordinal))
 
 
 def _parallel(session: Session, tid: int, discipline: int) -> tuple[set[int], set[int]]:
@@ -189,24 +195,23 @@ def participants(
     if discipline.kind != "team":
         return found
     known = people.persons(session, tid, roster)
-    out: list[people.Entrant] = []
-    for team in found:
-        for key in team.members:
-            person = known.get(key)
-            out.append(
-                people.Entrant(
-                    key=key,
-                    kind="person",
-                    name=person.name if person else key,
-                    club=person.club if person else None,
-                    nationality=person.nationality if person else None,
-                    hr_id=person.hr_id if person else None,
-                    rating=None,
-                    rank=None,
-                    paid=True,
-                )
-            )
-    return out
+    return [
+        people.Entrant(
+            key=member.key,
+            kind="person",
+            name=member.name,
+            club=member.club,
+            nationality=member.nationality,
+            hr_id=member.hr_id,
+            rating=member.rating,
+            rank=member.rank,
+            paid=True,
+            team=team.key,
+        )
+        for team in found
+        # a snapshot taken before the figures were kept names its members alone
+        for member in team.lineup or people.fielded(team.members, known, {})
+    ]
 
 
 def seeded(entrants: list[people.Entrant], seed: int) -> list[people.Entrant]:
@@ -256,7 +261,7 @@ def _solve(
     wave_numbers = sorted({p.wave for p in planned})
     config = engine.PoolConfig(
         num_pools=len(planned),
-        wave_sizes=tuple(sum(1 for p in planned if p.wave == w) for w in wave_numbers),
+        waves=tuple(wave_numbers.index(p.wave) for p in planned),
         parallel_waves=tuple(i for i, w in enumerate(wave_numbers) if w in parallel),
     )
     fence = _fence_waves(session, tid, discipline.id, wave_numbers)
@@ -268,12 +273,41 @@ def _solve(
             club=e.club,
             other_disciplines=("parallel",) if e.key in in_beside else (),
             waves=fence.get(e.key),
+            team=e.team,
         )
         for index, e in enumerate(entrants, start=1)
     ]
     weights = _weights(session, tid)
-    pools, score = engine.solve(fencers, config, weights)
+    try:
+        pools, score = engine.solve(fencers, config, weights)
+    except engine.NoEvenDraw as refusal:
+        raise Refused(
+            "teams_not_spread",
+            {
+                "teams": _team_names(session, tid, roster, discipline, refusal.teams),
+                "waves": [wave_numbers[wave] for wave in refusal.waves],
+            },
+        ) from None
     return pools, score, planned, weights
+
+
+def _team_names(
+    session: Session,
+    tid: int,
+    roster: Roster,
+    discipline: FloorDiscipline,
+    keys: tuple[str, ...],
+) -> list[str]:
+    names = {e.key: e.name for e in people.entrants(session, tid, roster, discipline)}
+    return sorted(names.get(key, key) for key in keys)
+
+
+def together(
+    session: Session, tid: int, roster: Roster, discipline: FloorDiscipline, draw: FloorDraw
+) -> structure.Together | None:
+    """The drawn teams that cannot be kept apart, which the draw warns of."""
+    sizes = Counter(e.team for e in participants(session, tid, roster, discipline) if e.team)
+    return structure.together(len(pools_of(session, draw)), max(sizes.values(), default=0))
 
 
 def _score_json(score: engine.Score) -> dict[str, float]:
@@ -313,29 +347,52 @@ def make(
         seed=drawn_seed,
         weights={"club": weights.club, "nationality": weights.nationality},
         score=_score_json(score),
-        previous_score=None,
+        drawn_score=_score_json(score),
     )
     session.add(row)
     session.flush()
-    for number, (fencers, plan) in enumerate(zip(pools, planned, strict=True), start=1):
+    for snake, (fencers, plan) in enumerate(zip(pools, planned, strict=True)):
         pool = FloorPool(
             draw_id=row.id,
-            number=number,
+            number=plan.ordinal,
             wave=plan.wave,
+            snake=snake,
             activity_id=plan.activity_id,
             piste_id=plan.piste,
             planned_start=plan.start,
         )
         session.add(pool)
         session.flush()
-        for ordinal, fencer in enumerate(sorted(fencers, key=lambda f: f.seed), start=1):
-            session.add(
-                FloorPoolMember(
-                    pool_id=pool.id, entrant_key=fencer.key, ordinal=ordinal, seed=fencer.seed
-                )
-            )
+        _fill(session, pool, [(f.key, f.seed) for f in fencers])
+    row.drawn = _layout(session, row)
     session.flush()
     return row
+
+
+def _fill(session: Session, pool: FloorPool, members: list[tuple[str, int]]) -> None:
+    """Put the fencers, each with their seed, in the pool in seed order, in
+    place of those who stand there."""
+    session.execute(delete(FloorPoolMember).where(FloorPoolMember.pool_id == pool.id))
+    for ordinal, (key, seed) in enumerate(sorted(members, key=lambda m: m[1]), start=1):
+        session.add(FloorPoolMember(pool_id=pool.id, entrant_key=key, ordinal=ordinal, seed=seed))
+    session.flush()
+
+
+def _layout(session: Session, draw: FloorDraw) -> list[DrawnPool]:
+    return [
+        {
+            "number": pool.number,
+            "snake": pool.snake,
+            "members": [{"key": m.entrant_key, "seed": m.seed} for m in members_of(session, pool)],
+        }
+        for pool in pools_of(session, draw)
+    ]
+
+
+def altered(session: Session, draw: FloorDraw) -> bool:
+    """Whether the pools differ from those drawn; swaps undone by hand leave
+    nothing to take back."""
+    return _layout(session, draw) != draw.drawn
 
 
 def _delete_pools(session: Session, draw: FloorDraw) -> None:
@@ -349,7 +406,8 @@ def _delete_pools(session: Session, draw: FloorDraw) -> None:
 def _assignment(
     session: Session, draw: FloorDraw, discipline: FloorDiscipline, tid: int, roster: Roster
 ) -> tuple[list[list[engine.PoolFencer]], engine.PoolConfig, list[FloorPool]]:
-    pools = pools_of(session, draw)
+    """The pools as the engine reads them, by their fencers' place in the snake."""
+    pools = sorted(pools_of(session, draw), key=lambda p: p.snake)
     entrants = {e.key: e for e in participants(session, tid, roster, discipline)}
     parallel, beside = _parallel(session, tid, discipline.id)
     in_beside: set[str] = set()
@@ -359,7 +417,7 @@ def _assignment(
     wave_numbers = sorted({p.wave for p in pools})
     config = engine.PoolConfig(
         num_pools=len(pools),
-        wave_sizes=tuple(sum(1 for p in pools if p.wave == w) for w in wave_numbers),
+        waves=tuple(wave_numbers.index(p.wave) for p in pools),
         parallel_waves=tuple(i for i, w in enumerate(wave_numbers) if w in parallel),
     )
     fence = _fence_waves(session, tid, discipline.id, wave_numbers)
@@ -374,6 +432,7 @@ def _assignment(
                 club=entrants[m.entrant_key].club if m.entrant_key in entrants else None,
                 other_disciplines=("parallel",) if m.entrant_key in in_beside else (),
                 waves=fence.get(m.entrant_key),
+                team=entrants[m.entrant_key].team if m.entrant_key in entrants else None,
             )
             for m in members_of(session, pool)
         ]
@@ -385,13 +444,9 @@ def _assignment(
 def swap(
     session: Session, tid: int, roster: Roster, discipline: FloorDiscipline, a: str, b: str
 ) -> FloorDraw:
-    """Swap two fencers of an unannounced draw; the score is recomputed and
-    the previous one kept beside it."""
-    draw = draw_of(session, tid, discipline.id)
-    if draw is None:
-        raise Refused("no_draw")
-    if draw.announced_at is not None:
-        raise Refused("draw_announced")
+    """Swap two fencers of an unannounced draw, a pool's first seed as any
+    other; the score is recomputed."""
+    draw = _adjustable(session, tid, discipline.id)
     assignment, config, pools = _assignment(session, draw, discipline, tid, roster)
     where: dict[str, tuple[int, int]] = {}
     for p, fencers in enumerate(assignment):
@@ -401,29 +456,106 @@ def swap(
         raise Refused("not_in_draw")
     (pa, ia), (pb, ib) = where[a], where[b]
     fa, fb = assignment[pa][ia], assignment[pb][ib]
-    n = config.num_pools
-    if engine.seed_tier(fa.seed, n) == 0 or engine.seed_tier(fb.seed, n) == 0:
-        raise Refused("locked_seed")
     if config.barred(fa, pb) or config.barred(fb, pa):
         raise Refused("wave")
+    uneven = engine.Spread(assignment).broken_by(fa, pa, fb, pb)
+    if uneven:
+        raise Refused("team_not_spread", _team_names(session, tid, roster, discipline, uneven))
     assignment[pa][ia], assignment[pb][ib] = fb, fa
+    for p in {pa, pb}:
+        _fill(session, pools[p], [(f.key, f.seed) for f in assignment[p]])
+    _rescore(session, tid, roster, discipline, draw)
+    return draw
+
+
+def _adjustable(session: Session, tid: int, discipline: int) -> FloorDraw:
+    draw = draw_of(session, tid, discipline)
+    if draw is None:
+        raise Refused("no_draw")
+    if draw.announced_at is not None:
+        raise Refused("draw_announced")
+    return draw
+
+
+def _rescore(
+    session: Session, tid: int, roster: Roster, discipline: FloorDiscipline, draw: FloorDraw
+) -> None:
+    """Score the pools as they stand, with the weights they were drawn with."""
+    assignment, config, _ = _assignment(session, draw, discipline, tid, roster)
     weights = engine.Weights(
         club=float(draw.weights.get("club", 10.0)),
         nationality=float(draw.weights.get("nationality", 3.0)),
     )
-    draw.previous_score = dict(draw.score)
     draw.score = _score_json(engine.score(assignment, weights, config))
-    for fencers, pool in zip(assignment, pools, strict=True):
-        session.execute(delete(FloorPoolMember).where(FloorPoolMember.pool_id == pool.id))
-        session.flush()
-        for ordinal, fencer in enumerate(sorted(fencers, key=lambda f: f.seed), start=1):
-            session.add(
-                FloorPoolMember(
-                    pool_id=pool.id, entrant_key=fencer.key, ordinal=ordinal, seed=fencer.seed
-                )
-            )
+    session.flush()
+
+
+def swap_pools(
+    session: Session, tid: int, roster: Roster, discipline: FloorDiscipline, a: int, b: int
+) -> FloorDraw:
+    """Exchange all the fencers of two pools, given by number, and with them
+    their places in the snake; the number, wave, piste and start stay (spec
+    floor-draw, Two pools swap their fencers)."""
+    draw = _adjustable(session, tid, discipline.id)
+    assignment, config, pools = _assignment(session, draw, discipline, tid, roster)
+    at = {pool.number: index for index, pool in enumerate(pools)}
+    if a not in at or b not in at:
+        raise Refused("pool_not_found")
+    ia, ib = at[a], at[b]
+    first, second = pools[ia], pools[ib]
+    if first.piste_id is None or second.piste_id is None:
+        # without a schedule a pool has no place to exchange
+        raise Refused("no_schedule")
+    # within one wave nobody's wave changes, so nobody can be kept out
+    if first.wave != second.wave:
+        barred = {f.key for f in assignment[ia] if config.barred(f, ib)}
+        barred |= {f.key for f in assignment[ib] if config.barred(f, ia)}
+        if barred:
+            entrants = participants(session, tid, roster, discipline)
+            raise Refused("pool_wave", sorted(e.name for e in entrants if e.key in barred))
+    first.snake, second.snake = second.snake, first.snake
+    _fill(session, first, [(f.key, f.seed) for f in assignment[ib]])
+    _fill(session, second, [(f.key, f.seed) for f in assignment[ia]])
+    _rescore(session, tid, roster, discipline, draw)
+    return draw
+
+
+def reset(session: Session, tid: int, discipline: int) -> FloorDraw:
+    """Take every swap back: the pools and the score as they were drawn (spec
+    floor-draw, Swaps can be taken back)."""
+    draw = _adjustable(session, tid, discipline)
+    at = {pool.number: pool for pool in pools_of(session, draw)}
+    for drawn in draw.drawn:
+        pool = at[drawn["number"]]
+        pool.snake = drawn["snake"]
+        _fill(session, pool, [(m["key"], m["seed"]) for m in drawn["members"]])
+    draw.score = dict(draw.drawn_score)
     session.flush()
     return draw
+
+
+def shown(
+    session: Session, tid: int, roster: Roster, discipline: FloorDiscipline, draw: FloorDraw
+) -> dict[int, list[dict[str, object]]]:
+    """Each pool's members by its number, with what a fencer's tile states
+    (design rework-floor-draw-screen D6)."""
+    facts = {e.key: e for e in participants(session, tid, roster, discipline)}
+    teams = {e.key: e.name for e in people.entrants(session, tid, roster, discipline)}
+    out: dict[int, list[dict[str, object]]] = {}
+    for pool in pools_of(session, draw):
+        out[pool.number] = []
+        for member in members_of(session, pool):
+            entrant = facts.get(member.entrant_key)
+            out[pool.number].append(
+                {
+                    "key": member.entrant_key,
+                    "seed": member.seed,
+                    "club": entrant.club if entrant else None,
+                    "nationality": entrant.nationality if entrant else None,
+                    "team": teams.get(entrant.team) if entrant and entrant.team else None,
+                }
+            )
+    return out
 
 
 def announce(

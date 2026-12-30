@@ -60,6 +60,8 @@ class Edits:
     locals: tuple[Person, ...] = ()
     # (discipline id, hr id) -> the floor's fetched figure
     fetched: Mapping[tuple[int, int], Figure] = field(default_factory=dict)
+    # team key -> the day's stated lineup, person keys in order
+    lineups: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 class Refused(Exception):
@@ -165,8 +167,34 @@ def apply(base: Roster, edits: Edits) -> Roster:
         value = edits.cells.get((team.key, "name"))
         return value if isinstance(value, str) else team.name
 
+    def substitutes(
+        team: TeamEntry, discipline: FloorDiscipline
+    ) -> tuple[tuple[str, float | None, int | None], ...]:
+        """The lineup's persons the team does not list: the floor's own
+        figures over nothing."""
+        return tuple(
+            (
+                key,
+                *figure(
+                    edits,
+                    people.entry_key(key, discipline.id),
+                    discipline.id,
+                    hr_of(key),
+                    (None, None),
+                ),
+            )
+            for key in edits.lineups.get(team.key, ())
+            if key not in team.members
+        )
+
     teams = [
-        replace(t, name=named(t), ratings=figures(t, by_slug[t.discipline])) for t in base.teams
+        replace(
+            t,
+            name=named(t),
+            ratings=figures(t, by_slug[t.discipline]),
+            substitutes=substitutes(t, by_slug[t.discipline]),
+        )
+        for t in base.teams
     ]
     for added in edits.teams:
         discipline = by_id.get(added.discipline_id)
@@ -233,7 +261,9 @@ def load(session: Session, tid: int) -> Edits:
         .where(FloorSheetFetch.tournament_id == tid)
     ).tuples():
         fetched[(fetch.discipline_id, rating.hr_id)] = (rating.rating, rating.rank)
-    return Edits(cells=cells, added=added, teams=teams, locals=locals_, fetched=fetched)
+    return Edits(
+        cells=cells, added=added, teams=teams, locals=locals_, fetched=fetched, lineups=stated
+    )
 
 
 def roster(session: Session, tournament: Tournament) -> Roster:

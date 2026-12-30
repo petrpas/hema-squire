@@ -1,6 +1,8 @@
 """The pool draw, ported from `hema-agent`'s `pool_alch_agent` (spec floor-draw;
 design add-floor-pools D1, D2). Behaviour unchanged: the owner adopted it as
-it is, fixed seed tiers included.
+it is, fixed seed tiers included. A team discipline adds the even spread of
+its teams (design draw-teams-apart D1–D4), which a discipline without teams
+never enters.
 
 Two phases:
 1. Construction — snake seeding and an optimal assignment within each window
@@ -20,15 +22,19 @@ order, so floating-point ties fall the same way.
 
 import math
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import combinations
 
 from app.floor.engine.hungarian import assign
+from app.floor.engine.spread import bounds, place, recolour, squads, unspreadable
 
 # rows (0-based) bounding the protected tiers: [0,1), [1,2), [2,4), [4,∞)
 TIER_BOUNDARIES = (1, 2, 4)
 MAX_ITERATIONS = 500
+# what moving a fencer costs where the waves force the even spread out of the
+# seed windows, by tier: the strongest move last
+MOVE_PRICE = (1000, 100, 10, 1)
 
 
 @dataclass(frozen=True)
@@ -43,6 +49,8 @@ class PoolFencer:
     # 0-based waves the fencer may be drawn into, None for any: an official
     # who fences in the wave the plan gives them (spec floor-draw, Wave constraint)
     waves: tuple[int, ...] | None = None
+    # the team that fields them, in a team discipline
+    team: str | None = None
 
 
 @dataclass(frozen=True)
@@ -56,25 +64,19 @@ class Weights:
 @dataclass(frozen=True)
 class PoolConfig:
     num_pools: int
-    # pools per wave, summing to num_pools
-    wave_sizes: tuple[int, ...]
+    # each pool's 0-based wave, by its place in the snake: pools that swapped
+    # their fencers no longer stand in wave order (design
+    # rework-floor-draw-screen D2)
+    waves: tuple[int, ...]
     # 0-based waves where other disciplines run at the same time
     parallel_waves: tuple[int, ...] = field(default_factory=tuple)
-
-    def wave_of_pool(self, pool: int) -> int:
-        cumulative = 0
-        for wave, size in enumerate(self.wave_sizes):
-            cumulative += size
-            if pool < cumulative:
-                return wave
-        return len(self.wave_sizes) - 1
 
     def is_parallel(self, wave: int) -> bool:
         return wave in self.parallel_waves
 
     def barred(self, fencer: PoolFencer, pool: int) -> bool:
         """Whether the wave constraint keeps the fencer out of the pool."""
-        wave = self.wave_of_pool(pool)
+        wave = self.waves[pool]
         if fencer.other_disciplines and self.is_parallel(wave):
             return True
         return fencer.waves is not None and wave not in fencer.waves
@@ -93,6 +95,48 @@ class Score:
 
 
 Assignment = list[list[PoolFencer]]
+
+
+class NoEvenDraw(Exception):
+    """No draw spreads every team evenly and keeps the wave constraint."""
+
+    def __init__(self, teams: tuple[str, ...], waves: tuple[int, ...]) -> None:
+        # the teams that cannot be spread, and the 0-based waves barred to
+        # some of their members
+        self.teams = teams
+        self.waves = waves
+        super().__init__(", ".join(teams))
+
+
+class Spread:
+    """How many of each team every pool holds, to tell whether a swap keeps
+    the spread even."""
+
+    def __init__(self, assignment: Assignment) -> None:
+        self._held: Counter[tuple[str, int]] = Counter(
+            (f.team, pool)
+            for pool, fencers in enumerate(assignment)
+            for f in fencers
+            if f.team is not None
+        )
+        sizes: Counter[str] = Counter()
+        for (team, _), held in self._held.items():
+            sizes[team] += held
+        self._bounds = {team: bounds(size, len(assignment)) for team, size in sizes.items()}
+
+    def broken_by(self, a: PoolFencer, pa: int, b: PoolFencer, pb: int) -> tuple[str, ...]:
+        """The teams left uneven if `a` of pool `pa` and `b` of pool `pb` swap."""
+        if a.team == b.team or pa == pb:
+            return ()
+        return tuple(
+            team
+            for team, left, entered in ((a.team, pa, pb), (b.team, pb, pa))
+            if team is not None
+            and (
+                self._held[(team, left)] - 1 < self._bounds[team][0]
+                or self._held[(team, entered)] + 1 > self._bounds[team][1]
+            )
+        )
 
 
 # ------------------------------------------------------------ numpy's arithmetic
@@ -220,12 +264,14 @@ def _window_cost(
     config: PoolConfig,
     domestic: str | None,
     terms: int,
+    squad_of: Mapping[str, tuple[str, int]],
 ) -> list[list[float]]:
     cost = [[0.0] * n for _ in window]
     use_snake = window_idx < TIER_BOUNDARIES[2]
     nat_weight = weights.nationality / terms if terms else 0.0
     for i, fencer in enumerate(window):
         preferred = i if window_idx % 2 == 0 else (n - 1 - i)
+        squad = squad_of.get(fencer.key)
         for j in range(n):
             if use_snake:
                 cost[i][j] += weights.snake_deviation * abs(j - preferred)
@@ -237,6 +283,8 @@ def _window_cost(
                     1 for f in pools[j] if f.nationality == fencer.nationality
                 )
             if config.barred(fencer, j):
+                cost[i][j] += 1e6
+            if squad is not None and any(squad_of.get(f.key) == squad for f in pools[j]):
                 cost[i][j] += 1e6
     return cost
 
@@ -261,17 +309,59 @@ def _repair_waves(pools: Assignment, config: PoolConfig) -> None:
                     break
 
 
+def _even(ordered: Sequence[PoolFencer], pools: Assignment, config: PoolConfig) -> Assignment:
+    """The construction with every team spread evenly: inside the seed windows
+    where that is possible, else wherever the wave constraint leaves room."""
+    n = config.num_pools
+    teams = [f.team for f in ordered]
+    pool_of = {f.key: pool for pool, held in enumerate(pools) for f in held}
+
+    def barred(i: int, pool: int) -> bool:
+        return config.barred(ordered[i], pool)
+
+    def tier(i: int) -> int:
+        return seed_tier(i + 1, n)
+
+    placed = recolour(squads(teams, n), [pool_of[f.key] for f in ordered], n, barred, tier)
+    if any(barred(i, pool) for i, pool in enumerate(placed)):
+        found = place(teams, placed, n, barred, lambda i: MOVE_PRICE[tier(i)])
+        if found is None:
+            named = unspreadable(teams, n, barred)
+            waves = {
+                config.waves[pool]
+                for i, team in enumerate(teams)
+                if team in named
+                for pool in range(n)
+                if barred(i, pool)
+            }
+            raise NoEvenDraw(named, tuple(sorted(waves)))
+        placed = found
+    out: Assignment = [[] for _ in range(n)]
+    for fencer, pool in zip(ordered, placed, strict=True):
+        out[pool].append(fencer)
+    return out
+
+
 def construct(fencers: Sequence[PoolFencer], config: PoolConfig, weights: Weights) -> Assignment:
     n = config.num_pools
     ordered = sorted(fencers, key=lambda f: f.seed)
     domestic = _domestic(fencers)
     terms = 1 + len({f.nationality for f in fencers if _is_foreign(f, domestic)})
     pools: Assignment = [[] for _ in range(n)]
+    squad_of = {
+        f.key: squad
+        for f, squad in zip(ordered, squads([f.team for f in ordered], n), strict=True)
+        if squad is not None
+    }
     for window_idx, start in enumerate(range(0, len(ordered), n)):
         window = ordered[start : start + n]
-        cost = _window_cost(window, pools, n, window_idx, weights, config, domestic, terms)
+        cost = _window_cost(
+            window, pools, n, window_idx, weights, config, domestic, terms, squad_of
+        )
         for row, column in enumerate(assign(cost)):
             pools[column].append(window[row])
+    if squad_of:
+        return _even(ordered, pools, config)
     _repair_waves(pools, config)
     return pools
 
@@ -285,7 +375,9 @@ def improve(
     current = [list(pool) for pool in assignment]
     current_score = score(current, weights, config)
     n = config.num_pools
+    teams = any(f.team is not None for pool in current for f in pool)
     for _ in range(MAX_ITERATIONS):
+        spread = Spread(current) if teams else None
         best_delta = 0.0
         best: tuple[int, int, int, int] | None = None
         for pa, pb in combinations(range(len(current)), 2):
@@ -298,6 +390,8 @@ def improve(
                     if tier_b == 0 or tier_a != tier_b:
                         continue
                     if config.barred(fa, pb) or config.barred(fb, pa):
+                        continue
+                    if spread is not None and spread.broken_by(fa, pa, fb, pb):
                         continue
                     current[pa][ia], current[pb][ib] = current[pb][ib], current[pa][ia]
                     delta = current_score.total - score(current, weights, config).total

@@ -4,9 +4,9 @@ import { useTranslation } from "react-i18next";
 import Modal from "../../Modal";
 import { poolsApi, type StatsRow } from "../floorApi";
 import { openPdf } from "../pdf";
-import type { ViewProps } from "./DrawView";
 import { PoolSheet } from "./PoolSheet";
 import { StatsTable } from "./StatsTable";
+import type { ViewProps } from "./viewProps";
 
 /** The pools while they run and once complete: each pool's sheet and
  *  standings, its print beside it, and the warnings (spec floor-pools). The
