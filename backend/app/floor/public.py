@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from app.floor import people, planning, progress, results
+from app.floor import people, planning, progress
 from app.floor.adapters.office import (
     OptionalFencerDep,
     SessionDep,
@@ -46,18 +46,11 @@ def _local(when: datetime, zone: ZoneInfo) -> tuple[str, str]:
 @router.get("/{slug}/floor/public")
 def floor_public_summary(tournament: TournamentDep, session: SessionDep) -> dict[str, bool]:
     """Which floor tabs the detail page offers: Program once a plan is
-    published, Výsledky once any discipline's results are."""
+    published. Final results are Board's (spec board-publication)."""
     require_public(tournament)
     if not has_floor(tournament):
-        return {"program": False, "results": False}
-    any_results = any(
-        results.published(session, tournament.id, d.id) is not None
-        for d in setup_facts(tournament).disciplines
-    )
-    return {
-        "program": planning.published(session, tournament.id) is not None,
-        "results": any_results,
-    }
+        return {"program": False}
+    return {"program": planning.published(session, tournament.id) is not None}
 
 
 @router.get("/{slug}/floor/public/program")
@@ -124,29 +117,6 @@ def floor_public_program(tournament: TournamentDep, session: SessionDep) -> dict
             }
         )
     return {"segments": segments, "disciplines": out}
-
-
-@router.get("/{slug}/floor/public/results")
-def floor_public_results(tournament: TournamentDep, session: SessionDep) -> list[dict[str, object]]:
-    """The published standings, with name, club and nationality, as the
-    public roster names entrants."""
-    require_public(tournament)
-    if not has_floor(tournament):
-        return []
-    found = roster(session, tournament)
-    out: list[dict[str, object]] = []
-    for discipline in setup_facts(tournament).disciplines:
-        if results.published(session, tournament.id, discipline.id) is None:
-            continue
-        standing = results.placed(session, tournament.id, found, discipline) or []
-        out.append(
-            {
-                "discipline": discipline.name,
-                "slug": discipline.slug,
-                "standing": [{k: v for k, v in row.items() if k != "key"} for row in standing],
-            }
-        )
-    return out
 
 
 @router.get("/{slug}/floor/public/itinerary")

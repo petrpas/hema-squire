@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getToken } from "../../api";
@@ -19,8 +19,8 @@ async function download(url: string, name: string) {
 }
 
 /** Výsledky: the current discipline's final standing once its bracket
- *  closes, in the work; its export, print and publish gate in the operations
- *  panel (spec floor-results, spec floor-console). */
+ *  closes, in the work; its export and print in the operations panel (spec
+ *  floor-results, spec floor-console). Board publishes it, not the floor. */
 export default function ResultsTab({
   slug,
   discipline,
@@ -34,10 +34,9 @@ export default function ResultsTab({
   const { t } = useTranslation();
   const [data, setData] = useState<DisciplineResults[] | null>(null);
 
-  const load = useCallback(() => {
+  useEffect(() => {
     resultsApi.list(slug).then(setData, () => setData([]));
   }, [slug]);
-  useEffect(load, [load]);
 
   const row =
     data?.find((r) => r.slug === discipline) ??
@@ -73,25 +72,7 @@ export default function ResultsTab({
           >
             {t("floor.results.print")}
           </button>
-          {row.published_at ? (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => void resultsApi.withdraw(slug, row.discipline_id).then(load)}
-            >
-              {t("floor.results.withdraw")}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => void resultsApi.publish(slug, row.discipline_id).then(load)}
-            >
-              {t("floor.results.publish")}
-            </button>
-          )}
         </div>
-        {row.published_at && <p className="rail-hint">{t("floor.results.withdrawHint")}</p>}
       </section>
     );
 
@@ -103,12 +84,7 @@ export default function ResultsTab({
       rail={rail}
     >
       <section className="rail-card">
-        <h2>
-          {row.name}{" "}
-          <span className="muted">
-            {row.published_at ? t("floor.results.published") : t("floor.results.waiting")}
-          </span>
-        </h2>
+        <h2>{row.name}</h2>
         {row.standing === null ? (
           <p className="muted">{t("floor.results.bracketOpen")}</p>
         ) : (

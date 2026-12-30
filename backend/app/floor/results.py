@@ -1,18 +1,18 @@
-"""Results: the final standing, its export and print, and the publish gate
-(spec floor-results; design add-floor-results D1, D4)."""
+"""Results: the final standing, its export and print (spec floor-results;
+design add-floor-results D1). It is the organizer's; Board publishes final
+results (spec board-publication)."""
 
 import csv
 import io
-from datetime import datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.floor import bracket as brackets
 from app.floor import people, poolbouts, steps
 from app.floor.engine import standing as engine
-from app.floor.models import FloorBout, FloorPool, FloorPublishedResult
-from app.floor.pools import Refused, draw_of
+from app.floor.models import FloorBout, FloorPool
+from app.floor.pools import draw_of
 from app.floor.roster import FloorDiscipline, Roster
 
 
@@ -58,38 +58,6 @@ def placed(
             }
         )
     return out
-
-
-def published(session: Session, tid: int, discipline: int) -> FloorPublishedResult | None:
-    return session.scalar(
-        select(FloorPublishedResult).where(
-            FloorPublishedResult.tournament_id == tid,
-            FloorPublishedResult.discipline_id == discipline,
-        )
-    )
-
-
-def publish(session: Session, tid: int, discipline: int, by: int | None, now: datetime) -> None:
-    """ "Zveřejnit výsledky": offered once the bracket is closed."""
-    row = brackets.bracket_of(session, tid, discipline)
-    if row is None or row.closed_at is None:
-        raise Refused("bracket_open")
-    if published(session, tid, discipline) is None:
-        session.add(
-            FloorPublishedResult(
-                tournament_id=tid, discipline_id=discipline, published_at=now, published_by=by
-            )
-        )
-        session.flush()
-
-
-def withdraw(session: Session, tid: int, discipline: int) -> None:
-    session.execute(
-        delete(FloorPublishedResult).where(
-            FloorPublishedResult.tournament_id == tid,
-            FloorPublishedResult.discipline_id == discipline,
-        )
-    )
 
 
 def csv_export(session: Session, tid: int, roster: Roster, discipline: FloorDiscipline) -> str:
@@ -154,8 +122,9 @@ def csv_export(session: Session, tid: int, roster: Roster, discipline: FloorDisc
 
 
 def _state(session: Session, tid: int, discipline: int) -> str:
-    """Výsledky on `today`: waiting, or published."""
-    return "published" if published(session, tid, discipline) is not None else "waiting"
+    """Výsledky on `today`: waiting, or ready once the bracket is closed."""
+    row = brackets.bracket_of(session, tid, discipline)
+    return "ready" if row is not None and row.closed_at is not None else "waiting"
 
 
 steps.register("results", _state)

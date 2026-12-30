@@ -7,11 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../../i18n";
 import { publicFloorApi, resultsApi } from "../floorApi";
 import { Itinerary } from "../public/Itinerary";
-import { PublicResults } from "../public/PublicResults";
 import ResultsTab from "./ResultsTab";
 
-// Výsledky in the console and on the public page (specs floor-results,
-// floor-public).
+// Výsledky in the console, and the fencer's own day on the public page (specs
+// floor-results, floor-public).
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -50,10 +49,9 @@ const results = [
       { place: 1, key: "a", name: "Adéla", club: "Brno", nationality: "CZ" },
       { place: 2, key: "b", name: "Boris", club: null, nationality: null },
     ],
-    published_at: null,
   },
-  { discipline_id: 2, slug: "SB", name: "Sabre", standing: null, published_at: null },
-  { discipline_id: 3, slug: "RA", name: "Rapier", standing: null, published_at: null },
+  { discipline_id: 2, slug: "SB", name: "Sabre", standing: null },
+  { discipline_id: 3, slug: "RA", name: "Rapier", standing: null },
 ];
 
 function panel(): Element | null | undefined {
@@ -63,9 +61,8 @@ function panel(): Element | null | undefined {
 }
 
 describe("Výsledky", () => {
-  it("shows one discipline at a time, its publish gate in the operations panel", async () => {
+  it("shows one discipline at a time, its export and print in the operations panel", async () => {
     vi.spyOn(resultsApi, "list").mockResolvedValue(results);
-    const publish = vi.spyOn(resultsApi, "publish").mockResolvedValue(undefined);
     await mount(
       <MemoryRouter>
         <ResultsTab slug="cup" discipline="LS" />
@@ -75,16 +72,12 @@ describe("Výsledky", () => {
     const work = host?.querySelector(".floor-work");
     expect(work?.textContent).toContain("Adéla");
     expect(work?.querySelector("h2")?.textContent).not.toContain("Sabre");
-    expect(work?.textContent).not.toContain(t("floor.results.publish"));
-    const button = [...(panel()?.querySelectorAll("button") ?? [])].find(
-      (b) => b.textContent === t("floor.results.publish"),
-    );
-    act(() => button?.click());
-
-    expect(publish).toHaveBeenCalledWith("cup", 1);
+    const buttons = [...(panel()?.querySelectorAll("button") ?? [])].map((b) => b.textContent);
+    // the floor publishes no final results: that is Board's
+    expect(buttons).toEqual([t("floor.results.csv"), t("floor.results.print")]);
   });
 
-  it("states a discipline still waiting, with nothing to publish", async () => {
+  it("states a discipline still waiting, with nothing to export", async () => {
     vi.spyOn(resultsApi, "list").mockResolvedValue(results);
     await mount(
       <MemoryRouter>
@@ -112,20 +105,6 @@ describe("Výsledky", () => {
 });
 
 describe("the public floor", () => {
-  it("lists the published standings", async () => {
-    vi.spyOn(publicFloorApi, "results").mockResolvedValue([
-      {
-        discipline: "Longsword",
-        slug: "LS",
-        standing: [{ place: 1, name: "Adéla", club: "Brno", nationality: "CZ" }],
-      },
-    ]);
-    await mount(<PublicResults slug="cup" />);
-
-    expect(host?.textContent).toContain("Longsword");
-    expect(host?.textContent).toContain("Adéla");
-  });
-
   it("draws the fencer's own day only where there is one", async () => {
     vi.spyOn(publicFloorApi, "itinerary").mockResolvedValue([]);
     await mount(<Itinerary slug="cup" />);

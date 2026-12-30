@@ -26,7 +26,6 @@ import type { HomeTab } from "./FencerShell";
 import { publicFloorApi } from "./floor/floorApi";
 import { Itinerary } from "./floor/public/Itinerary";
 import { PublicProgram } from "./floor/public/PublicProgram";
-import { PublicResults } from "./floor/public/PublicResults";
 import i18n from "./i18n";
 import EventWording, { wordingI18n } from "./i18n/EventWording";
 import ManageLinkDead from "./ManageLinkDead";
@@ -443,19 +442,18 @@ export default function TournamentDetail() {
   // the commit after it, so an initializer would read the location it left.
 
   const shown = onEntrants ? "entrants" : onResults ? "results" : tab;
-  // the tournament day's tabs, offered once there is something to show
-  // (spec floor-public): the floor answers which
-  const [floorTabs, setFloorTabs] = useState({ program: false, results: false });
+  // the tournament day's tab, offered once there is something to show (spec
+  // floor-public): the floor answers whether
+  const [programOffered, setProgramOffered] = useState(false);
   useEffect(() => {
-    publicFloorApi
-      .summary(slug)
-      .then(setFloorTabs, () => setFloorTabs({ program: false, results: false }));
+    publicFloorApi.summary(slug).then(
+      (floor) => setProgramOffered(floor.program),
+      () => setProgramOffered(false),
+    );
   }, [slug]);
-  // Offered once any discipline's results are published, by Board or by the
-  // floor: one tab at one address for both (specs fencer-home,
-  // board-publication, floor-public)
-  const boardResults = detail?.has_results === true;
-  const resultsTabOffered = boardResults || floorTabs.results;
+  // offered once any discipline's results are published, in the registration
+  // tab's place (spec fencer-home, board-publication)
+  const resultsTabOffered = detail?.has_results === true;
   // keeps the selected tab visible when the tabs scroll below 768px
   const band = useTabBand(shown);
   const [amending, setAmending] = useState(false);
@@ -667,7 +665,7 @@ export default function TournamentDetail() {
                   {t("detail.tabs.teams")}
                 </button>
               )}
-              {floorTabs.program && (
+              {programOffered && (
                 <button
                   type="button"
                   className={shown === "program" ? "active" : ""}
@@ -692,12 +690,7 @@ export default function TournamentDetail() {
           ) : (
             <div className="page-card-body">
               {shown === "results" ? (
-                <>
-                  {(boardResults || !floorTabs.results) && (
-                    <ResultsTab slug={slug} discipline={discipline} />
-                  )}
-                  {floorTabs.results && <PublicResults slug={slug} />}
-                </>
+                <ResultsTab slug={slug} discipline={discipline} />
               ) : shown === "entrants" ? (
                 <EntrantsTab
                   slug={slug}

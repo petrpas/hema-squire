@@ -3085,7 +3085,7 @@
         },
         "results": {
           "waiting": "waiting",
-          "published": "published"
+          "ready": "ready"
         }
       },
       "takenOver": "taken over from {{name}}"
@@ -3263,15 +3263,10 @@
       "lost": "{{name}}'s planned place was given up: {{rule}}"
     },
     "results": {
-      "published": "published",
-      "waiting": "waiting",
       "bracketOpen": "The standing comes once the bracket closes.",
       "place": "Place",
       "csv": "Export CSV",
-      "print": "Print",
-      "publish": "Publish the results",
-      "withdraw": "Withdraw publication",
-      "withdrawHint": "Withdrawing changes the public page at once."
+      "print": "Print"
     },
     "public": {
       "pool": "pool {{number}}",
@@ -3291,7 +3286,7 @@
         "checkinOpen": "The draw can be made once check-in is closed.",
         "takenOver": "This discipline draws no pools of its own; another takes them over.",
         "poolsOpen": "The bracket can be confirmed once the pools are closed.",
-        "bracketOpen": "Results can be published once the bracket is closed.",
+        "bracketOpen": "Results are available once the bracket is closed.",
         "running": "The pools can be closed once every bout is recorded."
       }
     },

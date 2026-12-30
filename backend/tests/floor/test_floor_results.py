@@ -46,32 +46,25 @@ def test_bouts_are_exported(client, auth_headers):
     assert any(line.startswith("round 4,") for line in lines)
 
 
-def test_unpublished_results_are_not_public_and_publishing_shows_them(client, auth_headers):
+def test_the_final_standing_stays_the_organizers(client, auth_headers):
     organizer, ls = finished(client, auth_headers)
+    today = client.get(f"{BASE}/today", headers=organizer).json()["rows"]
+    stranger = auth_headers(email="z@example.com", name="Zdeněk")
 
-    before = client.get(f"{PUBLIC}/results").json()
-    today = {
-        r["discipline_id"]: r for r in client.get(f"{BASE}/today", headers=organizer).json()["rows"]
-    }
-    ok(client.post(f"{BASE}/results/{ls}/publish", headers=organizer))
-    after = client.get(f"{PUBLIC}/results").json()
-    summary = client.get(PUBLIC).json()
-    ok(client.delete(f"{BASE}/results/{ls}/publish", headers=organizer))
-
-    assert before == []
-    assert today[ls]["steps"]["results"] == "waiting"
-    assert [d["slug"] for d in after] == ["LS"]
-    assert "key" not in after[0]["standing"][0]
-    assert summary["results"] is True
-    assert client.get(f"{PUBLIC}/results").json() == []
+    # known to the organizer, and nothing of it public: Board publishes
+    assert {r["discipline_id"]: r["steps"]["results"] for r in today}[ls] == "ready"
+    assert client.get(f"{BASE}/results", headers=stranger).status_code == 403
+    assert client.get(PUBLIC).json() == {"program": True}
 
 
-def test_publishing_waits_for_the_bracket(client, auth_headers):
+def test_results_wait_for_the_bracket(client, auth_headers):
     organizer, ls = confirmed(client, auth_headers)
 
-    refused = client.post(f"{BASE}/results/{ls}/publish", headers=organizer)
+    today = client.get(f"{BASE}/today", headers=organizer).json()["rows"]
+    listed = client.get(f"{BASE}/results", headers=organizer).json()
 
-    assert refused.status_code == 409 and refused.json()["detail"] == "bracket_open"
+    assert {r["discipline_id"]: r["steps"]["results"] for r in today}[ls] == "waiting"
+    assert {r["discipline_id"]: r["standing"] for r in listed}[ls] is None
 
 
 def test_the_working_plan_stays_private(client, auth_headers):

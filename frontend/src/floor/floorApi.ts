@@ -861,15 +861,10 @@ export interface DisciplineResults {
   slug: string;
   name: string;
   standing: StandingRow[] | null;
-  published_at: string | null;
 }
 
 export const resultsApi = {
   list: (slug: string) => request<DisciplineResults[]>(`${base(slug)}/results`),
-  publish: (slug: string, discipline: number) =>
-    request<void>(`${base(slug)}/results/${discipline}/publish`, { method: "POST" }),
-  withdraw: (slug: string, discipline: number) =>
-    request<void>(`${base(slug)}/results/${discipline}/publish`, { method: "DELETE" }),
   exportUrl: (slug: string, discipline: number, fmt: "csv" | "pdf") =>
     `${base(slug)}/results/${discipline}/${fmt}`,
 };
@@ -893,13 +888,8 @@ export interface PublicProgramData {
 }
 
 export const publicFloorApi = {
-  summary: (slug: string) =>
-    request<{ program: boolean; results: boolean }>(`${base(slug)}/public`),
+  summary: (slug: string) => request<{ program: boolean }>(`${base(slug)}/public`),
   program: (slug: string) => request<PublicProgramData>(`${base(slug)}/public/program`),
-  results: (slug: string) =>
-    request<{ discipline: string; slug: string; standing: StandingRow[] }[]>(
-      `${base(slug)}/public/results`,
-    ),
   itinerary: (slug: string) =>
     request<
       {

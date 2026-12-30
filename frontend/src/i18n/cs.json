@@ -3205,7 +3205,7 @@
         },
         "results": {
           "waiting": "čeká",
-          "published": "zveřejněny"
+          "ready": "hotové"
         }
       },
       "takenOver": "převzaty z {{name}}"
@@ -3393,15 +3393,10 @@
       "lost": "Naplánované místo {{name}} se uvolnilo: {{rule}}"
     },
     "results": {
-      "published": "zveřejněny",
-      "waiting": "čeká",
       "bracketOpen": "Pořadí bude, až se uzavře pavouk.",
       "place": "Pořadí",
       "csv": "Export CSV",
-      "print": "Tisk",
-      "publish": "Zveřejnit výsledky",
-      "withdraw": "Stáhnout zveřejnění",
-      "withdrawHint": "Stažení se na veřejné stránce projeví hned."
+      "print": "Tisk"
     },
     "public": {
       "pool": "skupina {{number}}",
@@ -3423,7 +3418,7 @@
         "checkinOpen": "Losovat lze až po uzavření prezence.",
         "takenOver": "Skupiny této disciplíny se nelosují, přebírá je jiná.",
         "poolsOpen": "Pavouk lze potvrdit až po uzavření skupin.",
-        "bracketOpen": "Výsledky lze zveřejnit až po uzavření pavouka.",
+        "bracketOpen": "Výsledky budou k dispozici po uzavření pavouka.",
         "running": "Skupiny lze uzavřít, až budou všechny zápasy zapsané."
       }
     },

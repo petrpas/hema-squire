@@ -866,50 +866,22 @@ def floor_officials_print(
 def floor_results(
     tournament: TournamentDep, session: SessionDep, fencer: FencerDep
 ) -> list[dict[str, object]]:
-    """Each discipline's final standing, where its bracket is closed, and
-    whether it is public."""
+    """Each discipline's final standing, where its bracket is closed."""
     require_console_access(session, tournament, fencer)
     if not has_floor(tournament):
         raise HTTPException(status_code=404, detail="floor_not_found")
     found = roster(session, tournament)
     out: list[dict[str, object]] = []
     for discipline in setup_facts(tournament).disciplines:
-        row = results.published(session, tournament.id, discipline.id)
         out.append(
             {
                 "discipline_id": discipline.id,
                 "slug": discipline.slug,
                 "name": discipline.name,
                 "standing": results.placed(session, tournament.id, found, discipline),
-                "published_at": row.published_at if row is not None else None,
             }
         )
     return out
-
-
-@router.post("/{slug}/floor/results/{discipline_id}/publish", status_code=204)
-def floor_results_publish(
-    discipline_id: RowId, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
-) -> None:
-    """ "Zveřejnit výsledky": the discipline's standing becomes public."""
-    require_console_access(session, tournament, fencer)
-    discipline = _write(tournament, discipline_id)
-    try:
-        results.publish(session, tournament.id, discipline.id, fencer.id, datetime.now(UTC))
-    except pools.Refused as error:
-        raise _refused(error) from None
-    session.commit()
-
-
-@router.delete("/{slug}/floor/results/{discipline_id}/publish", status_code=204)
-def floor_results_withdraw(
-    discipline_id: RowId, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
-) -> None:
-    """Withdraws publication; the public page changes at once."""
-    require_console_access(session, tournament, fencer)
-    discipline = _write(tournament, discipline_id)
-    results.withdraw(session, tournament.id, discipline.id)
-    session.commit()
 
 
 @router.get("/{slug}/floor/results/{discipline_id}/{fmt}")
