@@ -18,7 +18,8 @@ at the not-found screen (`routing`).
 **The link from the office console.** The office console's header already names three
 stages: "Před turnajem", "Turnaj" and "Po turnaji". Wherever the floor exists, "Turnaj"
 SHALL be a link to the floor console. In the floor console, "Před turnajem" SHALL lead
-back to the office console, and "Turnaj" is the current stage.
+back to the office console, "Po turnaji" SHALL lead to Board (`board-console`), and
+"Turnaj" is the current stage.
 
 **Addresses.** Every floor address SHALL be built from `floorPath` in `routes.ts`.
 

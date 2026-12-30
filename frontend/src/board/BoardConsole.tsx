@@ -77,9 +77,7 @@ export default function BoardConsole({
         </Link>
         <nav className="stage-control">
           <Link to={routes.consolePath(slug)}>{t("stage.pre")}</Link>
-          <button type="button" disabled>
-            {t("stage.in")}
-          </button>
+          <Link to={routes.floorPath(slug)}>{t("stage.in")}</Link>
           <button type="button" className="active" aria-current="page">
             {t("stage.post")}
           </button>

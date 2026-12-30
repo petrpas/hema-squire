@@ -97,9 +97,7 @@ export default function FloorConsole({
           <button type="button" className="active">
             {t("stage.in")}
           </button>
-          <button type="button" disabled>
-            {t("stage.post")}
-          </button>
+          <Link to={routes.boardPath(slug)}>{t("stage.post")}</Link>
         </nav>
         <div className="tournament-info">
           <div className="tournament-name">{tournament.display_name}</div>

@@ -33,6 +33,7 @@ from app.floor.models import (
     FloorPiste,
     FloorPlan,
     FloorPlanActivity,
+    FloorPlanSeat,
     FloorPlanSegment,
     FloorPool,
     FloorPoolMember,
@@ -385,6 +386,9 @@ def populate(session, tournament: Tournament, registration: Registration, actor:
             ends_at=now,
             content_ends_at=now,
         )
+    )
+    session.add(
+        FloorPlanSeat(plan_id=plan.id, activity_id="LS:pool:1", slot=0, official_id=official.id)
     )
     session.add(FloorPin(tournament_id=tid, kind="k", target="1", value={"k": 2}, created_at=now))
     session.add(FloorArrival(tournament_id=tid, person_key="reg:1", at=now))

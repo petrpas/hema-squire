@@ -1,7 +1,7 @@
 """the tournament day's setup: days, pistes, formats, officials, parameters
 
 Revision ID: floor_0001
-Revises: c4d8e2a6f1b3
+Revises: c9f4b2e7a1d5
 Create Date: 2026-11-16 23:00:00.000000
 
 The floor's first tables (design add-floor-console D3). They refer to the office
@@ -16,7 +16,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "floor_0001"
-down_revision: str | Sequence[str] | None = "c4d8e2a6f1b3"
+down_revision: str | Sequence[str] | None = "c9f4b2e7a1d5"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

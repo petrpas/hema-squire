@@ -40,12 +40,12 @@ registration, as where registration ran elsewhere (`external-registration`).
 
 ### Requirement: The stage control leads between the modules
 The header's stage control names "Před turnajem", "Turnaj" and "Po turnaji" ("Před akcí",
-"Akce", "Po akci" on an event). In both consoles it SHALL work as follows:
+"Akce", "Po akci" on an event). In every console it SHALL work as follows:
 - "Před turnajem" SHALL be a link to the office console, and is current there.
 - "Po turnaji" SHALL be a link to Board where Board exists, and is current there.
-- "Turnaj" SHALL stay disabled until the tournament-day console exists.
+- "Turnaj" SHALL be a link to the floor console where the floor exists (`floor-console`), and is current there.
 
-On a discipline-less event, "Po akci" SHALL stay disabled.
+On a discipline-less event, "Akce" and "Po akci" SHALL stay disabled.
 
 #### Scenario: From the office to Board
 - **WHEN** an organizer in the office console of a tournament with disciplines selects "Po turnaji"
@@ -57,7 +57,7 @@ On a discipline-less event, "Po akci" SHALL stay disabled.
 
 #### Scenario: An event's stage stays disabled
 - **WHEN** an organizer opens the office console of a discipline-less event
-- **THEN** "Po akci" is shown and cannot be selected
+- **THEN** "Akce" and "Po akci" are shown and cannot be selected
 
 ### Requirement: Three tabs in a rail of icons
 Board SHALL keep the office console's top bar across the full width. Below it, its tabs

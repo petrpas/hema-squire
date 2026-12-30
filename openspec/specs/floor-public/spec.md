@@ -56,7 +56,9 @@ registration's row id, through the office adapter.
 ### Requirement: The detail page carries the tournament day once there is one
 A published tournament's detail page SHALL offer two tabs from the floor:
 - **"Program",** once a floor plan is published;
-- **"Výsledky",** once any discipline's results are published.
+- **"Výsledky",** once any discipline's results are published. It is the one tab and
+  address Board's published results also have (`board-publication`); where both have
+  published, it shows both.
 
 Neither tab SHALL be shown before then.
 
