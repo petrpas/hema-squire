@@ -24,8 +24,7 @@ seeding of `floor-bracket`.
 ### Requirement: The results tab shows, exports and prints
 The `results` tab SHALL show the final standing of the discipline current in its
 discipline strip (`floor-console`, Step tabs choose their discipline by tabs, kept
-across the console). The standing gives each entrant's name, club and nationality. It
-states whether the standing is published or still waiting.
+across the console). The standing gives each entrant's name, club and nationality.
 
 **Export.** The tab's operations panel SHALL export the current discipline as CSV:
 - the standing;
@@ -34,8 +33,11 @@ states whether the standing is published or still waiting.
 
 **Print.** The operations panel SHALL print the standing as PDF.
 
-**The gate.** Publishing and withdrawing the standing are actions of the same panel
-(Publishing results is a gate).
+**On `today`.** The Výsledky cell reads "čeká" until the discipline's bracket is closed,
+and "hotové" from then on.
+
+**Not public.** The floor SHALL NOT publish the final standing. Final results reach the
+public from Board alone (`board-publication`).
 
 #### Scenario: Bouts are exported
 - **WHEN** the organizer opens `results` at Sabre and exports its bouts from the operations panel
@@ -43,19 +45,8 @@ states whether the standing is published or still waiting.
 
 #### Scenario: One discipline at a time
 - **WHEN** the organizer opens `results` at Sabre on a tournament with three disciplines
-- **THEN** only Sabre's standing is shown, and its export, print and publish gate stand in the panel titled "Operace · Výsledky"
+- **THEN** only Sabre's standing is shown, and its export and print stand in the panel titled "Operace · Výsledky"
 
-### Requirement: Publishing results is a gate
-"Zveřejnit výsledky" SHALL be offered for a discipline once its bracket is closed.
-
-**What publishing does.**
-- It makes that discipline's standing public (`floor-public`).
-- It sets its Výsledky cell on `today` to "zveřejněny". The cell reads "čeká" before.
-
-**Withdrawing.** Withdrawing publication is possible and states that the public page
-changes at once.
-
-#### Scenario: Unpublished results are not public
-- **WHEN** Sabre's bracket is closed but its results are not published
-- **THEN** the public Výsledky tab does not list Sabre
-
+#### Scenario: A closed bracket publishes nothing
+- **WHEN** Sabre's bracket is closed and Board has published nothing
+- **THEN** the results tab shows Sabre's standing to the organizer, and the public page offers no "Výsledky" tab

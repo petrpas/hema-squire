@@ -29,15 +29,6 @@ a program:
 - **WHEN** the published plan has Zahájení at 09:00 and Vyhlášení šavle at 15:40
 - **THEN** the public program lists both with those times, among the day's other segments
 
-### Requirement: Published results are public
-The public SHALL be able to read the published standing of each discipline whose results
-are published, with name, club and nationality. That is on the same terms as the public
-roster names entrants (`public-entrants`).
-
-#### Scenario: Only published disciplines
-- **WHEN** Longsword's results are published and Sabre's are not
-- **THEN** the public results list Longsword only
-
 ### Requirement: A fencer sees their own itinerary
 A signed-in fencer who is a person on the tournament's floor SHALL see their itinerary
 on the tournament's detail page:
@@ -54,13 +45,9 @@ registration's row id, through the office adapter.
 - **THEN** their itinerary lists Sabre pool 3, piste 2, 10:00
 
 ### Requirement: The detail page carries the tournament day once there is one
-A published tournament's detail page SHALL offer two tabs from the floor:
-- **"Program",** once a floor plan is published;
-- **"Výsledky",** once any discipline's results are published. It is the one tab and
-  address Board's published results also have (`board-publication`); where both have
-  published, it shows both.
-
-Neither tab SHALL be shown before then.
+A published tournament's detail page SHALL offer a "Program" tab from the floor once a
+floor plan is published, and SHALL NOT show it before then. Its "Výsledky" tab is Board's
+(`board-publication`), and the floor adds nothing to it.
 
 **Where the content comes from.** The content is the floor's public answer
 (`floor-public`). The detail page renders it and restates none of its rules.
@@ -68,4 +55,3 @@ Neither tab SHALL be shown before then.
 #### Scenario: No program before publication
 - **WHEN** a published tournament has no published floor plan
 - **THEN** its detail page offers no "Program" tab
-

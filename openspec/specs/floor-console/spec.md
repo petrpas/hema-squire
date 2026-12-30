@@ -159,7 +159,7 @@ whole, or on the selected discipline, and the parameters of the operation the ta
 | `checkin` | the selected discipline's counts and its close or reopen gate, or every discipline's under "Všichni" |
 | `pools` | drawing, redrawing and announcing the draw; the call list; closing or reopening the pools; the piste screens' links |
 | `bracket` | confirming the bracket; printing; reopening |
-| `results` | publishing or withdrawing the standing; the CSV export; the PDF print |
+| `results` | the CSV export; the PDF print |
 
 **What stays in the work.** An action on one row SHALL stay in that row, as in the
 office's fencer table:
@@ -310,4 +310,3 @@ draw, and the `schedule` tab names the officials.
 #### Scenario: No Přeplánovat while parked
 - **WHEN** a plan is published and the organizer opens `plan`
 - **THEN** the head of the tab row offers no "Přeplánovat"
-
