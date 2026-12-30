@@ -709,7 +709,7 @@ The preview SHALL additionally return a discount breakdown: one entry for every 
 - **THEN** the response carries its totals and an empty discount breakdown
 
 ### Requirement: In-app payment instructions retrieval
-The system SHALL provide, to the owning account only, the payment data for its unpaid reservation: total amount with its currency, the bank account, variable symbol, payment message, reservation expiry, and the QR code in the format its currency takes (`payments`) — plus the EUR total and a EUR-denominated QR code when the tournament prices in EUR as a second currency. Every amount SHALL be a stored total and every QR code SHALL encode the stored total of its own currency. The content SHALL be identical to the confirmation email's. The EUR fields SHALL be absent, not empty, when they do not apply.
+The system SHALL provide, to the owning account only, the payment data for its unpaid reservation: the remaining total with its currency, the bank account, variable symbol, payment message, reservation expiry, and the QR code in the format its currency takes (`payments`) — plus the remaining EUR total and a EUR-denominated QR code when the tournament prices in EUR as a second currency. Every amount SHALL be what is still owed in its own currency — the stored total of that currency less what has been credited in it, which for a first payment is the stored total — and every QR code SHALL encode that same amount. No amount SHALL be produced by conversion. The remaining total SHALL be the one a payment email sent at that moment states. The EUR fields SHALL be absent, not empty, when they do not apply.
 
 The account SHALL be presented in the form the payer can use. Where the tournament's account is Czech, both its domestic form and its IBAN SHALL be presented, because a Czech payer enters the domestic form in their banking application and a foreign payer needs the IBAN. Where it is not Czech, the IBAN alone SHALL be presented and no domestic form SHALL be invented. The domestic form SHALL be derived from the stored account rather than stored a second time, and SHALL be carried as its own field rather than requiring the presenting surface to take an IBAN apart. No label SHALL name the account as an IBAN where a domestic form may be shown beside it.
 
@@ -720,6 +720,14 @@ A fencer holding a reservation SHALL be told either how to pay or why they canno
 #### Scenario: Owner retrieves payment data
 - **WHEN** the fencer who holds an unpaid reservation requests its payment instructions
 - **THEN** the amount with its currency, the account, VS, message, expiry, and QR code are returned
+
+#### Scenario: Part payment leaves the remainder to pay
+- **WHEN** 400 Kč has been credited to a reservation totalling 1000 Kč and the fencer retrieves their payment instructions
+- **THEN** the amount is 600 Kč and the QR code encodes 600 Kč
+
+#### Scenario: Each currency states its own remainder
+- **WHEN** 400 Kč has been credited to a reservation totalling 1500 Kč and 60 €, and nothing in EUR
+- **THEN** the instructions state 1100 Kč and 60 €, each with a QR code for that amount
 
 #### Scenario: Czech account presented in both forms
 - **WHEN** payment instructions are retrieved for a tournament whose account is Czech
@@ -738,7 +746,7 @@ A fencer holding a reservation SHALL be told either how to pay or why they canno
 - **THEN** the first response carries the EUR total and EUR QR and the second omits both fields entirely
 
 #### Scenario: Instructions match the original email after a configuration change
-- **WHEN** prices or the recorded ratio change and the fencer then retrieves their payment instructions
+- **WHEN** prices or the recorded ratio change and the fencer, to whom nothing has been credited, then retrieves their payment instructions
 - **THEN** the amounts and QR codes returned are the ones from their confirmation email
 
 #### Scenario: Other accounts denied

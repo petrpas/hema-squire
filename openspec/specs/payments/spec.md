@@ -2,7 +2,9 @@
 
 ## Purpose
 Match bank payments to reservations by variable symbol, with idempotent ingestion, amount tolerance, manual matching rules, reminders, and foreign-transfer handling.
+
 ## Requirements
+
 ### Requirement: Payment identity via variable symbol
 Each reservation SHALL receive a variable symbol that is unique across the whole deployment, not merely within its tournament. Money SHALL be credited exclusively on a variable symbol — one quoted by the payer, or one an organizer supplied by confirming a proposal — and SHALL NOT be credited on a payer name, a payment message or an amount. A resolution reached by name SHALL be a proposal awaiting a human, never a credit: it SHALL move no money, change no balance, settle no registration and send no mail until a person confirms it (`name-assisted-matching`). A payer name SHALL NOT be treated as naming the fencer being paid for — one person commonly pays for another — so it SHALL NOT be read as an identity except where the payment names no one else at all.
 
@@ -192,7 +194,7 @@ A deposit SHALL NOT be refunded when the balance never arrives. A registration m
 ### Requirement: Payments arriving after expiry
 A VS-matched payment SHALL NOT be left permanently unresolved because the reservation it names is no longer reserved. Every such transaction SHALL reach one of three outcomes: reinstated and paid, resolved by an explicit organizer action, or routed to refund.
 
-A payment whose VS resolves to an **expired** reservation SHALL reinstate that reservation and proceed to the normal amount comparison when both conditions hold: the transaction arrives no later than the tournament's expiry grace period after the reservation's expiry instant, and every seated discipline on the registration still has a free place.
+A payment whose VS resolves to an **expired** reservation SHALL reinstate that reservation and proceed to the normal amount comparison when both conditions hold: the transaction's statement date is no later than the day on which the tournament's expiry grace period after the reservation's expiry instant ends, and every seated discipline on the registration still has a free place. That day SHALL be read in the tournament's own time zone, and the whole of it is in time, since a statement gives a payment a day and no hour. When the system read the transaction SHALL NOT matter.
 
 The grace period SHALL be 48 hours and SHALL NOT be an organizer parameter, as fixed by `tournament-admin`; matching SHALL nevertheless read it from the tournament rather than from a constant, so that a tournament carrying a different stored value is matched against that value and the period can be offered again without a migration. Reinstatement SHALL be recorded in the audit trail under its own event kind, distinct from a clean match, so a reinstated registration is never indistinguishable from one paid on time. Reinstatement SHALL NOT seat a fencer ahead of a waiting substitute: where a discipline has since filled, the payment SHALL NOT reinstate, whatever its timing.
 
@@ -209,6 +211,14 @@ The fencer SHALL be notified of the outcome in both directions: that the reserva
 #### Scenario: Payment inside the grace period reinstates
 - **WHEN** a transaction carrying the VS of a reservation that expired 12 hours ago arrives, the grace period is 48 hours, and the discipline still has a free place
 - **THEN** the reservation is reinstated, the amount is compared as usual, the registration becomes paid, and the reinstatement is recorded in the audit trail under its own event kind
+
+#### Scenario: Payment in time by the bank's date but read late
+- **WHEN** a reservation expired on 13 March at 9:00, the grace period is 48 hours, a payment carrying its VS is dated 13 March by the bank, the system reads it on 17 March, and the discipline still has a free place
+- **THEN** the reservation is reinstated
+
+#### Scenario: The last day of the grace counts whole
+- **WHEN** the grace period of an expired reservation ends on 15 March at 9:00 where the tournament is held, and the discipline still has a free place
+- **THEN** a payment the bank dates 15 March reinstates the reservation, and one it dates 16 March does not
 
 #### Scenario: Payment outside the grace period stays flagged with organizer actions
 - **WHEN** a transaction carrying a reservation's VS arrives 5 days after that reservation expired and the grace period is 48 hours
@@ -788,4 +798,3 @@ Whether a transaction carrying a bare variable symbol covers the registration's 
 #### Scenario: A top-up quoting a bare symbol
 - **WHEN** a registration totalling 1000 Kč has paid 500 Kč, the tolerance is 5 %, and a transaction of 470 Kč carries its symbol as a bare number
 - **THEN** it is credited, the registration reads as paid, and it is not left as a candidate
-

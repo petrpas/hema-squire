@@ -9,7 +9,9 @@ moves the registration itself rather than the row that displays it, by the same
 recomputation the fencer's own amendment uses. The two paths cannot be allowed
 to drift: a correction priced differently from a fencer's own amendment would be
 a defect neither side could see alone.
+
 ## Requirements
+
 ### Requirement: An organizer may change the disciplines of a registration that exists
 The disciplines cell on the fencer list SHALL open for every row the phase
 lists, whether or not a registration stands behind it.
@@ -198,10 +200,15 @@ A registration MAY hold an amendment of its disciplines and an amendment of its
 rentals at once. Each SHALL state the whole of its own field and nothing about
 the other, and applying one SHALL NOT restore or discard what the other decided.
 
-Withdrawing one SHALL leave the registration in the state the remaining
-amendments produce, field by field: the withdrawn field returns to what the
-registration was issued with, and every other field keeps the last amendment
-still standing against it.
+The last change of a registration SHALL hold, whoever made it. An organizer's
+correction of one field SHALL leave every other field as the registration holds
+it at that moment, a fencer's own later amendment included; it SHALL NOT bring
+back an earlier correction.
+
+Withdrawing one SHALL return the withdrawn field to what the remaining
+amendments of that field produce — the last one still standing, or what the
+registration was issued with where none is — and SHALL likewise leave every
+other field as the registration holds it.
 
 #### Scenario: Two fields corrected on one row
 - **WHEN** the organizer corrects a registration's disciplines and then its rentals
@@ -211,3 +218,10 @@ still standing against it.
 - **WHEN** the organizer withdraws the disciplines amendment of a row whose rentals were also amended
 - **THEN** the registration returns to its issued disciplines and keeps its amended rentals
 
+#### Scenario: A correction keeps what the fencer has changed since
+- **WHEN** the organizer corrects a registration's disciplines, the fencer then amends them, and the organizer corrects the rentals
+- **THEN** the registration holds the disciplines the fencer chose and the corrected rentals, and its total accounts for both
+
+#### Scenario: A withdrawal keeps what the fencer has changed since
+- **WHEN** the organizer then withdraws that rentals correction
+- **THEN** the registration still holds the disciplines the fencer chose
