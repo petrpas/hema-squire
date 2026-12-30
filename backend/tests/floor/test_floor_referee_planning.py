@@ -4,6 +4,7 @@ database."""
 
 from dataclasses import replace
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -119,6 +120,22 @@ def test_one_wave_hands_over_the_whole_block():
     assert set(waves(variant.activities, 1).values()) == {1}
     assert all(1 not in people.get(a.id, ()) for a in pools)
     assert FenceWave(official=1, discipline=1, wave=1) in variant.fence_waves
+
+
+@pytest.mark.parametrize("rotate", [False, True])
+def test_a_fence_wave_keeps_them_off_what_is_placed_after_it(rotate):
+    # discipline 2 is placed beside discipline 1's only wave, once that wave is
+    # chosen for Jan (1) to fence in
+    referees = fencing(crew(4), 1)
+    prob = problem(discipline(1, 10), discipline(2, 10), piste_count=3, officials=referees)
+    variant = first(replace(prob, params=replace(prob.params, rotate=rotate)))
+
+    assert FenceWave(official=1, discipline=1, wave=1) in variant.fence_waves
+    fenced = [a for a in variant.activities if a.discipline == 1 and a.kind == "pool"]
+    beside = [a for a in variant.activities if any(overlapping(a, f) for f in fenced)]
+    assert any(a.discipline == 2 for a in beside)
+    people = seated(variant)
+    assert all(1 not in people[a.id] for a in beside)
 
 
 def test_no_relief_is_a_shortage():

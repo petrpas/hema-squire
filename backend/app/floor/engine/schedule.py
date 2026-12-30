@@ -285,6 +285,8 @@ class _Floor:
     minutes: dict[int, int] = field(default_factory=dict)
     handovers: list[Handover] = field(default_factory=list)
     fence_waves: list[FenceWave] = field(default_factory=list)
+    # of each fence wave, in the same order: its official and its pools' times
+    fence_spans: list[tuple[int, list[_Span]]] = field(default_factory=list)
     fence_shortage: list[tuple[int, int]] = field(default_factory=list)
     # the earliest placement refused for want of a referee in this segment
     short: Short | None = None
@@ -327,6 +329,7 @@ class _Floor:
         self.minutes = state.minutes
         del self.handovers[state.handovers :]
         del self.fence_waves[state.fence_waves :]
+        del self.fence_spans[state.fence_waves :]
         del self.fence_shortage[state.fence_shortage :]
         self.index = {a.id: a for a in self.placed}
         self.bouts = {}
@@ -351,7 +354,14 @@ class _Floor:
         return start - max(ends) if ends else _OPEN
 
     def _fencing(self, r: Referee, day: int, start: int, end: int) -> bool:
-        """Whether the official fences at some moment of the span."""
+        """Whether the official fences at some moment of the span: in their
+        drawn pool, in the wave chosen for them before the draw, or in an
+        elimination they are not out of."""
+        for official, spans in self.fence_spans:
+            if official == r.id and any(
+                d == day and _overlaps(s, e, start, end) for d, s, e in spans
+            ):
+                return True
         for _, pool in r.pool:
             a = self.index.get(pool)
             if a is not None and a.day == day and _overlaps(a.start, a.end, start, end):
@@ -487,6 +497,7 @@ class _Floor:
                 state = self.snapshot()
                 if self._relieve(r, discipline, spans, relievers):
                     self.fence_waves.append(FenceWave(r.id, discipline, wave))
+                    self.fence_spans.append((r.id, spans))
                     break
                 self.restore(state)
             else:
@@ -630,13 +641,6 @@ class _Floor:
         last seat is never moved, so one pass ends it (design
         add-referee-rotation D9)."""
         by_id = {r.id: r for r in self.refs}
-        fenced: dict[int, list[tuple[int, int, int]]] = {}
-        for wave in self.fence_waves:
-            pools = [a for a in self.placed if a.discipline == wave.discipline and a.kind == "pool"]
-            numbered = waves(pools, wave.discipline)
-            fenced.setdefault(wave.official, []).extend(
-                (a.day, a.start, a.end) for a in pools if numbered[a.id] == wave.wave
-            )
         pools = sorted(
             (a for a in self.placed if a.kind == "pool" and a.id in self.seats),
             key=lambda a: (a.day, a.start, a.piste, a.id),
@@ -660,7 +664,6 @@ class _Floor:
 
         def may_sit(official: int, pool: Activity, slot: int, leaving: str) -> bool:
             r = by_id[official]
-            span = (pool.day, pool.start, pool.end)
             return (
                 pool.day in r.days
                 and r.qualified(pool.discipline)
@@ -671,11 +674,7 @@ class _Floor:
                     for activity, (d, s, e) in self.held.get(official, {}).items()
                     if activity != leaving
                 )
-                and not self._fencing(r, *span)
-                and not any(
-                    d == pool.day and _overlaps(s, e, pool.start, pool.end)
-                    for d, s, e in fenced.get(official, ())
-                )
+                and not self._fencing(r, pool.day, pool.start, pool.end)
             )
 
         for pool in pools:
