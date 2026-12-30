@@ -19,7 +19,6 @@ from app.floor.engine.variants import evaluate
 from app.floor.models import (
     FloorArrival,
     FloorLineup,
-    FloorLocalPerson,
     FloorPin,
     FloorPlanActivity,
     FloorSnapshot,
@@ -109,47 +108,6 @@ def undo_withdrawal(session: Session, tid: int, roster: Roster, entry_key: str) 
             FloorWithdrawal.tournament_id == tid, FloorWithdrawal.entry_key == entry_key
         )
     )
-
-
-def add_local(
-    session: Session, tid: int, name: str, club: str | None, nationality: str | None
-) -> str:
-    row = FloorLocalPerson(tournament_id=tid, name=name, club=club, nationality=nationality)
-    session.add(row)
-    session.flush()
-    return f"{people.LOCAL}{row.id}"
-
-
-def lineup_errors(
-    session: Session, tid: int, roster: Roster, team_key: str, keys: list[str]
-) -> list[dict]:
-    team = next((t for t in roster.teams if t.key == team_key), None)
-    if team is None:
-        return [{"field": "team_key", "code": "not_found"}]
-    discipline = next(d for d in roster.disciplines if d.slug == team.discipline)
-    if closed(session, tid, discipline.id):
-        return [{"field": "person_keys", "code": "checkin_closed"}]
-    errors: list[dict] = []
-    known = people.persons(session, tid, roster)
-    lo, hi = discipline.team_min or 1, discipline.team_max or len(keys) or 1
-    if not lo <= len(keys) <= hi:
-        errors.append(
-            {"field": "person_keys", "code": "lineup_size", "params": {"min": lo, "max": hi}}
-        )
-    if len(set(keys)) != len(keys):
-        errors.append({"field": "person_keys", "code": "duplicate"})
-    stated = people.lineups(session, tid)
-    for index, key in enumerate(keys):
-        if key not in known:
-            errors.append({"field": f"person_keys.{index}", "code": "unknown_person"})
-            continue
-        # one lineup per person per discipline
-        for other in roster.teams:
-            if other.key == team_key or other.discipline != team.discipline:
-                continue
-            if key in people.lineup_of(other, stated):
-                errors.append({"field": f"person_keys.{index}", "code": "in_another_lineup"})
-    return errors
 
 
 def set_lineup(session: Session, tid: int, team_key: str, keys: list[str]) -> None:
@@ -368,33 +326,72 @@ def desk(session: Session, tid: int, roster: Roster) -> dict[str, object]:
     gone = people.withdrawn(session, tid)
     stated = people.lineups(session, tid)
     by_slug = {d.slug: d for d in roster.disciplines}
+    snapshots = {d.id: people.snapshot(session, tid, d.id) for d in roster.disciplines}
+    # who a closed discipline froze, each person with the entry they stand in
+    frozen: dict[int, set[tuple[str, str]]] = {}
+    for discipline in roster.disciplines:
+        if snapshots[discipline.id] is None:
+            continue
+        found = people.entrants(session, tid, roster, discipline)
+        frozen[discipline.id] = {
+            (member, entrant.key)
+            for entrant in found
+            if entrant.kind == "team"
+            for member in entrant.members
+        } | {
+            (entrant.key, people.entry_key(entrant.key, discipline.id))
+            for entrant in found
+            if entrant.kind == "person"
+        }
+
+    def entry(
+        person: str, key: str, discipline: int, *, team: str | None, paid: bool, fielded: bool
+    ) -> dict[str, object]:
+        if discipline in frozen:
+            enters = (person, key) in frozen[discipline]
+        else:
+            enters = person in here and fielded and key not in gone
+        return {
+            "entry_key": key,
+            "discipline_id": discipline,
+            "team": team,
+            "paid": paid,
+            "withdrawn": key in gone,
+            "fielded": fielded,
+            "enters": enters,
+        }
+
+    # built discipline by discipline, so every person's entries stand in
+    # Setup's order
     entries: dict[str, list[dict[str, object]]] = {}
-    for entry in roster.individuals:
-        discipline = by_slug[entry.discipline]
-        key = people.entry_key(entry.person, discipline.id)
-        entries.setdefault(entry.person, []).append(
-            {
-                "entry_key": key,
-                "discipline_id": discipline.id,
-                "team": None,
-                "paid": entry.paid,
-                "withdrawn": key in gone,
-            }
-        )
     teams: list[dict[str, object]] = []
+    for discipline in roster.disciplines:
+        for one in roster.individuals:
+            if one.discipline != discipline.slug:
+                continue
+            key = people.entry_key(one.person, discipline.id)
+            entries.setdefault(one.person, []).append(
+                entry(one.person, key, discipline.id, team=None, paid=one.paid, fielded=True)
+            )
+        for team in roster.teams:
+            if team.discipline != discipline.slug:
+                continue
+            lineup = people.lineup_of(team, stated)
+            # a member outside the day's lineup is still somebody to be ticked
+            for member in dict.fromkeys((*lineup, *team.members)):
+                entries.setdefault(member, []).append(
+                    entry(
+                        member,
+                        team.key,
+                        discipline.id,
+                        team=team.name,
+                        paid=team.paid,
+                        fielded=member in lineup,
+                    )
+                )
     for team in roster.teams:
         discipline = by_slug[team.discipline]
         lineup = people.lineup_of(team, stated)
-        for member in lineup:
-            entries.setdefault(member, []).append(
-                {
-                    "entry_key": team.key,
-                    "discipline_id": discipline.id,
-                    "team": team.name,
-                    "paid": team.paid,
-                    "withdrawn": team.key in gone,
-                }
-            )
         arrived_members = [k for k in lineup if k in here]
         least = discipline.team_min or 1
         teams.append(
@@ -404,6 +401,7 @@ def desk(session: Session, tid: int, roster: Roster) -> dict[str, object]:
                 "name": team.name,
                 "members": list(team.members),
                 "lineup": list(lineup),
+                "paid": team.paid,
                 "present": len(arrived_members) >= least and team.key not in gone,
                 "short_by": max(least - len(arrived_members), 0),
                 "withdrawn": team.key in gone,
@@ -419,12 +417,20 @@ def desk(session: Session, tid: int, roster: Roster) -> dict[str, object]:
             "arrived": key in here,
             "entries": entries[key],
         }
-        for key in sorted(entries, key=lambda k: (known[k].name.casefold(), k))
-        if key in known
+        for key in sorted(
+            entries.keys() & known.keys(), key=lambda k: (known[k].name.casefold(), k)
+        )
     ]
     disciplines: list[dict[str, object]] = []
     for discipline in roster.disciplines:
-        snap = people.snapshot(session, tid, discipline.id)
+        snap = snapshots[discipline.id]
+        entered = people.live(session, tid, roster, discipline)
+        # teams are counted beside their fencers, never instead of them
+        fencers = {
+            member
+            for entrant in entered
+            for member in (entrant.members if entrant.kind == "team" else (entrant.key,))
+        }
         disciplines.append(
             {
                 "id": discipline.id,
@@ -435,8 +441,10 @@ def desk(session: Session, tid: int, roster: Roster) -> dict[str, object]:
                 "team_max": discipline.team_max,
                 "closed": snap is not None,
                 "closed_at": snap.closed_at if snap is not None else None,
-                "entered": len(people.live(session, tid, roster, discipline)),
+                "entered": len(entered),
                 "present": len(people.present(session, tid, roster, discipline)),
+                "persons_entered": len(fencers),
+                "persons_arrived": len(fencers & here),
                 "n": snap.n if snap is not None else None,
             }
         )

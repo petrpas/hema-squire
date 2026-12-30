@@ -67,8 +67,9 @@ changing any other floor code (owner decision 2026-11-16).
 ### Requirement: The sheet is the floor's to correct
 Until the discipline's check-in closes, the organizer SHALL be able to correct the
 sheet in place. These are the day's manual corrections, and this sheet is where they are
-made (owner decision 2026-11-17). The desk keeps only its own acts: arrival,
-withdrawal and the team lineup (`floor-checkin`). No later tab corrects an entrant.
+made (owner decision 2026-11-17). The desk keeps only its own acts, arrival and
+withdrawal (`floor-checkin`), and edits nothing (owner decision 2026-12-30). No later tab
+corrects an entrant.
 
 **A cell.** The name, club, nationality and HR ID cells are a person's and apply in
 every discipline that person entered. The rating and rank cells are the entry's, for
@@ -91,12 +92,32 @@ already on the floor holds SHALL be that person. Any other member is a new floor
 person. A person who already stands on another team of the discipline SHALL be refused,
 since a person fences for one team in a discipline. The number of members is held
 to the discipline's team size bounds. The team exists only on the floor. Its members
-are its lineup, and the desk changes that lineup as it changes any team's.
+are its lineup, which is changed as any team's.
+
+**Editing a team.** Each team's row SHALL offer "Upravit" (owner decision 2026-12-30). It
+opens the team's edit window, which:
+- states the team's name, which can be corrected. The office's team keeps its own, and a
+  corrected name is marked as a corrected cell is;
+- lists the fencers in the team's lineup, each of whom can be taken out. A fencer is not
+  renamed here: a name is the person's in every discipline, and is corrected in its cell;
+- adds a fencer: a person already on the floor who is in no other lineup of the discipline,
+  or a new one named as an added entrant is;
+- states how many are in the lineup and the discipline's bounds. A changed lineup cannot be
+  saved outside them;
+- saves the team as a whole. Abandoning it changes nothing and creates nobody.
+
+A new fencer whose HR ID a person already on the floor holds SHALL be that person. A person
+in another team's lineup of the discipline SHALL be refused. The refusal is stated in the
+window, which stays open. A member taken out stays on the floor roster and can be added
+back. The office's team is unchanged (`floor-checkin`, A team fields a lineup for the day).
 
 **Paid is shown, never changed.** The paid mark SHALL be read from the office and SHALL
 NOT be editable on the sheet. An entrant or team added on the floor has no registration
 behind it, and its paid cell is empty. Whoever needs to settle a payment does it in the
 office or outside Squire (owner decision 2026-11-17).
+
+**Row actions.** "Odebrat", "Vrátit" and "Upravit" are icons at the end of the row, each with
+its name as hint and accessible name.
 
 **A removed entrant.** Each row SHALL offer "Odebrat". Removing an entry that came from
 the office is the check-in withdrawal (`floor-checkin`, Withdrawal is per entry and
@@ -145,6 +166,18 @@ confirmed 2026-11-17).
 #### Scenario: A rating corrected by hand
 - **WHEN** the organizer types 1550 into a fencer's rating cell on Sabre's sheet
 - **THEN** the sheet reorders by the new rating, the cell is marked as edited, and the office Export still states the fetched rating
+
+#### Scenario: A substitute on the day
+- **WHEN** a team of 4 on a discipline of 3 to 4 has a member who did not come, and the organizer takes them out, adds "Petr Dvořák" as new and saves
+- **THEN** the team's sheet lists Petr Dvořák in their place, the desk lists him among everybody to be ticked, and the team's roster in the office is unchanged
+
+#### Scenario: A full lineup
+- **WHEN** the organizer adds a fifth fencer to a lineup on a discipline of 3 to 4 and takes nobody out
+- **THEN** the window states 5 against 3–4 and cannot be saved
+
+#### Scenario: A team renamed for the day
+- **WHEN** the organizer changes "Draci" to "Saně" in the team's edit window and saves
+- **THEN** Data and the desk state "Saně", the name is marked as corrected, and the office still states "Draci"
 
 ### Requirement: The ratings are refreshed for one discipline
 The operations panel of `data` SHALL offer "Obnovit ratingy" for the chosen

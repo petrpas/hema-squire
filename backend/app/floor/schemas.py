@@ -620,6 +620,11 @@ class DeskEntryOut(BaseModel):
     team: str | None
     paid: bool
     withdrawn: bool
+    # false for a team's member outside its lineup for the day
+    fielded: bool
+    # who fences as things stand: arrived, fielded and not withdrawn while
+    # check-in is open, in the snapshot once it is closed
+    enters: bool
 
 
 class DeskPersonOut(BaseModel):
@@ -627,7 +632,7 @@ class DeskPersonOut(BaseModel):
     name: str
     club: str | None
     nationality: str | None
-    # a floor-only person, named at the desk
+    # a floor-only person, named on Data
     local: bool
     arrived: bool
     entries: list[DeskEntryOut]
@@ -644,6 +649,9 @@ class DeskDisciplineOut(BaseModel):
     closed_at: datetime | None
     entered: int
     present: int
+    # the same two in fencers: a team discipline's `entered` counts teams
+    persons_entered: int
+    persons_arrived: int
     n: int | None
 
 
@@ -653,6 +661,7 @@ class DeskTeamOut(BaseModel):
     name: str
     members: list[str]
     lineup: list[str]
+    paid: bool
     present: bool
     short_by: int
     withdrawn: bool
@@ -674,26 +683,6 @@ class EntryKeyIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     entry_key: Annotated[str, StringConstraints(min_length=1, max_length=120)]
-
-
-class LineupIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    person_keys: list[Annotated[str, StringConstraints(min_length=1, max_length=80)]]
-
-
-class LocalPersonIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-    club: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
-    nationality: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = (
-        None
-    )
-
-
-class LocalPersonOut(BaseModel):
-    key: str
 
 
 class CloseImpactOut(BaseModel):

@@ -39,7 +39,6 @@ BODIES: dict[tuple[str, str], object] = {
     ("POST", "/api/tournaments/{slug}/floor/plan/choose"): {"key": "1:2@0"},
     ("POST", "/api/tournaments/{slug}/floor/checkin/arrivals"): {"person_key": "reg:1"},
     ("POST", "/api/tournaments/{slug}/floor/checkin/withdrawals"): {"entry_key": "reg:1@1"},
-    ("POST", "/api/tournaments/{slug}/floor/checkin/locals"): {"name": "Petr"},
     ("PUT", "/api/tournaments/{slug}/floor/sheet/cells"): {"subject": "reg:1", "field": "club"},
     ("POST", "/api/tournaments/{slug}/floor/sheet/{discipline_id}/teams"): {
         "name": "Brno B",
@@ -71,7 +70,6 @@ BODIES: dict[tuple[str, str], object] = {
         "version": 0,
     },
     ("POST", "/api/tournaments/{slug}/floor/ring/{piste_id}"): {"origin": "https://example.com"},
-    ("PUT", "/api/tournaments/{slug}/floor/checkin/lineups/{team_key}"): {"person_keys": []},
     ("POST", "/api/tournaments/{slug}/floor/plan/pins"): {
         "kind": "k",
         "target": "1",

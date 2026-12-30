@@ -1533,6 +1533,12 @@ button.secondary:disabled {
   color: var(--ink-faded);
 }
 
+/* every tick in the application is the stamp's, never the browser's blue */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--stamp);
+}
+
 .form-fields,
 .param-fields {
   display: flex;
@@ -1828,13 +1834,6 @@ select option {
   text-transform: none;
   letter-spacing: normal;
   color: var(--ink);
-}
-
-.checkbox-line input[type="checkbox"],
-.qualification-option input[type="radio"],
-.qualification-option input[type="checkbox"],
-.floor-detail input[type="radio"] {
-  accent-color: var(--stamp);
 }
 
 .help-hint {
@@ -4799,7 +4798,6 @@ label.checklist-row:not(.discount-row):has(> input:disabled) .checklist-price {
 .exclusivity-matrix input[type="checkbox"] {
   width: auto;
   margin: 0;
-  accent-color: var(--stamp);
 }
 
 .exclusivity-number {
@@ -6151,9 +6149,6 @@ td.col-number .cell-marked {
   align-items: center;
   gap: 0.4rem;
 }
-.code-scope input {
-  accent-color: var(--stamp);
-}
 
 /* The way to the privacy notice at the foot of every fencer-shell screen
    (spec privacy): quiet metadata, never a call to action. */
@@ -6573,10 +6568,6 @@ td.col-number .cell-marked {
   cursor: default;
 }
 
-.board-events input {
-  accent-color: var(--stamp);
-}
-
 .board-events .muted {
   font-size: var(--label-size);
 }
@@ -6747,10 +6738,6 @@ article.mail-preview {
   text-transform: none;
   letter-spacing: normal;
   cursor: pointer;
-}
-
-.mail-copy-option input {
-  accent-color: var(--stamp);
 }
 
 .mail-copy-count {
@@ -7069,11 +7056,6 @@ article.mail-preview {
 .floor-format-fields input[type="number"],
 .floor-params input[type="number"] {
   width: 5rem;
-}
-
-/* the rotation tick is the stamp's colour, never the browser's blue */
-.floor-params input[type="checkbox"] {
-  accent-color: var(--stamp);
 }
 
 /* a parameter and the line explaining it read as one entry: no rule between
@@ -8551,38 +8533,176 @@ button.floor-item-toggle {
 
 /* ----- floor check-in and overview (add-floor-checkin) ----- */
 
-.floor-gates {
+/* the search, and under "Všichni" the filter beside it */
+.desk-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
+  align-items: flex-end;
+  gap: 0.6rem 1.4rem;
 }
 
-.floor-gate {
-  flex: 1 1 14rem;
+.desk-tools .form-field {
+  flex: 0 1 24rem;
 }
 
-.floor-search {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  max-width: 24rem;
-  font-size: var(--label-size);
+.desk-tools .checkbox-line {
+  min-height: 2.2rem;
 }
 
-.floor-entries {
-  list-style: none;
-  margin: 0;
+.floor-desk tbody th,
+.floor-desk tbody td {
+  /* holds the state's hidden words: positioned against the page, those of a
+     long list would stretch the page itself */
+  position: relative;
+}
+
+.floor-desk tbody th {
+  font-weight: 400;
+}
+
+.floor-desk .desk-team th {
+  font-weight: 500;
+}
+
+.floor-desk .desk-fencer {
+  padding-left: 2rem;
+}
+
+/* the tick's label fills its cell, and the name is part of its target */
+.floor-desk td.desk-tick,
+.floor-desk th.desk-tick-name {
   padding: 0;
 }
 
-/* arrived and withdrawn are stated in words; these only repeat it */
-.floor-desk tr.floor-arrived th {
-  font-weight: var(--weight-display);
+.floor-desk .desk-tick {
+  width: 4.5rem;
 }
 
-.floor-withdrawn {
-  color: var(--ink-faded);
+.desk-tick label,
+.desk-tick-name label {
+  display: block;
+  padding: 9px 12px;
+  cursor: pointer;
+}
+
+.desk-tick input {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+/* who does not enter: in italics, and in words beside it */
+.floor-desk .desk-out,
+.floor-desk .desk-out th {
+  font-style: italic;
+}
+
+.floor-desk .desk-out .desk-standing {
+  font-style: normal;
+}
+
+.floor-desk tr.row-deleted th {
+  opacity: 0.5;
   text-decoration: line-through;
+}
+
+.desk-club {
+  display: block;
+  color: var(--ink-faded);
+}
+
+.desk-figure,
+.floor-counts dd {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+/* a label and its figure to a line, in the panel */
+.floor-counts {
+  margin: 0 0 0.6rem;
+}
+
+.floor-counts + .rail-hint {
+  margin-bottom: 0.6rem;
+}
+
+.floor-counts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.floor-counts dd {
+  margin: 0;
+}
+
+@media (pointer: coarse) {
+  .desk-tick label,
+  .desk-tick-name label {
+    min-height: 44px;
+    padding-block: 13px;
+  }
+}
+
+/* a phone: the club and the disciplines have moved under the name, which
+   takes what the narrow columns leave */
+@media (max-width: 768px) {
+  .floor-desk {
+    table-layout: fixed;
+  }
+
+  .floor-desk .desk-paid {
+    width: 4.6rem;
+  }
+
+  .floor-desk .desk-standing {
+    width: 4.6rem;
+  }
+
+  .floor-desk .col-actions {
+    width: 48px;
+    padding-inline: 2px;
+  }
+
+  .floor-desk .sort-header {
+    text-align: left;
+  }
+
+  .desk-entered {
+    display: block;
+    padding: 0 6px 9px;
+  }
+
+  .desk-tick label,
+  .desk-tick-name label {
+    min-height: 44px;
+    padding: 13px 6px;
+  }
+
+  .desk-tools .checkbox-line {
+    min-height: 44px;
+  }
+
+  .floor-desk .desk-tick {
+    width: 48px;
+  }
+
+  .floor-desk th,
+  .floor-desk td {
+    padding: 9px 6px;
+    overflow-wrap: anywhere;
+  }
+
+  .floor-desk thead th {
+    padding-inline: 4px;
+    letter-spacing: 0;
+    overflow-wrap: normal;
+  }
+
+  .floor-desk .desk-fencer {
+    padding-left: 1rem;
+  }
 }
 
 .floor-matrix td a {

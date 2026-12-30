@@ -40,9 +40,6 @@ from app.floor.schemas import (
     FloorSetupOut,
     FloorSummaryOut,
     FormatIn,
-    LineupIn,
-    LocalPersonIn,
-    LocalPersonOut,
     OfficialIn,
     ParamsIO,
     PersonKeyIn,
@@ -548,40 +545,6 @@ def floor_undo_withdrawal(
     except checkin.Refused as error:
         raise _refused(error) from None
     session.commit()
-
-
-@router.put("/{slug}/floor/checkin/lineups/{team_key}", status_code=204)
-def floor_lineup(
-    team_key: str,
-    data: LineupIn,
-    tournament: TournamentDep,
-    session: SessionDep,
-    fencer: FencerDep,
-) -> None:
-    require_console_access(session, tournament, fencer)
-    facts = _writable(tournament)
-    errors = checkin.lineup_errors(
-        session, facts.id, roster(session, tournament), team_key, data.person_keys
-    )
-    if errors:
-        raise FieldValidationError(errors)
-    checkin.set_lineup(session, facts.id, team_key, data.person_keys)
-    session.commit()
-
-
-@router.post("/{slug}/floor/checkin/locals", response_model=LocalPersonOut, status_code=201)
-def floor_local_person(
-    data: LocalPersonIn, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
-) -> LocalPersonOut:
-    """A person who exists only on the floor, such as a substitute named at
-    the desk. Never written to the office."""
-    require_console_access(session, tournament, fencer)
-    facts = _writable(tournament)
-    key = checkin.add_local(
-        session, facts.id, data.name, data.club or None, data.nationality or None
-    )
-    session.commit()
-    return LocalPersonOut(key=key)
 
 
 @router.get("/{slug}/floor/checkin/{discipline_id}/close", response_model=CloseImpactOut)

@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 
 from app.floor import gates
 from app.floor.models import FloorPlan, FloorPlanActivity, FloorSnapshotEntrant
-from app.models import Registration, TeamMember
+from app.models import Registration
 from tests.floor.test_floor_roster import db_session, registration_of, save_roster, tournament
 from tests.floor.test_floor_setup import BASE, discipline_ids
 from tests.test_entrants import enter_team, register, setup_team_tournament, setup_tournament
@@ -84,26 +84,141 @@ def team_day(client, auth_headers):
     return organizer, f"team:{team_id}"
 
 
-def test_a_substitute_on_the_day(client, auth_headers):
-    organizer, team = team_day(client, auth_headers)
-    members_before = db_session().scalar(select(func.count()).select_from(TeamMember))
-    body = desk(client, organizer)
-    lineup = next(t for t in body["teams"] if t["key"] == team)["members"]
+def team_of(body: dict, key: str) -> dict:
+    return next(t for t in body["teams"] if t["key"] == key)
 
-    local = client.post(f"{BASE}/checkin/locals", json={"name": "Petr Dvořák"}, headers=organizer)
-    assert local.status_code == 201, local.text
-    substitute = local.json()["key"]
+
+def discipline_of(body: dict, slug: str) -> dict:
+    return next(d for d in body["disciplines"] if d["slug"] == slug)
+
+
+def entry(body: dict, key: str, slug: str) -> dict:
+    held = next(p for p in body["persons"] if p["key"] == key)["entries"]
+    return next(e for e in held if e["discipline_id"] == discipline_of(body, slug)["id"])
+
+
+def field(client, headers, team: str, members: list[dict], name: str = "Draci") -> None:
+    """The team's lineup for the day, as Data saves it."""
+    discipline = team_of(desk(client, headers), team)["discipline_id"]
     saved = client.put(
-        f"{BASE}/checkin/lineups/{team}",
-        json={"person_keys": [lineup[0], lineup[1], substitute]},
+        f"{BASE}/sheet/{discipline}/teams/{team}",
+        json={"name": name, "members": members},
+        headers=headers,
+    )
+    assert saved.status_code == 204, saved.text
+
+
+def test_out_of_the_lineup_still_among_everybody(client, auth_headers):
+    organizer, team = team_day(client, auth_headers)
+    lineup = team_of(desk(client, organizer), team)["lineup"]
+
+    field(client, organizer, team, [{"person_key": k} for k in lineup[:2]])
+    arrive(client, organizer, lineup[2])
+
+    out = entry(desk(client, organizer), lineup[2], "TM")
+    assert (out["fielded"], out["enters"]) == (False, False)
+    assert entry(desk(client, organizer), lineup[0], "TM")["fielded"] is True
+
+
+def test_a_ticked_substitute_counts_toward_the_minimum(client, auth_headers):
+    organizer, team = team_day(client, auth_headers)
+    lineup = team_of(desk(client, organizer), team)["lineup"]
+    field(client, organizer, team, [{"person_key": lineup[0]}, {"person": {"name": "Petr Dvořák"}}])
+
+    arrive(client, organizer, lineup[0])
+    arrive(client, organizer, person(desk(client, organizer), "Petr Dvořák")["key"])
+
+    assert team_of(desk(client, organizer), team)["present"] is True
+
+
+def test_entering_follows_arrival_and_withdrawal(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer, sabre_capacity=5)
+    register(client, auth_headers(email="a@example.com", name="Adéla"), ("LS", "SB"))
+    key = person(desk(client, organizer), "Adéla")["key"]
+
+    def enters() -> tuple[bool, bool]:
+        body = desk(client, organizer)
+        return entry(body, key, "LS")["enters"], entry(body, key, "SB")["enters"]
+
+    assert enters() == (False, False)
+    arrive(client, organizer, key)
+    assert enters() == (True, True)
+    sabre = f"{key}@{discipline_ids(client, organizer)['SB']}"
+    client.post(f"{BASE}/checkin/withdrawals", json={"entry_key": sabre}, headers=organizer)
+    assert enters() == (True, False)
+    client.delete(f"{BASE}/checkin/withdrawals/{sabre}", headers=organizer)
+    assert enters() == (True, True)
+
+
+def test_a_closed_discipline_is_entered_by_its_snapshot(client, auth_headers):
+    organizer = auth_headers()
+    setup_tournament(client, organizer, sabre_capacity=5)
+    for name in ("Early", "Late"):
+        register(client, auth_headers(email=f"{name}@example.com", name=name), ("SB",))
+    early, late = (person(desk(client, organizer), n)["key"] for n in ("Early", "Late"))
+    arrive(client, organizer, early)
+    sabre = discipline_ids(client, organizer)["SB"]
+    assert client.post(f"{BASE}/checkin/{sabre}/close", headers=organizer).status_code == 204
+
+    arrive(client, organizer, late)
+    client.delete(f"{BASE}/checkin/arrivals/{early}", headers=organizer)
+
+    body = desk(client, organizer)
+    assert person(body, "Late")["arrived"] is True
+    assert entry(body, late, "SB")["enters"] is False
+    assert entry(body, early, "SB")["enters"] is True
+    assert discipline_of(body, "SB")["n"] == 1
+
+
+def test_a_closed_team_discipline_is_entered_by_the_frozen_members(client, auth_headers):
+    organizer, team = team_day(client, auth_headers)
+    body = desk(client, organizer)
+    lineup = team_of(body, team)["lineup"]
+    for key in lineup[:2]:
+        arrive(client, organizer, key)
+    discipline = discipline_of(body, "TM")["id"]
+    assert client.post(f"{BASE}/checkin/{discipline}/close", headers=organizer).status_code == 204
+
+    arrive(client, organizer, lineup[2])
+
+    body = desk(client, organizer)
+    assert [entry(body, k, "TM")["enters"] for k in lineup[:3]] == [True, True, False]
+
+
+def test_entries_stand_in_setups_order(client, auth_headers):
+    organizer = auth_headers()
+    setup_team_tournament(client, organizer)
+    client.post(
+        "/api/tournaments/cup/disciplines",
+        json={"slug": "LS", "weapon": "LS", "capacity": 10, "fee": 800},
         headers=organizer,
     )
+    captain = auth_headers(email="a@example.com", name="Adéla")
+    team_id = register(client, captain, teams=[{"slug": "TM", "name": "Draci"}])["teams"][0]["id"]
+    save_roster(client, captain, team_id, [{"name": "Adéla"}, {"name": "Filip"}])
 
-    assert saved.status_code == 204, saved.text
     body = desk(client, organizer)
-    assert next(t for t in body["teams"] if t["key"] == team)["lineup"][2] == substitute
-    assert person(body, "Petr Dvořák")["local"] is True
-    assert db_session().scalar(select(func.count()).select_from(TeamMember)) == members_before
+
+    order = [d["id"] for d in body["disciplines"]]
+    assert [d["slug"] for d in body["disciplines"]] == ["TM", "LS"]
+    assert [e["discipline_id"] for e in person(body, "Adéla")["entries"]] == order
+
+
+def test_teams_and_fencers_are_counted_apart(client, auth_headers):
+    organizer, team = team_day(client, auth_headers)
+    lineup = team_of(desk(client, organizer), team)["lineup"]
+    arrive(client, organizer, lineup[0])
+
+    def figures() -> tuple[int, int, int, int]:
+        row = discipline_of(desk(client, organizer), "TM")
+        return row["present"], row["entered"], row["persons_arrived"], row["persons_entered"]
+
+    # one of the lineup is here; the team, which needs two, is not
+    assert figures() == (0, 1, 1, len(lineup))
+    assert team_of(desk(client, organizer), team)["paid"] is False
+    client.post(f"{BASE}/checkin/withdrawals", json={"entry_key": team}, headers=organizer)
+    assert figures() == (0, 0, 0, 0)
 
 
 def test_a_team_short_of_its_minimum_is_not_present(client, auth_headers):
@@ -115,18 +230,6 @@ def test_a_team_short_of_its_minimum_is_not_present(client, auth_headers):
     row = next(t for t in desk(client, organizer)["teams"] if t["key"] == team)
 
     assert (row["present"], row["short_by"]) == (False, 1)
-
-
-def test_a_lineup_outside_its_bounds_is_refused(client, auth_headers):
-    organizer, team = team_day(client, auth_headers)
-    lineup = next(t for t in desk(client, organizer)["teams"] if t["key"] == team)["lineup"]
-
-    response = client.put(
-        f"{BASE}/checkin/lineups/{team}", json={"person_keys": lineup[:1]}, headers=organizer
-    )
-
-    assert response.status_code == 422
-    assert response.json()["detail"]["errors"][0]["code"] == "lineup_size"
 
 
 def closed_sabre(client, auth_headers):

@@ -452,6 +452,11 @@ export interface DeskEntry {
   team: string | null;
   paid: boolean;
   withdrawn: boolean;
+  /** False for a team's member outside its lineup for the day. */
+  fielded: boolean;
+  /** Who fences as things stand: arrived, fielded and not withdrawn while
+   *  check-in is open, in the snapshot once it is closed. */
+  enters: boolean;
 }
 
 export interface DeskPerson {
@@ -475,6 +480,9 @@ export interface DeskDiscipline {
   closed_at: string | null;
   entered: number;
   present: number;
+  /** The same two in fencers: a team discipline's `entered` counts teams. */
+  persons_entered: number;
+  persons_arrived: number;
   n: number | null;
 }
 
@@ -484,6 +492,7 @@ export interface DeskTeam {
   name: string;
   members: string[];
   lineup: string[];
+  paid: boolean;
   present: boolean;
   short_by: number;
   withdrawn: boolean;
@@ -538,16 +547,6 @@ export const checkinApi = {
     }),
   undoWithdrawal: (slug: string, entry: string) =>
     request<void>(`${base(slug)}/checkin/withdrawals/${enc(entry)}`, { method: "DELETE" }),
-  lineup: (slug: string, team: string, keys: string[]) =>
-    request<void>(`${base(slug)}/checkin/lineups/${enc(team)}`, {
-      method: "PUT",
-      body: JSON.stringify({ person_keys: keys }),
-    }),
-  local: (slug: string, name: string) =>
-    request<{ key: string }>(`${base(slug)}/checkin/locals`, {
-      method: "POST",
-      body: JSON.stringify({ name }),
-    }),
   impact: (slug: string, discipline: number) =>
     request<CloseImpact>(`${base(slug)}/checkin/${discipline}/close`),
   close: (slug: string, discipline: number) =>

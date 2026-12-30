@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../../api";
 import Modal from "../../Modal";
 import { type CloseImpact, checkinApi, type DeskDiscipline } from "../floorApi";
+import { DisciplineCounts } from "./DeskCounts";
 
 type Dialog =
   | { kind: "close"; impact: CloseImpact }
@@ -63,10 +64,17 @@ export function DisciplineGate({
     }
   }
 
+  /** N with its unit: fencers, or teams with the fencers they field. */
+  function entering(impact: CloseImpact): string {
+    if (discipline.kind !== "team") return t("floor.checkin.fencers", { count: impact.n });
+    const fielding = t("floor.checkin.fencers", { count: impact.n_pool });
+    return `${t("floor.checkin.teams", { count: impact.n })} (${fielding})`;
+  }
+
   function impactText(impact: CloseImpact): string {
     if (!impact.feasible) {
       return t("floor.checkin.impact.infeasible", {
-        n: impact.n,
+        n: entering(impact),
         range: impact.range?.join("–") ?? "",
       });
     }
@@ -81,17 +89,13 @@ export function DisciplineGate({
       impact.end_change === null || impact.end_change === 0
         ? ""
         : `, ${t(impact.end_change < 0 ? "floor.checkin.impact.earlier" : "floor.checkin.impact.later", { count: Math.abs(impact.end_change) })}`;
-    return `N = ${impact.n}, ${pools}${end}`;
+    return `N = ${entering(impact)}, ${pools}${end}`;
   }
 
   return (
-    <section className="rail-card floor-gate">
+    <section className="rail-card">
       <h2>{discipline.name}</h2>
-      <p>
-        {discipline.closed
-          ? t("floor.checkin.closedAt", { n: discipline.n ?? 0 })
-          : t("floor.checkin.counts", { present: discipline.present, entered: discipline.entered })}
-      </p>
+      <DisciplineCounts discipline={discipline} />
       <button type="button" className="secondary" onClick={() => void open()}>
         {discipline.closed ? t("floor.checkin.reopen") : t("floor.checkin.close")}
       </button>

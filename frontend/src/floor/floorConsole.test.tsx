@@ -287,7 +287,15 @@ describe("the floor console's tabs", () => {
   it("carries the discipline chosen on Data to the desk", async () => {
     await open("/organizer/cup/floor/data/SB", summary({ plan_published: true }));
     expect(strip()).toBe("Sabre");
-    const open_ = { closed: false, closed_at: null, entered: 0, present: 0, n: null };
+    const open_ = {
+      closed: false,
+      closed_at: null,
+      entered: 0,
+      present: 0,
+      persons_entered: 0,
+      persons_arrived: 0,
+      n: null,
+    };
     vi.spyOn(checkinApi, "desk").mockResolvedValue({
       persons: [],
       teams: [],
