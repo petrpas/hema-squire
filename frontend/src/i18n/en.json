@@ -3126,9 +3126,7 @@
       "invalidated": {
         "n_pin": "the planner's N pin",
         "snapshot": "the frozen list of entrants",
-        "draw": "the pools' draw",
-        "sheets": "printed sheets",
-        "pools_pin": "the planner's pools pin"
+        "draw": "the pools' draw"
       },
       "reopenRefused": "Cannot reopen: bouts are already recorded ({{items}}).",
       "impact": {
@@ -3225,6 +3223,7 @@
         "draw_not_announced": "The draw is not announced.",
         "pools_incomplete": "Some bouts still wait for a result.",
         "results_recorded": "The pools cannot be reopened: the bracket already has results.",
+        "bouts_recorded": "The draw stays announced: a pool bout was given a result meanwhile.",
         "entrant_not_found": "No longer in this discipline; read the ranking again.",
         "stale_reading": "A newer photo came meanwhile, or somebody has settled what was read. The present state is shown."
       },
@@ -3238,6 +3237,18 @@
       "index": "Index",
       "closedTitle": "Pool ranking",
       "reopenPools": "Reopen the pools",
+      "reopenDraw": {
+        "action": "Reopen the draw",
+        "keeps": "The pools stay as they are and can be adjusted, drawn again and announced again. Check-in stays closed.",
+        "invalidates": "Reopening discards:",
+        "invalidated": {
+          "sheets": "the printed pool sheets",
+          "pools_pin": "the planner's pools pin",
+          "itineraries": "the pools fencers see in their itinerary, until the draw is announced again",
+          "stopped": "the marks “Does not continue”"
+        },
+        "recorded": "The draw can no longer be reopened: pool bouts have results."
+      },
       "warnings": {
         "bouts_missing": "Pool {{pool}}: {{name}} has {{found}} of {{expected}} bouts.",
         "touches_asymmetric": "Pool {{pool}}: touches do not balance (scored {{expected}}, received {{found}}).",

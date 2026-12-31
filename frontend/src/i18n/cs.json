@@ -3242,9 +3242,7 @@
       "invalidated": {
         "n_pin": "pin N pro plánovač",
         "snapshot": "zmrazený seznam šermířů",
-        "draw": "los skupin",
-        "sheets": "vytištěné archy",
-        "pools_pin": "pin skupin pro plánovač"
+        "draw": "los skupin"
       },
       "reopenRefused": "Nelze znovu otevřít: už jsou zapsané zápasy ({{items}}).",
       "impact": {
@@ -3359,6 +3357,7 @@
         "draw_not_announced": "Los není vyhlášený.",
         "pools_incomplete": "Některé zápasy ještě čekají na výsledek.",
         "results_recorded": "Skupiny nelze znovu otevřít: v pavouku už jsou výsledky.",
+        "bouts_recorded": "Los zůstává vyhlášený: ve skupinách mezitím přibyl výsledek zápasu.",
         "entrant_not_found": "V této disciplíně už není; načti pořadí znovu.",
         "stale_reading": "Mezitím přišla novější fotka, nebo přečtené výsledky už někdo vyřídil. Zobrazený je současný stav."
       },
@@ -3374,6 +3373,18 @@
       "index": "Index",
       "closedTitle": "Pořadí po skupinách",
       "reopenPools": "Znovu otevřít skupiny",
+      "reopenDraw": {
+        "action": "Znovu otevřít los",
+        "keeps": "Skupiny zůstanou, jak jsou, a půjdou upravit, přelosovat a znovu vyhlásit. Prezence zůstane uzavřená.",
+        "invalidates": "Znovuotevření zruší:",
+        "invalidated": {
+          "sheets": "vytištěné archy skupin",
+          "pools_pin": "pin skupin pro plánovač",
+          "itineraries": "skupiny, které šermíři vidí ve svém programu, do nového vyhlášení",
+          "stopped": "značky „Nepokračuje“"
+        },
+        "recorded": "Los už nelze znovu otevřít, zápasy skupin mají výsledky."
+      },
       "warnings": {
         "bouts_missing": "Skupina {{pool}}: {{name}} má {{found}} zápasů z {{expected}}.",
         "touches_asymmetric": "Skupina {{pool}}: zásahy nesedí (dané {{expected}}, obdržené {{found}}).",

@@ -1,4 +1,5 @@
 import { AnnouncedView } from "./AnnouncedView";
+import { DrawGate } from "./DrawGate";
 import { DrawPanel } from "./draw/DrawPanel";
 import { DrawView } from "./draw/DrawView";
 import { useDrawChoices } from "./draw/useDrawChoices";
@@ -44,7 +45,10 @@ export default function PoolsTab({
         props.view.state === "waiting" ? (
           <DrawPanel {...props} choices={choices} teams={pools?.selected.kind === "team"} />
         ) : (
-          <PrintSheets slug={slug} discipline={props.discipline} />
+          <>
+            <PrintSheets slug={slug} discipline={props.discipline} />
+            <DrawGate {...props} />
+          </>
         )
       }
     />

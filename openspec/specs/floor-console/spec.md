@@ -165,7 +165,7 @@ whole, or on the selected discipline, and the parameters of the operation the ta
 |---|---|
 | `data` | adding an entrant, or a team on a team discipline; the selected discipline's ratings refresh with its state line; the line saying the discipline's check-in is closed; the link to the office console's Import phase, where the tournament is kept by the organizer |
 | `checkin` | the selected discipline's counts and its close or reopen gate; under "Všichni", how many fencers have arrived |
-| `pools` | drawing, redrawing and announcing the draw; its score, what is highlighted in it, turning swaps on and taking them back; printing the discipline's pool sheets |
+| `pools` | drawing, redrawing, announcing and reopening the draw; its score, what is highlighted in it, turning swaps on and taking them back; printing the discipline's pool sheets |
 | `pool-results` | how many of the discipline's pools are complete |
 | `ranking` | closing or reopening the pools; the advancing count; printing the ranking |
 | `bracket` | confirming the bracket; printing; reopening |
@@ -233,6 +233,10 @@ not shift as states change.
 #### Scenario: The sheets print from the panel
 - **WHEN** the organizer opens `pools` at a discipline whose draw is announced
 - **THEN** the panel offers "Vytisknout skupiny", and holds no links for the pistes
+
+#### Scenario: The draw reopens from the panel
+- **WHEN** the organizer opens `pools` at a discipline whose draw is announced and whose bouts have no result
+- **THEN** the panel offers "Znovu otevřít los" under "Vytisknout skupiny"
 
 #### Scenario: The pools close from Pořadí
 - **WHEN** every bout of Sabre's pools is recorded

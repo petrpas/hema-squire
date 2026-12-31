@@ -639,10 +639,12 @@ def recorded(session: Session, tid: int, discipline: int) -> list[str]:
 
 
 def reopen_preview(session: Session, tid: int, discipline: int) -> dict[str, list[str]]:
-    return {
-        "invalidated": ["sheets", "pools_pin"],
-        "refusals": recorded(session, tid, discipline),
-    }
+    """What reopening cancels, the marks only where there are any, and the
+    recorded bouts that refuse it (spec floor-draw)."""
+    invalidated = ["sheets", "pools_pin", "itineraries"]
+    if stopped(session, tid, discipline):
+        invalidated.append("stopped")
+    return {"invalidated": invalidated, "refusals": recorded(session, tid, discipline)}
 
 
 def reopen(session: Session, tid: int, discipline: int) -> None:
@@ -653,7 +655,10 @@ def reopen(session: Session, tid: int, discipline: int) -> None:
         raise Refused("draw_not_announced")
     refusing = recorded(session, tid, discipline)
     if refusing:
-        raise Refused("results_recorded", refusing)
+        raise Refused("bouts_recorded", refusing)
+    if draw.closed_at is not None:
+        # closed without any result; reopened on `ranking` first
+        raise Refused("pools_closed")
     pool_ids = [p.id for p in pools_of(session, draw)]
     session.execute(delete(FloorSheetReading).where(FloorSheetReading.pool_id.in_(pool_ids)))
     session.execute(delete(FloorBout).where(FloorBout.pool_id.in_(pool_ids)))

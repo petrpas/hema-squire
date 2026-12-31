@@ -9,6 +9,7 @@ import i18n from "../../i18n";
 import { type DrawPool, type FloorSetup, floorApi, type PoolsView, poolsApi } from "../floorApi";
 import * as pdf from "../pdf";
 import PoolsTab from "./PoolsTab";
+import { won } from "./poolsFixture";
 
 // The pools and their sheets (specs floor-draw, floor-pools).
 
@@ -221,4 +222,91 @@ describe("the announced pools", () => {
       expect(host?.textContent).not.toContain(t("floor.pools.close"));
     },
   );
+});
+
+describe("reopening the draw", () => {
+  const button = (label: string, within: Element | null | undefined = host) =>
+    [...(within?.querySelectorAll("button") ?? [])].find((b) => b.textContent === label);
+  const action = t("floor.pools.reopenDraw.action");
+  const dialog = () => host?.querySelector("dialog");
+  const offer = () => host?.querySelector(".floor-ops");
+  const altered: PoolsView = { ...view, draw: view.draw && { ...view.draw, altered: true } };
+  const scored: PoolsView = {
+    ...view,
+    state: "running",
+    draw: view.draw && {
+      ...view.draw,
+      pools: [{ ...pool, bouts: pool.bouts.map((b, i) => (i === 0 ? { ...b, ...won } : b)) }],
+    },
+  };
+
+  /** The confirmation, over an announced draw with no result. */
+  async function openDialog(invalidated: string[]) {
+    await openTab("running");
+    const reopen = vi.spyOn(poolsApi, "reopen").mockResolvedValue(undefined);
+    vi.spyOn(poolsApi, "reopenPreview").mockResolvedValue({ invalidated, refusals: [] });
+    act(() => button(action, offer())?.click());
+    await settle();
+    return reopen;
+  }
+
+  async function confirm() {
+    act(() => button(action, dialog())?.click());
+    await settle();
+  }
+
+  it("lists what the server says it cancels, and waits to be confirmed", async () => {
+    const reopen = await openDialog(["sheets", "stopped"]);
+
+    const listed = [...(dialog()?.querySelectorAll("li") ?? [])].map((li) => li.textContent);
+    expect(listed).toEqual([
+      t("floor.pools.reopenDraw.invalidated.sheets"),
+      t("floor.pools.reopenDraw.invalidated.stopped"),
+    ]);
+    expect(reopen).not.toHaveBeenCalled();
+
+    act(() => button(t("common.cancel"), dialog())?.click());
+    expect(dialog()).toBeNull();
+    expect(reopen).not.toHaveBeenCalled();
+  });
+
+  it("shows the draw with its swaps once confirmed", async () => {
+    const reopen = await openDialog(["sheets"]);
+    vi.spyOn(poolsApi, "view").mockResolvedValue(altered);
+    await confirm();
+
+    expect(reopen).toHaveBeenCalledWith("cup", 2);
+    expect(dialog()).toBeNull();
+    expect(button(t("floor.pools.reset"))).toBeDefined();
+    expect(button(t("floor.pools.announce"))).toBeDefined();
+  });
+
+  it("gives way to a line once a bout has a result", async () => {
+    await openTab("running");
+    vi.spyOn(poolsApi, "view").mockResolvedValue(scored);
+    vi.spyOn(poolsApi, "reopenPreview").mockResolvedValue({
+      invalidated: ["sheets"],
+      refusals: ["1:1"],
+    });
+    // the view had not shown the result yet: nothing is left to confirm
+    act(() => button(action, offer())?.click());
+    await settle();
+
+    expect(dialog()).toBeNull();
+    expect(button(action)).toBeUndefined();
+    expect(offer()?.textContent).toContain(t("floor.pools.reopenDraw.recorded"));
+  });
+
+  it("states a refusal and reads the pools again", async () => {
+    const reopen = await openDialog(["sheets"]);
+    reopen.mockRejectedValue(new ApiError(409, { reason: "bouts_recorded", items: ["1:1"] }));
+    vi.spyOn(poolsApi, "view").mockResolvedValue(scored);
+    await confirm();
+
+    expect(host?.querySelector('[role="alert"]')?.textContent).toBe(
+      t("floor.pools.refusals.bouts_recorded"),
+    );
+    expect(button(action)).toBeUndefined();
+    expect(offer()?.textContent).toContain(t("floor.pools.reopenDraw.recorded"));
+  });
 });
