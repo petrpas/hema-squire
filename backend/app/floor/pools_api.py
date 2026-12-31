@@ -20,6 +20,7 @@ from app.floor import (
     planning,
     poolbouts,
     pools,
+    ranking,
     readings,
     results,
     sheetkey,
@@ -179,25 +180,17 @@ def floor_pools(
             for pool in pools.pools_of(session, draw)
         ],
     }
-    standings = poolbouts.standings(session, tid, discipline.id)
-    gone = pools.stopped(session, tid, discipline.id)
-    ranked = [str(row["key"]) for row in standings["ranking"]]
-    out["standings"] = standings
-    out["stopped"] = sorted(gone)
+    overall = ranking.overall(session, tid, found, discipline)
+    out["standings"] = overall.standings
+    out["stopped"] = sorted(overall.gone)
     if discipline.kind == "team":
-        present = people.entrants(session, tid, found, discipline)
-        names.update({team.key: team.name for team in present})
-        place = {key: at for at, key in enumerate(ranked, start=1)}
-        teams = bracket.team_order(discipline, present, place, gone)
-        lineups = {team.key: team.members for team in present}
+        names.update({team.key: team.name for team in overall.present})
+        lineups = {team.key: team.members for team in overall.present}
         out["teams"] = [
             {"key": t.key, "figure": t.figure, "places": t.places, "members": lineups[t.key]}
-            for t in teams
+            for t in overall.teams
         ]
-        ranked = [t.key for t in teams]
-    out["advance"] = bracket.advance_count(
-        session, discipline, sum(key not in gone for key in ranked)
-    )
+    out["advance"] = overall.advance
     return out
 
 
@@ -572,6 +565,28 @@ def floor_pool_sheet(
     if not found:
         raise HTTPException(status_code=404, detail="pool_not_found")
     return Response(content=sheets.pool_sheets(found, roster=False), media_type="application/pdf")
+
+
+@router.get("/{slug}/floor/pools/{discipline_id}/ranking.pdf")
+def floor_pools_ranking(
+    discipline_id: RowId, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
+) -> Response:
+    """ "Vytisknout pořadí": the ranking after the pools for the wall, with the
+    order of every discipline that takes these pools over."""
+    require_console_access(session, tournament, fencer)
+    discipline = _discipline(tournament, discipline_id)
+    try:
+        found = ranking.sections(
+            session,
+            tournament.id,
+            roster(session, tournament),
+            discipline,
+            setup_facts(tournament).disciplines,
+        )
+    except pools.Refused as error:
+        raise _refused(error) from error
+    pdf = sheets.ranking_sheet(tournament.display_name, found)
+    return Response(content=pdf, media_type="application/pdf")
 
 
 # ------------------------------------------------------------ the bracket

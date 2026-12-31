@@ -7,6 +7,7 @@ import { finishedFencers, finishedTeams, incompletePools } from "../pools/progre
 import { type PoolsState, usePoolsView } from "../pools/usePoolsView";
 import type { ViewProps } from "../pools/viewProps";
 import { PoolsGate } from "./PoolsGate";
+import { PrintRanking } from "./PrintRanking";
 import { RankingTable } from "./RankingTable";
 import { TeamTable } from "./TeamTable";
 
@@ -32,7 +33,12 @@ export default function RankingTab({
       pools={pools}
       onChanged={onChanged}
       work={(props) => <RankingView {...props} />}
-      rail={(props) => <PoolsGate {...props} />}
+      rail={(props) => (
+        <>
+          <PoolsGate {...props} />
+          <PrintRanking {...props} />
+        </>
+      )}
     />
   );
 }

@@ -1,0 +1,174 @@
+"""The ranking after the pools, for the `ranking` tab and for its print (spec
+floor-pools, The ranking has a tab of its own and The ranking prints for the
+wall; design print-pool-ranking D1, D7)."""
+
+from collections.abc import Mapping, Sequence, Set
+from dataclasses import dataclass
+
+from sqlalchemy.orm import Session
+
+from app.floor import bracket, people, poolbouts, sheets
+from app.floor.engine.bracket import TeamFigure
+from app.floor.pools import Refused, stopped
+from app.floor.roster import FloorDiscipline, Roster
+
+
+@dataclass(frozen=True)
+class Overall:
+    """A discipline's own pools as they stand."""
+
+    # the pools' tables, the ranking and the warnings
+    standings: dict[str, list[dict[str, object]]]
+    # who does not continue: persons' keys, and teams'
+    gone: set[str]
+    # a team discipline's present teams, and the order that seeds them
+    present: list[people.Entrant]
+    teams: list[TeamFigure]
+    # how many of those who continue advance; teams in a team discipline
+    advance: int
+
+    @property
+    def ranked(self) -> list[str]:
+        """The fencers' keys, best first."""
+        return [str(row["key"]) for row in self.standings["ranking"]]
+
+
+def _places(ranked: Sequence[str]) -> dict[str, int]:
+    return {key: at for at, key in enumerate(ranked, start=1)}
+
+
+def overall(session: Session, tid: int, roster: Roster, discipline: FloorDiscipline) -> Overall:
+    standings = poolbouts.standings(session, tid, discipline.id)
+    gone = stopped(session, tid, discipline.id)
+    ranked = [str(row["key"]) for row in standings["ranking"]]
+    present: list[people.Entrant] = []
+    teams: list[TeamFigure] = []
+    if discipline.kind == "team":
+        present = people.entrants(session, tid, roster, discipline)
+        teams = bracket.team_order(discipline, present, _places(ranked), gone)
+        ranked = [t.key for t in teams]
+    advance = bracket.advance_count(session, discipline, sum(key not in gone for key in ranked))
+    return Overall(standings, gone, present, teams, advance)
+
+
+# ------------------------------------------------------------ the print
+
+
+def sections(
+    session: Session,
+    tid: int,
+    roster: Roster,
+    discipline: FloorDiscipline,
+    disciplines: Sequence[FloorDiscipline],
+) -> list[sheets.RankingSection]:
+    """What the print states: the discipline's ranking, a team discipline's
+    teams before their members, then each of `disciplines` that takes its pools
+    over, by its own order. Refused while a bout waits for its result, and for
+    a discipline that itself takes over."""
+    if bracket.source_of(session, discipline.id) is not None:
+        raise Refused("taken_over")
+    if poolbouts.state(session, tid, discipline.id) not in ("complete", "closed"):
+        raise Refused("pools_incomplete")
+    own = overall(session, tid, roster, discipline)
+    persons = people.persons(session, tid, roster)
+    printer = _Printer(
+        persons={key: (p.name, p.club) for key, p in persons.items()},
+        stats={str(row["key"]): row for row in own.standings["ranking"]},
+        places=_places(own.ranked),
+        gone=own.gone,
+    )
+    out: list[sheets.RankingSection] = []
+    if discipline.kind == "team":
+        order = [t.key for t in own.teams]
+        out.append(printer.teams(discipline, own.present, order, own.advance))
+        out.append(
+            printer.fencers(discipline, own.ranked, None, title="pool results, team members")
+        )
+    else:
+        out.append(printer.fencers(discipline, own.ranked, own.advance))
+    for target in disciplines:
+        if bracket.source_of(session, target.id) != discipline.id:
+            continue
+        seeded, _ = bracket.seeded(session, tid, roster, target, printer.places)
+        if not seeded:
+            continue
+        # who stopped seeds nobody's bracket, so the line stands above them
+        order = sorted(seeded, key=lambda key: key in own.gone)
+        advance = bracket.advance_count(session, target, sum(k not in own.gone for k in order))
+        entrants = people.entrants(session, tid, roster, target)
+        if target.kind == "team":
+            out.append(printer.teams(target, entrants, order, advance, source=discipline.name))
+        else:
+            out.append(printer.fencers(target, order, advance, source=discipline.name))
+    return out
+
+
+@dataclass(frozen=True)
+class _Printer:
+    """One set of pools, read by every discipline it ranks."""
+
+    # name and club
+    persons: Mapping[str, tuple[str, str | None]]
+    stats: Mapping[str, Mapping[str, object]]
+    places: Mapping[str, int]
+    gone: Set[str]
+
+    def _person(self, key: str) -> tuple[str, str | None]:
+        return self.persons.get(key, (key, None))
+
+    def fencers(
+        self,
+        discipline: FloorDiscipline,
+        order: Sequence[str],
+        advance: int | None,
+        *,
+        title: str = "pool results",
+        source: str | None = None,
+    ) -> sheets.RankingSection:
+        rows: list[sheets.RankedFencer] = []
+        for key in order:
+            name, club = self._person(key)
+            stats = self.stats.get(key)
+            rows.append(
+                sheets.RankedFencer(
+                    name=name,
+                    club=club,
+                    stopped=key in self.gone,
+                    figures=None
+                    if stats is None
+                    else sheets.Figures(
+                        **{of: int(str(stats[of])) for of in ("v", "m", "ts", "tr")}
+                    ),
+                )
+            )
+        return sheets.RankingSection(discipline.name, title, source, advance, fencers=rows)
+
+    def teams(
+        self,
+        discipline: FloorDiscipline,
+        entrants: Sequence[people.Entrant],
+        order: Sequence[str],
+        advance: int,
+        *,
+        source: str | None = None,
+    ) -> sheets.RankingSection:
+        by_key = {team.key: team for team in entrants}
+        figures = {
+            f.key: f for f in bracket.team_order(discipline, entrants, self.places, self.gone)
+        }
+        rows: list[sheets.RankedTeam] = []
+        for key in order:
+            team, figure = by_key[key], figures.get(key)
+            placed = sorted((self.places[m], m) for m in team.members if m in self.places)
+            # those the figure was computed from; a team too short for one
+            # states whom it has
+            counted = placed if figure is None else placed[: len(figure.places)]
+            rows.append(
+                sheets.RankedTeam(
+                    name=team.name,
+                    figure=None if figure is None else figure.figure,
+                    members=[(place, self._person(m)[0]) for place, m in counted],
+                    stopped=key in self.gone,
+                )
+            )
+        return sheets.RankingSection(discipline.name, "pool results", source, advance, teams=rows)

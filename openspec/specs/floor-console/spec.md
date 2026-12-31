@@ -167,7 +167,7 @@ whole, or on the selected discipline, and the parameters of the operation the ta
 | `checkin` | the selected discipline's counts and its close or reopen gate; under "Všichni", how many fencers have arrived |
 | `pools` | drawing, redrawing and announcing the draw; its score, what is highlighted in it, turning swaps on and taking them back; printing the discipline's pool sheets |
 | `pool-results` | how many of the discipline's pools are complete |
-| `ranking` | closing or reopening the pools; the advancing count |
+| `ranking` | closing or reopening the pools; the advancing count; printing the ranking |
 | `bracket` | confirming the bracket; printing; reopening |
 | `results` | the CSV export; the PDF print |
 
@@ -241,6 +241,10 @@ not shift as states change.
 #### Scenario: The gate stands at its discipline
 - **WHEN** the organizer opens `checkin` at "Všichni" and then at Sabre
 - **THEN** the panel states the fencers arrived and offers no gate under "Všichni", and offers Sabre's close gate at Sabre
+
+#### Scenario: The ranking prints from Pořadí
+- **WHEN** every bout of Sabre's pools is recorded
+- **THEN** the panel of `ranking` at Sabre offers "Vytisknout pořadí" beside the close gate, and still offers it once the pools are closed
 
 ### Requirement: The operations panel is a drawer on a narrow screen
 Below the canonical breakpoint (`responsive-layout`), the operations panel SHALL NOT

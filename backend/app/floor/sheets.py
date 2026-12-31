@@ -10,7 +10,7 @@ the office's bundled ones, read by path.
 import json
 import tempfile
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import qrcode
@@ -121,6 +121,64 @@ def pool_sheets(pools: Sequence[PoolSheet], *, roster: bool) -> bytes:
         font_paths=[str(_FONTS)],
         ignore_system_fonts=True,
         sys_inputs=sheet_inputs(pools, roster=roster),
+    )
+    return _document(result)
+
+
+@dataclass(frozen=True)
+class Figures:
+    """Victories, bouts fenced, touches scored and received."""
+
+    v: int
+    m: int
+    ts: int
+    tr: int
+
+
+@dataclass(frozen=True)
+class RankedFencer:
+    name: str
+    club: str | None
+    # who does not continue
+    stopped: bool
+    # None for one whom the pools do not place
+    figures: Figures | None
+
+
+@dataclass(frozen=True)
+class RankedTeam:
+    name: str
+    # None for a team with too few placed members
+    figure: float | None
+    # the members the figure was computed from, with their places
+    members: list[tuple[int, str]]
+    stopped: bool
+
+
+@dataclass(frozen=True)
+class RankingSection:
+    """One table of the printed ranking, of fencers or of teams, best first."""
+
+    discipline: str
+    title: str
+    # the discipline whose pools rank this one, where it has none of its own
+    source: str | None
+    # the line stands under the last who advances; None draws no line
+    advance: int | None
+    fencers: list[RankedFencer] = field(default_factory=list)
+    teams: list[RankedTeam] = field(default_factory=list)
+
+
+def ranking_sheet(tournament: str, sections: Sequence[RankingSection]) -> bytes:
+    """The ranking after the pools for the wall, each section on a page of its
+    own (spec floor-pools, The ranking prints for the wall)."""
+    payload = {"tournament": tournament, "sections": [asdict(s) for s in sections]}
+    result = typst.compile(
+        str(_TEMPLATES / "pool_results.typ"),
+        format="pdf",
+        font_paths=[str(_FONTS)],
+        ignore_system_fonts=True,
+        sys_inputs={"ranking": json.dumps(payload)},
     )
     return _document(result)
 

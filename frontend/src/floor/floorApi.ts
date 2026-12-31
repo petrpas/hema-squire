@@ -770,6 +770,7 @@ export const poolsApi = {
   sheetsUrl: (slug: string, discipline: number) => `${pools(slug, discipline)}/sheets`,
   sheetUrl: (slug: string, discipline: number, number: number) =>
     `${pools(slug, discipline)}/sheets/${number}`,
+  rankingUrl: (slug: string, discipline: number) => `${pools(slug, discipline)}/ranking.pdf`,
 };
 
 // ------------------------------------------------------------ the bracket

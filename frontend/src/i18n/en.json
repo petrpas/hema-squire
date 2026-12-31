@@ -3290,7 +3290,8 @@
       "resume": "Take the mark back",
       "stopped": "does not continue",
       "action": "Action",
-      "stoppedList": "Not continuing: {{names}}."
+      "stoppedList": "Not continuing: {{names}}.",
+      "print": "Print the ranking"
     },
     "piste": "Piste {{name}}",
     "bracket": {

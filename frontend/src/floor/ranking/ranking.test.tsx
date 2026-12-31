@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api";
 import i18n from "../../i18n";
 import { type FloorSetup, floorApi, type PoolsView, poolsApi } from "../floorApi";
+import * as pdf from "../pdf";
 import { bout, poolsSetup, poolsView, won } from "../pools/poolsFixture";
 import RankingTab from "./RankingTab";
 
@@ -239,6 +240,23 @@ describe("the gate", () => {
   });
 });
 
+describe("printing the ranking", () => {
+  it.each(["complete", "closed"] as const)("opens the PDF of %s pools", async (state) => {
+    const opened = vi.spyOn(pdf, "openPdf").mockResolvedValue(undefined);
+    await open(complete({ state }));
+
+    await click(button(t("floor.ranking.print")));
+
+    expect(opened).toHaveBeenCalledWith("/api/tournaments/cup/floor/pools/2/ranking.pdf");
+  });
+
+  it("is not offered while a bout waits for its result", async () => {
+    await open(poolsView({}, done(10, "abc")));
+
+    expect(button(t("floor.ranking.print"))).toBeUndefined();
+  });
+});
+
 it("sends a discipline that takes over to the same tab of its source", async () => {
   const taking = {
     ...poolsSetup,
@@ -254,4 +272,6 @@ it("sends a discipline that takes over to the same tab of its source", async () 
     "/organizer/cup/floor/ranking/LS",
   );
   expect(host?.querySelector(".floor-ranking")).toBeNull();
+  // the source prints for both
+  expect(button(t("floor.ranking.print"))).toBeUndefined();
 });

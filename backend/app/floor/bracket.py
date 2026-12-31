@@ -96,10 +96,15 @@ def team_order(
 
 
 def seeded(
-    session: Session, tid: int, roster: Roster, discipline: FloorDiscipline
+    session: Session,
+    tid: int,
+    roster: Roster,
+    discipline: FloorDiscipline,
+    place: Mapping[str, int] | None = None,
 ) -> tuple[list[str], list[str]]:
-    """Entrant keys in seed order from the frozen pool ranking, and those
-    among them seeded without a place.
+    """Entrant keys in seed order from the pool ranking, and those among them
+    seeded without a place. The ranking is the frozen one, unless the pools'
+    `place`s are given: the print asks before the pools close.
 
     Persons are ranked by place, teams by the average place of their best k
     members. Those who stopped are among them, last: the final standing lists
@@ -107,10 +112,11 @@ def seeded(
     whoever it does not place goes below every placed entrant (spec
     floor-bracket, A discipline that takes over seeds from its source)."""
     source = source_of(session, discipline.id)
-    ranking = poolbouts.ranking(session, tid, source or discipline.id)
-    place = {row.entrant_key: row.place for row in ranking}
+    if place is None:
+        ranking = poolbouts.ranking(session, tid, source or discipline.id)
+        place = {row.entrant_key: row.place for row in ranking}
     if source is None and discipline.kind != "team":
-        return [row.entrant_key for row in ranking], []
+        return sorted(place, key=place.__getitem__), []
     found = people.entrants(session, tid, roster, discipline)
     if discipline.kind != "team":
         placed = sorted((e for e in found if e.key in place), key=lambda e: place[e.key])

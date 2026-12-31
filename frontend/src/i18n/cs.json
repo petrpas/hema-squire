@@ -3426,7 +3426,8 @@
       "resume": "Vrátit mezi pokračující",
       "stopped": "nepokračuje",
       "action": "Akce",
-      "stoppedList": "Nepokračují: {{names}}."
+      "stoppedList": "Nepokračují: {{names}}.",
+      "print": "Vytisknout pořadí"
     },
     "piste": "Planš {{name}}",
     "bracket": {
