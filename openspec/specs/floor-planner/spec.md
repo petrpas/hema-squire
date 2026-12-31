@@ -120,6 +120,8 @@ that are feasible, and present the variants no other variant dominates. The skel
 is a fact of Setup, not a decision.
 
 **What dominance is judged on:**
+- whether the variant has a shortage (The plan hands exclusion sets and collision lists to
+  the draw). Only whether there is one counts, not how many persons it is;
 - each day's last end time;
 - the slack deviation (Each segment is planned with its slack);
 - the number of persons who must be kept out of a parallel wave;
@@ -131,13 +133,18 @@ The highest individual referee load is stated on each variant and is not a domin
 axis.
 
 **Ordering.** Variants SHALL be ordered by:
-1. each day's last end, earlier first;
-2. then the slack deviation, smaller first;
-3. then the pool-size preference, "větší skupiny" or "menší skupiny". A variant with
+1. the variants without a shortage first, then those with one;
+2. then each day's last end, earlier first;
+3. then the slack deviation, smaller first;
+4. then the pool-size preference, "větší skupiny" or "menší skupiny". A variant with
    larger or smaller average pools, as preferred, comes first among otherwise equal
    variants.
 
 Ordering never removes a variant.
+
+**A variant with a shortage.** It cannot be published (`floor-plan`, Publishing is a gate
+with its obstacles listed), so it SHALL never remove a variant without one. It is presented
+after them, where no other variant dominates it.
 
 **Explaining an empty result.** Where no variant is feasible, the planner SHALL say why.
 It names one of:
@@ -192,6 +199,18 @@ horší", and the two SHALL NOT be merged.
 - **WHEN** Eliminace SB is fixed at 120 minutes, its content needs 130 minutes with two referees and 109 with officials not counted, and every other segment fits
 - **THEN** the result names the discipline, the moment and the place that could not be filled
 
+#### Scenario: An unpublishable variant does not remove a publishable one
+- **WHEN** one variant ends the day at 18:48 with 24 shared fencers who do not fit outside the parallel waves, another ends at 19:23 with no shortage, and they are equal otherwise
+- **THEN** both are presented, the one ending at 19:23 first
+
+#### Scenario: The size of a shortage does not keep a variant
+- **WHEN** one variant ends at 18:48 with a shortage of 24, another ends at 19:11 with a shortage of 14, and they are equal otherwise
+- **THEN** the first dominates the second, and the second is not presented
+
+#### Scenario: Every variant has a shortage
+- **WHEN** no feasible variant is without a shortage
+- **THEN** the variants are presented in the usual order, each with its shortage
+
 ### Requirement: The plan hands exclusion sets and collision lists to the draw
 For every pair of disciplines that share persons, the planner SHALL state which of one
 discipline's pool waves run at the same time as activities of the other. That pair's
@@ -205,6 +224,14 @@ with the exclusion sets.
 
 **Shortage.** Where the waves outside the overlap cannot hold all the shared persons
 and the referees given to them, the planner SHALL report the shortage on the variant.
+Each pair of disciplines is judged on those of the two that have a parallel wave:
+- **Both have one:** the pair is short where neither has places enough outside its parallel
+  waves, since either can keep the shared persons out. The shortage is the smaller of the
+  two.
+- **Only one has one:** its pools run beside the other's elimination alone, which no draw
+  moves. The pair is short where that one has too few places outside its parallel waves.
+
+The variant's shortage is the sum over its pairs.
 
 **Bracket collisions.** The planner SHALL also list every pair of elimination rounds of
 two disciplines that share persons and overlap in time. These are possible bracket
@@ -217,6 +244,14 @@ collisions.
 #### Scenario: A fencing referee's wave is handed on
 - **WHEN** Jan Novák fences Longsword and referees Longsword's first wave in the chosen variant, which has two waves
 - **THEN** the plan states that Jan Novák fences in Longsword's second wave
+
+#### Scenario: One discipline has room
+- **WHEN** 24 fencers are in both Sabre and Sword & Buckler, Sabre has 36 places outside its parallel waves and Sword & Buckler 10
+- **THEN** the variant has no shortage
+
+#### Scenario: Pools beside an elimination
+- **WHEN** ten fencers are in both Longsword and Sabre, Longsword's pools run beside Sabre's elimination alone, and Longsword has six places outside its parallel waves
+- **THEN** the variant reports a shortage of four
 
 ### Requirement: Sensitivity is reported with the chosen variant
 For the chosen variant the planner SHALL report sensitivity:

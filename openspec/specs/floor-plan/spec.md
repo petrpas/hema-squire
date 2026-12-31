@@ -2,7 +2,9 @@
 
 ## Purpose
 TBD - created by archiving change add-floor-planner. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: A plan is a stored version
 A tournament's plan SHALL be stored as versions. Each version records:
 - its activities: discipline, kind, pool number or round, piste, start, end;
@@ -33,7 +35,12 @@ pool sizes.
   - the reserve pistes it uses, each with its segment.
 - **A discipline that takes over** states its source in place of k.
 
-**The default.** The first variant SHALL be marked as the default.
+**The default.** The first variant SHALL be marked as the default, unless it has a shortage
+(`floor-planner`). Variants with a shortage come last, so then none can be published, and
+none is marked.
+
+**A variant that cannot be published.** A variant with a shortage SHALL say on its tab
+"nejde publikovat". It can still be chosen as the working version.
 
 **Choosing.** Choosing a variant makes it the working version. It is done by the shown
 variant's button, "Zvolit jako pracovní", at the head of the tab row (Publishing is a
@@ -68,6 +75,14 @@ Variants then list k and pool sizes per discipline, with no segments.
 #### Scenario: A fixed length too short
 - **WHEN** no variant exists because Eliminace SB is fixed at 30 minutes and needs 130
 - **THEN** the tab reads "Eliminace SB má pevnou délku 30 min, potřebuje 130 min." and does not mention a maximum
+
+#### Scenario: The default can be published
+- **WHEN** the planner returns a variant ending at 19:23 without a shortage and one ending at 18:48 with one
+- **THEN** the variant ending at 19:23 is Varianta 1 and marked "výchozí", and the other is Varianta 2 and reads "nejde publikovat"
+
+#### Scenario: No variant can be published
+- **WHEN** every variant has a shortage
+- **THEN** each tab reads "nejde publikovat", and none is marked "výchozí"
 
 ### Requirement: Decisions are pinned and unpinned
 The organizer SHALL be able to pin these decisions:
@@ -151,7 +166,9 @@ in the manner of the office `PUBLISH` tab:
 - with a schedule planned:
   - what the skeleton names incomplete (`floor-day-skeleton`): an item listed in no
     segment, or an item listed only before what it follows;
-  - an exclusion-set shortage.
+  - an exclusion-set shortage, naming the pair of disciplines. It is counted by the
+    planner's rule (`floor-planner`), so a variant is refused for it if and only if its
+    tab reads "nejde publikovat".
 
 Publication SHALL be refused while an obstacle stands.
 
@@ -522,9 +539,10 @@ It states nothing beyond these (owner, 2026-11-22). Gate pins are not shown here
 
 ### Requirement: A variant is drawn on the skeleton's timeline
 After variants are asked for, each variant SHALL be a tab after Kostra: "Varianta 1",
-"Varianta 2", and so on, in the planner's order. The first is marked "výchozí". Each tab
-states under its label each day's end and each discipline's k. The working version's tab
-carries the stamp "pracovní".
+"Varianta 2", and so on, in the planner's order. The first is marked "výchozí" where it
+can be published (The organizer chooses a variant on the Plan tab). Each tab states under
+its label each day's end and each discipline's k. The working version's tab carries the
+stamp "pracovní".
 
 **The working version stays.** Where the working version is none of the variants asked
 for, it keeps a tab of its own, "Pracovní", after the variants, until another variant
