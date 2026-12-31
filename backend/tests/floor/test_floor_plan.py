@@ -5,7 +5,8 @@ from datetime import UTC, datetime
 
 from sqlalchemy import select
 
-from app.floor import progress
+from app.floor import planning, progress
+from app.floor.adapters.office import roster, setup_facts
 from app.floor.models import FloorPin, FloorPlan
 from tests.floor.test_floor_roster import db_session, tournament
 from tests.floor.test_floor_setup import (
@@ -291,6 +292,32 @@ def test_replanning_freezes_the_past(client, auth_headers):
     )
     rows = db_session().scalars(select(FloorPlan.status)).all()
     assert sorted(rows) == ["published", "working"]
+
+
+def test_a_replan_knows_the_published_pistes(client, auth_headers):
+    organizer, _ = ready(client, auth_headers)
+    choose(client, organizer, variants(client, organizer)["variants"][0]["key"])
+    ok(publish(client, organizer))
+    published = {
+        a["id"]: a["piste_id"] for a in state(client, organizer)["published"]["activities"]
+    }
+
+    def source(session, tid, now):
+        return {"LS:pool:2"}
+
+    session = db_session()
+    found = tournament(session)
+    facts, everyone = setup_facts(found), roster(session, found)
+    progress.register(source)
+    try:
+        again = planning.build(session, facts, everyone, replan_at=datetime.now(UTC)).problem
+    finally:
+        progress._sources.remove(source)  # pyright: ignore[reportPrivateUsage]  # the test's own registration, taken back
+
+    # what has started is frozen; the rest is known by its published piste
+    del published["LS:pool:2"]
+    assert dict(again.standing) == published
+    assert planning.build(session, facts, everyone).problem.standing == ()
 
 
 def test_the_planner_refuses_an_incomplete_setup(client, auth_headers):

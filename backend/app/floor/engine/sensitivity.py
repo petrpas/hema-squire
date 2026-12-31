@@ -5,8 +5,8 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from app.floor.engine.model import Plan, Problem, SegmentPlan
-from app.floor.engine.schedule import schedule
 from app.floor.engine.structure import offered_counts
+from app.floor.engine.variants import held, scheduled
 
 # how far from N the structure thresholds are looked for
 REACH = 64
@@ -44,12 +44,8 @@ class Sensitivity:
 def _last_ends(
     problem: Problem, plan: Plan, *, extra: int = 0, fewer: int = 0
 ) -> dict[int, int] | None:
-    outcome = schedule(problem, plan.choices, extra_pistes=extra, fewer_pistes=fewer)
-    if (
-        outcome.broken_pin is not None
-        or outcome.understaffed is not None
-        or outcome.overrun is not None
-    ):
+    outcome = scheduled(problem, plan.choices, extra_pistes=extra, fewer_pistes=fewer)
+    if not held(outcome):
         return None
     return {
         day.index: max((s.end for s in outcome.segments if s.day == day.index), default=day.start)

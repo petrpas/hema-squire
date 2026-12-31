@@ -318,6 +318,7 @@ class _Floor:
         self.refs = sorted(self.problem.officials, key=lambda r: (r.ordinal, r.id))
         # every pool its own block, staffed by those free the longest
         self.rotate = self.problem.params.rotate
+        self.standing = dict(self.problem.standing)
         # who an activity keeps off: a discipline's bouts its fencers not yet
         # out, a drawn pool its fencers
         self.fence_bout: dict[int, list[Referee]] = {}
@@ -813,6 +814,47 @@ class _Floor:
             return None
         return best[0], pistes[best[1]]
 
+    def _last_piste(self, official: int, day: int, start: int) -> int | None:
+        """The piste of the official's last seat that day before `start`."""
+        before = [
+            a
+            for activity in self.held.get(official, {})
+            if (a := self.index[activity]).day == day and a.end <= start
+        ]
+        return max(before, key=lambda a: a.end).piste if before else None
+
+    def steadiest(self, template: Template, pistes: list[int], day: int, start: int) -> int:
+        """Of the pistes the activity could start on at `start`, the one that
+        makes its referees change pistes least; on a re-plan, before that, the
+        one it was published on. At least one of `pistes` fits it then (spec
+        floor-planner, A referee stays on their piste where it costs nothing;
+        design keep-referees-on-their-piste D2, D6)."""
+        finals = {p.id for p in self.problem.pistes if p.finals}
+        to_finals = template.kind == "bout" and any(p in finals for p in pistes)
+
+        standing = self.standing.get(template.id)
+
+        def cost(piste: int, people: tuple[int, ...]) -> tuple[bool, int, bool]:
+            moved = standing is not None and piste != standing
+            changes = sum(
+                self._last_piste(official, day, start) not in (None, piste) for official in people
+            )
+            if not to_finals:
+                return moved, changes, False
+            for_final = [r for r in self.refs if r.id in people and template.discipline in r.finals]
+            # off the finals piste, each of them still goes there for the final
+            onward = 0 if piste in finals else len(for_final)
+            return moved, changes + onward, (piste in finals) != bool(for_final)
+
+        found: list[tuple[tuple[bool, int, bool], int, int]] = []
+        for order, piste in enumerate(pistes):
+            if not self.fits(piste, template, day, start):
+                continue
+            staffed = self.staff(piste, template, day, start)
+            if staffed is not None:
+                found.append((cost(piste, staffed[0]), order, piste))
+        return min(found)[2]
+
     def put(
         self,
         activity: Activity,
@@ -918,11 +960,14 @@ def schedule(
     ignored_pin: int | None = None,
     extra_pistes: int = 0,
     fewer_pistes: int = 0,
+    steady: bool = False,
 ) -> Outcome:
     """Place every activity of the chosen variant into the skeleton. `lifted`
     names hard rules left out and `ignored_pin` a pin left out, both only to
     explain an empty result; `extra_pistes` and `fewer_pistes` change every
-    lane's regular piste count, only for sensitivity."""
+    lane's regular piste count, only for sensitivity. `steady` lets a referee
+    keep their piste where another is free at the same start; whether that is
+    worth it is for `variants.scheduled` to say."""
     by_id = {d.id: d for d in problem.disciplines}
     chosen = {c.discipline: c for c in choices}
     need = needs(problem)
@@ -1090,6 +1135,11 @@ def schedule(
                 found: tuple[int, int] | None = (pin.start, pin.piste)
             else:
                 found = floor.earliest(template, pistes, day, ready)
+                # rotating pools are settled by `keep_pistes` once all are placed
+                rotating = floor.rotate and template.kind == "pool"
+                if steady and capped and not rotating and found and found[1] not in reserve_ids:
+                    regular = [p for p in pistes if p not in reserve_ids]
+                    found = found[0], floor.steadiest(template, regular, day, found[0])
             if found is None:
                 return False
             at, piste = found

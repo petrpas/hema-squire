@@ -314,6 +314,7 @@ def build(
     frozen: tuple[Activity, ...] = ()
     frozen_starts: tuple[tuple[int, int], ...] = ()
     frozen_seats: tuple[PlannedSeat, ...] = ()
+    standing: tuple[tuple[str, int], ...] = ()
     held: list[Pin] = []
     context = Context(
         problem=Problem(days=(), pistes=(), disciplines=()), dates=dates, zone=zone, empty=()
@@ -321,13 +322,15 @@ def build(
     if replan_at is not None:
         started = progress.started(session, tid, replan_at)
         current = published(session, tid)
-        frozen = tuple(a for a in _activities(session, current, context) if a.id in started)
+        placed = _activities(session, current, context)
+        frozen = tuple(a for a in placed if a.id in started)
+        # the rest stays on its piste where that costs nothing (design
+        # keep-referees-on-their-piste D6)
+        standing = tuple((a.id, a.piste) for a in placed if a.id not in started)
         # who sits on what has started stays seated there (design
         # add-referee-planning D2)
         if referees and current is not None:
-            frozen_seats = _sitting(
-                session, current, _activities(session, current, context), frozen, seen
-            )
+            frozen_seats = _sitting(session, current, placed, frozen, seen)
         # a segment holding an activity that has started keeps its start
         # (spec floor-plan, Re-planning is asked for and never automatic;
         # design add-day-skeleton D6)
@@ -354,6 +357,7 @@ def build(
         params=params,
         frozen=frozen,
         frozen_starts=frozen_starts,
+        standing=standing,
         schedule=plans_schedule,
     )
     return Context(

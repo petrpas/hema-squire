@@ -300,9 +300,12 @@ def _criteria(plan: Plan) -> tuple[int, ...]:
     )
 
 
+def _no_worse(x: Plan, y: Plan) -> bool:
+    return all(a <= b for a, b in zip(_criteria(x), _criteria(y), strict=True))
+
+
 def _dominates(x: Plan, y: Plan) -> bool:
-    cx, cy = _criteria(x), _criteria(y)
-    return all(a <= b for a, b in zip(cx, cy, strict=True)) and cx != cy
+    return _no_worse(x, y) and _criteria(x) != _criteria(y)
 
 
 def pareto(plans: Sequence[Plan]) -> list[Plan]:
@@ -355,28 +358,77 @@ def _feasible(
     return plans, capped, least
 
 
+def piste_changes(outcome: Outcome) -> int:
+    """How many times a referee's seat is on another piste than their last one
+    that day."""
+    by_activity = {a.id: a for a in outcome.activities}
+    walked: dict[tuple[int, int], list[Activity]] = {}
+    for seat in outcome.seats:
+        activity = by_activity[seat.activity]
+        walked.setdefault((seat.official, activity.day), []).append(activity)
+    changes = 0
+    for seats in walked.values():
+        seats.sort(key=lambda a: a.start)
+        changes += sum(a.piste != b.piste for a, b in itertools.pairwise(seats))
+    return changes
+
+
+def held(outcome: Outcome) -> bool:
+    return outcome.broken_pin is None and outcome.understaffed is None and outcome.overrun is None
+
+
 def scheduled(
     problem: Problem,
     choices: Sequence[Choice],
     *,
     lifted: frozenset[str] = frozenset(),
     ignored_pin: int | None = None,
+    extra_pistes: int = 0,
+    fewer_pistes: int = 0,
 ) -> Outcome:
     """The variant placed into the skeleton; the scheduler opens a segment's
-    reserve where the segment cannot be planned without it."""
+    reserve where the segment cannot be planned without it.
+
+    Where a referee changes pistes, it is placed once more with referees kept
+    on theirs, and that is taken where it saves a change, is worse on nothing
+    dominance is judged on, and leaves no more referees without a wave to
+    fence in. On a re-plan it is placed once more in any case, now on the
+    published pistes first, and saving a change is not asked. Whether the
+    variant can be held at all is the first placement's to say (design
+    keep-referees-on-their-piste D3, D6, D7)."""
     if not problem.schedule:
         return Outcome(())
-    return schedule(problem, choices, lifted=lifted, ignored_pin=ignored_pin)
+
+    def place(*, steady: bool) -> Outcome:
+        return schedule(
+            problem,
+            choices,
+            lifted=lifted,
+            ignored_pin=ignored_pin,
+            extra_pistes=extra_pistes,
+            fewer_pistes=fewer_pistes,
+            steady=steady,
+        )
+
+    first = place(steady=False)
+    replanned = bool(problem.standing)
+    if not held(first) or (piste_changes(first) == 0 and not replanned):
+        return first
+    second = place(steady=True)
+    if (
+        held(second)
+        and (replanned or piste_changes(second) < piste_changes(first))
+        and set(second.fence_shortage) <= set(first.fence_shortage)
+        and _no_worse(_plan(problem, choices, second), _plan(problem, choices, first))
+    ):
+        return second
+    return first
 
 
 def evaluate(problem: Problem, choices: Sequence[Choice]) -> Plan | None:
     """One stated variant, scheduled; None where it cannot be held."""
     outcome = scheduled(problem, choices)
-    if (
-        outcome.broken_pin is not None
-        or outcome.understaffed is not None
-        or outcome.overrun is not None
-    ):
+    if not held(outcome):
         return None
     return _plan(problem, choices, outcome)
 

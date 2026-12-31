@@ -276,6 +276,10 @@ class Problem:
     frozen: tuple[Activity, ...] = ()
     # (segment id, start) of segments that have started, kept at their start
     frozen_starts: tuple[tuple[int, int], ...] = ()
+    # on a re-plan, (activity id, piste) as published, kept where it costs
+    # nothing (spec floor-planner, A referee stays on their piste where it
+    # costs nothing); empty for a plan made anew
+    standing: tuple[tuple[str, int], ...] = ()
     # False plans the pool structure only (spec floor-planner, Without a
     # schedule the planner plans pool structure only)
     schedule: bool = True
