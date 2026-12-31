@@ -37,6 +37,7 @@ from app.floor.adapters.office import (
     setup_facts,
 )
 from app.floor.datasheet import roster
+from app.floor.engine.structure import MAX_ADVANCING
 from app.floor.models import FloorDraw, FloorFormat
 from app.floor.roster import FloorDiscipline, Roster
 from app.floor.schemas import RowId
@@ -98,6 +99,12 @@ class SheetIn(BaseModel):
     # the token of the photo's reading this save confirms (spec
     # floor-sheet-photo)
     reading: ReadingToken | None = None
+
+
+class AdvanceIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    advance: Annotated[int, Field(ge=2, le=MAX_ADVANCING)]
 
 
 class SwapIn(BaseModel):
@@ -218,6 +225,20 @@ def floor_pools(
             for t in overall.teams
         ]
     out["advance"] = overall.advance
+    out["most"] = overall.most
+    # who else is seeded from these pools, in the order of the print
+    out["taken_by"] = [
+        {
+            "discipline_id": target.discipline.id,
+            "name": target.discipline.name,
+            "advance": target.advance,
+            "most": target.most,
+            "total": len(target.order),
+        }
+        for target in ranking.taken(
+            session, tid, found, discipline, overall, setup_facts(tournament).disciplines
+        )
+    ]
     # who the ranking does not list yet
     out["waiting"] = {"fencers": overall.waiting, "teams": overall.waiting_teams}
     return out
@@ -458,6 +479,32 @@ def floor_resume(
     try:
         poolbouts.resume(
             session, tournament.id, roster(session, tournament), discipline, entrant_key
+        )
+    except pools.Refused as error:
+        raise _refused(error) from None
+    session.commit()
+
+
+@router.put("/{slug}/floor/pools/{discipline_id}/advance", status_code=204)
+def floor_advance(
+    discipline_id: RowId,
+    data: AdvanceIn,
+    tournament: TournamentDep,
+    session: SessionDep,
+    fencer: FencerDep,
+) -> None:
+    """How many advance, until the pools are closed. It is the format's count,
+    of a discipline that takes the pools over as well."""
+    require_console_access(session, tournament, fencer)
+    discipline = _write(tournament, discipline_id)
+    try:
+        ranking.set_advance(
+            session,
+            tournament.id,
+            roster(session, tournament),
+            discipline,
+            setup_facts(tournament).disciplines,
+            data.advance,
         )
     except pools.Refused as error:
         raise _refused(error) from None

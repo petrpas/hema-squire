@@ -1609,6 +1609,7 @@ fieldset.form-field > legend {
 .floor-format-fields input[type="number"],
 .floor-match-exceptions select,
 .floor-match-exceptions input,
+.floor-advance-count input,
 .floor-pistes input {
   font: var(--field-size) var(--font-ui);
   padding: 0.4rem 0;
@@ -1695,6 +1696,7 @@ select option {
 .floor-detail input:focus,
 .floor-lane-add-discipline:focus,
 .floor-format-fields input[type="number"]:focus,
+.floor-advance-count input:focus,
 .floor-pistes input:focus {
   outline: none;
   border-bottom: 2px solid var(--stamp);
@@ -9314,6 +9316,26 @@ button.floor-item-toggle {
 
 .floor-ranking-gate > * + * {
   margin-top: 0.6rem;
+}
+
+/* "Postupuje [16] z 24" reads as one sentence */
+.floor-advance-count > span {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.floor-advance-count h3 {
+  margin: 0;
+  font-size: var(--label-size);
+  font-weight: 500;
+}
+
+.floor-advance-count input {
+  width: 3.2rem;
+  padding: 0.1rem 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .floor-ranking-scroll {

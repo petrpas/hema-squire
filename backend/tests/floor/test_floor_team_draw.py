@@ -32,7 +32,7 @@ def members(team: str, count: int) -> list[dict]:
     return [{"name": team}, *({"name": f"{team} {n}"} for n in range(2, count + 1))]
 
 
-def entered(client, auth_headers, *, size: int = 3, lo: int = 5, hi: int = 7):
+def entered(client, auth_headers, *, size: int = 3, lo: int = 5, hi: int = 7, names=TEAMS):
     """Four teams with setup complete, and four fencers of Sabre's own."""
     organizer = auth_headers()
     client.post(
@@ -51,12 +51,12 @@ def entered(client, auth_headers, *, size: int = 3, lo: int = 5, hi: int = 7):
     ):
         client.post(
             "/api/tournaments/cup/disciplines",
-            json={"capacity": 10, "fee": 800, **body},
+            json={"capacity": max(10, len(names)), "fee": 800, **body},
             headers=organizer,
         )
     publish_tournament(client, organizer, "cup")
     teams: dict[str, str] = {}
-    for name in TEAMS:
+    for name in names:
         captain = auth_headers(email=f"{name}@example.com", name=name)
         found = register(client, captain, (), teams=[{"slug": "TM", "name": name}])
         team_id = found["teams"][0]["id"]

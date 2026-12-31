@@ -61,6 +61,7 @@ BODIES: dict[tuple[str, str], object] = {
         "version": 0,
     },
     ("PUT", "/api/tournaments/{slug}/floor/pools/{discipline_id}/sheet"): {"bouts": []},
+    ("PUT", "/api/tournaments/{slug}/floor/pools/{discipline_id}/advance"): {"advance": 2},
     ("PUT", "/api/tournaments/{slug}/floor/officials/seats/{seat_id}"): {"official_id": None},
     ("POST", "/api/tournaments/{slug}/floor/officials/swap"): {"a": 1, "b": 2},
     ("PUT", "/api/tournaments/{slug}/floor/bracket/{discipline_id}/bouts/{bout_id}"): {

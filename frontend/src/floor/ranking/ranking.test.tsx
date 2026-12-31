@@ -114,7 +114,7 @@ describe("the ranking", () => {
     expect(button(t("floor.pools.close"))).toBeUndefined();
     expect(panel()).toContain(t("floor.ops.idle.running"));
     // who advances is said of the whole discipline, not of the three listed
-    expect(panel()).toContain(t("floor.pools.advanceCount", { count: 4, total: 6 }));
+    expect(panel()).toContain(t("floor.ranking.advanceAfter", { total: 6 }));
   });
 
   it("draws the line under the last who advances once complete", async () => {
@@ -190,7 +190,7 @@ describe("who has finished", () => {
 
     expect(counts()).toEqual(["1/2", "3/6"]);
     expect(order(0)).toEqual(["Vlci"]);
-    expect(panel()).toContain(t("floor.pools.advanceCount", { count: 2, total: 2 }));
+    expect(panel()).toContain(t("floor.ranking.advanceAfter", { total: 2 }));
   });
 
   it("is nobody yet: a sentence stands in place of the table", async () => {

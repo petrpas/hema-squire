@@ -265,6 +265,14 @@ def test_a_team_target_prints_its_teams_by_places_in_the_source(client, auth_hea
         ("Sovy", None, []),
     ]
     assert taken.advance == 4
+    listed = pools_of(client, organizer, source)["taken_by"]
+    assert [(t["advance"], t["most"], t["total"]) for t in listed] == [(4, 4, 4)]
+
+    # the format's count holds for a team target too
+    count = {"advance": 3}
+    ok(client.put(f"{BASE}/pools/{target}/advance", json=count, headers=organizer))
+    assert ask(client, organizer, source).status_code == 200
+    assert [section.advance for section in printed] == [10, 3]
 
 
 def test_every_target_of_the_pools_prints_and_none_prints_alone(client, auth_headers, printed):

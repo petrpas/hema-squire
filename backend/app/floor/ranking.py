@@ -5,10 +5,14 @@ the wall; designs print-pool-ranking D1, D7 and rank-only-who-has-finished)."""
 from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.errors import FieldValidationError
 from app.floor import bracket, people, poolbouts, sheets
 from app.floor.engine.bracket import TeamFigure
+from app.floor.engine.structure import advancing
+from app.floor.models import FloorFormat
 from app.floor.pools import Refused, stopped
 from app.floor.roster import FloorDiscipline, Roster
 
@@ -25,9 +29,10 @@ class Overall:
     # teams with enough ranked members
     present: list[people.Entrant]
     teams: list[TeamFigure]
-    # how many of those who continue advance, ranked yet or not; teams in a
-    # team discipline
+    # how many of those who continue advance, ranked yet or not, and the most
+    # that can; teams in a team discipline
     advance: int
+    most: int
     # who is not ranked yet: a bout of theirs is waited for, or of too many of
     # the team's members
     waiting: list[str]
@@ -61,17 +66,94 @@ def overall(session: Session, tid: int, roster: Roster, discipline: FloorDiscipl
         entrants = [t.key for t in bracket.team_order(discipline, present, _places(everyone), gone)]
         listed = {t.key for t in teams}
         waiting_teams = sorted(key for key in entrants if key not in listed)
+    continuing = sum(key not in gone for key in entrants)
     return Overall(
         standings=standings,
         gone=gone,
         present=present,
         teams=teams,
-        advance=bracket.advance_count(
-            session, discipline, sum(key not in gone for key in entrants)
-        ),
+        advance=bracket.advance_count(session, discipline, continuing),
+        most=advancing(continuing, None),
         waiting=sorted(key for key in everyone if key in awaited),
         waiting_teams=waiting_teams,
     )
+
+
+@dataclass(frozen=True)
+class Taken:
+    """A discipline that takes the pools over, by its own order."""
+
+    discipline: FloorDiscipline
+    # its entrants' keys, best first; who stopped is last
+    order: list[str]
+    advance: int
+    most: int
+
+
+def taken(
+    session: Session,
+    tid: int,
+    roster: Roster,
+    source: FloorDiscipline,
+    own: Overall,
+    disciplines: Sequence[FloorDiscipline],
+) -> list[Taken]:
+    """Those of `disciplines` that take the source's pools over, as the print
+    lists them; one nobody is entered in is left out."""
+    out: list[Taken] = []
+    for target in disciplines:
+        if bracket.source_of(session, target.id) != source.id:
+            continue
+        seeded, _ = bracket.seeded(session, tid, roster, target, _places(own.ranked))
+        if not seeded:
+            continue
+        # who stopped seeds nobody's bracket, so the line stands above them
+        order = sorted(seeded, key=lambda key: key in own.gone)
+        continuing = sum(key not in own.gone for key in order)
+        out.append(
+            Taken(
+                discipline=target,
+                order=order,
+                advance=bracket.advance_count(session, target, continuing),
+                most=advancing(continuing, None),
+            )
+        )
+    return out
+
+
+def set_advance(
+    session: Session,
+    tid: int,
+    roster: Roster,
+    discipline: FloorDiscipline,
+    disciplines: Sequence[FloorDiscipline],
+    count: int,
+) -> None:
+    """How many advance, written into the discipline's format, while the pools
+    that seed it are open: its own, or those it takes over (spec floor-pools,
+    How many advance can be changed until the pools are closed)."""
+    source_id = bracket.source_of(session, discipline.id)
+    source = next((d for d in disciplines if d.id == source_id), discipline)
+    state = poolbouts.state(session, tid, source.id)
+    if state == "waiting":
+        raise Refused("draw_not_announced")
+    if state == "closed":
+        raise Refused("pools_closed")
+    own = overall(session, tid, roster, source)
+    if source.id == discipline.id:
+        most = own.most
+    else:
+        targets = taken(session, tid, roster, source, own, [discipline])
+        most = targets[0].most if targets else 0
+    if count > most:
+        raise FieldValidationError(
+            [{"field": "advance", "code": "out_of_range", "params": {"max": most}}]
+        )
+    fmt = session.scalar(select(FloorFormat).where(FloorFormat.discipline_id == discipline.id))
+    if fmt is None:
+        raise Refused("format_not_found")
+    fmt.advance = count
+    session.flush()
 
 
 # ------------------------------------------------------------ the print
@@ -109,20 +191,15 @@ def sections(
         )
     else:
         out.append(printer.fencers(discipline, own.ranked, own.advance))
-    for target in disciplines:
-        if bracket.source_of(session, target.id) != discipline.id:
-            continue
-        seeded, _ = bracket.seeded(session, tid, roster, target, printer.places)
-        if not seeded:
-            continue
-        # who stopped seeds nobody's bracket, so the line stands above them
-        order = sorted(seeded, key=lambda key: key in own.gone)
-        advance = bracket.advance_count(session, target, sum(k not in own.gone for k in order))
-        entrants = people.entrants(session, tid, roster, target)
-        if target.kind == "team":
-            out.append(printer.teams(target, entrants, order, advance, source=discipline.name))
+    for target in taken(session, tid, roster, discipline, own, disciplines):
+        order, advance = target.order, target.advance
+        if target.discipline.kind == "team":
+            entrants = people.entrants(session, tid, roster, target.discipline)
+            out.append(
+                printer.teams(target.discipline, entrants, order, advance, source=discipline.name)
+            )
         else:
-            out.append(printer.fencers(target, order, advance, source=discipline.name))
+            out.append(printer.fencers(target.discipline, order, advance, source=discipline.name))
     return out
 
 

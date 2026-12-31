@@ -3229,7 +3229,8 @@
         "results_recorded": "The pools cannot be reopened: the bracket already has results.",
         "bouts_recorded": "The draw stays announced: a pool bout was given a result meanwhile.",
         "entrant_not_found": "No longer in this discipline; read the ranking again.",
-        "stale_reading": "A newer photo came meanwhile, or somebody has settled what was read. The present state is shown."
+        "stale_reading": "A newer photo came meanwhile, or somebody has settled what was read. The present state is shown.",
+        "format_not_found": "The discipline has no format saved in Setup."
       },
       "noBout": "not fenced",
       "saveSheet_one": "Save the sheet ({{count}} bout)",
@@ -3304,6 +3305,10 @@
       "places": "From places",
       "seed": "Seed",
       "advance": "Advancement",
+      "advanceBefore": "Advancing:",
+      "advanceAfter": "of {{total}}",
+      "advanceField": "{{name}}, how many advance",
+      "advanceOf": "{{name}}: {{count}} of {{total}} advance.",
       "stop": "Does not continue",
       "resume": "Take the mark back",
       "stopped": "does not continue",

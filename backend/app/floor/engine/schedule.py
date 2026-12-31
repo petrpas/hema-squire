@@ -111,7 +111,7 @@ def templates(
     out: list[Template] = []
     team = discipline.kind == "team"
     bout = (fmt.slot_team_match or fmt.slot_elim_bout) if team else fmt.slot_elim_bout
-    shape = bracket(advancing(discipline.n_bracket, None if team else fmt.advance))
+    shape = bracket(advancing(discipline.n_bracket, fmt.advance))
     rounds = len(shape.rounds)
     elimination = rounds * bout + _gaps_ahead(rounds, 1, rest)
     sizes = _sizes(discipline, k, started) if k > 0 and discipline.takes_from is None else ()

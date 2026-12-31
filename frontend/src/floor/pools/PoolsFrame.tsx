@@ -97,6 +97,7 @@ export function PoolsFrame({
   const props: ViewProps = {
     slug,
     discipline: selected.id,
+    disciplineName: selected.name,
     view,
     name: (key) => view.names[key] ?? key,
     pistes: new Map(setup.pistes.map((p) => [p.id ?? 0, p.name])),

@@ -161,10 +161,8 @@ def seeded_entrants(
 
 
 def advance_count(session: Session, discipline: FloorDiscipline, continuing: int) -> int:
-    """How many of those who continue advance: the format's count, or every
-    team; never more than the largest bracket holds."""
-    if discipline.kind == "team":
-        return advancing(continuing, None)
+    """How many of those who continue advance by the format, persons or teams;
+    never more than the largest bracket holds."""
     fmt = session.scalar(select(FloorFormat).where(FloorFormat.discipline_id == discipline.id))
     return advancing(continuing, fmt.advance if fmt is not None else None)
 

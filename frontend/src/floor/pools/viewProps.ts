@@ -4,6 +4,7 @@ import type { PoolsView } from "../floorApi";
 export interface ViewProps {
   slug: string;
   discipline: number;
+  disciplineName: string;
   view: PoolsView;
   name: (key: string) => string;
   /** The pistes' names by id, in the order of Setup. */

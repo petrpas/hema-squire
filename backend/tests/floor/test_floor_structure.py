@@ -61,6 +61,18 @@ def test_the_bracket_is_the_least_power_of_two_holding_a(a):
     assert sum(shape.rounds) == a - 1
 
 
+def test_a_team_disciplines_bracket_holds_the_formats_count():
+    first = team_discipline(1, 18, 3, format=fmt(advance=16, third=True, team_match=20))
+    everyone = team_discipline(1, 18, 3, format=fmt(third=True, team_match=20))
+
+    def bouts(facts) -> list[int]:
+        return [t.round for t in templates(facts, 9) if t.kind == "bout"]
+
+    # fifteen matches and the third place, all from the round of 16 on
+    assert [bouts(first).count(n) for n in (1, 2, 3, 4)] == [8, 4, 2, 2]
+    assert len(bouts(everyone)) == 18
+
+
 def test_all_of_a_large_discipline_is_planned_as_a_bracket_of_128():
     for facts in (discipline(1, 140), team_discipline(2, 140, 3)):
         bouts = [t for t in templates(facts, 20) if t.kind == "bout"]

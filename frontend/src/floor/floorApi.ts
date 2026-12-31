@@ -672,6 +672,16 @@ export interface RankedTeam {
   members: string[];
 }
 
+/** A discipline that takes the pools over: how many of its own entrants
+ *  advance, the most that can, and how many there are. */
+export interface TakenBy {
+  discipline_id: number;
+  name: string;
+  advance: number;
+  most: number;
+  total: number;
+}
+
 export interface PoolsView {
   state: "waiting" | "running" | "complete" | "closed";
   checkin_closed: boolean;
@@ -703,6 +713,10 @@ export interface PoolsView {
   stopped?: string[];
   /** How many advance of those who continue; teams in a team discipline. */
   advance?: number;
+  /** The most that can. */
+  most?: number;
+  /** Who else is seeded from these pools, in the order of the print. */
+  taken_by?: TakenBy[];
   /** A team discipline's teams, in the order that seeds the bracket. */
   teams?: RankedTeam[];
   /** Who the ranking does not list yet, by key: bouts of theirs are waited
@@ -770,6 +784,12 @@ export const poolsApi = {
   resume: (slug: string, discipline: number, key: string) =>
     request<void>(`${pools(slug, discipline)}/stopped/${encodeURIComponent(key)}`, {
       method: "DELETE",
+    }),
+  /** How many advance, in the format of the discipline named. */
+  setAdvance: (slug: string, discipline: number, advance: number) =>
+    request<void>(`${pools(slug, discipline)}/advance`, {
+      method: "PUT",
+      body: JSON.stringify({ advance }),
     }),
   close: (slug: string, discipline: number) =>
     request<void>(`${pools(slug, discipline)}/close`, { method: "POST" }),

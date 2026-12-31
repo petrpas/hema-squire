@@ -81,9 +81,9 @@ lineup. A pinned k that the format's range allows is kept whatever the lineups a
 (`floor-setup`) SHALL have no pools and no k. Only its elimination is planned.
 
 **The bracket.** The bracket SHALL hold the advancing count A. A is the format's number,
-or every one of the discipline's own entrants where the format says "all". For a team
-discipline, A is the number of teams. A is never more than 128 (`floor-bracket`). The bracket size is the smallest power of two
-that is at least A. Top seeds receive byes to fill it.
+or every one of the discipline's own entrants where the format says "all". It is never
+more than those entrants. A team discipline's entrants are its teams. A is never more than
+128 (`floor-bracket`). The bracket size is the smallest power of two that is at least A. Top seeds receive byes to fill it.
 
 **When no k fits.** A discipline for which no k fits SHALL be reported as infeasible,
 with its N and the format's range stated. It SHALL NOT be silently given out-of-range
@@ -109,13 +109,17 @@ pools.
 - **WHEN** 20 advance
 - **THEN** the bracket has 32 places and 12 byes go to the top 12 seeds
 
-#### Scenario: Everyone of a large discipline
-- **WHEN** 140 fencers are in a discipline whose format says "all"
-- **THEN** its elimination is planned for 128
+#### Scenario: Not every team advances
+- **WHEN** a team discipline has 18 teams, and its format says that the first 16 advance and asks for a third-place bout
+- **THEN** its elimination is planned as a bracket of 16 with 15 matches and the third-place bout
 
 #### Scenario: A taken-over discipline plans no pools
 - **WHEN** Longsword Teams takes over the pool results of Longsword Open
 - **THEN** no variant has a pool of Longsword Teams, and its elimination is planned
+
+#### Scenario: Everyone of a large discipline
+- **WHEN** 140 fencers are in a discipline whose format says "all"
+- **THEN** its elimination is planned for 128
 
 ### Requirement: Variants are the non-dominated plans, ordered by preference
 With a schedule planned, the planner SHALL enumerate the free decisions, which are the

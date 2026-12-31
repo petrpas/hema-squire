@@ -231,8 +231,9 @@ one, are recorded.
 - **THEN** the Pavouk cell reads "uzavřen"
 
 ### Requirement: Team disciplines eliminate teams
-In a team discipline, the bracket's entrants SHALL be the present teams that continue.
-This order of teams is the one `ranking` shows (`floor-pools`).
+In a team discipline, the bracket's entrants SHALL be teams. The first A of the present teams that
+continue advance, where A is the format's advancing count, or all of them where the format says
+"all". Their order is the one `ranking` shows (`floor-pools`).
 
 **Team seeding** (owner decision 2026-11-16). A team's seeding figure is the average
 overall pool place of its best k members, where the discipline's team size bounds are
@@ -254,6 +255,14 @@ A draw is refused, as in any elimination bout.
 #### Scenario: A team match result
 - **WHEN** team Draci beats team Vlci 45:38
 - **THEN** Draci advance and the match is recorded with both scores
+
+#### Scenario: Not every team advances
+- **WHEN** 18 teams continue and the format says that the first 16 advance
+- **THEN** the bracket has 16 places and no byes, and the teams ranked 17th and 18th are not in it
+
+#### Scenario: Every team advances
+- **WHEN** 18 teams continue and the format says "všichni"
+- **THEN** all 18 are in the bracket, which has 32 places
 
 ### Requirement: Brackets print and report progress
 The bracket SHALL print as PDF and PNG from the adopted elimination templates, as

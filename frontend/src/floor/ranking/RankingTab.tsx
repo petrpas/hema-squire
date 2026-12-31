@@ -6,9 +6,8 @@ import { PoolsFrame } from "../pools/PoolsFrame";
 import { incompletePools } from "../pools/progress";
 import { type PoolsState, usePoolsView } from "../pools/usePoolsView";
 import type { ViewProps } from "../pools/viewProps";
-import { PoolsGate } from "./PoolsGate";
-import { PrintRanking } from "./PrintRanking";
 import { RankingCard } from "./RankingCard";
+import { RankingRail } from "./RankingRail";
 import { RankingTable } from "./RankingTable";
 import { TeamTable } from "./TeamTable";
 
@@ -33,14 +32,10 @@ export default function RankingTab({
       tab="ranking"
       pools={pools}
       onChanged={onChanged}
-      // keyed, so who is still fencing is closed again at the next discipline
+      // keyed, so who is still fencing is closed again at the next discipline,
+      // and what was typed is not carried to it
       work={(props) => <RankingView key={props.discipline} {...props} />}
-      rail={(props) => (
-        <>
-          <PoolsGate {...props} />
-          <PrintRanking {...props} />
-        </>
-      )}
+      rail={(props) => <RankingRail key={props.discipline} {...props} />}
     />
   );
 }

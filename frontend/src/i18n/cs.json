@@ -3363,7 +3363,8 @@
         "results_recorded": "Skupiny nelze znovu otevřít: v pavouku už jsou výsledky.",
         "bouts_recorded": "Los zůstává vyhlášený: ve skupinách mezitím přibyl výsledek zápasu.",
         "entrant_not_found": "V této disciplíně už není; načti pořadí znovu.",
-        "stale_reading": "Mezitím přišla novější fotka, nebo přečtené výsledky už někdo vyřídil. Zobrazený je současný stav."
+        "stale_reading": "Mezitím přišla novější fotka, nebo přečtené výsledky už někdo vyřídil. Zobrazený je současný stav.",
+        "format_not_found": "Disciplína nemá v Nastavení uložený formát."
       },
       "noBout": "nezápaseno",
       "saveSheet_one": "Uložit arch ({{count}} zápas)",
@@ -3440,6 +3441,10 @@
       "places": "Z umístění",
       "seed": "Nasazení",
       "advance": "Postup",
+      "advanceBefore": "Postupuje",
+      "advanceAfter": "z {{total}}",
+      "advanceField": "{{name}}, počet postupujících",
+      "advanceOf": "{{name}}: postupuje {{count}} z {{total}}.",
       "stop": "Nepokračuje",
       "resume": "Vrátit mezi pokračující",
       "stopped": "nepokračuje",
