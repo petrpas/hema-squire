@@ -206,6 +206,7 @@ TEAMS = Withheld("team rosters and cancellations write registrations; not offere
 HAND_ENTRY = Withheld("hand entry of a registration is not offered in v1 yet")
 BOARD = Withheld("Board, the results module, is not offered in v1 yet")
 FLOOR = Withheld("Floor, the tournament-day module, is not offered in v1 yet")
+SHEET_CODE = Withheld("a pool sheet's printed code opens it, for a phone at the piste")
 HR_DEPLOYMENT = Withheld("the HEMA Ratings index belongs to the deployment, not a tournament")
 RATINGS = Withheld("ratings snapshots are not offered in v1 yet")
 CONSOLE_VIEW = Withheld("a console screen's own view; v1 offers its data elsewhere")
@@ -432,6 +433,7 @@ CONSOLE_ROUTES: dict[tuple[str, str], Offered | Withheld] = {
     ("POST", f"{_T}/floor/pools/{{discipline_id}}/reopen"): FLOOR,
     ("PUT", f"{_T}/floor/pools/bouts/{{bout_id}}"): FLOOR,
     ("PUT", f"{_T}/floor/pools/{{discipline_id}}/sheet"): FLOOR,
+    ("DELETE", f"{_T}/floor/pools/{{discipline_id}}/readings/{{token}}"): FLOOR,
     ("PUT", f"{_T}/floor/pools/{{discipline_id}}/stopped/{{entrant_key}}"): FLOOR,
     ("DELETE", f"{_T}/floor/pools/{{discipline_id}}/stopped/{{entrant_key}}"): FLOOR,
     ("POST", f"{_T}/floor/pools/{{discipline_id}}/close"): FLOOR,
@@ -451,6 +453,8 @@ CONSOLE_ROUTES: dict[tuple[str, str], Offered | Withheld] = {
     ("GET", f"{_T}/floor/results"): FLOOR,
     ("GET", f"{_T}/floor/results/{{discipline_id}}/{{fmt}}"): FLOOR,
     ("GET", f"{_T}/floor/public"): PUBLIC,
+    ("GET", "/api/floor/sheet"): SHEET_CODE,
+    ("POST", "/api/floor/sheet"): SHEET_CODE,
     ("GET", f"{_T}/floor/public/program"): PUBLIC,
     ("GET", f"{_T}/floor/public/itinerary"): FENCER,
     ("GET", f"{_T}/floor/sheet/{{discipline_id}}"): FLOOR,

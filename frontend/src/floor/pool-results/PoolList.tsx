@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 
+import type { SheetReading } from "../floorApi";
 import type { Progress } from "../pools/progress";
 import { useNarrow } from "../useNarrow";
 
@@ -9,7 +10,11 @@ export interface PoolEntry {
   piste: string | null;
   progress: Progress;
   unsaved: boolean;
+  /** What became of the photo of its sheet, where one was sent. */
+  reading: SheetReading["state"] | undefined;
 }
+
+const READING = { reading: "beingRead", ready: "toCheck", failed: "notRead" } as const;
 
 /** The discipline's pools, each with how far it is; below the canonical
  *  breakpoint a select (design split-pool-results D8). */
@@ -25,11 +30,12 @@ export function PoolList({
   const { t } = useTranslation();
   const narrow = useNarrow();
 
-  const facts = ({ piste, progress, unsaved }: PoolEntry) =>
+  const facts = ({ piste, progress, unsaved, reading }: PoolEntry) =>
     [
       piste === null ? null : t("floor.pools.piste", { name: piste }),
       t("floor.poolResults.progress", { done: progress.done, total: progress.total }),
       progress.complete ? t("floor.poolResults.complete") : null,
+      reading === undefined ? null : t(`floor.poolResults.${READING[reading]}`),
       unsaved ? t("floor.poolResults.unsaved") : null,
     ]
       .filter((fact) => fact !== null)

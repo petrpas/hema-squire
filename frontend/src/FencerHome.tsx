@@ -50,6 +50,9 @@ export interface FencerOutletContext {
    *  once the tab exists and then clears it. */
   resume: ResumeTab | null;
   clearResume: () => void;
+  /** Show the UI in this language to a visitor without an account; null is
+   *  English again. An account keeps its own. */
+  speak: (language: string | null) => void;
 }
 
 /** The upcoming list, fetched once and split by registration status — the two

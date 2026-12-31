@@ -184,6 +184,7 @@ PATH_PARAMS = {
     "seat_id": "1",
     "kind": "official",
     "subject_id": "1",
+    "token": "reading",
 }
 
 

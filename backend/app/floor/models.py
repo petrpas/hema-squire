@@ -635,6 +635,44 @@ class FloorStoppedEntrant(Base):
     marked_by: Mapped[int | None] = mapped_column(Integer)
 
 
+class ReadingDoubt(TypedDict):
+    # as `sheetreading.DoubtCode`; the scores are what the score table says
+    code: str
+    score_a: int | None
+    score_b: int | None
+
+
+class ReadingBout(TypedDict):
+    """A bout as read from a photo of its sheet."""
+
+    # the bout's ordinal in its pool, as the sheet prints it
+    number: int
+    score_a: int | None
+    score_b: int | None
+    note: str | None
+    doubts: list[ReadingDoubt]
+
+
+class FloorSheetReading(Base):
+    """What was read from a photo of a pool's paper sheet, until an organizer
+    confirms or discards it (spec floor-sheet-photo; design read-sheet-photo
+    D7). One a pool: a new photo takes the place of the older. The photo is
+    kept nowhere, and neither are the names the model read."""
+
+    __tablename__ = "floor_sheet_readings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pool_id: Mapped[int] = mapped_column(ForeignKey("floor_pools.id"), unique=True)
+    # new with each photo: a reading that finishes late, or a form opened over
+    # an older photo, does not take this one for its own
+    token: Mapped[str] = mapped_column(String(32))
+    # reading | ready | failed
+    state: Mapped[str] = mapped_column(String(8))
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # per bout its number, scores, note and doubts; empty until read
+    bouts: Mapped[list[ReadingBout]] = mapped_column(JSON, default=list)
+
+
 class FloorPoolRanking(Base):
     """The overall pool ranking as closing the pools froze it."""
 

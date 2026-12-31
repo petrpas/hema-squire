@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+import qrcode
 import typst
 
 _TEMPLATES = Path(__file__).parent / "typst"
@@ -44,6 +45,8 @@ class PoolSheet:
     points: int | None
     fencers: list[str]
     bouts: list[SheetBout]
+    # the link its code opens, for the volunteer's photo; None prints no code
+    link: str | None = None
 
 
 def _escape(text: str) -> str:
@@ -79,16 +82,45 @@ def _initials(name: str, letters: int) -> str:
     return first + words[-1][0].upper() + words[-1][1:letters]
 
 
+def _code(link: str) -> str:
+    """The link as a QR code in SVG, a unit a module, without a quiet zone:
+    the sheet leaves white around it."""
+    code = qrcode.QRCode(error_correction=qrcode.ERROR_CORRECT_M, border=0)
+    code.add_data(link)
+    code.make(fit=True)
+    rows = code.get_matrix()
+    # one path, so that no hairline shows between the modules
+    path = "".join(
+        f"M{x} {y}h1v1h-1z" for y, row in enumerate(rows) for x, dark in enumerate(row) if dark
+    )
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {len(rows)} {len(rows)}">'
+        f'<path d="{path}"/></svg>'
+    )
+
+
+def sheet_inputs(pools: Sequence[PoolSheet], *, roster: bool) -> dict[str, str]:
+    """What the pool sheets' template reads from `sys.inputs`."""
+    sheets = [
+        {
+            **asdict(pool),
+            "initials": initials(pool.fencers),
+            "code": _code(pool.link) if pool.link is not None else None,
+        }
+        for pool in pools
+    ]
+    return {"sheets": json.dumps(sheets), "roster": "yes" if roster else "no"}
+
+
 def pool_sheets(pools: Sequence[PoolSheet], *, roster: bool) -> bytes:
     """The pools' sheets in one PDF, in the order given; with `roster`, the
     pools and their fencers for the wall come first."""
-    sheets = [{**asdict(pool), "initials": initials(pool.fencers)} for pool in pools]
     result = typst.compile(
         str(_TEMPLATES / "pool_sheet.typ"),
         format="pdf",
         font_paths=[str(_FONTS)],
         ignore_system_fonts=True,
-        sys_inputs={"sheets": json.dumps(sheets), "roster": "yes" if roster else "no"},
+        sys_inputs=sheet_inputs(pools, roster=roster),
     )
     return _document(result)
 

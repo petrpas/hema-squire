@@ -9190,7 +9190,8 @@ button.floor-item-toggle {
       "number a sa" 44px
       ". b sb" 44px
       ". none save" auto
-      ". note note" auto / 1.6rem minmax(0, 1fr) 4rem;
+      ". note note" auto
+      ". check check" auto / 1.6rem minmax(0, 1fr) 4rem;
     padding: 0.4rem 0;
   }
 
@@ -9222,6 +9223,10 @@ button.floor-item-toggle {
     min-height: 44px;
   }
 
+  .floor-bout-check {
+    grid-area: check;
+  }
+
   .floor-bout input.floor-bout-note {
     grid-area: note;
     min-height: 40px;
@@ -9236,6 +9241,55 @@ button.floor-item-toggle {
     min-width: 44px;
     min-height: 44px;
   }
+}
+
+/* ----- checking a sheet read from a photo (read-sheet-photo) ----- */
+
+.floor-reading {
+  margin-bottom: 0.8rem;
+}
+
+.floor-reading > * + * {
+  margin-top: 0.4rem;
+}
+
+/* why a bout is to be compared with the paper, under the bout; the rule at the
+   left joins the reason to it */
+.floor-bout-check {
+  grid-column: 2 / -1;
+  padding: 0.1rem 0 0.3rem 0.6rem;
+  border-left: 2px solid var(--stamp);
+  font-size: 12px;
+}
+
+.floor-bout-check.quiet {
+  border-left-color: var(--hairline);
+}
+
+/* the page a sheet's code opens, held in one hand beside the piste */
+.sheet-photo {
+  width: min(28rem, 100% - 2rem);
+  margin: 1rem auto;
+  align-self: flex-start;
+}
+
+/* what to do differently is the page's message, not a remark */
+.sheet-photo .floor-missing {
+  font-size: inherit;
+}
+
+.sheet-photo > * + * {
+  margin-top: 0.8rem;
+}
+
+.sheet-photo h2 {
+  font-size: var(--body-size);
+}
+
+.sheet-photo button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
 }
 
 /* ----- the ranking (split-pool-results) ----- */

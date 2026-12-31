@@ -14,7 +14,16 @@ from pydantic import BaseModel
 
 from app.auth import require_console_access, require_published
 from app.errors import FieldValidationError
-from app.floor import checkin, officiating, people, planning, poolbouts, setup, steps
+from app.floor import (
+    checkin,
+    officiating,
+    people,
+    planning,
+    poolbouts,
+    readings,
+    setup,
+    steps,
+)
 from app.floor.adapters.office import (
     FencerDep,
     SessionDep,
@@ -217,6 +226,8 @@ def floor_summary(
         or officiating.unfilled(session, tournament.id) > 0
     )
     badges["checkin"] = bool(checkin.waiting(session, setup_facts(tournament), datetime.now(UTC)))
+    # a photo of a sheet was read and waits for its check (spec floor-sheet-photo)
+    badges["pool-results"] = bool(readings.to_check(session, tournament.id))
     badges["ranking"] = bool(_unclosed(session, tournament))
     return FloorSummaryOut(
         plan_published=published,
@@ -649,6 +660,15 @@ def _waiting(session: SessionDep, tournament: TournamentDep) -> list[dict[str, o
     for discipline_id in checkin.waiting(session, facts, datetime.now(UTC)):
         out.append(
             {"tab": "checkin", "discipline": slugs.get(discipline_id), "code": "checkin_open"}
+        )
+    for discipline_id, numbers in readings.to_check(session, facts.id).items():
+        out.append(
+            {
+                "tab": "pool-results",
+                "discipline": slugs.get(discipline_id),
+                "code": "readings_open",
+                "pools": numbers,
+            }
         )
     for d in _unclosed(session, tournament):
         out.append({"tab": "ranking", "discipline": d.slug, "code": "pools_open"})

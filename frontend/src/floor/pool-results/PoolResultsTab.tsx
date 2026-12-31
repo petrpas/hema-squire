@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type DrawPool, type PoolBout, poolsApi } from "../floorApi";
+import { type DrawPool, type PoolBout, poolsApi, type SheetReading } from "../floorApi";
 import { PoolsFrame } from "../pools/PoolsFrame";
 import { PoolWarnings } from "../pools/PoolWarnings";
 import { progressOf } from "../pools/progress";
@@ -11,6 +11,8 @@ import type { ViewProps } from "../pools/viewProps";
 import { BoutList } from "./BoutList";
 import { type Draft, resultOf } from "./drafts";
 import { PoolList } from "./PoolList";
+import { ReadingNote } from "./ReadingNote";
+import { checkOf, readBouts, readDraft } from "./reading";
 import { ScoreSheet } from "./ScoreSheet";
 import { useDrafts } from "./useDrafts";
 
@@ -30,12 +32,14 @@ export default function PoolResultsTab({
 }) {
   const { t } = useTranslation();
   const pools = usePoolsView(slug, discipline, fallback);
-  const drafts = useDrafts();
+  const read = readBouts(pools?.view?.draw?.pools ?? []);
+  const drafts = useDrafts((bout) => readDraft(bout, read.get(bout.id)));
   const [open, setOpen] = useState<{ discipline: number; number: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
 
-  async function save(props: ViewProps, bouts: PoolBout[]) {
+  /** Save the bouts; with the token of a photo's reading, confirm it. */
+  async function save(props: ViewProps, bouts: PoolBout[], reading?: string) {
     const sent = new Map<number, Draft>();
     const results = bouts.flatMap((bout) => {
       const draft = drafts.of(bout);
@@ -49,7 +53,9 @@ export default function PoolResultsTab({
     setSaving(true);
     setRefusal(null);
     try {
-      if (results.length === 1) {
+      if (reading !== undefined) {
+        await poolsApi.transcribe(slug, props.discipline, results, reading);
+      } else if (results.length === 1) {
         const { id, ...result } = first;
         await poolsApi.record(slug, id, result);
       } else {
@@ -71,12 +77,31 @@ export default function PoolResultsTab({
     props.onChanged();
   }
 
+  async function discard(props: ViewProps, reading: SheetReading) {
+    setSaving(true);
+    setRefusal(null);
+    try {
+      await poolsApi.discardReading(slug, props.discipline, reading.token);
+    } catch (error) {
+      setRefusal(refusalText(t, error));
+    }
+    setSaving(false);
+    props.onChanged();
+  }
+
   function work(props: ViewProps) {
     const { view, name, pistes, schedule } = props;
     const all = view.draw?.pools ?? [];
     const chosen = open?.discipline === props.discipline ? open.number : undefined;
     const pool: DrawPool | undefined = all.find((p) => p.number === chosen) ?? all[0];
     if (pool === undefined) return null;
+    const { reading } = pool;
+    const checks = new Map(
+      pool.bouts.flatMap((bout) => {
+        const found = read.get(bout.id);
+        return found === undefined ? [] : [[bout.id, checkOf(t, bout, found)] as const];
+      }),
+    );
     const pisteOf = (p: DrawPool) =>
       schedule && p.piste_id !== null ? (pistes.get(p.piste_id) ?? String(p.piste_id)) : null;
 
@@ -88,6 +113,7 @@ export default function PoolResultsTab({
             piste: pisteOf(p),
             progress: progressOf(p, view.stopped),
             unsaved: p.bouts.some(drafts.isUnsaved),
+            reading: p.reading?.state,
           }))}
           open={pool.number}
           onOpen={(number) => {
@@ -103,15 +129,25 @@ export default function PoolResultsTab({
             )}
             name={name}
           />
+          {reading && (
+            <ReadingNote
+              reading={reading}
+              busy={saving}
+              onDiscard={() => void discard(props, reading)}
+            />
+          )}
           <div className="floor-entry-body">
             <BoutList
               bouts={pool.bouts}
               drafts={drafts}
+              checks={reading?.state === "ready" ? checks : null}
               name={name}
               locked={view.state === "closed"}
               saving={saving}
               refusal={refusal}
-              onSave={(bouts) => void save(props, bouts)}
+              onSave={(bouts) =>
+                void save(props, bouts, reading?.state === "ready" ? reading.token : undefined)
+              }
             />
             <ScoreSheet pool={pool} drafts={drafts} name={name} />
           </div>
@@ -121,14 +157,25 @@ export default function PoolResultsTab({
   }
 
   function rail({ view }: ViewProps) {
-    const progress = (view.draw?.pools ?? []).map((pool) => progressOf(pool, view.stopped));
+    const all = view.draw?.pools ?? [];
+    const progress = all.map((pool) => progressOf(pool, view.stopped));
+    const toCheck = all.filter((pool) => pool.reading?.state === "ready");
     return (
-      <p className="rail-hint">
-        {t("floor.poolResults.completePools", {
-          done: progress.filter((p) => p.complete).length,
-          total: progress.length,
-        })}
-      </p>
+      <>
+        <p className="rail-hint">
+          {t("floor.poolResults.completePools", {
+            done: progress.filter((p) => p.complete).length,
+            total: progress.length,
+          })}
+        </p>
+        {toCheck.length > 0 && (
+          <p className="rail-hint">
+            {t("floor.poolResults.poolsToCheck", {
+              pools: toCheck.map((pool) => pool.number).join(", "),
+            })}
+          </p>
+        )}
+      </>
     );
   }
 

@@ -732,6 +732,8 @@ class WaitingOut(BaseModel):
     tab: str
     discipline: str | None
     code: str
+    # the pools it is about, by number, where it is about some of them
+    pools: list[int] = []
 
 
 class TodayOut(BaseModel):

@@ -88,6 +88,7 @@ export default function TodayTab({ slug }: { slug: string }) {
                       data.rows.find((r) => r.slug === item.discipline)?.name ??
                       item.discipline ??
                       "",
+                    pools: item.pools?.join(", "),
                   })}
                 </Link>
               </li>

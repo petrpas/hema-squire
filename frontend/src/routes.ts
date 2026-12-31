@@ -99,6 +99,13 @@ export function floorPath(slug: string, tab?: FloorTab, discipline?: string): st
     : `/organizer/${slug}/floor/${tab}`;
 }
 
+/** The page a pool sheet's code opens, its key in the fragment like a guest's
+ *  manage key (spec floor-sheet-photo). The backend builds the same address for
+ *  the print; this is for the screen's own tests. */
+export function sheetPhoto(key: string): string {
+  return `/floor/sheet#${key}`;
+}
+
 export function admin(): string {
   return "/admin";
 }

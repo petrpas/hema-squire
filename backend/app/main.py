@@ -19,6 +19,7 @@ from app.errors import (
     validation_exception_handler,
 )
 from app.floor import api as floor_api
+from app.floor import photo_api as floor_photo_api
 from app.floor import pools_api as floor_pools_api
 from app.floor import public as floor_public
 from app.floor import sheet_api as floor_sheet_api
@@ -249,6 +250,7 @@ def create_app() -> FastAPI:
     app.include_router(floor_pools_api.router)
     app.include_router(floor_public.router)
     app.include_router(floor_sheet_api.router)
+    app.include_router(floor_photo_api.router)
     _describe_real_validation_errors(app)
     # the public API: its own application, its own document, adapters over the
     # routes above (design add-public-api-v1 D1)

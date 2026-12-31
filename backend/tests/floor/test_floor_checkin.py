@@ -335,7 +335,8 @@ def test_open_checkin_before_the_first_pool_waits(client, auth_headers):
     today = client.get(f"{BASE}/today", headers=organizer).json()
 
     assert summary["badges"]["checkin"] is True
-    assert {"tab": "checkin", "discipline": "SB", "code": "checkin_open"} in today["waiting"]
+    entry = {"tab": "checkin", "discipline": "SB", "code": "checkin_open", "pools": []}
+    assert entry in today["waiting"]
 
 
 def test_the_matrix_states_each_step(client, auth_headers):

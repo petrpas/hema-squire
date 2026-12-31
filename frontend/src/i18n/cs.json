@@ -2269,7 +2269,7 @@
     "noticeLink": "zásady ochrany osobních údajů",
     "page": {
       "title": "Ochrana osobních údajů",
-      "effective": "Platí od 27. 12. 2026.",
+      "effective": "Platí od 31. 12. 2026.",
       "sections": [
         {
           "title": "Kdo za údaje odpovídá",
@@ -2293,9 +2293,10 @@
             "Přihláška na akci: zvolené disciplíny a položky, kontaktní adresa, ubytování, poznámky, částky a variabilní symbol. Slouží k přihlášení na akci a jejímu vyúčtování. Právním základem je plnění smlouvy mezi vámi a pořadatelem.",
             "Platby: z bankovního výpisu pořadatele jméno plátce, číslo účtu, zpráva pro příjemce, částka a datum. Slouží ke spárování platby s přihláškou. Právním základem je oprávněný zájem pořadatele na evidenci plateb (čl. 6 odst. 1 písm. f GDPR).",
             "Veřejné soupisky: jméno, národnost, klub, ID HEMA Ratings a údaj, zda je zaplaceno. Slouží jako veřejný přehled účastníků a jako úplný historický záznam sportovní akce. Právním základem je oprávněný zájem (čl. 6 odst. 1 písm. f GDPR).",
+            "Fotka papírového archu skupiny: jména šermířů, skóre a poznámky na něm. Slouží k tomu, aby jazykový model přečetl výsledky a pořadatel je po kontrole zapsal. Fotku může poslat každý, kdo má arch v ruce, bez účtu. Právním základem je oprávněný zájem pořadatele na vedení výsledků akce (čl. 6 odst. 1 písm. f GDPR).",
             "Odeslaná pošta: příjemce, předmět, text a stav doručení. Slouží k doručení zpráv o účtu a přihláškách a k řešení problémů s doručením. Právním základem je plnění smlouvy a oprávněný zájem. Ze zpráv o přihlášce se navíc pro pořadatele akce uchovává záznam: příjemce, předmět, text bez osobních odkazů, názvy příloh a stav odeslání. Slouží k tomu, aby pořadatel věděl, co Squire jeho účastníkům napsal. Právním základem je oprávněný zájem pořadatele.",
             "Kontaktní adresa akce: e-mail účtu jejího vlastníka, nebo jiná adresa, kterou vlastník zadal a její schránka potvrdila. Slouží k tomu, aby odpovědi na zprávy o přihlášce došly pořadateli. Právním základem je plnění smlouvy, u adresy, která nepatří vlastníkovi, oprávněný zájem.",
-            "IP adresa: používá se jen v paměti serveru k omezení opakovaných pokusů o přihlášení a nikam se neukládá. Právním základem je oprávněný zájem na bezpečnosti služby."
+            "IP adresa: používá se jen v paměti serveru k omezení opakovaných pokusů o přihlášení a počtu poslaných fotek a nikam se neukládá. Právním základem je oprávněný zájem na bezpečnosti služby."
           ]
         },
         {
@@ -2303,7 +2304,7 @@
           "paragraphs": [
             "Pořadatel akce a jeho tým vidí přihlášky a platby své akce a zprávy, které o nich Squire poslal, včetně adres příjemců. Osobní odkazy v nich nevidí. Zprávy o účtu, například obnovu hesla, nevidí vůbec.",
             "Kontaktní adresu akce vidí přihlášení na akci ve zprávách o své přihlášce. Pokud vlastník nenastaví jinou, je to e-mail jeho účtu. Odpovědi jdou rovnou do schránky pořadatele, Squire je nedostává.",
-            "Provozovatel využívá tyto zpracovatele: Hetzner Online GmbH (server, Helsinky, Finsko), Backblaze, Inc. (záloha databáze, Amsterdam, Nizozemsko), Scaleway SAS (odesílání e-mailů, Francie) a Anthropic, PBC (jazykový model, USA). Anthropic dostává jména, kluby a texty plateb jen tehdy, když pořadatel spustí čtení tabulky, hledání duplicit nebo párování plateb jazykovým modelem.",
+            "Provozovatel využívá tyto zpracovatele: Hetzner Online GmbH (server, Helsinky, Finsko), Backblaze, Inc. (záloha databáze, Amsterdam, Nizozemsko), Scaleway SAS (odesílání e-mailů, Francie) a Anthropic, PBC (jazykový model, USA). Anthropic dostává jména, kluby a texty plateb jen tehdy, když pořadatel spustí čtení tabulky, hledání duplicit nebo párování plateb jazykovým modelem. Fotku archu skupiny se jmény šermířů dostane pokaždé, když ji někdo přes kód na archu pošle, nejen pořadatel.",
             "Z HEMA Ratings Squire jen stahuje veřejné žebříčky a nic tam neposílá."
           ]
         },
@@ -2323,6 +2324,7 @@
             "Kontaktní adresa akce: dokud ji vlastník nezmění nebo dokud akci nesmaže.",
             "API token a záznam jeho zápisů: zápis 90 dní, token 90 dní od zrušení nebo vypršení.",
             "Jméno plátce, číslo účtu a zpráva z bankovních výpisů, kontaktní adresy, poznámky, ubytování a podrobnosti řádků z importu: 12 měsíců od data akce. Částky, data a variabilní symboly zůstávají kvůli evidenci pořadatele.",
+            "Fotka archu skupiny: Squire ji neukládá, drží ji jen v paměti serveru, než se přečte. Přečtené skóre a poznámky: dokud je pořadatel nepotvrdí nebo nezahodí.",
             "Soupisky akcí: bez časového omezení, jako historický záznam.",
             "Zálohy databáze: 28 dní."
           ]
@@ -2354,7 +2356,8 @@
       "title": "Podmínky zpracování údajů pro pořadatele",
       "paragraphs": [
         "Pro přihlášky na vaše akce, platby za ně, jejich párování a záznam zpráv, které o nich Squire poslal, jste správcem osobních údajů vy. Squire (Petr Paščenko) je zpracovává jako váš zpracovatel, jen k těmto účelům a podle pokynů, které dáváte tím, jak Squire používáte.",
-        "Squire k tomu využívá další zpracovatele: Hetzner (server, Finsko), Backblaze (záloha, Nizozemsko), Scaleway (e-maily, Francie) a Anthropic (jazykový model, USA). Anthropic jen tehdy, když spustíte čtení tabulky, hledání duplicit nebo párování jazykovým modelem.",
+        "Squire k tomu využívá další zpracovatele: Hetzner (server, Finsko), Backblaze (záloha, Nizozemsko), Scaleway (e-maily, Francie) a Anthropic (jazykový model, USA). Anthropic jen tehdy, když spustíte čtení tabulky, hledání duplicit nebo párování jazykovým modelem, a když někdo pošle fotku archu skupiny.",
+        "Fotku papírového archu skupiny, na které jsou jména šermířů, může přes kód na archu poslat každý, kdo ho má v ruce, třeba dobrovolník u planše. Squire ji předá společnosti Anthropic k přečtení a neukládá ji. Přečtené výsledky se zapíšou, až je vy nebo váš tým potvrdíte.",
         "Vy a váš tým vidíte v konzoli zprávy, které Squire k přihláškám poslal, a adresy, na které šly. Adresy používejte jen k pořádání své akce a hromadnou zprávu posílejte ve skryté kopii.",
         "Jméno plátce, číslo účtu a zprávu z bankovních výpisů, kontaktní adresy, poznámky, ubytování a záznam odeslaných zpráv Squire odstraní 12 měsíců po datu akce. Částky, data a variabilní symboly zůstávají. Soupisky zůstávají bez časového omezení jako historický záznam akce; za ně odpovídá provozovatel.",
         "Squire údaje zabezpečí, pomůže vám vyřídit žádosti lidí o jejich údaje a o porušení zabezpečení vás bez zbytečného odkladu informuje. Na požádání vám předá údaje vaší akce jako export.",
@@ -3195,7 +3198,8 @@
         "item": "Plán: kostra dne není úplná",
         "order": "Plán: kostra dne není úplná",
         "pistes": "Plán: kostra dne není úplná",
-        "pools_open": "Pořadí: {{discipline}} má skupiny dokončené a čeká na jejich uzavření"
+        "pools_open": "Pořadí: {{discipline}} má skupiny dokončené a čeká na jejich uzavření",
+        "readings_open": "Výsledky skupin: {{discipline}}, z fotky ke kontrole: {{pools}}"
       },
       "steps": {
         "pools": {
@@ -3353,7 +3357,8 @@
         "draw_not_announced": "Los není vyhlášený.",
         "pools_incomplete": "Některé zápasy ještě čekají na výsledek.",
         "results_recorded": "Skupiny nelze znovu otevřít: v pavouku už jsou výsledky.",
-        "entrant_not_found": "V této disciplíně už není; načti pořadí znovu."
+        "entrant_not_found": "V této disciplíně už není; načti pořadí znovu.",
+        "stale_reading": "Mezitím přišla novější fotka, nebo přečtené výsledky už někdo vyřídil. Zobrazený je současný stav."
       },
       "noBout": "nezápaseno",
       "saveSheet_one": "Uložit arch ({{count}} zápas)",
@@ -3386,7 +3391,27 @@
       "completePools": "Hotové skupiny: {{done}} z {{total}}.",
       "scoreOf": "Zápas {{n}}, body: {{name}}",
       "noteOf": "Zápas {{n}}, poznámka",
-      "note": "poznámka"
+      "note": "poznámka",
+      "toCheck": "ke kontrole",
+      "beingRead": "fotka se čte",
+      "notRead": "fotka nepřečtená",
+      "poolsToCheck": "Ke kontrole z fotky: {{pools}}.",
+      "reading": {
+        "reading": "Fotka archu se čte. Výsledky můžeš zatím zapsat ručně.",
+        "ready": "Vyplněno z fotky archu, zatím nic není zapsané. Porovnej výsledky s papírem, oprav je a potvrď.",
+        "failed": "Fotku archu se nepodařilo přečíst. Zapiš výsledky z papíru.",
+        "confirm": "Potvrdit výsledky z fotky",
+        "discard": "Zahodit přečtené",
+        "dismiss": "Skrýt"
+      },
+      "doubts": {
+        "missing": "Skóre se nepodařilo přečíst.",
+        "unsure": "Skóre je na fotce nejasné.",
+        "names": "Jména na řádku nesedí s tímto zápasem.",
+        "table": "V tabulce archu je {{a}}:{{b}}.",
+        "target": "Skóre je vyšší, než do kolika se zápas šermuje."
+      },
+      "recorded": "Zapsáno je {{result}}."
     },
     "ranking": {
       "provisional": "Pořadí je průběžné. Nedokončené skupiny: {{pools}}.",
@@ -3501,6 +3526,28 @@
       "refused": "kostra se neuložila. Je potřeba opravit:",
       "failed": "kostru se nepodařilo uložit. Zkus to prosím znovu.",
       "correct": "opravit"
+    },
+    "sheet": {
+      "howTo": "Vyfoťte celý vyplněný arch shora a v dobrém světle, i s kódem v rohu. Má-li víc stran, dejte je na fotce vedle sebe.",
+      "take": "Vyfotit arch",
+      "choose": "Vybrat fotku",
+      "sending": "Fotka se odesílá",
+      "sent": "Fotka je odeslaná. Papír odevzdejte u stolu pořadatele.",
+      "again": "Poslat novou fotku",
+      "invalid": "Tento arch už neplatí. Vyžádejte si u stolu pořadatele nový.",
+      "closed": "Skupiny této disciplíny jsou uzavřené a fotku už poslat nejde. Papír odevzdejte u stolu pořadatele.",
+      "failed": "Stránku se nepodařilo načíst. Zkontrolujte připojení.",
+      "retry": "Zkusit znovu",
+      "refusals": {
+        "photo_no_code": "Kód na fotce nejde přečíst. Vyfoťte celý arch shora a v lepším světle, i s kódem v rohu.",
+        "photo_other_pool": "Na fotce je {{discipline}}, skupina {{shown}}, ale tahle stránka patří skupině {{pool}}. Načtěte kód z archu, který chcete poslat.",
+        "photo_other_sheet": "Na fotce je arch, který už neplatí, nebo je z jiného turnaje. Vyžádejte si u stolu pořadatele nový.",
+        "photo_too_large": "Fotka je příliš velká. Vyfoťte arch znovu přímo z této stránky.",
+        "photo_not_an_image": "Soubor nejde otevřít jako fotka. Vyfoťte arch znovu přímo z této stránky.",
+        "photo_day_limit": "Pro tuto skupinu už dnes přišlo příliš mnoho fotek. Papír odevzdejte u stolu pořadatele.",
+        "too_often": "Teď přichází příliš mnoho fotek najednou. Zkuste to znovu za minutu.",
+        "failed": "Fotku se nepodařilo odeslat. Zkuste to znovu, nebo papír odevzdejte u stolu pořadatele."
+      }
     }
   }
 }

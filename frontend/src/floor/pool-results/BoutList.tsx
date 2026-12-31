@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { PoolBout } from "../floorApi";
 import { BoutRow } from "./BoutRow";
 import { resultOf } from "./drafts";
+import type { BoutCheck } from "./reading";
 import type { Drafts } from "./useDrafts";
 
 /** One pool's bouts in the paper sheet's order: each saved on its own, or all
@@ -11,6 +12,7 @@ import type { Drafts } from "./useDrafts";
 export function BoutList({
   bouts,
   drafts,
+  checks,
   name,
   locked,
   saving,
@@ -19,6 +21,9 @@ export function BoutList({
 }: {
   bouts: PoolBout[];
   drafts: Drafts;
+  /** What to compare with the paper, by bout, where the bouts were read from a
+   *  photo. They are then recorded together, by confirming. */
+  checks: Map<number, BoutCheck> | null;
   name: (key: string) => string;
   /** The pools are closed: the results are shown and cannot be changed. */
   locked: boolean;
@@ -28,7 +33,7 @@ export function BoutList({
 }) {
   const { t } = useTranslation();
   const ready = bouts.filter(
-    (bout) => drafts.isUnsaved(bout) && resultOf(drafts.of(bout)) !== null,
+    (bout) => (checks !== null || drafts.isUnsaved(bout)) && resultOf(drafts.of(bout)) !== null,
   );
 
   return (
@@ -39,7 +44,9 @@ export function BoutList({
             key={bout.id}
             bout={bout}
             draft={drafts.of(bout)}
-            unsaved={drafts.isUnsaved(bout)}
+            check={checks?.get(bout.id)}
+            // a bout read from a photo is not saved on its own
+            unsaved={checks === null && drafts.isUnsaved(bout)}
             name={name}
             locked={locked}
             onEdit={(fields) => drafts.edit(bout, fields)}
@@ -47,14 +54,16 @@ export function BoutList({
           />
         ))}
       </ol>
-      {!locked && ready.length > 1 && (
+      {!locked && (checks === null ? ready.length > 1 : ready.length > 0) && (
         <button
           type="button"
           className="btn-primary"
           disabled={saving}
           onClick={() => onSave(ready)}
         >
-          {t("floor.pools.saveSheet", { count: ready.length })}
+          {checks === null
+            ? t("floor.pools.saveSheet", { count: ready.length })
+            : t("floor.poolResults.reading.confirm")}
         </button>
       )}
       {refusal !== null && (

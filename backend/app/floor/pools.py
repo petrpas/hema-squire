@@ -33,6 +33,7 @@ from app.floor.models import (
     FloorPoolMember,
     FloorPoolRanking,
     FloorSettings,
+    FloorSheetReading,
     FloorStoppedEntrant,
 )
 from app.floor.roster import FloorDiscipline, Roster
@@ -421,6 +422,7 @@ def altered(session: Session, draw: FloorDraw) -> bool:
 def _delete_pools(session: Session, draw: FloorDraw) -> None:
     pool_ids = [p.id for p in pools_of(session, draw)]
     if pool_ids:
+        session.execute(delete(FloorSheetReading).where(FloorSheetReading.pool_id.in_(pool_ids)))
         session.execute(delete(FloorBout).where(FloorBout.pool_id.in_(pool_ids)))
         session.execute(delete(FloorPoolMember).where(FloorPoolMember.pool_id.in_(pool_ids)))
         session.execute(delete(FloorPool).where(FloorPool.id.in_(pool_ids)))
@@ -644,8 +646,8 @@ def reopen_preview(session: Session, tid: int, discipline: int) -> dict[str, lis
 
 
 def reopen(session: Session, tid: int, discipline: int) -> None:
-    """Unannounce: the bouts, the marks and the pin go, the pools stay to
-    adjust."""
+    """Unannounce: the bouts, what was read from photos of their sheets, the
+    marks and the pin go, the pools stay to adjust."""
     draw = draw_of(session, tid, discipline)
     if draw is None or draw.announced_at is None:
         raise Refused("draw_not_announced")
@@ -653,6 +655,7 @@ def reopen(session: Session, tid: int, discipline: int) -> None:
     if refusing:
         raise Refused("results_recorded", refusing)
     pool_ids = [p.id for p in pools_of(session, draw)]
+    session.execute(delete(FloorSheetReading).where(FloorSheetReading.pool_id.in_(pool_ids)))
     session.execute(delete(FloorBout).where(FloorBout.pool_id.in_(pool_ids)))
     _forget_stopped(session, tid, discipline)
     session.execute(

@@ -2201,7 +2201,7 @@
     "noticeLink": "privacy notice",
     "page": {
       "title": "Privacy",
-      "effective": "Effective from 27 December 2026.",
+      "effective": "Effective from 31 December 2026.",
       "sections": [
         {
           "title": "Who is responsible",
@@ -2225,9 +2225,10 @@
             "Event entry: chosen disciplines and items, contact address, accommodation, notes, amounts and variable symbol. Used to enter you in the event and to bill it. Legal basis: performance of the contract between you and the organizer.",
             "Payments: from the organizer's bank statement, the payer's name, account number, message, amount and date. Used to match a payment to an entry. Legal basis: the organizer's legitimate interest in keeping track of payments (Art. 6(1)(f) GDPR).",
             "Public rosters: name, nationality, club, HEMA Ratings ID and whether the entry is paid. Used as a public list of participants and a complete historical record of a sporting event. Legal basis: legitimate interest (Art. 6(1)(f) GDPR).",
+            "A photo of a pool's paper sheet: the fencers' names, the scores and the notes on it. Used so that the language model reads the results and the organizer records them after a check. Anyone holding the sheet can send it, without an account. Legal basis: the organizer's legitimate interest in keeping the event's results (Art. 6(1)(f) GDPR).",
             "Sent mail: recipient, subject, text and delivery status. Used to deliver messages about your account and entries and to resolve delivery problems. Legal basis: performance of a contract and legitimate interest. Of messages about an entry, a record is also kept for the event's organizer: recipient, subject, text without personal links, names of attachments and whether it was sent. Used so that the organizer knows what Squire wrote to their entrants. Legal basis: the organizer's legitimate interest.",
             "An event's contact address: its owner's account e-mail, or another address the owner entered and its mailbox confirmed. Used so that replies to messages about an entry reach the organizer. Legal basis: performance of a contract; for an address that is not the owner's, legitimate interest.",
-            "IP address: used only in the server's memory to limit repeated sign-in attempts and stored nowhere. Legal basis: legitimate interest in the security of the service."
+            "IP address: used only in the server's memory to limit repeated sign-in attempts and the number of photos sent, and stored nowhere. Legal basis: legitimate interest in the security of the service."
           ]
         },
         {
@@ -2235,7 +2236,7 @@
           "paragraphs": [
             "An event's organizer and their team see the entries and payments of that event and the messages Squire sent about them, with the recipients' addresses. They do not see the personal links in them. Messages about an account, such as a password reset, they do not see at all.",
             "An event's contact address is shown to its entrants in the messages about their entry. Unless the owner sets another, it is the owner's account e-mail. Replies go straight to the organizer's mailbox; Squire does not receive them.",
-            "The operator uses these processors: Hetzner Online GmbH (server, Helsinki, Finland), Backblaze, Inc. (database backup, Amsterdam, the Netherlands), Scaleway SAS (sending e-mail, France) and Anthropic, PBC (language model, USA). Anthropic receives names, clubs and payment texts only when an organizer runs table reading, duplicate search or payment matching with the language model.",
+            "The operator uses these processors: Hetzner Online GmbH (server, Helsinki, Finland), Backblaze, Inc. (database backup, Amsterdam, the Netherlands), Scaleway SAS (sending e-mail, France) and Anthropic, PBC (language model, USA). Anthropic receives names, clubs and payment texts only when an organizer runs table reading, duplicate search or payment matching with the language model. It receives the photo of a pool sheet, with the fencers’ names, whenever anybody sends one through the code on the sheet, not only an organizer.",
             "Squire only downloads public rankings from HEMA Ratings and sends nothing there."
           ]
         },
@@ -2255,6 +2256,7 @@
             "An event's contact address: until the owner changes it or deletes the event.",
             "An API token and the record of its writes: a write 90 days, a token 90 days after it was revoked or expired.",
             "The payer's name, account number and message from bank statements, contact addresses, notes, accommodation and details of imported rows: 12 months after the event's date. Amounts, dates and variable symbols stay for the organizer's records.",
+            "The photo of a pool sheet: Squire does not store it and holds it only in the server's memory until it is read. The scores and notes read from it: until the organizer confirms or discards them.",
             "Event rosters: with no time limit, as a historical record.",
             "Database backups: 28 days."
           ]
@@ -2286,7 +2288,8 @@
       "title": "Data processing terms for organizers",
       "paragraphs": [
         "For entries to your events, their payments, their matching and the record of messages Squire sent about them, you are the controller of the personal data. Squire (Petr Paščenko) processes it as your processor, only for those purposes and on the instructions you give by how you use Squire.",
-        "Squire uses further processors for this: Hetzner (server, Finland), Backblaze (backup, the Netherlands), Scaleway (e-mail, France) and Anthropic (language model, USA), the last only when you run table reading, duplicate search or matching with the language model.",
+        "Squire uses further processors for this: Hetzner (server, Finland), Backblaze (backup, the Netherlands), Scaleway (e-mail, France) and Anthropic (language model, USA), the last only when you run table reading, duplicate search or matching with the language model, and when somebody sends a photo of a pool sheet.",
+        "Anyone holding a pool's paper sheet, such as a volunteer at the piste, can send a photo of it, with the fencers' names, through the code on the sheet. Squire passes it to Anthropic to be read and does not store it. What was read is recorded only once you or your team confirm it.",
         "You and your team see in the console the messages Squire sent about entries and the addresses they went to. Use the addresses only to run your event, and send a message to many of them in blind copy.",
         "Squire removes the payer's name, account number and message from bank statements, contact addresses, notes, accommodation and the record of sent messages 12 months after the event's date. Amounts, dates and variable symbols stay. Rosters stay with no time limit as the event's historical record; the operator is responsible for them.",
         "Squire keeps the data secure, helps you answer people's requests about their data, and tells you without undue delay of a security breach. On request it hands you your event's data as an export.",
@@ -3079,7 +3082,8 @@
         "item": "Plan: the day skeleton is incomplete",
         "order": "Plan: the day skeleton is incomplete",
         "pistes": "Plan: the day skeleton is incomplete",
-        "pools_open": "Ranking: the pools of {{discipline}} are complete and wait to be closed"
+        "pools_open": "Ranking: the pools of {{discipline}} are complete and wait to be closed",
+        "readings_open": "Pool results: {{discipline}}, to check from a photo: {{pools}}"
       },
       "steps": {
         "pools": {
@@ -3219,7 +3223,8 @@
         "draw_not_announced": "The draw is not announced.",
         "pools_incomplete": "Some bouts still wait for a result.",
         "results_recorded": "The pools cannot be reopened: the bracket already has results.",
-        "entrant_not_found": "No longer in this discipline; read the ranking again."
+        "entrant_not_found": "No longer in this discipline; read the ranking again.",
+        "stale_reading": "A newer photo came meanwhile, or somebody has settled what was read. The present state is shown."
       },
       "noBout": "not fenced",
       "saveSheet_one": "Save the sheet ({{count}} bout)",
@@ -3250,7 +3255,27 @@
       "completePools": "Complete pools: {{done}} of {{total}}.",
       "scoreOf": "Bout {{n}}, score: {{name}}",
       "noteOf": "Bout {{n}}, note",
-      "note": "note"
+      "note": "note",
+      "toCheck": "to check",
+      "beingRead": "photo being read",
+      "notRead": "photo not read",
+      "poolsToCheck": "To check from a photo: {{pools}}.",
+      "reading": {
+        "reading": "The photo of the sheet is being read. You can enter the results by hand meanwhile.",
+        "ready": "Filled in from a photo of the sheet; nothing is recorded yet. Compare the results with the paper, correct them and confirm.",
+        "failed": "The photo of the sheet could not be read. Enter the results from the paper.",
+        "confirm": "Confirm the results from the photo",
+        "discard": "Discard what was read",
+        "dismiss": "Hide"
+      },
+      "doubts": {
+        "missing": "The score could not be read.",
+        "unsure": "The score is unclear in the photo.",
+        "names": "The names in the row are not this bout’s.",
+        "table": "The sheet’s table says {{a}}:{{b}}.",
+        "target": "The score is higher than the bout’s target."
+      },
+      "recorded": "Recorded as {{result}}."
     },
     "ranking": {
       "provisional": "The ranking is provisional. Pools not complete: {{pools}}.",
@@ -3363,6 +3388,28 @@
       "refused": "the skeleton was not saved. To correct:",
       "failed": "saving the skeleton failed. Please try again.",
       "correct": "correct"
+    },
+    "sheet": {
+      "howTo": "Take a photo of the whole filled-in sheet from above, in good light, with the code in its corner. If it has more pages, lay them side by side in one photo.",
+      "take": "Take a photo",
+      "choose": "Choose a photo",
+      "sending": "Sending the photo",
+      "sent": "The photo is sent. Hand the paper in at the organizer’s table.",
+      "again": "Send a new photo",
+      "invalid": "This sheet is no longer valid. Ask for a new one at the organizer’s table.",
+      "closed": "The pools of this discipline are closed, and no photo can be sent. Hand the paper in at the organizer’s table.",
+      "failed": "The page could not be loaded. Check your connection.",
+      "retry": "Try again",
+      "refusals": {
+        "photo_no_code": "The code in the photo cannot be read. Take the whole sheet from above in better light, with the code in its corner.",
+        "photo_other_pool": "The photo shows {{discipline}}, pool {{shown}}, but this page is for pool {{pool}}. Scan the code on the sheet you want to send.",
+        "photo_other_sheet": "The photo shows a sheet that is no longer valid, or one from another tournament. Ask for a new one at the organizer’s table.",
+        "photo_too_large": "The photo is too large. Take it again from this page.",
+        "photo_not_an_image": "The file cannot be opened as a photo. Take it again from this page.",
+        "photo_day_limit": "Too many photos of this pool were sent today. Hand the paper in at the organizer’s table.",
+        "too_often": "Too many photos are coming in at once. Try again in a minute.",
+        "failed": "The photo could not be sent. Try again, or hand the paper in at the organizer’s table."
+      }
     }
   }
 }

@@ -8,6 +8,7 @@
 //   fencers                 names in the pool's order
 //   bouts                   each {number, left, right}, in order
 //   initials                each fencer's, heading their column
+//   code                    the QR code of the pool's page as SVG, or null
 // `sys.inputs.roster` is "yes" where the pools' lists for the wall go first.
 
 #import "layout.typ": fit, margin, page-height
@@ -30,7 +31,8 @@
 // the table's outer strokes, and room for rounding
 #let spare = 1mm
 
-// the top right corner stays free (D5)
+// the top right corner is the code's, and stays free where there is none
+// (design read-sheet-photo D2, D10)
 #let corner = 20mm
 
 #let heavy = 1.5pt + black
@@ -43,13 +45,18 @@
   if sheet.points != none {
     facts.push("Bouts to " + str(sheet.points) + if sheet.points == 1 { " point" } else { " points" })
   }
-  block(height: heading-height, width: 100% - corner - 3mm, grid(
-    rows: (8mm, 7mm, 6mm),
-    align: left + horizon,
-    text(17pt, weight: "bold", fit(sheet.tournament)),
-    text(15pt, weight: "bold", fit[#sheet.discipline -- pool no. #sheet.number]),
-    fit(facts.join(" · ")),
-  ))
+  block(height: heading-height, width: 100%, {
+    if sheet.code != none {
+      place(top + right, image(bytes(sheet.code), format: "svg", width: corner, height: corner))
+    }
+    block(width: 100% - corner - 3mm, grid(
+      rows: (8mm, 7mm, 6mm),
+      align: left + horizon,
+      text(17pt, weight: "bold", fit(sheet.tournament)),
+      text(15pt, weight: "bold", fit[#sheet.discipline -- pool no. #sheet.number]),
+      fit(facts.join(" · ")),
+    ))
+  })
 }
 
 #let title(body) = block(height: title-height, align(horizon, text(15pt, weight: "bold", body)))

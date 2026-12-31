@@ -540,7 +540,8 @@ export interface Today {
     /** the discipline whose pools this one takes over */
     takes_pools_from?: number | null;
   }[];
-  waiting: { tab: string; discipline: string | null; code: string }[];
+  /** `pools`: the numbers of those it is about, where it is about some. */
+  waiting: { tab: string; discipline: string | null; code: string; pools?: number[] }[];
 }
 
 const enc = encodeURIComponent;
@@ -601,6 +602,31 @@ export interface DrawMember {
   team: string | null;
 }
 
+/** A bout as read from a photo of its sheet, and what makes it doubtful. */
+export interface ReadBout {
+  /** The bout's ordinal in its pool. */
+  number: number;
+  score_a: number | null;
+  score_b: number | null;
+  note: string | null;
+  doubts: {
+    code: "missing" | "unsure" | "names" | "table" | "target";
+    /** What the sheet's table of scores says, for `table`. */
+    score_a: number | null;
+    score_b: number | null;
+  }[];
+}
+
+/** What a photo of a pool's sheet gave, until an organizer confirms or
+ *  discards it (spec floor-sheet-photo). */
+export interface SheetReading {
+  /** New with each photo; a save or a discard names the one it is about. */
+  token: string;
+  state: "reading" | "ready" | "failed";
+  sent_at: string;
+  bouts: ReadBout[];
+}
+
 export interface DrawPool {
   number: number;
   wave: number;
@@ -610,6 +636,7 @@ export interface DrawPool {
   /** What heads each member's column on the paper sheet, in their order. */
   initials: string[];
   bouts: PoolBout[];
+  reading?: SheetReading | null;
 }
 
 export interface DrawScore {
@@ -713,10 +740,20 @@ export const poolsApi = {
       method: "PUT",
       body: JSON.stringify(result),
     }),
-  transcribe: (slug: string, discipline: number, bouts: (ResultIn & { id: number })[]) =>
+  /** A whole sheet at once; naming a photo's reading confirms it. */
+  transcribe: (
+    slug: string,
+    discipline: number,
+    bouts: (ResultIn & { id: number })[],
+    reading?: string,
+  ) =>
     request<void>(`${pools(slug, discipline)}/sheet`, {
       method: "PUT",
-      body: JSON.stringify({ bouts }),
+      body: JSON.stringify({ bouts, reading }),
+    }),
+  discardReading: (slug: string, discipline: number, token: string) =>
+    request<void>(`${pools(slug, discipline)}/readings/${encodeURIComponent(token)}`, {
+      method: "DELETE",
     }),
   stop: (slug: string, discipline: number, key: string) =>
     request<void>(`${pools(slug, discipline)}/stopped/${encodeURIComponent(key)}`, {

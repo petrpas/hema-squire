@@ -20,7 +20,9 @@ from app.floor import (
     planning,
     poolbouts,
     pools,
+    readings,
     results,
+    sheetkey,
     sheets,
 )
 from app.floor.adapters.office import (
@@ -28,10 +30,11 @@ from app.floor.adapters.office import (
     SessionDep,
     TournamentDep,
     has_floor,
+    llm_configured,
     setup_facts,
 )
 from app.floor.datasheet import roster
-from app.floor.models import FloorFormat
+from app.floor.models import FloorDraw, FloorFormat
 from app.floor.roster import FloorDiscipline
 from app.floor.schemas import RowId
 from app.floor.setup import read_pistes, team_total
@@ -40,6 +43,7 @@ router = APIRouter(prefix="/api/tournaments", tags=["floor"])
 
 Score = Annotated[int, Field(ge=0, le=99)]
 EntrantKey = Annotated[str, StringConstraints(min_length=1, max_length=80)]
+ReadingToken = Annotated[str, StringConstraints(min_length=1, max_length=32)]
 Outcome = Annotated[str, StringConstraints(pattern="^(win|loss|draw|no)$")]
 
 
@@ -63,6 +67,9 @@ class SheetIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     bouts: list[SheetBoutIn]
+    # the token of the photo's reading this save confirms (spec
+    # floor-sheet-photo)
+    reading: ReadingToken | None = None
 
 
 class SwapIn(BaseModel):
@@ -129,6 +136,8 @@ def floor_pools(
     bouts = pools.bouts_of(session, tid, discipline.id)
     members = pools.shown(session, tid, found, discipline, draw)
     warned = pools.together(session, tid, found, discipline, draw)
+    read = readings.of(session, draw)
+    now = datetime.now(UTC)
     out["draw"] = {
         "spread": planning.spread_json(warned) if warned is not None else None,
         "score": draw.score,
@@ -164,6 +173,8 @@ def floor_pools(
                     for b in bouts
                     if b.pool_id == pool.id
                 ],
+                # what a photo of the sheet gave, until it is confirmed
+                "reading": readings.view(read.get(pool.id), now),
             }
             for pool in pools.pools_of(session, draw)
         ],
@@ -337,11 +348,14 @@ def floor_transcribe(
     session: SessionDep,
     fencer: FencerDep,
 ) -> None:
-    """A whole paper sheet at once: every bout or none."""
+    """A whole paper sheet at once: every bout or none. Naming a photo's
+    reading confirms it, which the same save settles."""
     require_console_access(session, tournament, fencer)
     _write(tournament, discipline_id)
     now = datetime.now(UTC)
     try:
+        if data.reading is not None:
+            readings.settle(session, _draw(session, tournament, discipline_id), data.reading)
         for bout in data.bouts:
             poolbouts.record(
                 session,
@@ -354,6 +368,31 @@ def floor_transcribe(
             )
     except pools.Refused as error:
         session.rollback()
+        raise _refused(error) from None
+    session.commit()
+
+
+def _draw(session: SessionDep, tournament: TournamentDep, discipline_id: int) -> FloorDraw:
+    draw = pools.draw_of(session, tournament.id, discipline_id)
+    if draw is None:
+        raise pools.Refused("no_draw")
+    return draw
+
+
+@router.delete("/{slug}/floor/pools/{discipline_id}/readings/{token}", status_code=204)
+def floor_discard_reading(
+    discipline_id: RowId,
+    token: ReadingToken,
+    tournament: TournamentDep,
+    session: SessionDep,
+    fencer: FencerDep,
+) -> None:
+    """Throw away what was read from a photo; the results stay as they are."""
+    require_console_access(session, tournament, fencer)
+    _write(tournament, discipline_id)
+    try:
+        readings.discard(session, _draw(session, tournament, discipline_id), token)
+    except pools.Refused as error:
         raise _refused(error) from None
     session.commit()
 
@@ -453,8 +492,12 @@ def _pool_sheets(
     zone = ZoneInfo(setup_facts(tournament).timezone)
     fmt = _format_of(session, discipline)
     bouts = pools.bouts_of(session, tid, discipline.id)
+    # a code nobody could read a photo for is not printed (design
+    # read-sheet-photo D10)
+    coded = llm_configured()
     found: list[sheets.PoolSheet] = []
     for pool in pools.pools_of(session, draw):
+        key = sheetkey.key_for(pool, draw) if coded else None
         start = pool.planned_start
         if start is not None and start.tzinfo is None:
             start = start.replace(tzinfo=UTC)
@@ -472,6 +515,7 @@ def _pool_sheets(
                     for b in bouts
                     if b.pool_id == pool.id
                 ],
+                link=sheetkey.link(key) if key is not None else None,
             )
         )
     return found

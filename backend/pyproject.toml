@@ -56,6 +56,8 @@ dependencies = [
     # minor range is pinned: the server middleware it relies on is provisional
     # and may change in a 2.x minor release.
     "mcp>=2.4.0,<2.5",
+    # reads the code in a photo of a pool sheet (change read-sheet-photo)
+    "zxing-cpp>=3.2.3",
 ]
 
 [dependency-groups]
@@ -144,6 +146,7 @@ exclude = ["**/__pycache__", "**/node_modules"]
 pillow = ["PIL"]
 pyjwt = ["jwt"]
 pydantic-ai-slim = ["pydantic_ai"]
+zxing-cpp = ["zxingcpp"]
 
 [tool.deptry.per_rule_ignores]
 # Declared and never imported, all four on purpose:

@@ -45,6 +45,7 @@ from app.floor.models import (
     FloorSheetEntry,
     FloorSheetFetch,
     FloorSheetRating,
+    FloorSheetReading,
     FloorSheetTeam,
     FloorSnapshot,
     FloorSnapshotEntrant,
@@ -433,6 +434,7 @@ def populate(session, tournament: Tournament, registration: Registration, actor:
             tournament_id=tid, discipline_id=discipline.id, entrant_key="reg:1", place=1
         )
     )
+    session.add(FloorSheetReading(pool_id=pool.id, token="t", state="reading", sent_at=now))
     session.add(
         FloorStoppedEntrant(
             tournament_id=tid, discipline_id=discipline.id, entrant_key="reg:1", marked_at=now

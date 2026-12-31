@@ -4,13 +4,16 @@ import { useTranslation } from "react-i18next";
 import type { PoolBout } from "../floorApi";
 import RowAction from "../RowAction";
 import { type Draft, resultOf } from "./drafts";
+import type { BoutCheck } from "./reading";
 import type { DraftFields } from "./useDrafts";
 
 /** One bout: both fencers on the sides the paper has them, their scores, the
- *  mark for a bout not fenced and the note. */
+ *  mark for a bout not fenced and the note. Under them what a photo of the
+ *  sheet leaves to compare with the paper. */
 export function BoutRow({
   bout,
   draft,
+  check,
   unsaved,
   name,
   locked,
@@ -19,6 +22,7 @@ export function BoutRow({
 }: {
   bout: PoolBout;
   draft: Draft;
+  check: BoutCheck | undefined;
   unsaved: boolean;
   name: (key: string) => string;
   locked: boolean;
@@ -26,6 +30,7 @@ export function BoutRow({
   onSave: () => void;
 }) {
   const { t } = useTranslation();
+  const remarks = [...(check?.doubts ?? []), ...(check?.recorded ? [check.recorded] : [])];
 
   const score = (side: "a" | "b") => (
     <input
@@ -75,6 +80,11 @@ export function BoutRow({
           <RowAction icon={IconDeviceFloppy} label={t("floor.setup.save")} onClick={onSave} />
         )}
       </span>
+      {remarks.length > 0 && (
+        <p className={`floor-bout-check${check?.doubts.length ? "" : " quiet"}`}>
+          {remarks.join(" ")}
+        </p>
+      )}
     </li>
   );
 }

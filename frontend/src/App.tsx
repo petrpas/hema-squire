@@ -8,6 +8,7 @@ import ConsoleRoute from "./ConsoleRoute";
 import FencerHome from "./FencerHome";
 import FencerLayout from "./FencerLayout";
 import FloorRoute from "./floor/FloorRoute";
+import SheetPage from "./floor/sheet/SheetPage";
 import NotFound from "./NotFound";
 import PrivacyPage from "./PrivacyPage";
 import ProfilePage from "./ProfilePage";
@@ -48,6 +49,9 @@ export default function App() {
         {/* following a tournament's contact address link; public, since the
             mailbox may belong to no account */}
         <Route path="confirm-contact" element={<ConfirmContact />} />
+        {/* what the code on a pool sheet opens; public, since whoever holds
+            the paper sends its photo (spec floor-sheet-photo) */}
+        <Route path="floor/sheet" element={<SheetPage />} />
         {/* the privacy notice: public, since it is owed before an account
             exists (spec privacy) */}
         <Route path="privacy" element={<PrivacyPage />} />

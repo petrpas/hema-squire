@@ -85,9 +85,6 @@ export default function FencerLayout() {
     if (!signedIn) {
       setAccount(null);
       setMine(null);
-      // back to the locale a visitor with no account reads — English, so a
-      // preference left behind by a session that has ended does not outlive it
-      void i18n.changeLanguage("en");
       return;
     }
     api.account().then(
@@ -106,6 +103,14 @@ export default function FencerLayout() {
     // account, none for a visitor without one.
     api.myTournaments().then(setMine, () => setMine([]));
   }, [signedIn]);
+
+  // The locale a visitor with no account reads — English, so a preference left
+  // behind by a session that has ended does not outlive it. The page a pool
+  // sheet's code opens asks for its tournament's instead (spec `localization`).
+  const [pageLanguage, setPageLanguage] = useState<string | null>(null);
+  useEffect(() => {
+    if (!signedIn) void i18n.changeLanguage(pageLanguage ?? "en");
+  }, [signedIn, pageLanguage]);
 
   const resolved = resolveDefault({
     mine: signedIn ? mine : undefined,
@@ -206,6 +211,7 @@ export default function FencerLayout() {
               }),
             clearGuest: () => setGuest(null),
             resumeAt: setResume,
+            speak: setPageLanguage,
           } satisfies FencerOutletContext
         }
       />

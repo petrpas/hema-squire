@@ -7,7 +7,9 @@ same public steps `entrants.rosters()` takes, so the floor's seated entrants are
 the public roster's. It reads and never writes.
 
 It also hands `api.py` the request dependencies that resolve a tournament from
-its slug, so that the router names no office module.
+its slug, so that the router names no office module, and the language model and
+the rate limiter, which the photo of a pool sheet needs (design
+read-sheet-photo).
 """
 
 import httpx
@@ -20,7 +22,9 @@ from app.floor.roster import FloorDiscipline, IndividualEntry, Person, Roster, T
 from app.floor.setup import Tournament as SetupTournament
 from app.hr_index import country_code
 from app.list_counts import same_person
+from app.llm import get_model, llm_configured
 from app.models import DisciplineKind, Fencer, Registration, Tournament
+from app.ratelimit import limiter
 from app.routers.tournaments import (
     FencerDep,
     OptionalFencerDep,
@@ -39,16 +43,20 @@ __all__ = [
     "HRFetcher",
     "fetch_discipline_ratings",
     "get_hr_fetcher",
+    "get_model",
     "SessionDep",
     "Tournament",
     "TournamentDep",
     "has_floor",
+    "limiter",
+    "llm_configured",
     "nationality_code",
     "OptionalFencerDep",
     "person_key_for",
     "require_public",
     "roster",
     "setup_facts",
+    "tournament_by_id",
 ]
 
 
@@ -124,6 +132,11 @@ def _disciplines(tournament: Tournament) -> tuple[FloorDiscipline, ...]:
 def has_floor(tournament: Tournament) -> bool:
     """A discipline-less event has no tournament day (spec floor-console)."""
     return not tournament.is_event
+
+
+def tournament_by_id(session: Session, tid: int) -> Tournament | None:
+    """The tournament a floor row belongs to, for a request that names none."""
+    return session.get(Tournament, tid)
 
 
 def setup_facts(tournament: Tournament) -> SetupTournament:
