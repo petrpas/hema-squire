@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { poolsApi } from "../../floorApi";
 import type { ViewProps } from "../viewProps";
 import { DrawGrid } from "./DrawGrid";
-import { assignMarks } from "./marks";
+import { assignMarks, markedCategory } from "./marks";
 import { isPlaced } from "./places";
 import { useAct } from "./useAct";
 import type { DrawChoices, Picked } from "./useDrawChoices";
@@ -24,7 +24,8 @@ export function DrawView({
 }: ViewProps & { choices: DrawChoices }) {
   const { t } = useTranslation();
   const { refusal, clear, act } = useAct(onChanged);
-  const { highlight: category, swaps, picked, setPicked } = choices;
+  const { swaps, picked, setPicked } = choices;
+  const category = markedCategory(choices.highlight);
   const draw = view.draw;
 
   const highlight = useMemo(() => {
@@ -72,6 +73,7 @@ export function DrawView({
           context={{
             name,
             highlight,
+            compact: choices.highlight === "none",
             swaps,
             placed: isPlaced(schedule, draw.pools),
             picked,

@@ -3,6 +3,15 @@ import type { DrawMember } from "../../floorApi";
 /** What can be highlighted in a draw, one at a time (spec floor-draw). */
 export type Category = "club" | "nationality" | "team";
 
+/** What is chosen under "Zvýraznit". Without a category "none" shows a
+ *  fencer's name and seed alone and "detail" every line of the tile. */
+export type Highlighting = "none" | "detail" | Category;
+
+/** The category to mark, or null where the choice marks nothing. */
+export function markedCategory(choice: Highlighting): Category | null {
+  return choice === "none" || choice === "detail" ? null : choice;
+}
+
 const HUES = 6;
 const STYLES = ["solid", "dashed", "double"] as const;
 /** Six hues in three line styles (design rework-floor-draw-screen D7). */

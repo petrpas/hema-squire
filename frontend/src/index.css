@@ -8836,6 +8836,13 @@ button.floor-item-toggle {
   border-color: var(--ink-faded);
 }
 
+/* a compact tile is one line, under a finger's 44px (responsive-layout) */
+@media (max-width: 768px) {
+  .floor-tile-open {
+    min-height: 44px;
+  }
+}
+
 .floor-pool-pick {
   padding: 0.2rem 0.5rem;
   border: var(--border-w) solid var(--ink-faded);

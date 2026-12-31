@@ -3190,6 +3190,7 @@
       "highlight": {
         "title": "Highlight",
         "none": "nothing",
+        "detail": "detail",
         "club": "club",
         "nationality": "nationality",
         "team": "team",

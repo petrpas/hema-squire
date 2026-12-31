@@ -149,6 +149,9 @@ async function click(element: HTMLElement | undefined) {
   await settle();
 }
 
+const choose = (choice: string) => click(control(t(`floor.pools.highlight.${choice}`)));
+const lines = (name: string) =>
+  [...tile(name).querySelectorAll(".floor-tile-line")].map((line) => line.textContent);
 const allowSwaps = () => click(control(t("floor.pools.allowSwaps")));
 const pressed = () =>
   [...work().querySelectorAll('[aria-pressed="true"]')].map((e) => e.textContent);
@@ -229,29 +232,45 @@ describe("the grid", () => {
 });
 
 describe("a tile", () => {
-  it("states the name and seed, then the nationality and club, and no team", async () => {
+  it("states the name and seed alone until more is chosen", async () => {
     await open(drawn(placed));
+    expect(lines("Jan Novák")).toEqual(["Jan Novák1."]);
 
-    const lines = [...tile("Jan Novák").querySelectorAll(".floor-tile-line")];
-    expect(lines.map((l) => l.textContent)).toEqual(["Jan Novák1.", "CZ · Duelanti od sv. Rocha"]);
+    await choose("detail");
+    expect(lines("Jan Novák")).toEqual(["Jan Novák1.", "CZ · Duelanti od sv. Rocha"]);
+
+    await choose("none");
+    expect(lines("Jan Novák")).toEqual(["Jan Novák1."]);
+
+    await choose("club");
+    expect(lines("Jan Novák")).toEqual(["Jan Novák1.", "CZ · Duelanti od sv. Rocha"]);
   });
 
-  it("names the team between them in a team discipline", async () => {
+  it("names the team between them in a team discipline, once more is chosen", async () => {
     await open(drawn(placed), { kind: "team" });
+    expect(lines("Eva Malá")).toEqual(["Eva Malá6."]);
 
-    const lines = [...tile("Eva Malá").querySelectorAll(".floor-tile-line")];
-    expect(lines.map((l) => l.textContent)).toEqual([
-      "Eva Malá6.",
-      "Draci",
-      "CZ · Duelanti od sv. Rocha",
-    ]);
+    const full = ["Eva Malá6.", "Draci", "CZ · Duelanti od sv. Rocha"];
+    await choose("detail");
+    expect(lines("Eva Malá")).toEqual(full);
+
+    await choose("club");
+    expect(lines("Eva Malá")).toEqual(full);
+  });
+
+  it("is not framed with nothing or the details chosen", async () => {
+    await open(drawn(placed));
+    expect(work().querySelector(".floor-mark")).toBeNull();
+
+    await choose("detail");
+
+    expect(work().querySelector(".floor-mark")).toBeNull();
   });
 
   it("is framed in its club's mark once the club is highlighted", async () => {
     await open(drawn(placed));
-    expect(work().querySelector(".floor-mark")).toBeNull();
 
-    await click(control(t("floor.pools.highlight.club")));
+    await choose("club");
 
     const marked = [...work().querySelectorAll(".floor-mark")];
     expect(marked).toEqual([tile("Jan Novák"), tile("Eva Malá")]);
@@ -260,10 +279,27 @@ describe("a tile", () => {
 });
 
 describe("the panel", () => {
-  it("offers the team to highlight in a team discipline alone", async () => {
+  const offered = () =>
+    [...host.querySelectorAll<HTMLInputElement>('[name="floor-draw-highlight"]')].map((input) => [
+      input.closest("label")?.textContent,
+      input.checked,
+    ]);
+
+  it("offers nothing, chosen, then the details, then what can be highlighted", async () => {
     await open(drawn(placed));
-    expect(control(t("floor.pools.highlight.none")).checked).toBe(true);
-    expect(control(t("floor.pools.highlight.team"))).toBeUndefined();
+
+    expect(offered()).toEqual([
+      ["nic", true],
+      ["detail", false],
+      ["klub", false],
+      ["národnost", false],
+    ]);
+  });
+
+  it("offers the team to highlight in a team discipline", async () => {
+    await open(drawn(placed), { kind: "team" });
+
+    expect(offered().slice(-1)).toEqual([["tým", false]]);
   });
 
   it("redraws a draw as drawn at once, with nothing to take back", async () => {

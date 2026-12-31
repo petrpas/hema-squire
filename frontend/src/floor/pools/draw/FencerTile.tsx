@@ -8,12 +8,13 @@ export interface Highlight {
 
 /** One fencer of the draw: the name and the seed, the team in a team
  *  discipline, then the nationality and the club (spec floor-draw, A fencer
- *  is a tile). A highlighted value they share with others marks the whole
+ *  is a tile). A compact tile states its first line alone. A highlighted value they share with others marks the whole
  *  frame. With swaps on the tile is a button. */
 export function FencerTile({
   member,
   name,
   highlight,
+  compact,
   swaps,
   picked,
   onPick,
@@ -21,6 +22,7 @@ export function FencerTile({
   member: DrawMember;
   name: string;
   highlight: Highlight | null;
+  compact: boolean;
   swaps: boolean;
   picked: boolean;
   onPick: () => void;
@@ -55,8 +57,8 @@ export function FencerTile({
         </span>
         <span className="floor-tile-seed">{member.seed}.</span>
       </span>
-      {member.team && <span className="floor-tile-line">{value("team")}</span>}
-      {(member.nationality || member.club) && (
+      {!compact && member.team && <span className="floor-tile-line">{value("team")}</span>}
+      {!compact && (member.nationality || member.club) && (
         <span className="floor-tile-line">
           {value("nationality")}
           {member.nationality && member.club && <span className="floor-tile-dot"> · </span>}

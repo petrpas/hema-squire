@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import Modal from "../../../Modal";
 import { type PoolsView, poolsApi } from "../../floorApi";
 import type { ViewProps } from "../viewProps";
-import { assignMarks, type Category } from "./marks";
+import { assignMarks, type Highlighting, markedCategory } from "./marks";
 import { isPlaced } from "./places";
 import { ScoreTable } from "./ScoreTable";
 import { useAct } from "./useAct";
@@ -95,15 +95,17 @@ function DrawSwitches({
   const { t } = useTranslation();
   const placed = isPlaced(schedule, draw.pools);
   const { highlight, swaps } = choices;
+  const category = markedCategory(highlight);
   const unmarked =
-    highlight === null
+    category === null
       ? 0
       : assignMarks(
           draw.pools.flatMap((pool) => pool.members),
-          highlight,
+          category,
         ).unmarked;
-  const offered: (Category | null)[] = [
-    null,
+  const offered: Highlighting[] = [
+    "none",
+    "detail",
     "club",
     "nationality",
     ...(teams ? (["team"] as const) : []),
@@ -118,15 +120,15 @@ function DrawSwitches({
       />
       <fieldset className="floor-ticks">
         <legend>{t("floor.pools.highlight.title")}</legend>
-        {offered.map((category) => (
-          <label key={category ?? "none"}>
+        {offered.map((choice) => (
+          <label key={choice}>
             <input
               type="radio"
               name="floor-draw-highlight"
-              checked={highlight === category}
-              onChange={() => choices.setHighlight(category)}
+              checked={highlight === choice}
+              onChange={() => choices.setHighlight(choice)}
             />
-            {t(`floor.pools.highlight.${category ?? "none"}`)}
+            {t(`floor.pools.highlight.${choice}`)}
           </label>
         ))}
       </fieldset>

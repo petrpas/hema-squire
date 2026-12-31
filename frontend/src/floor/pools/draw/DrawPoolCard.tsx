@@ -8,6 +8,8 @@ import type { Picked } from "./useDrawChoices";
 export interface PoolContext {
   name: (key: string) => string;
   highlight: Highlight | null;
+  /** Whether a tile states its first line alone. */
+  compact: boolean;
   swaps: boolean;
   /** Whether two pools can swap: only where a schedule gives them places. */
   placed: boolean;
@@ -30,7 +32,7 @@ export function DrawPoolCard({
   heading?: "h3" | "h4";
 }) {
   const { t } = useTranslation();
-  const { name, highlight, swaps, placed, picked, onPick } = context;
+  const { name, highlight, compact, swaps, placed, picked, onPick } = context;
   const label = t("floor.pools.pool", { number: pool.number });
   const chosen = picked?.kind === "pool" && picked.number === pool.number;
   const count = pool.members.length;
@@ -67,6 +69,7 @@ export function DrawPoolCard({
                 member={member}
                 name={name(member.key)}
                 highlight={highlight}
+                compact={compact}
                 swaps={swaps}
                 picked={picked?.kind === "fencer" && picked.key === member.key}
                 onPick={() => onPick({ kind: "fencer", key: member.key })}
