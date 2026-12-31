@@ -30,6 +30,7 @@ from app.floor.adapters.office import (
     FencerDep,
     SessionDep,
     TournamentDep,
+    face_for,
     has_floor,
     llm_configured,
     setup_facts,
@@ -547,7 +548,8 @@ def floor_pool_sheets(
     found = _pool_sheets(session, tournament, discipline)
     if not found:
         raise HTTPException(status_code=409, detail="draw_not_announced")
-    return Response(content=sheets.pool_sheets(found, roster=True), media_type="application/pdf")
+    pdf = sheets.pool_sheets(found, roster=True, face=face_for(tournament))
+    return Response(content=pdf, media_type="application/pdf")
 
 
 @router.get("/{slug}/floor/pools/{discipline_id}/sheets/{number}")
@@ -564,7 +566,8 @@ def floor_pool_sheet(
     found = [s for s in _pool_sheets(session, tournament, discipline) if s.number == number]
     if not found:
         raise HTTPException(status_code=404, detail="pool_not_found")
-    return Response(content=sheets.pool_sheets(found, roster=False), media_type="application/pdf")
+    pdf = sheets.pool_sheets(found, roster=False, face=face_for(tournament))
+    return Response(content=pdf, media_type="application/pdf")
 
 
 @router.get("/{slug}/floor/pools/{discipline_id}/ranking.pdf")
@@ -585,7 +588,7 @@ def floor_pools_ranking(
         )
     except pools.Refused as error:
         raise _refused(error) from error
-    pdf = sheets.ranking_sheet(tournament.display_name, found)
+    pdf = sheets.ranking_sheet(tournament.display_name, found, face=face_for(tournament))
     return Response(content=pdf, media_type="application/pdf")
 
 
@@ -770,6 +773,7 @@ def floor_bracket_sheet(
             row.size,
             by_seed,
             advanced,
+            face=face_for(tournament),
         )
     except sheets.NoTemplate:
         raise HTTPException(status_code=409, detail="no_template") from None
@@ -881,7 +885,7 @@ def floor_officials_print(
     )
     if not rows:
         raise HTTPException(status_code=404, detail="nothing_to_print")
-    pdf = sheets.table_pdf(title, tournament.display_name, headers, rows)
+    pdf = sheets.table_pdf(title, tournament.display_name, headers, rows, face=face_for(tournament))
     return Response(content=pdf, media_type="application/pdf")
 
 
@@ -939,5 +943,6 @@ def floor_results_export(
             [str(r["place"]), str(r["name"]), str(r["club"] or ""), str(r["nationality"] or "")]
             for r in standing
         ],
+        face=face_for(tournament),
     )
     return Response(content=pdf, media_type="application/pdf")

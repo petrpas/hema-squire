@@ -6,9 +6,12 @@ import typst
 from PIL import Image
 
 from app.floor import sheets
+from app.floor.adapters.office import PrintFace
 
 
-def rendered(pool: sheets.PoolSheet, *, width: int = 1800) -> list[Image.Image]:
+def rendered(
+    pool: sheets.PoolSheet, *, width: int = 1800, face: PrintFace = "GFS Neohellenic"
+) -> list[Image.Image]:
     """The sheet's pages as printed, `width` pixels wide."""
     result = typst.compile(
         str(sheets._TEMPLATES / "pool_sheet.typ"),
@@ -16,7 +19,7 @@ def rendered(pool: sheets.PoolSheet, *, width: int = 1800) -> list[Image.Image]:
         ppi=width / 8.27,
         font_paths=[str(sheets._FONTS)],
         ignore_system_fonts=True,
-        sys_inputs=sheets.sheet_inputs([pool], roster=False),
+        sys_inputs={**sheets.sheet_inputs([pool], roster=False), "face": face},
     )
     pages = [result] if isinstance(result, bytes) else result
     return [Image.open(io.BytesIO(page)).convert("RGB") for page in pages]

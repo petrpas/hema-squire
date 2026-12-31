@@ -97,6 +97,11 @@ recorded so far.
   the format states one.
 - **A team discipline's sheet** states the points per bout and the match total.
 
+**Heading.** The heading SHALL keep to one line, set smaller where it is too long, never cut off.
+
+**Pages.** A bracket of 8, 16 or 32 SHALL fit one A4 page and a bracket of 64 two, whatever the
+length of the tournament's and the discipline's names.
+
 **Progress.** Bout start and end moments SHALL be reported to the planner, as the pools
 report theirs.
 
@@ -107,6 +112,10 @@ report theirs.
 #### Scenario: A team bracket states its points
 - **WHEN** a team discipline with team sizes 3–5 states 5 points per bout and its bracket is printed
 - **THEN** the sheet states 5 points per bout and a match total of 45
+
+#### Scenario: A long heading stays on one line
+- **WHEN** a team bracket of 16 states its points for the elimination and for the final and is printed
+- **THEN** the heading is one line, and the whole bracket stands on one page
 
 ### Requirement: A discipline that takes over seeds from its source
 A discipline that takes over another's pool results (`floor-setup`) SHALL be seeded from

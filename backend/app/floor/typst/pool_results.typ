@@ -24,7 +24,7 @@
     align(center, text(9pt, counter(page).display("1 / 1", both: true)))
   },
 )
-#set text(font: "GFS Neohellenic", size: 13pt)
+#set text(font: sys.inputs.face, size: 13pt, number-width: "tabular")
 #set block(spacing: 0pt)
 #set par(spacing: 0pt)
 

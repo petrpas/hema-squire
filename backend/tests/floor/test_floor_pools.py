@@ -280,7 +280,7 @@ def printed(monkeypatch) -> list[sheets.PoolSheet]:
     """What the endpoint hands the template, without typesetting it."""
     seen: list[sheets.PoolSheet] = []
 
-    def fake(found, *, roster):
+    def fake(found, *, roster, face):
         seen.extend(found)
         return b"%PDF"
 

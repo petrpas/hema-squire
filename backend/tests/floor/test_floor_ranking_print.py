@@ -12,7 +12,7 @@ from tests.floor.test_floor_bracket import taking_over, view
 from tests.floor.test_floor_pools import drawn, finish, pools_of
 from tests.floor.test_floor_roster import db_session
 from tests.floor.test_floor_setup import BASE, ok
-from tests.floor.test_floor_sheets import pdf_pages
+from tests.floor.test_floor_sheets import FACES, pdf_pages
 from tests.floor.test_floor_stopped import close, injured, mark, ranked, seeds
 from tests.floor.test_floor_team_draw import draw, ready
 from tests.test_entrants import register
@@ -55,15 +55,19 @@ def teams(count: int) -> RankingSection:
 # ------------------------------------------------------------ the page
 
 
+@pytest.mark.parametrize("face", FACES)
 @pytest.mark.parametrize(("count", "pages"), [(4, 1), (29, 1), (39, 1), (40, 2), (65, 2), (79, 3)])
-def test_a_ranking_takes_a_page_for_every_39_fencers(count, pages):
-    assert pdf_pages(sheets.ranking_sheet("Memoriál " * 20, [fencers(count)])) == pages
+def test_a_ranking_takes_a_page_for_every_39_fencers(count, pages, face):
+    pdf = sheets.ranking_sheet("Memoriál " * 20, [fencers(count)], face=face)
+
+    assert pdf_pages(pdf) == pages
 
 
-def test_each_section_starts_a_page():
+@pytest.mark.parametrize("face", FACES)
+def test_each_section_starts_a_page(face):
     found = [fencers(12), teams(8), fencers(8, source="Longsword Open")]
 
-    assert pdf_pages(sheets.ranking_sheet("Cup", found)) == 3
+    assert pdf_pages(sheets.ranking_sheet("Cup", found, face=face)) == 3
 
 
 def test_a_name_is_text_and_never_syntax():
@@ -78,7 +82,9 @@ def test_a_name_is_text_and_never_syntax():
         "TM", "pool results", None, 1, teams=[RankedTeam("#[", None, [(1, "\\ ]")], True)]
     )
 
-    assert pdf_pages(sheets.ranking_sheet("#pagebreak()", [section, team])) == 2
+    pdf = sheets.ranking_sheet("#pagebreak()", [section, team], face="Crimson Pro")
+
+    assert pdf_pages(pdf) == 2
 
 
 # ------------------------------------------------------------ what it states
@@ -89,7 +95,7 @@ def printed(monkeypatch) -> list[RankingSection]:
     """What the endpoint hands the template, without typesetting it."""
     seen: list[RankingSection] = []
 
-    def fake(tournament, found):
+    def fake(tournament, found, *, face):
         seen[:] = found
         return b"%PDF"
 

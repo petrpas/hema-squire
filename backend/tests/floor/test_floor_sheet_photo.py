@@ -49,7 +49,7 @@ def printed_links(monkeypatch) -> list[list[str | None]]:
     """The links on each print's sheets, a model being configured."""
     seen: list[list[str | None]] = []
 
-    def fake(found, *, roster):
+    def fake(found, *, roster, face):
         seen.append([sheet.link for sheet in found])
         return b"%PDF"
 

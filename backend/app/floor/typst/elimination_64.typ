@@ -1,5 +1,7 @@
+#import "layout.typ": fit
+
 #set page(paper: "a4", margin: 0.75cm)
-#set text(font: "GFS Neohellenic", size: 11pt)
+#set text(font: sys.inputs.face, size: 11pt, number-width: "tabular")
 
 
 // ----- Fencers (seed order: index 0 = seed 1) ----------------
@@ -46,9 +48,9 @@
   top + center,
   scope: "parent",
   float: true,
-  text(1.4em, weight: "bold")[
-    {{tournament}} #h(1fr) {{discipline}} -- elimination (#half_label)
-  ],
+  text(1.4em, weight: "bold", fit[
+    {{tournament}} #h(1cm) {{discipline}} -- elimination (#half_label)
+  ]),
   )
 
   grid(

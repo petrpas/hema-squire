@@ -5,9 +5,14 @@ The pool sheets and the tables take their data as JSON through `sys.inputs`,
 so a name is never Typst source. The bracket's templates, adopted from
 `hema-agent`, still carry `{{placeholder}}` fields filled here. The fonts are
 the office's bundled ones, read by path.
+
+Every print takes the tournament's `face`, by the office's rule (spec
+floor-console, Floor prints are set in the tournament's print face), and hands
+it to its template as `sys.inputs.face`.
 """
 
 import json
+import shutil
 import tempfile
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
@@ -15,6 +20,8 @@ from pathlib import Path
 
 import qrcode
 import typst
+
+from app.floor.adapters.office import PrintFace
 
 _TEMPLATES = Path(__file__).parent / "typst"
 _FONTS = Path(__file__).parent.parent / "typst" / "fonts"
@@ -50,8 +57,9 @@ class PoolSheet:
 
 
 def _escape(text: str) -> str:
-    # Typst markup: these would start code, labels, references or emphasis
-    for char in ("\\", "#", "[", "]", "*", "_", "@", "<", ">", "$", "`"):
+    # Typst markup: these would start code, labels, references, emphasis or a
+    # comment, which cuts the rest of the line off
+    for char in ("\\", "#", "[", "]", "*", "_", "@", "<", ">", "$", "`", "/"):
         text = text.replace(char, "\\" + char)
     return text
 
@@ -112,17 +120,26 @@ def sheet_inputs(pools: Sequence[PoolSheet], *, roster: bool) -> dict[str, str]:
     return {"sheets": json.dumps(sheets), "roster": "yes" if roster else "no"}
 
 
-def pool_sheets(pools: Sequence[PoolSheet], *, roster: bool) -> bytes:
-    """The pools' sheets in one PDF, in the order given; with `roster`, the
-    pools and their fencers for the wall come first."""
+def _compile(template: Path, face: PrintFace, inputs: dict[str, str]) -> bytes:
     result = typst.compile(
-        str(_TEMPLATES / "pool_sheet.typ"),
+        str(template),
         format="pdf",
         font_paths=[str(_FONTS)],
         ignore_system_fonts=True,
-        sys_inputs=sheet_inputs(pools, roster=roster),
+        sys_inputs={**inputs, "face": face},
     )
     return _document(result)
+
+
+def _document(result: bytes | list[bytes]) -> bytes:
+    # a PDF is one document whatever its pages; only a PNG comes back as a list
+    return result[0] if isinstance(result, list) else result
+
+
+def pool_sheets(pools: Sequence[PoolSheet], *, roster: bool, face: PrintFace) -> bytes:
+    """The pools' sheets in one PDF, in the order given; with `roster`, the
+    pools and their fencers for the wall come first."""
+    return _compile(_TEMPLATES / "pool_sheet.typ", face, sheet_inputs(pools, roster=roster))
 
 
 @dataclass(frozen=True)
@@ -169,23 +186,11 @@ class RankingSection:
     teams: list[RankedTeam] = field(default_factory=list)
 
 
-def ranking_sheet(tournament: str, sections: Sequence[RankingSection]) -> bytes:
+def ranking_sheet(tournament: str, sections: Sequence[RankingSection], *, face: PrintFace) -> bytes:
     """The ranking after the pools for the wall, each section on a page of its
     own (spec floor-pools, The ranking prints for the wall)."""
     payload = {"tournament": tournament, "sections": [asdict(s) for s in sections]}
-    result = typst.compile(
-        str(_TEMPLATES / "pool_results.typ"),
-        format="pdf",
-        font_paths=[str(_FONTS)],
-        ignore_system_fonts=True,
-        sys_inputs={"ranking": json.dumps(payload)},
-    )
-    return _document(result)
-
-
-def _document(result: bytes | list[bytes]) -> bytes:
-    # a PDF is one document whatever its pages; only a PNG comes back as a list
-    return result[0] if isinstance(result, list) else result
+    return _compile(_TEMPLATES / "pool_results.typ", face, {"ranking": json.dumps(payload)})
 
 
 def _string(text: str) -> str:
@@ -199,6 +204,8 @@ def bracket_sheet(
     size: int,
     by_seed: list[str | None],
     advanced: list[list[str | None]],
+    *,
+    face: PrintFace,
 ) -> bytes:
     """The bracket as recorded so far, from the adopted elimination template:
     the seeds in their slots (`None` a bye), and per later round the names that
@@ -224,20 +231,14 @@ def bracket_sheet(
     with tempfile.TemporaryDirectory() as directory:
         filled = Path(directory) / "bracket.typ"
         filled.write_text(source, encoding="utf-8")
-        result = typst.compile(
-            str(filled), format="pdf", font_paths=[str(_FONTS)], ignore_system_fonts=True
-        )
-    return _document(result)
+        # Typst reads an import from beside the document only
+        shutil.copy(_TEMPLATES / "layout.typ", directory)
+        return _compile(filled, face, {})
 
 
-def table_pdf(title: str, subtitle: str, headers: list[str], rows: list[list[str]]) -> bytes:
+def table_pdf(
+    title: str, subtitle: str, headers: list[str], rows: list[list[str]], *, face: PrintFace
+) -> bytes:
     """A titled table on A4: an official's rozpis or a piste's sheet."""
     payload = json.dumps({"title": title, "subtitle": subtitle, "headers": headers, "rows": rows})
-    result = typst.compile(
-        str(_TEMPLATES / "table.typ"),
-        format="pdf",
-        font_paths=[str(_FONTS)],
-        ignore_system_fonts=True,
-        sys_inputs={"table": payload},
-    )
-    return _document(result)
+    return _compile(_TEMPLATES / "table.typ", face, {"table": payload})

@@ -1,13 +1,15 @@
+#import "layout.typ": fit
+
 #set page(paper: "a4", margin: 1cm)
-#set text(font: "GFS Neohellenic", size: 12pt)
+#set text(font: sys.inputs.face, size: 12pt, number-width: "tabular")
 
 #place(
   top + center,
   scope: "parent",
   float: true,
-  text(1.4em, weight: "bold")[
-    {{tournament}} #h(1fr) {{discipline}} -- elimination
-  ],
+  text(1.4em, weight: "bold", fit[
+    {{tournament}} #h(1cm) {{discipline}} -- elimination
+  ]),
 )
 
 

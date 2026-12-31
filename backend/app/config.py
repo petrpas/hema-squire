@@ -24,9 +24,10 @@ class Settings(BaseSettings):
     owner_email: str = ""
     # Comma-separated account addresses whose tournaments print in GFS
     # Neohellenic, the house face; every other tournament prints in Crimson Pro
-    # (app.typstprint.face_for). Kept here, never in the repository, which is
-    # public. Matched against the Tournament Owner's address, so an owner who
-    # changes their address has to be changed here too.
+    # (app.typstprint.face_for). It covers the office's printouts and the
+    # floor's alike. Kept here, never in the repository, which is public. Matched
+    # against the Tournament Owner's address, so an owner who changes their
+    # address has to be changed here too.
     house_font_owners: str = ""
     token_ttl_hours: int = 24 * 14
     email_outbox_dir: str = "./outbox"

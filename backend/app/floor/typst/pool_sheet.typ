@@ -17,7 +17,7 @@
 #let sheets = json(bytes(sys.inputs.sheets))
 
 #set page(paper: "a4", margin: margin)
-#set text(font: "GFS Neohellenic", size: 13pt)
+#set text(font: sys.inputs.face, size: 13pt, number-width: "tabular")
 #set block(spacing: 0pt)
 #set par(spacing: 0pt)
 

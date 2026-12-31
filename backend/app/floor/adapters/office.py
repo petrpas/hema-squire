@@ -9,7 +9,8 @@ the public roster's. It reads and never writes.
 It also hands `api.py` the request dependencies that resolve a tournament from
 its slug, so that the router names no office module, and the language model and
 the rate limiter, which the photo of a pool sheet needs (design
-read-sheet-photo).
+read-sheet-photo). And it hands over the office's rule for the face a
+tournament's prints are set in (design print-floor-in-owner-face D1).
 """
 
 import httpx
@@ -33,6 +34,7 @@ from app.routers.tournaments import (
     require_public,
 )
 from app.rules import Row
+from app.typstprint import PrintFace, face_for
 
 # the fetch the floor's ratings refresh reads through (design floor-data-sheet D4)
 HRFetcher = hr_sync.HRFetcher
@@ -52,6 +54,8 @@ __all__ = [
     "llm_configured",
     "nationality_code",
     "OptionalFencerDep",
+    "PrintFace",
+    "face_for",
     "person_key_for",
     "require_public",
     "roster",
