@@ -106,6 +106,51 @@ def matches(size: int, advancing: int, *, third_place: bool) -> list[Match]:
     return out
 
 
+# the first-round places of one part: the piece of paper one piste fences
+PART = 16
+
+
+@dataclass(frozen=True)
+class Page:
+    """One page of the printed bracket: a subtree whose first column is the
+    round `first` and has `places` places, two for each bout."""
+
+    # 1 the first part; None for the whole bracket and for the rounds after the parts
+    part: int | None
+    # how many parts the bracket has, 0 where it is one page
+    parts: int
+    first: int
+    places: int
+    matches: tuple[Match, ...]
+
+
+def pages(size: int, found: Sequence[Match]) -> list[Page]:
+    """The bracket's matches divided into printed pages: up to sixteen places on
+    one, a larger bracket by sixteen neighbouring first-round places and then
+    the rounds that follow, with the third place (design
+    print-bracket-by-sixteen D1)."""
+    if size <= PART:
+        return [Page(None, 0, 0, size, tuple(found))]
+    parts, depth = size // PART, rounds(PART)
+
+    def part_of(match: Match) -> int:
+        # a part's places halve with every round
+        return match.position // (PART // 2 ** (match.round + 1))
+
+    out = [
+        Page(
+            part + 1,
+            parts,
+            0,
+            PART,
+            tuple(m for m in found if m.round < depth and part_of(m) == part),
+        )
+        for part in range(parts)
+    ]
+    following = tuple(m for m in found if m.round >= depth)
+    return [*out, Page(None, parts, depth, parts, following)]
+
+
 def planned_place(
     size: int, advancing: int, planned: Sequence[int], round_: int, position: int
 ) -> tuple[int, int] | None:

@@ -590,26 +590,28 @@ def _pool_sheets(
     return found
 
 
-def _bracket_heading(session: SessionDep, discipline: FloorDiscipline) -> str:
-    """The discipline line of a bracket sheet, with its point targets: the
-    elimination's and the final's, a team's per bout with the match total."""
+def _bracket_points(session: SessionDep, discipline: FloorDiscipline) -> list[str]:
+    """A bracket sheet's point targets: the elimination's and the final's, a
+    team's per bout with the match total."""
     fmt = _format_of(session, discipline)
     if fmt is None:
-        return discipline.name
-    parts = [discipline.name]
-    if discipline.kind == "team":
-        for label, points in (
-            ("eliminace", fmt.points_team_bout),
-            ("finále", fmt.points_team_final),
-        ):
-            if points is not None:
-                total = team_total(points, discipline.team_min)
-                parts.append(f"{label} {points} bodů na střet, celkem do {total}")
-    else:
-        for label, points in (("eliminace", fmt.points_elim), ("finále", fmt.points_final)):
-            if points is not None:
-                parts.append(f"{label} do {points} bodů")
-    return " · ".join(parts)
+        return []
+    team = discipline.kind == "team"
+    stated = (
+        ("elimination", fmt.points_team_bout if team else fmt.points_elim),
+        ("final", fmt.points_team_final if team else fmt.points_final),
+    )
+    parts: list[str] = []
+    for label, points in stated:
+        if points is None:
+            continue
+        measure = f"{points} point" if points == 1 else f"{points} points"
+        if team:
+            total = team_total(points, discipline.team_min)
+            parts.append(f"{label} {measure} per bout, match total {total}")
+        else:
+            parts.append(f"{label} to {measure}")
+    return parts
 
 
 @router.get("/{slug}/floor/pools/{discipline_id}/sheets")
@@ -836,40 +838,13 @@ def floor_bracket_sheet(
     found = roster(session, tournament)
     names = {k: p.name for k, p in people.persons(session, tournament.id, found).items()}
     names.update({t.key: t.name for t in found.teams})
-    slots = bracket.slots_of(session, row)
-    by_seed: list[str | None] = [None] * row.size
-    for (round_, _), slot in slots.items():
-        if round_ == 0 and slot.seed is not None and slot.entrant_key is not None:
-            by_seed[slot.seed - 1] = names.get(slot.entrant_key, slot.entrant_key)
-    advanced: list[list[str | None]] = []
-    total = row.size.bit_length() - 1
-    for round_ in range(1, total + 1):
-        line: list[str | None] = []
-        for position in range(row.size // 2**round_):
-            slot = slots.get((round_, position))
-            fed_by_bye = round_ == 1 and any(
-                (s := slots.get((0, 2 * position + i))) is not None and s.bye for i in (0, 1)
-            )
-            key = slot.entrant_key if slot is not None and not fed_by_bye else None
-            line.append(names.get(key, key) if key is not None else None)
-        advanced.append(line)
-    final = next(
-        (b for b in bracket.bouts_of(session, row) if b.round == total - 1 and b.position == 0),
-        None,
+    pdf = sheets.bracket_sheet(
+        tournament.display_name,
+        discipline.name,
+        _bracket_points(session, discipline),
+        bracket.printed(session, row, lambda key: names.get(key, key)),
+        face=face_for(tournament),
     )
-    champion = bracket._winner(final)  # pyright: ignore[reportPrivateUsage]  # the module's own rule for who won
-    advanced[-1] = [names.get(champion, champion) if champion is not None else None]
-    try:
-        pdf = sheets.bracket_sheet(
-            tournament.display_name,
-            _bracket_heading(session, discipline),
-            row.size,
-            by_seed,
-            advanced,
-            face=face_for(tournament),
-        )
-    except sheets.NoTemplate:
-        raise HTTPException(status_code=409, detail="no_template") from None
     return Response(content=pdf, media_type="application/pdf")
 
 

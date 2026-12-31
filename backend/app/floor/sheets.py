@@ -1,10 +1,8 @@
 """The floor's prints as PDF: pool sheets (spec floor-pools, Pool sheets list
 the bouts in order), the bracket, and the officials' tables.
 
-The pool sheets and the tables take their data as JSON through `sys.inputs`,
-so a name is never Typst source. The bracket's templates, adopted from
-`hema-agent`, still carry `{{placeholder}}` fields filled here. The fonts are
-the office's bundled ones, read by path.
+Every template takes its data as JSON through `sys.inputs`, so a name is never
+Typst source. The fonts are the office's bundled ones, read by path.
 
 Every print takes the tournament's `face`, by the office's rule (spec
 floor-console, Floor prints are set in the tournament's print face), and hands
@@ -12,9 +10,7 @@ it to its template as `sys.inputs.face`.
 """
 
 import json
-import shutil
-import tempfile
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -22,13 +18,10 @@ import qrcode
 import typst
 
 from app.floor.adapters.office import PrintFace
+from app.floor.engine import bracket as engine
 
 _TEMPLATES = Path(__file__).parent / "typst"
 _FONTS = Path(__file__).parent.parent / "typst" / "fonts"
-
-
-class NoTemplate(Exception):
-    """No adopted template prints a bracket of this size."""
 
 
 @dataclass(frozen=True)
@@ -54,14 +47,6 @@ class PoolSheet:
     bouts: list[SheetBout]
     # the link its code opens, for the volunteer's photo; None prints no code
     link: str | None = None
-
-
-def _escape(text: str) -> str:
-    # Typst markup: these would start code, labels, references, emphasis or a
-    # comment, which cuts the rest of the line off
-    for char in ("\\", "#", "[", "]", "*", "_", "@", "<", ">", "$", "`", "/"):
-        text = text.replace(char, "\\" + char)
-    return text
 
 
 def initials(names: Sequence[str]) -> list[str]:
@@ -193,47 +178,130 @@ def ranking_sheet(tournament: str, sections: Sequence[RankingSection], *, face: 
     return _compile(_TEMPLATES / "pool_results.typ", face, {"ranking": json.dumps(payload)})
 
 
-def _string(text: str) -> str:
-    """A Typst string literal: plain text, never markup."""
-    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+@dataclass(frozen=True)
+class BracketBout:
+    """A bout as recorded so far; None for what is not known or recorded."""
+
+    a: str | None
+    b: str | None
+    score_a: int | None
+    score_b: int | None
+    winner: str | None
+
+
+@dataclass(frozen=True)
+class Bracket:
+    size: int
+    advancing: int
+    third_place: bool
+    # the entrants' names by seed
+    seeds: Mapping[int, str]
+    # every bout there is, by its round, 0 the first, and position
+    bouts: Mapping[tuple[int, int], BracketBout]
+
+
+def _round_name(entrants: int) -> str:
+    """A round by how many stand in it, as the console names it."""
+    known = {2: "Final", 4: "Semifinals", 8: "Quarterfinals"}
+    return known.get(entrants, f"Round of {entrants}")
+
+
+def _bout_name(entrants: int, number: int) -> str:
+    known = {2: "Final", 4: f"Semifinal {number}", 8: f"Quarterfinal {number}"}
+    return known.get(entrants, f"Round of {entrants}, bout {number}")
+
+
+def _bracket_page(bracket: Bracket, page: engine.Page) -> dict[str, object]:
+    """One page as `bracket.typ` reads it."""
+    size = bracket.size
+    held = {(m.round, m.position): m for m in page.matches}
+    depth = engine.rounds(page.places)
+    # the page's own first place in its first round
+    offset = ((page.part or 1) - 1) * page.places
+
+    def waits(side: engine.Side) -> str | None:
+        """The part a side comes from; the third place needs no such note."""
+        if not isinstance(side, engine.Feed) or side.loser or side.round >= page.first:
+            return None
+        return f"Winner of {side.position + 1}/{page.parts}"
+
+    def drawn(match: engine.Match) -> dict[str, object]:
+        bout = bracket.bouts[(match.round, match.position)]
+
+        def side(of: engine.Side, name: str | None, score: int | None) -> dict[str, object]:
+            return {
+                # where the entrant first stands, the second round after a bye
+                "seed": None if isinstance(of, engine.Feed) else of,
+                "name": name,
+                "score": score,
+                "says": waits(of) if name is None else None,
+            }
+
+        return {
+            "sides": [side(match.a, bout.a, bout.score_a), side(match.b, bout.b, bout.score_b)],
+            "winner": bout.winner,
+        }
+
+    columns: list[dict[str, object]] = []
+    for column in range(depth):
+        round_ = page.first + column
+        count = page.places >> (column + 1)
+        start = offset >> (column + 1)
+        places = range(start, start + count)
+        columns.append(
+            {
+                "name": _round_name(size >> round_),
+                "bouts": [
+                    drawn(held[(round_, p)]) if (round_, p) in held else None for p in places
+                ],
+            }
+        )
+    third = next((m for m in page.matches if m.third), None)
+    if page.part is None:
+        goes = "Winner"
+    else:
+        after = page.first + depth
+        # each part leaves one, and two parts' winners meet
+        goes = "to " + _bout_name(size >> after, (page.part - 1) // 2 + 1)
+    if page.parts == 0:
+        title = "Elimination"
+    else:
+        title = f"Elimination {page.part}/{page.parts}" if page.part is not None else "Finals"
+    return {
+        "title": title,
+        "places": page.places,
+        "columns": columns,
+        "goes": goes,
+        "third": drawn(third) if third is not None else None,
+    }
+
+
+def bracket_inputs(
+    tournament: str, discipline: str, points: Sequence[str], bracket: Bracket
+) -> dict[str, str]:
+    """What the bracket's template reads from `sys.inputs`."""
+    found = engine.matches(bracket.size, bracket.advancing, third_place=bracket.third_place)
+    payload = {
+        "tournament": tournament,
+        "discipline": discipline,
+        "points": list(points),
+        "pages": [_bracket_page(bracket, page) for page in engine.pages(bracket.size, found)],
+    }
+    return {"bracket": json.dumps(payload)}
 
 
 def bracket_sheet(
     tournament: str,
     discipline: str,
-    size: int,
-    by_seed: list[str | None],
-    advanced: list[list[str | None]],
+    points: Sequence[str],
+    bracket: Bracket,
     *,
     face: PrintFace,
 ) -> bytes:
-    """The bracket as recorded so far, from the adopted elimination template:
-    the seeds in their slots (`None` a bye), and per later round the names that
-    have advanced into its slots."""
-    template = _TEMPLATES / f"elimination_{size}.typ"
-    if not template.exists():
-        raise NoTemplate(size)
-    fencers = ",\n".join(f"  {_string(n)}" if n is not None else "  []" for n in by_seed)
-    byes = ",\n".join("  true" if n is None else "  false" for n in by_seed)
-    rounds = ",\n".join(
-        "  (" + ", ".join(_string(n) if n is not None else "none" for n in names) + ",)"
-        for names in advanced
-    )
-    block = (
-        f"#let fencers = (\n{fencers},\n)\n"
-        f"#let is_bye = (\n{byes},\n)\n"
-        f"#let advanced = (\n{rounds}{',' if advanced else ''}\n)"
-    )
-    source = template.read_text(encoding="utf-8")
-    source = source.replace("{{fencers}}", block)
-    source = source.replace("{{tournament}}", _escape(tournament))
-    source = source.replace("{{discipline}}", _escape(discipline))
-    with tempfile.TemporaryDirectory() as directory:
-        filled = Path(directory) / "bracket.typ"
-        filled.write_text(source, encoding="utf-8")
-        # Typst reads an import from beside the document only
-        shutil.copy(_TEMPLATES / "layout.typ", directory)
-        return _compile(filled, face, {})
+    """The bracket as recorded so far, whole or by parts of sixteen (spec
+    floor-bracket, Brackets print and report progress)."""
+    inputs = bracket_inputs(tournament, discipline, points, bracket)
+    return _compile(_TEMPLATES / "bracket.typ", face, inputs)
 
 
 def table_pdf(

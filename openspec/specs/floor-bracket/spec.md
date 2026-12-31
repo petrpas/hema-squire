@@ -2,7 +2,9 @@
 
 ## Purpose
 TBD - created by archiving change add-floor-bracket. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: The bracket is seeded from the closed pool ranking
 Once a discipline's pools are closed (`floor-pools`), the `bracket` tab SHALL propose the
 seeded bracket:
@@ -58,7 +60,7 @@ between the two that feed it. It SHALL be laid out the same as a proposal, while
 is closed.
 
 **What a bout states.**
-- its number within its round, the same as in the plan and on paper;
+- its number within its round, the same as in the plan;
 - its piste and planned start, where a schedule is planned;
 - its two sides, each with the seed and the name, and the score where there is one.
 
@@ -265,23 +267,80 @@ A draw is refused, as in any elimination bout.
 - **THEN** all 18 are in the bracket, which has 32 places
 
 ### Requirement: Brackets print and report progress
-The bracket SHALL print as PDF and PNG from the adopted elimination templates, as
-recorded so far.
-- **An individual discipline's sheet** states the elimination bout point target, where
-  the format states one.
+The bracket SHALL print as one PDF, as recorded so far, for every size from 2 to 128.
+
+**Pages.** Every page is one A4, whatever the length of the tournament's, the discipline's and the
+entrants' names.
+- **Up to 16 places:** the whole bracket is one page, with the third-place bout where there is one.
+- **More than 16:** each sixteen neighbouring places of the first round are one page, up to the bout
+  that leaves one of them. One more page holds the rounds that follow, with the third-place bout.
+
+**What a page states.**
+- the tournament and the discipline;
+- which part it is and of how many, where there are parts;
+- its rounds by their real names, so the first round of 64 is headed as such on every part;
+- where the winner of the part goes on;
+- on the page after the parts, which part each entrant of its first round comes from until they are
+  known. The third-place bout states nothing of the kind.
+
+**A bout** SHALL have its two sides, each on a line, with room for the score at the end of it. A
+recorded winner stands in the next round, and a recorded score in its place. A bout recorded without a
+score leaves the room empty. The sheet states neither the bout's number nor its piste.
+
+**Seeds.** The seed SHALL stand at the left end of the line where its entrant first stands. The seed,
+the name and the score on one line are level.
+
+**Byes** are not drawn: neither the entrant nor the lines of the first round. The entrant starts in the
+second round.
+
+**Rounds.** Each round's name SHALL be centred over its column, and the third-place bout is headed as
+such.
+
+**Points** stand at the foot of every page.
+- **An individual discipline's sheet** states the elimination bout point target, and the final's,
+  where the format states one.
 - **A team discipline's sheet** states the points per bout and the match total.
 
-**Heading.** The heading SHALL keep to one line, set smaller where it is too long, never cut off.
+**Heading.** The heading SHALL be one line: the tournament at the left, "Elimination" with the part in
+the middle, or "Finals" on the page after the parts, and the discipline at the right. What is too long
+is set smaller, never cut off. The same holds for every name.
 
-**Pages.** A bracket of 8, 16 or 32 SHALL fit one A4 page and a bracket of 64 two, whatever the
-length of the tournament's and the discipline's names.
+**Language.** The sheet's own words are English.
 
 **Progress.** Bout start and end moments SHALL be reported to the planner, as the pools
 report theirs.
 
 #### Scenario: A printed bracket shows results so far
 - **WHEN** the organizer prints Sabre's bracket after the quarterfinals
-- **THEN** the PDF shows the quarterfinal winners in the semifinal slots
+- **THEN** the PDF shows the quarterfinal winners in the semifinal slots, and the quarterfinals' scores
+
+#### Scenario: Sixty-four on four pistes
+- **WHEN** a bracket of 64 is printed
+- **THEN** the PDF has five pages: four parts of sixteen, each ending with a semifinalist, and one page with the semifinals, the final and the third-place bout
+
+#### Scenario: Thirty-two
+- **WHEN** a bracket of 32 with a third-place bout is printed
+- **THEN** the PDF has three pages: two parts, each ending with a finalist, and one page with the final and the third-place bout
+
+#### Scenario: Four teams
+- **WHEN** a bracket of four teams is printed
+- **THEN** it is one page with two semifinals, the final and the third-place bout
+
+#### Scenario: A part cut out
+- **WHEN** the second part of a bracket of 64 lies alone on a piste
+- **THEN** it states the discipline, that it is part 2 of 4, that its first round is the round of 64, and that its winner goes to semifinal 1
+
+#### Scenario: Byes leave the first round empty
+- **WHEN** a bracket of 32 with 20 entrants is printed
+- **THEN** the first column of the parts has 4 bouts and nothing else, and seeds 1 to 12 stand in the second
+
+#### Scenario: Results reach every part
+- **WHEN** a bracket of 64 is printed after the first two parts have their semifinalists
+- **THEN** both parts show every winner, and the last page has the two semifinalists in semifinal 1
+
+#### Scenario: A winner without a score
+- **WHEN** a bout was recorded without a score and the bracket is printed
+- **THEN** its winner stands in the next round, and the room for its score is empty
 
 #### Scenario: A team bracket states its points
 - **WHEN** a team discipline with team sizes 3–5 states 5 points per bout and its bracket is printed

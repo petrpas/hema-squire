@@ -218,16 +218,6 @@ def test_reopening_the_pools_is_refused_once_the_bracket_has_a_result(client, au
     assert pools_of(client, organizer, ls)["state"] == "closed"
 
 
-def test_a_printed_bracket_shows_results_so_far(client, auth_headers):
-    organizer, ls = confirmed(client, auth_headers)
-    stored(record(client, organizer, ls, open_bouts(view(client, organizer, ls))[0]))
-
-    response = client.get(f"{BASE}/bracket/{ls}/sheet", headers=organizer)
-
-    assert response.status_code == 200, response.text
-    assert response.content.startswith(b"%PDF")
-
-
 def taking_over(client, auth_headers, *, only_in_source: str | None = None):
     """A second longsword discipline takes over Longsword's pools, which are
     announced; an eleventh fencer enters the second one alone. The fencer named

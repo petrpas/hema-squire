@@ -9,6 +9,7 @@ import typst
 
 from app.config import settings
 from app.floor import sheets
+from tests.floor.test_floor_bracket_print import full_bracket
 from tests.floor.test_floor_officials import staffed
 from tests.floor.test_floor_ranking_print import fencers, teams
 from tests.floor.test_floor_results import finished
@@ -36,11 +37,10 @@ def test_every_print_finds_the_face(face, monkeypatch):
 
     sheets.pool_sheets([full_sheet(5)], roster=True, face=face)
     sheets.ranking_sheet("Cup", [fencers(4), teams(4)], face=face)
-    for size in (8, 16, 32, 64):
-        sheets.bracket_sheet("Cup", "LS", size, ["Šermíř Ř", *[None] * (size - 1)], [], face=face)
+    sheets.bracket_sheet("Cup", "LS", [], full_bracket(16, 16), face=face)
     sheets.table_pdf("LS", "Cup", ["Pořadí", "Jméno"], [["1", "Šermíř Ř"]], face=face)
 
-    assert compiled == [face] * 7
+    assert compiled == [face] * 4
     assert not [message for message in seen if "unknown font family" in message]
 
 

@@ -8,14 +8,14 @@ recorded. The bracket closes when its final, and third-place bout, are in.
 
 import hashlib
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence, Set
+from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.floor import fencing, gates, people, planning, poolbouts, progress, steps
+from app.floor import fencing, gates, people, planning, poolbouts, progress, sheets, steps
 from app.floor.engine import bracket as engine
 from app.floor.engine.structure import advancing
 from app.floor.models import (
@@ -214,12 +214,57 @@ def propose(
 
 def confirmed_matches(session: Session, bracket: FloorBracket) -> list[dict[str, object]]:
     """The confirmed bracket's bouts, with the results so far."""
-    seeds = {
+    return _matches(session, bracket, _seeds(session, bracket), bouts_of(session, bracket))
+
+
+def _seeds(session: Session, bracket: FloorBracket) -> dict[int, str]:
+    """The confirmed bracket's entrants by seed."""
+    return {
         slot.seed: slot.entrant_key
         for (round_, _), slot in slots_of(session, bracket).items()
         if round_ == 0 and slot.seed is not None and slot.entrant_key is not None
     }
-    return _matches(session, bracket, seeds, bouts_of(session, bracket))
+
+
+def _entrant(
+    of: engine.Side,
+    seeds: Mapping[int, str],
+    held: Mapping[tuple[int | None, int | None], FloorBout],
+) -> str | None:
+    """Who stands on the side; None while the bout it waits for is open."""
+    if not isinstance(of, engine.Feed):
+        return seeds.get(of)
+    bout = held.get((of.round, of.position))
+    return _loser(bout) if of.loser else _winner(bout)
+
+
+def printed(session: Session, bracket: FloorBracket, name: Callable[[str], str]) -> sheets.Bracket:
+    """The confirmed bracket as its sheet states it, with the results so far
+    (design print-bracket-by-sixteen D4)."""
+    seeds = _seeds(session, bracket)
+    held = {(b.round, b.position): b for b in bouts_of(session, bracket)}
+
+    def named(key: str | None) -> str | None:
+        return name(key) if key is not None else None
+
+    bouts: dict[tuple[int, int], sheets.BracketBout] = {}
+    for match in engine.matches(bracket.size, bracket.advancing, third_place=bracket.third_place):
+        at = (match.round, match.position)
+        bout = held.get(at)
+        bouts[at] = sheets.BracketBout(
+            a=named(_entrant(match.a, seeds, held)),
+            b=named(_entrant(match.b, seeds, held)),
+            score_a=bout.score_a if bout is not None else None,
+            score_b=bout.score_b if bout is not None else None,
+            winner=named(_winner(bout)),
+        )
+    return sheets.Bracket(
+        size=bracket.size,
+        advancing=bracket.advancing,
+        third_place=bracket.third_place,
+        seeds={seed: name(key) for seed, key in seeds.items()},
+        bouts=bouts,
+    )
 
 
 def _matches(
@@ -240,8 +285,7 @@ def _matches(
     def side(of: engine.Side) -> dict[str, object]:
         if not isinstance(of, engine.Feed):
             return {"key": seeds.get(of), "seed": of, "waits": None}
-        bout = held.get((of.round, of.position))
-        key = _loser(bout) if of.loser else _winner(bout)
+        key = _entrant(of, seeds, held)
         if key is not None:
             return {"key": key, "seed": seed_of.get(key), "waits": None}
         waits = {

@@ -1,8 +1,5 @@
 """The elimination's shape (spec floor-bracket). No database."""
 
-import re
-from pathlib import Path
-
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -12,6 +9,7 @@ from app.floor.engine.bracket import (
     Match,
     first_round,
     matches,
+    pages,
     planned_place,
     rounds,
     seed_order,
@@ -20,25 +18,119 @@ from app.floor.engine.bracket import (
 )
 from app.floor.engine.structure import bracket
 
-TEMPLATES = Path(__file__).parents[2] / "app" / "floor" / "typst"
+# the order in which `hema-agent`'s elimination templates place the seeds, which
+# the first tournaments were fenced by
+ADOPTED = {
+    8: [1, 8, 4, 5, 2, 7, 3, 6],
+    16: [1, 16, 8, 9, 4, 13, 5, 12, 2, 15, 7, 10, 3, 14, 6, 11],
+    # fmt: off
+    32: [
+        1,
+        32,
+        16,
+        17,
+        8,
+        25,
+        9,
+        24,
+        4,
+        29,
+        13,
+        20,
+        5,
+        28,
+        12,
+        21,
+        2,
+        31,
+        15,
+        18,
+        7,
+        26,
+        10,
+        23,
+        3,
+        30,
+        14,
+        19,
+        6,
+        27,
+        11,
+        22,
+    ],
+    64: [
+        1,
+        64,
+        32,
+        33,
+        16,
+        49,
+        17,
+        48,
+        8,
+        57,
+        25,
+        40,
+        9,
+        56,
+        24,
+        41,
+        4,
+        61,
+        29,
+        36,
+        13,
+        52,
+        20,
+        45,
+        5,
+        60,
+        28,
+        37,
+        12,
+        53,
+        21,
+        44,
+        2,
+        63,
+        31,
+        34,
+        15,
+        50,
+        18,
+        47,
+        7,
+        58,
+        26,
+        39,
+        10,
+        55,
+        23,
+        42,
+        3,
+        62,
+        30,
+        35,
+        14,
+        51,
+        19,
+        46,
+        6,
+        59,
+        27,
+        38,
+        11,
+        54,
+        22,
+        43,
+    ],
+    # fmt: on
+}
 
 
-def template_order(size: int) -> list[int]:
-    source = (TEMPLATES / f"elimination_{size}.typ").read_text()
-    if size == 64:
-        halves = [
-            re.search(rf"#let seed_order_{half} = \((.*?)\)", source, re.S)
-            for half in ("top", "bot")
-        ]
-        return [int(n) for m in halves if m for n in re.findall(r"\d+", m.group(1))]
-    found = re.search(r"#let seed_order = \((.*?)\)", source, re.S)
-    assert found is not None
-    return [int(n) for n in re.findall(r"\d+", found.group(1))]
-
-
-@pytest.mark.parametrize("size", [8, 16, 32, 64])
-def test_the_order_matches_the_adopted_templates(size):
-    assert seed_order(size) == template_order(size)
+@pytest.mark.parametrize("size", ADOPTED)
+def test_the_order_is_the_adopted_one(size):
+    assert seed_order(size) == ADOPTED[size]
 
 
 def test_twenty_advance_into_thirty_two():
@@ -93,6 +185,28 @@ def test_the_third_place_waits_for_the_semifinals_losers():
     assert third == Match(3, 1, 2, True, Feed(2, 0, loser=True), Feed(2, 1, loser=True))
     # three who advance fence one semifinal, so its loser is third
     assert not any(m.third for m in matches(4, 3, third_place=True))
+
+
+@pytest.mark.parametrize("size", [2, 4, 8, 16, 32, 64, 128])
+@given(data=st.data(), third=st.booleans())
+def test_every_match_is_on_one_page(size, data, third):
+    advancing = data.draw(st.integers(size // 2 + 1, size))
+    found = matches(size, advancing, third_place=third)
+
+    printed = pages(size, found)
+
+    placed = [(m.round, m.position) for page in printed for m in page.matches]
+    assert sorted(placed) == [(m.round, m.position) for m in found]
+    assert [m.third for m in printed[-1].matches].count(True) == sum(m.third for m in found)
+    assert len(printed) == (1 if size <= 16 else size // 16 + 1)
+    for page in printed:
+        # its bouts are fed on it, but for the first round and the third place
+        held = {(m.round, m.position) for m in page.matches}
+        for m in page.matches:
+            fed = [s for s in (m.a, m.b) if isinstance(s, Feed) and s.round >= page.first]
+            assert all((s.round, s.position) in held for s in fed)
+        # and one bout leaves it
+        assert sum(m.round == max(r for r, _ in held) and not m.third for m in page.matches) == 1
 
 
 def test_teams_are_seeded_by_their_best_members():
