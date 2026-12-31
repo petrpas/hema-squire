@@ -406,6 +406,25 @@ def test_an_empty_fencing_segment_takes_no_time(client, auth_headers):
         assert (planned["shortfall"], planned["surplus"]) == (0, 0)
 
 
+def test_a_fixed_length_too_short_is_answered_with_its_minutes(client, auth_headers):
+    organizer, ids = ready(client, auth_headers)
+    pistes = piste_ids(client, organizer)
+    days = read_skeleton(client, organizer)["days"]
+    listed = lane(pistes, every(ids["LS"], ids["SB"]))
+
+    days[0]["segments"] = [segment("Šerm", listed, fixed=30)]
+    fixed = ask(client, organizer, as_sent(days)).json()["infeasible"]
+    days[0]["segments"] = [segment("Šerm", listed, max=30)]
+    most = ask(client, organizer, as_sent(days)).json()["infeasible"]
+
+    assert (fixed["reason"], fixed["detail"], fixed["fixed"]) == ("overrun", "fixed", 30)
+    assert fixed["subject"]["segment"] == "Šerm"
+    assert fixed["minutes"] > 0
+    # the same content, held by a maximum: no fixed length to state
+    assert (most["detail"], most["fixed"]) == ("max", None)
+    assert most["minutes"] == fixed["minutes"]
+
+
 # ------------------------------------------------------------ k pins in Kostra's draft
 # (spec floor-plan, Decisions are pinned and unpinned; design move-pins-to-skeleton D1-D2)
 

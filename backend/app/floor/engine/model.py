@@ -16,7 +16,7 @@ Stage = Literal["pool", "elim"]
 # a discipline's three items, which segments list (spec floor-day-skeleton)
 Item = Literal["pools", "elim", "finals"]
 # what bounds a segment's end, or what it overran
-Bound = Literal["max", "window", "day_end", "min", "order"]
+Bound = Literal["fixed", "max", "window", "day_end", "min", "order"]
 
 
 @dataclass(frozen=True)
@@ -209,8 +209,8 @@ class FenceWave:
 
 @dataclass(frozen=True)
 class Short:
-    """A placement refused for want of a referee: the first one met in a
-    segment that then could not be planned."""
+    """A placement refused for want of a referee: the first one met in the
+    segment that then could not be planned, or in the nearest one before it."""
 
     discipline: int
     day: int
@@ -394,7 +394,8 @@ class Infeasible:
     subject: str
     minutes: int = 0
     detail: str = ""
-    # where referees, not pistes or time, stopped the plan
+    # the place no referee could fill, where a variant would exist with
+    # officials not counted
     short: Short | None = None
 
 

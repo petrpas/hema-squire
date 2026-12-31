@@ -23,6 +23,7 @@ from app.floor.engine.model import (
     Problem,
     Referees,
     Result,
+    Short,
     day_counts,
 )
 from app.floor.engine.officials import blocks
@@ -412,8 +413,20 @@ def _overrun(found: Overrun) -> Infeasible:
         subject=f"{found.day}:{found.segment}",
         minutes=found.minutes,
         detail=found.bound,
-        short=found.short,
     )
+
+
+def _short_of_referees(problem: Problem) -> tuple[bool, Short | None]:
+    """Whether a variant would exist with officials not counted, and the place
+    no referee can fill in it once they are. A discipline its day cannot staff
+    at all is refused before anything is placed, and has no such place."""
+    if not problem.officials:
+        return False, None
+    found, _, _ = _feasible(problem, lifted=frozenset({"officials"}), stop_at_first=True)
+    if not found:
+        return False, None
+    overrun = scheduled(problem, found[0].choices).overrun
+    return True, overrun.short if overrun is not None else None
 
 
 def _explain(problem: Problem, least_overrun: Overrun | None) -> Infeasible:
@@ -434,11 +447,15 @@ def _explain(problem: Problem, least_overrun: Overrun | None) -> Infeasible:
             return Infeasible(reason="pin", subject=str(index))
     if not problem.schedule:
         return Infeasible(reason="overrun", subject="", minutes=0)
+    unstaffed, short = _short_of_referees(problem)
     for rule in RULES:
-        found, _, _ = _feasible(problem, lifted=frozenset({rule}), stop_at_first=True)
-        if found:
-            short = least_overrun.short if least_overrun is not None else None
+        if rule == "officials":
+            helps = unstaffed
+        else:
+            helps = bool(_feasible(problem, lifted=frozenset({rule}), stop_at_first=True)[0])
+        if helps:
             return Infeasible(reason="rule", subject=rule, short=short)
+    # no referee is named here: a variant without them would have named the rule
     if least_overrun is None:
         return Infeasible(reason="overrun", subject="", minutes=0)
     return _overrun(least_overrun)

@@ -987,6 +987,7 @@ def infeasible_json(context: Context, result: Result) -> dict[str, object] | Non
     if found is None:
         return None
     subject: object = found.subject
+    fixed: int | None = None
     if found.reason == "pin" and found.subject.isdigit():
         index = int(found.subject)
         pin = context.problem.pins[index] if index < len(context.problem.pins) else None
@@ -997,13 +998,18 @@ def infeasible_json(context: Context, result: Result) -> dict[str, object] | Non
             "date": context.dates[day].isoformat() if day < len(context.dates) else None,
             "segment": context.segments.get(segment, ("", ()))[0],
         }
+        if found.detail == "fixed":
+            fixed = next(
+                (s.fixed for d in context.problem.days for s in d.segments if s.id == segment), None
+            )
     short = found.short
     return {
         "reason": found.reason,
         "subject": subject,
         "minutes": found.minutes,
         "detail": found.detail,
-        # where referees stopped the plan: whom it lacked, for what, from when
+        "fixed": fixed,
+        # whom the plan lacked, for what, from when
         "short": None
         if short is None
         else {

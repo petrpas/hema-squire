@@ -40,7 +40,9 @@ variant's button, "Zvolit jako pracovní", at the head of the tab row (Publishin
 gate with its obstacles listed).
 
 **When there are none.** Where the planner returns no variant, the tab SHALL show the
-planner's explanation in place of the variant tabs.
+planner's explanation in place of the variant tabs. A segment that overruns its fixed length
+reads with that length and the minutes it needs: "Eliminace SB má pevnou délku 30 min,
+potřebuje 130 min."
 
 **Without a schedule.** With "Plánovat rozvrh" off, the tab SHALL show none of the
 following:
@@ -62,6 +64,10 @@ Variants then list k and pool sizes per discipline, with no segments.
 #### Scenario: Slack is stated per segment
 - **WHEN** a variant plans Eliminace SA at 4 h on 3 h 50 of content
 - **THEN** Eliminace SA's lane ends in 10 minutes of slack, and its figures state 13 short of the target
+
+#### Scenario: A fixed length too short
+- **WHEN** no variant exists because Eliminace SB is fixed at 30 minutes and needs 130
+- **THEN** the tab reads "Eliminace SB má pevnou délku 30 min, potřebuje 130 min." and does not mention a maximum
 
 ### Requirement: Decisions are pinned and unpinned
 The organizer SHALL be able to pin these decisions:
@@ -370,6 +376,11 @@ row under a segment's lanes adds a lane.
     to the lane;
 - **"Přidat dráhu",** which splits the segment or adds a lane.
 
+**A ceremony's half hour.** A new segment is a ceremony of a fixed 30 minutes. A fixed length
+of 30 minutes SHALL give way to "určí plánovač" when the segment gets its first piste or
+item. Any other entered length stays. A segment that loses its last piste and item, and has
+neither a fixed length, a minimum nor a maximum, SHALL be fixed at 30 minutes again.
+
 The detail also moves the segment earlier or later and removes it. These do what
 dragging does, and work from the keyboard.
 
@@ -468,6 +479,18 @@ fit a gap, the blocks overrun it as entered; the planner, not Kostra, settles th
 #### Scenario: An edited length shows at once
 - **WHEN** variants planned Zahájení at its fixed 60 minutes, and the organizer changes it to 30
 - **THEN** Kostra draws Zahájení 30 minutes long, and every segment after it 30 minutes earlier
+
+#### Scenario: A new segment is given fencing
+- **WHEN** the organizer inserts a segment and ticks Sabre's elimination in it
+- **THEN** its length reads "určí plánovač"
+
+#### Scenario: An entered length survives the fencing
+- **WHEN** the organizer inserts a segment, sets it to a fixed 120 minutes and ticks Sabre's elimination in it
+- **THEN** its length stays fixed at 120 minutes
+
+#### Scenario: A segment becomes a ceremony again
+- **WHEN** a segment the planner sizes has one item and no piste, and the organizer unticks the item
+- **THEN** its length is fixed at 30 minutes, and saving the skeleton is not refused for a missing length
 
 ### Requirement: Kostra's context box checks the skeleton
 On the Kostra tab, the context box SHALL check the whole tournament's skeleton:
@@ -614,7 +637,8 @@ Where referees limit the plan, the Plan tab SHALL show it without a click (owner
 - **Too few referees.** The planner staffs every placement by name; where no variant
   can be staffed, none is offered and the planner's explanation names the discipline,
   the moment and the place, main or side, that could not be filled (The organizer
-  chooses a variant, When there are none).
+  chooses a variant, When there are none). Where no variant would exist with referees not
+  counted either, the explanation SHALL NOT mention referees.
 - **Referees as the limit.** Where the sensitivity names referees or main referees as
   the day's limit, the variant's figures say so in words.
 - **Reserves called.** A variant that calls a reserve referee says so on its tab and in
@@ -636,6 +660,10 @@ among them.
 #### Scenario: Referees unchecked
 - **WHEN** "Plánovat rozhodčí" is off and variants are asked for
 - **THEN** the variants state that referee availability is not checked
+
+#### Scenario: Referees are not the obstacle
+- **WHEN** no variant exists because Eliminace SB is fixed at 30 minutes, and none would exist with "Plánovat rozhodčí" off
+- **THEN** the explanation names Eliminace SB's fixed length and does not mention a missing referee
 
 ### Requirement: The finals referees' rest and the finals pistes are stated
 With officials planned, a variant's figures SHALL state, for each finals referee and

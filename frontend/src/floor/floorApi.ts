@@ -343,7 +343,7 @@ export interface SegmentPlan {
   shortfall: number;
   surplus: number;
   idle_before: number;
-  bound: "max" | "window" | "day_end" | "min" | null;
+  bound: "fixed" | "max" | "window" | "day_end" | "min" | null;
 }
 
 /** Pools of `a` running beside `b`'s, which persons entered in both cannot
@@ -372,7 +372,10 @@ export interface Infeasible {
     | { date: string | null; segment: string };
   minutes: number;
   detail: string;
-  /** where referees, not pistes or time, stopped the plan */
+  /** the segment's fixed length in minutes, where that is what it overran */
+  fixed?: number | null;
+  /** the place no referee could fill, where a variant would exist without
+   *  counting them */
   short?: { discipline_id: number; date: string | null; at: string; main: boolean } | null;
 }
 

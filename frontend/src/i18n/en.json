@@ -2815,6 +2815,7 @@
         "slackFit": "slack {{have}} min",
         "deviation": "slack deviation {{minutes}} min",
         "bound": {
+          "fixed": "held by its fixed length",
           "max": "held by its maximum",
           "window": "held by a window",
           "day_end": "held by the day’s end",
@@ -2832,6 +2833,7 @@
           "other": "No variant exists because of a fixed constraint on {{name}}."
         },
         "overrunSegment": "{{segment}} does not fit; it runs {{minutes}} min over ({{bound}}).",
+        "overrunFixed": "{{segment}} has a fixed length of {{fixed}} min and needs {{needed}} min.",
         "shortMain": "{{discipline}}: no main referee, {{day}} from {{at}}.",
         "shortSide": "{{discipline}}: no referee, {{day}} from {{at}}."
       },

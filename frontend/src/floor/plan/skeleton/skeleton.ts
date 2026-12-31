@@ -32,17 +32,41 @@ export function moved<T>(list: T[], from: number, to: number): T[] {
   return out;
 }
 
-/** A new segment, a ceremony of a fixed half hour until it is given lanes. */
+/** A ceremony's length in minutes until another is entered. */
+const CEREMONY_MINUTES = 30;
+
+/** A new segment, a ceremony of a fixed half hour until it is given fencing. */
 export function newSegment(name: string): FloorSegment {
   return {
     name,
-    fixed: 30,
+    fixed: CEREMONY_MINUTES,
     min: null,
     max: null,
     window_start: null,
     window_end: null,
     lanes: [],
   };
+}
+
+/** Whether nothing fences in the segment: no piste and no item in any lane. */
+function isCeremony(segment: FloorSegment): boolean {
+  return segment.lanes.every((lane) => lane.pistes.length === 0 && lane.items.length === 0);
+}
+
+/** The segment after an edit of its lanes, its length settled: a ceremony's
+ *  half hour gives way to the planner with the first piste or item, and comes
+ *  back with the last one gone where no length is entered (spec floor-plan, A
+ *  ceremony's half hour). */
+export function settledLength(before: FloorSegment, after: FloorSegment): FloorSegment {
+  if (isCeremony(before) === isCeremony(after)) return after;
+  if (isCeremony(before)) {
+    return after.fixed === CEREMONY_MINUTES
+      ? { ...after, fixed: null, min: null, max: null }
+      : after;
+  }
+  return after.fixed === null && after.min === null && after.max === null
+    ? { ...after, fixed: CEREMONY_MINUTES }
+    : after;
 }
 
 /** The segment with one lane more. A ceremony gets one unnamed lane; an

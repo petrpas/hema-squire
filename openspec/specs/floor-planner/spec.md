@@ -145,6 +145,18 @@ It names one of:
 - the segment, with its overrun, that no k makes fit;
 - where none of these suffices, the discipline whose structure is infeasible.
 
+**A fixed length.** Where the segment named overruns its own fixed length, the explanation
+SHALL name the fixed length as the cause, with its minutes and the minutes the content
+needs. It SHALL NOT call it a maximum.
+
+**A missing referee.** Beside a hard rule or a segment, the explanation SHALL name a place no
+referee could fill if and only if some variant would be feasible with officials not counted.
+In such a variant, the place named is the first one that could not be filled in the
+segment that then did not fit. Where every place there was filled, it is the first one in
+the nearest segment before it that lacked a referee. A discipline that has, on a day it
+is listed, too few qualified referees for one piste or no main referee has no such
+moment; the explanation then names the officials rule alone.
+
 "Varianta neexistuje kvůli pinu X" is a different message from "varianta je o 40 minut
 horší", and the two SHALL NOT be merged.
 
@@ -163,6 +175,22 @@ horší", and the two SHALL NOT be merged.
 #### Scenario: Calling a reserve referee is worse
 - **WHEN** two variants end the day at 18:00 with equal slack and pistes, and one fills two places with a reserve referee while the other fills none
 - **THEN** the second dominates the first, and only the second is presented
+
+#### Scenario: A fixed length is named as the cause
+- **WHEN** Eliminace SB is fixed at 30 minutes, and its content needs 130 on its pistes with the referees there are
+- **THEN** no variant is presented, and the result names Eliminace SB with its fixed length of 30 minutes and the 130 it needs
+
+#### Scenario: Referees are not blamed for a segment too short without them
+- **WHEN** Eliminace SB is fixed at 30 minutes, its content needs 130 minutes with two referees and 109 with officials not counted
+- **THEN** the result names Eliminace SB and its fixed length, and names no missing referee
+
+#### Scenario: The referee was missing in an earlier segment
+- **WHEN** Skupiny has no length and ends late for want of a referee, and Eliminace after it lacks nobody but misses the day's end, which it would not with officials not counted
+- **THEN** the result names the place in Skupiny that could not be filled
+
+#### Scenario: Referees are named where they are the cause
+- **WHEN** Eliminace SB is fixed at 120 minutes, its content needs 130 minutes with two referees and 109 with officials not counted, and every other segment fits
+- **THEN** the result names the discipline, the moment and the place that could not be filled
 
 ### Requirement: The plan hands exclusion sets and collision lists to the draw
 For every pair of disciplines that share persons, the planner SHALL state which of one
@@ -199,8 +227,8 @@ For the chosen variant the planner SHALL report sensitivity:
 - **The limit.** Whether pistes, referees or main referees limit that day: "šestá planš
   ušetří 40 minut, sedmá už nic, protože dojdou hlavní rozhodčí".
 - **Critical lanes.** The segments and lanes whose planned slack falls short of
-  "Rezerva úseku", each with its slack in minutes and what bounds it: its maximum, a
-  later window, or the day's end.
+  "Rezerva úseku", each with its slack in minutes and what bounds it: its fixed
+  length, its maximum, a later window, or the day's end.
 
 #### Scenario: The officials limit is named
 - **WHEN** adding a sixth piste ends the day 40 minutes earlier, and a seventh changes nothing because the officials are exhausted
@@ -213,6 +241,10 @@ For the chosen variant the planner SHALL report sensitivity:
 #### Scenario: A critical lane is named
 - **WHEN** Eliminace SA's content is 3 h 50 and its maximum is 4 h
 - **THEN** the sensitivity names Eliminace SA as critical, with 10 minutes of slack bounded by its maximum
+
+#### Scenario: A lane held by its fixed length
+- **WHEN** Eliminace SA is fixed at 4 h and its content is 3 h 50
+- **THEN** the sensitivity names Eliminace SA as critical, with 10 minutes of slack bounded by its fixed length
 
 ### Requirement: Without a schedule the planner plans pool structure only
 With "Plánovat rozvrh" off (`floor-setup`), the planner SHALL plan only each

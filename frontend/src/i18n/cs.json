@@ -2911,6 +2911,7 @@
         "slackFit": "rezerva {{have}} min",
         "deviation": "odchylka rezerv {{minutes}} min",
         "bound": {
+          "fixed": "drží ho pevná délka",
           "max": "drží ho nejvýš",
           "window": "drží ho okno",
           "day_end": "drží ho konec dne",
@@ -2928,6 +2929,7 @@
           "other": "Varianta neexistuje kvůli pevnému omezení u {{name}}."
         },
         "overrunSegment": "{{segment}} se nevejde; přetahuje o {{minutes}} min ({{bound}}).",
+        "overrunFixed": "{{segment}} má pevnou délku {{fixed}} min, potřebuje {{needed}} min.",
         "shortMain": "{{discipline}}: chybí hlavní rozhodčí, {{day}} od {{at}}.",
         "shortSide": "{{discipline}}: chybí rozhodčí, {{day}} od {{at}}."
       },

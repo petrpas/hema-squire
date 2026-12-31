@@ -10,6 +10,7 @@ import {
   type FloorSegment,
   type FloorSetup,
   floorApi,
+  type Infeasible,
   type Pin,
   type PlanActivity,
   type PlanState,
@@ -673,6 +674,74 @@ describe("the Plan tab", () => {
     await ask();
 
     expect(host?.textContent).toContain(t("floor.plan.infeasible.pin.k", { name: "Sabre", k: 3 }));
+  });
+
+  const overrun: Infeasible = {
+    reason: "overrun",
+    subject: { date: "2099-12-05", segment: "Skupiny" },
+    minutes: 100,
+    detail: "fixed",
+    fixed: 30,
+    short: null,
+  };
+
+  it.each([
+    {
+      held: "its fixed length",
+      infeasible: overrun,
+      reads: t("floor.plan.infeasible.overrunFixed", {
+        segment: "Skupiny",
+        fixed: 30,
+        needed: 130,
+      }),
+    },
+    {
+      held: "its maximum",
+      infeasible: { ...overrun, detail: "max", fixed: null },
+      reads: t("floor.plan.infeasible.overrunSegment", {
+        segment: "Skupiny",
+        minutes: 100,
+        bound: t("floor.plan.variants.bound.max"),
+      }),
+    },
+  ])("names a segment held by $held, and no referee unasked", async ({ infeasible, reads }) => {
+    await mount(plan());
+    vi.spyOn(planApi, "variants").mockResolvedValue({
+      variants: [],
+      infeasible,
+      capped: [],
+      empty: [],
+    });
+
+    await ask();
+
+    // the whole text: nothing about a referee follows it
+    expect(host?.querySelector(".floor-missing")?.textContent).toBe(reads);
+  });
+
+  it("leaves a new segment's length to the planner once it is given a discipline", async () => {
+    await mount(plan());
+    act(() => button(t("floor.plan.skeleton.add"))?.click());
+    const mode = () =>
+      detail()?.querySelector<HTMLInputElement>("input[type=radio]:checked")?.closest("label")
+        ?.textContent;
+    expect(mode()).toBe(t("floor.plan.detail.mode.fixed"));
+
+    act(() => button(t("floor.plan.skeleton.addFencing"))?.click());
+    // an empty lane is still a ceremony
+    expect(mode()).toBe(t("floor.plan.detail.mode.fixed"));
+    const add = detail()?.querySelector<HTMLSelectElement>("select.floor-lane-add-discipline");
+    if (!add) throw new Error("no select");
+    act(() => {
+      add.value = "2";
+      add.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const elimination = () => button(t("floor.plan.workbench.itemName.elim"));
+    act(() => elimination()?.click());
+    expect(mode()).toBe(t("floor.plan.detail.mode.planner"));
+
+    act(() => elimination()?.click());
+    expect(mode()).toBe(t("floor.plan.detail.mode.fixed"));
   });
 
   // spec floor-plan, Decisions are pinned and unpinned; design move-pins-to-skeleton

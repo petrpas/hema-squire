@@ -447,6 +447,39 @@ def test_a_segment_too_short_is_named():
     assert outcome.overrun.minutes > 0
 
 
+def fixed_pools(length: str) -> Problem:
+    """84 minutes of pools on one piste, 9 of slack wanted, in a fixed length."""
+    return problem(
+        discipline(1, 7, format=fmt(7, 7)),
+        days=(
+            day(
+                0,
+                "09:00",
+                "19:00",
+                segment(1, lane((1,), items(1, only=("pools",))), fixed=length),
+                segment(2, lane((1,), items(1, only=("elim", "finals")))),
+            ),
+        ),
+        piste_count=1,
+    )
+
+
+def test_a_fixed_length_too_short_is_named_as_itself():
+    overrun = schedule(fixed_pools("0:30"), [Choice(1, 1)]).overrun
+
+    assert overrun is not None
+    # the fixed length and the overrun add up to the minutes needed
+    assert (overrun.segment, overrun.bound, overrun.minutes) == (1, "fixed", 84 - 30)
+
+
+def test_a_fixed_length_bounds_the_slack_as_itself():
+    (cut, _) = schedule(fixed_pools("1:30"), [Choice(1, 1)]).segments
+    (over, _) = schedule(fixed_pools("2:00"), [Choice(1, 1)]).segments
+
+    assert (cut.shortfall, cut.bound) == (3, "fixed")
+    assert (over.surplus, over.bound) == (36 - 9, "fixed")
+
+
 def test_a_window_missed_is_named():
     d = discipline(1, 7, format=fmt(7, 7))
     prob = problem(

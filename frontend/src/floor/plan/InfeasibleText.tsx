@@ -5,8 +5,9 @@ import { dayLabel } from "../setup/shared";
 
 /** Why there is no variant, in one of four messages that are never merged:
  *  a structure, a pin, a rule, an overrun (spec floor-planner, Explaining an
- *  empty result). An overrun names its segment; where referees stopped it,
- *  the place no one could take is named too. */
+ *  empty result). An overrun names its segment, and a fixed length by its
+ *  minutes; where referees are the cause, the place no one could take is
+ *  named too. */
 export function InfeasibleText({
   infeasible,
   names,
@@ -35,16 +36,23 @@ export function InfeasibleText({
       rule: t(`floor.plan.rules.${typeof subject === "string" ? subject : ""}`),
     });
   } else if (typeof subject !== "string" && "segment" in subject && subject.segment) {
-    // the segment that overruns, and the bound it overran
-    text = t("floor.plan.infeasible.overrunSegment", {
-      segment: subject.segment,
-      minutes: infeasible.minutes,
-      bound: t(`floor.plan.variants.bound.${infeasible.detail}`, { defaultValue: "" }),
-    });
+    // the segment that overruns, and its fixed length or the bound it overran
+    text =
+      infeasible.fixed != null
+        ? t("floor.plan.infeasible.overrunFixed", {
+            segment: subject.segment,
+            fixed: infeasible.fixed,
+            needed: infeasible.fixed + infeasible.minutes,
+          })
+        : t("floor.plan.infeasible.overrunSegment", {
+            segment: subject.segment,
+            minutes: infeasible.minutes,
+            bound: t(`floor.plan.variants.bound.${infeasible.detail}`, { defaultValue: "" }),
+          });
   } else {
     text = t("floor.plan.infeasible.overrun", { minutes: infeasible.minutes });
   }
-  // where referees stopped the plan: whom it lacked, for what, from when
+  // where referees are the cause: whom the plan lacked, for what, from when
   const short = infeasible.short;
   const lacking =
     short == null

@@ -22,6 +22,8 @@ export function LengthWindow({
 }) {
   const { t } = useTranslation();
   const [rangePicked, setRangePicked] = useState(false);
+  // a length fixed from outside, as a ceremony's is, ends the empty range
+  if (rangePicked && segment.fixed !== null) setRangePicked(false);
   let mode: Mode = "range";
   if (segment.fixed !== null) mode = "fixed";
   else if (segment.min === null && segment.max === null && !rangePicked) mode = "planner";

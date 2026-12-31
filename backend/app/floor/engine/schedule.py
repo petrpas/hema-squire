@@ -172,7 +172,8 @@ class Overrun:
     segment: int
     minutes: int
     bound: Bound
-    # where referees, not pistes or time, stopped the segment's content
+    # the referee's place refused on the way here, whether or not it caused the
+    # overrun: only `variants._explain` decides what is told
     short: Short | None = None
 
 
@@ -1164,6 +1165,9 @@ def schedule(
     reserve_used: list[tuple[int, int]] = []
     frozen_start = dict(problem.frozen_starts)
     slack = problem.params.slack
+    # what the nearest segment so far refused for want of a referee: a delay
+    # there may only show as an overrun later
+    refused: Short | None = None
 
     for day in problem.days:
         limits = latest_ends(day)
@@ -1180,10 +1184,12 @@ def schedule(
             by = limit.by
             if segment.cap is not None and start + segment.cap <= upper:
                 upper, bound, by = start + segment.cap, "max", segment.id
+                if segment.fixed is not None:
+                    bound = "fixed"
             if start + segment.lower > upper:
                 return Outcome(
                     tuple(floor.placed),
-                    Overrun(day.index, by, start + segment.lower - upper, bound),
+                    Overrun(day.index, by, start + segment.lower - upper, bound, refused),
                     segments=tuple(plans),
                 )
             if not segment.lanes:
@@ -1215,12 +1221,11 @@ def schedule(
                 pending.update(kept_pending)
                 pinned.clear()
                 pinned.update(kept_pinned)
+            refused = floor.short or refused
             if failure is not None:
                 overrun = failure.overrun
-                if overrun is not None and floor.short is not None:
-                    overrun = Overrun(
-                        overrun.day, overrun.segment, overrun.minutes, overrun.bound, floor.short
-                    )
+                if overrun is not None:
+                    overrun = replace(overrun, short=refused)
                 return Outcome(
                     tuple(floor.placed),
                     overrun,
@@ -1230,7 +1235,7 @@ def schedule(
             if content_end > upper:
                 return Outcome(
                     tuple(floor.placed),
-                    Overrun(day.index, by, content_end - upper, bound, floor.short),
+                    Overrun(day.index, by, content_end - upper, bound, refused),
                     segments=tuple(plans),
                 )
             reserve_used += [(piste, segment.id) for piste in used]
@@ -1244,7 +1249,7 @@ def schedule(
             if end == upper and wanted > upper:
                 planned_bound = bound
             elif end == start + segment.lower and wanted < end:
-                planned_bound = "min"
+                planned_bound = "min" if segment.fixed is None else "fixed"
             plans.append(
                 SegmentPlan(
                     day=day.index,
@@ -1268,8 +1273,8 @@ def schedule(
         if positions:
             last = positions[-1]
             segment_id = problem.days[last.day].segments[last.ordinal].id
-            return Outcome(tuple(floor.placed), Overrun(last.day, segment_id, 0, "order"))
-        return Outcome(tuple(floor.placed), Overrun(0, 0, 0, "order"))
+            return Outcome(tuple(floor.placed), Overrun(last.day, segment_id, 0, "order", refused))
+        return Outcome(tuple(floor.placed), Overrun(0, 0, 0, "order", refused))
 
     if floor.rotate and floor.capped:
         floor.keep_pistes()

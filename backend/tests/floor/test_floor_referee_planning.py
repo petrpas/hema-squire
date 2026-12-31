@@ -8,7 +8,16 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app.floor.engine.model import Activity, FenceWave, Params, Plan, Problem, Referee
+from app.floor.engine.model import (
+    Activity,
+    FenceWave,
+    Infeasible,
+    Params,
+    Plan,
+    Problem,
+    Referee,
+    Short,
+)
 from app.floor.engine.officials import blocks
 from app.floor.engine.schedule import needs, waves
 from app.floor.engine.sensitivity import sensitivity
@@ -185,6 +194,103 @@ def test_a_short_names_the_place_in_the_overrun():
 
     assert not found.variants
     assert found.infeasible is not None
+
+
+# ------------------------------------------------------------ when a referee is named
+# (spec floor-planner, Variants are the non-dominated plans: A missing referee)
+
+
+def one_segment(length: str, officials: tuple[Referee, ...]) -> Problem:
+    """Three pools of seven and their elimination on three pistes: 269 minutes
+    with two referees, 234 without the rest, 173 with officials not counted."""
+    only = segment(1, lane((1, 2, 3), items(1)), fixed=length)
+    return problem(
+        discipline(1, 21, format=fmt(7, 7)),
+        days=(day(0, "09:00", "19:00", only),),
+        piste_count=3,
+        officials=officials,
+    )
+
+
+def why(prob: Problem) -> Infeasible:
+    found = plan(prob).infeasible
+    assert found is not None
+    return found
+
+
+def test_no_referee_is_named_where_the_segment_overruns_without_them_too():
+    found = why(one_segment("0:30", crew(2)))
+
+    assert (found.reason, found.subject, found.detail) == ("overrun", "0:1", "fixed")
+    assert 30 + found.minutes == 269
+    assert found.short is None
+
+
+def test_the_referee_is_named_where_only_they_are_missing():
+    found = why(one_segment("3:00", crew(2)))
+
+    assert (found.reason, found.subject) == ("rule", "officials")
+    # two pistes start at 09:00; the third has nobody to lead it
+    assert found.short == Short(discipline=1, day=0, minute=9 * 60, main=True)
+
+
+def test_the_referee_is_named_beside_the_rest():
+    found = why(one_segment("4:00", crew(2)))
+
+    assert (found.reason, found.subject) == ("rule", "rest")
+    assert found.short is not None
+
+
+def test_a_discipline_nobody_may_lead_names_the_rule_alone():
+    found = why(one_segment("6:00", crew(3, mains=0)))
+
+    assert (found.reason, found.subject, found.short) == ("rule", "officials", None)
+
+
+def test_a_referee_missing_in_an_earlier_segment_is_named():
+    # the pools wait for a referee and end late; the elimination, on one piste,
+    # lacks nobody and is what misses the day's end
+    segments = (
+        segment(1, lane((1, 2, 3), items(1, only=("pools",)))),
+        segment(2, lane((1,), items(1, only=("elim", "finals")))),
+    )
+    found = why(
+        problem(
+            discipline(1, 21, format=fmt(7, 7)),
+            days=(day(0, "09:00", "13:00", *segments),),
+            piste_count=3,
+            officials=crew(2),
+        )
+    )
+
+    assert (found.reason, found.subject) == ("rule", "officials")
+    assert found.short == Short(discipline=1, day=0, minute=9 * 60, main=True)
+
+
+@settings(max_examples=20, deadline=None)
+@given(
+    size=st.integers(10, 24),
+    length=st.integers(1, 12),
+    count=st.integers(1, 4),
+    mains=st.integers(0, 4),
+    pistes=st.integers(1, 4),
+    pool_refs=st.integers(1, 2),
+    fencer=st.booleans(),
+)
+def test_a_named_referee_would_help(size, length, count, mains, pistes, pool_refs, fencer):
+    referees = crew(count, mains=min(mains, count))
+    only = segment(1, lane(tuple(range(1, pistes + 1)), items(1)), fixed=f"{length // 2}:30")
+    prob = problem(
+        discipline(1, size, format=fmt(referees=(pool_refs, 1))),
+        days=(day(0, "09:00", "19:00", only),),
+        piste_count=pistes,
+        officials=fencing(referees, 1) if fencer else referees,
+    )
+
+    found = plan(prob).infeasible
+
+    if found is not None and found.short is not None:
+        assert plan(replace(prob, officials=())).variants
 
 
 @settings(max_examples=20, deadline=None)

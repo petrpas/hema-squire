@@ -386,7 +386,7 @@ class SegmentPlanOut(BaseModel):
     shortfall: int
     surplus: int
     idle_before: int
-    # what bounds its end: max | window | day_end | min
+    # what bounds its end: fixed | max | window | day_end | min
     bound: str | None
 
 
@@ -523,7 +523,10 @@ class InfeasibleOut(BaseModel):
     subject: str | dict[str, object]
     minutes: int
     detail: str
-    # where referees stopped the plan: {"discipline_id", "date", "at", "main"}
+    # the segment's fixed length in minutes, where that is what it overran
+    fixed: int | None = None
+    # the place no referee could fill, where a variant would exist with officials
+    # not counted: {"discipline_id", "date", "at", "main"}
     short: dict[str, object] | None = None
 
 

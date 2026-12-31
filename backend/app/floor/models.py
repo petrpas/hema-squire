@@ -310,7 +310,7 @@ class FloorPlanSegment(Base):
     shortfall: Mapped[int] = mapped_column(Integer, default=0)
     surplus: Mapped[int] = mapped_column(Integer, default=0)
     idle_before: Mapped[int] = mapped_column(Integer, default=0)
-    # what bounds its end: max | window | day_end | min, or none
+    # what bounds its end: fixed | max | window | day_end | min, or none
     bound: Mapped[str | None] = mapped_column(String(8))
 
 

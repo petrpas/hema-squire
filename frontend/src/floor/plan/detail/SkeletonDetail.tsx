@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { FloorDiscipline, FloorPiste, FloorSegment } from "../../floorApi";
 import { FieldNote, useKeyList } from "../../setup/shared";
-import { withLane, withoutLane } from "../skeleton/skeleton";
+import { settledLength, withLane, withoutLane } from "../skeleton/skeleton";
 import { LaneCard } from "./LaneCard";
 import { LengthWindow } from "./LengthWindow";
 
@@ -112,11 +112,16 @@ export function SkeletonDetail({
             order={tone}
             errorAt={(field) => errorAt(`lanes.${k}.${field}`)}
             onChange={(next) =>
-              onChange({ ...segment, lanes: segment.lanes.map((l, i) => (i === k ? next : l)) })
+              onChange(
+                settledLength(segment, {
+                  ...segment,
+                  lanes: segment.lanes.map((l, i) => (i === k ? next : l)),
+                }),
+              )
             }
             onRemove={() => {
               keys.remove(k);
-              onChange(withoutLane(segment, k));
+              onChange(settledLength(segment, withoutLane(segment, k)));
             }}
           />
         ))}
