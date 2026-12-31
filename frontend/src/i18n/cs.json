@@ -3429,7 +3429,10 @@
       "stopped": "nepokračuje",
       "action": "Akce",
       "stoppedList": "Nepokračují: {{names}}.",
-      "print": "Vytisknout pořadí"
+      "print": "Vytisknout pořadí",
+      "listed": "Odšermováno: {{listed}} z {{total}}",
+      "nobody": "Zatím nemá nikdo odšermováno.",
+      "stillFencing": "Ještě šermují ({{count}})"
     },
     "piste": "Planš {{name}}",
     "bracket": {

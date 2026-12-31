@@ -14,7 +14,11 @@ export function PoolsGate({ slug, discipline, view, name, onChanged }: ViewProps
   const { t } = useTranslation();
   const { refusal, act } = useAct(onChanged);
   const [confirming, setConfirming] = useState(false);
-  const total = (view.teams ?? view.standings?.ranking ?? []).length;
+  // the whole discipline, whoever of it the ranking lists already
+  const total =
+    view.teams === undefined
+      ? (view.standings?.ranking ?? []).length + (view.waiting?.fencers ?? []).length
+      : view.teams.length + (view.waiting?.teams ?? []).length;
   const advancing = <p>{t("floor.pools.advanceCount", { count: view.advance ?? total, total })}</p>;
   const stopped = view.stopped ?? [];
 

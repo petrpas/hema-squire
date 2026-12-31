@@ -192,6 +192,8 @@ def floor_pools(
             for t in overall.teams
         ]
     out["advance"] = overall.advance
+    # who the ranking does not list yet
+    out["waiting"] = {"fencers": overall.waiting, "teams": overall.waiting_teams}
     return out
 
 

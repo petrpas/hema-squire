@@ -1,8 +1,7 @@
-import { IconArrowBackUp, IconUserX } from "@tabler/icons-react";
 import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import RowAction from "../RowAction";
+import { StopAction } from "./StopAction";
 
 /** What both rankings are given besides their rows. */
 export interface RankedProps {
@@ -10,8 +9,6 @@ export interface RankedProps {
    *  while results are missing. */
   cut?: number;
   stopped: readonly string[];
-  /** Who has finished the pools, whose names stand out. */
-  finished: ReadonlySet<string>;
   name: (key: string) => string;
   /** Marks an entrant "Nepokračuje" or takes the mark back; undefined once the
    *  pools are closed. */
@@ -26,7 +23,6 @@ export function RankedRows<Row extends { key: string }>({
   figures,
   cut,
   stopped,
-  finished,
   name,
   onStop,
 }: RankedProps & {
@@ -44,19 +40,13 @@ export function RankedRows<Row extends { key: string }>({
           <Fragment key={row.key}>
             <tr>
               <td>{index + 1}</td>
-              <th scope="row" className={finished.has(row.key) ? "floor-finished" : undefined}>
+              <th scope="row">
                 {name(row.key)}
                 {out && <span className="muted"> · {t("floor.ranking.stopped")}</span>}
               </th>
               {figures(row)}
               <td>
-                {onStop && (
-                  <RowAction
-                    icon={out ? IconArrowBackUp : IconUserX}
-                    label={t(out ? "floor.ranking.resume" : "floor.ranking.stop")}
-                    onClick={() => onStop(row.key, !out)}
-                  />
-                )}
+                {onStop && <StopAction stopped={out} onStop={(stop) => onStop(row.key, stop)} />}
               </td>
             </tr>
             {cut === index + 1 && (

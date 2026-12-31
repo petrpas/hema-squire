@@ -60,11 +60,16 @@ export function stats(key: string, v = 1): StatsRow {
   return { key, v, m: 2, vm: v / 2, ts: 8, tr: 6, ind: 2 };
 }
 
+/** Who is not ranked yet is stated, as the server states it: everyone while the
+ *  pools run, nobody once they are complete, unless `waiting` says otherwise. */
 export function poolsView(
   fields: Partial<PoolsView> = {},
   first: PoolBout[] = [bout(10, "a", "b"), bout(11, "b", "c"), bout(12, "c", "a")],
   second: PoolBout[] = [bout(20, "d", "e"), bout(21, "e", "f"), bout(22, "f", "d")],
 ): PoolsView {
+  const everyone = Object.keys(NAMES);
+  const settled = fields.state === "complete" || fields.state === "closed";
+  const waiting = fields.waiting ?? { fencers: settled ? [] : everyone, teams: [] };
   const score = { snake: 0, club: 0, nationality: 0, wave: 0, total: 0 };
   return {
     state: "running",
@@ -81,11 +86,12 @@ export function poolsView(
     },
     standings: {
       pools: [],
-      ranking: ["a", "b", "c", "d", "e", "f"].map((k) => stats(k)),
+      ranking: everyone.filter((k) => !waiting.fencers.includes(k)).map((k) => stats(k)),
       warnings: [],
     },
     stopped: [],
     advance: 4,
+    waiting,
     ...fields,
   };
 }

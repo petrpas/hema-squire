@@ -3293,7 +3293,10 @@
       "stopped": "does not continue",
       "action": "Action",
       "stoppedList": "Not continuing: {{names}}.",
-      "print": "Print the ranking"
+      "print": "Print the ranking",
+      "listed": "Finished: {{listed}} of {{total}}",
+      "nobody": "Nobody has finished yet.",
+      "stillFencing": "Still fencing ({{count}})"
     },
     "piste": "Piste {{name}}",
     "bracket": {

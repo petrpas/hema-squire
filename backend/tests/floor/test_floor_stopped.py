@@ -51,7 +51,7 @@ def injured(client, auth_headers):
 def test_marking_completes_a_pool_and_taking_it_back_reopens_it(client, auth_headers):
     organizer, ls, key = injured(client, auth_headers)
     assert pools_of(client, organizer, ls)["state"] == "running"
-    assert ranked(client, organizer, ls)[0] == key
+    assert key not in ranked(client, organizer, ls)
 
     ok(mark(client, organizer, ls, key))
     marked = pools_of(client, organizer, ls)
@@ -64,7 +64,8 @@ def test_marking_completes_a_pool_and_taking_it_back_reopens_it(client, auth_hea
     assert (last["key"], last["v"], last["m"]) == (key, 2, 2)
     assert marked["standings"]["warnings"] == []
     assert (back["state"], back["stopped"]) == ("running", [])
-    assert back["standings"]["ranking"][0]["key"] == key
+    # with two bouts to fence again, they are no longer ranked
+    assert key not in [r["key"] for r in back["standings"]["ranking"]]
 
 
 def test_a_late_result_of_a_marked_fencer_is_recorded(client, auth_headers):
@@ -110,7 +111,7 @@ def test_the_mark_needs_an_announced_draw_and_someone_in_it(client, auth_headers
 
 def test_reopening_the_draw_discards_the_marks(client, auth_headers):
     organizer, ls = drawn(client, auth_headers)
-    key = ranked(client, organizer, ls)[0]
+    key = pools_of(client, organizer, ls)["draw"]["pools"][0]["members"][0]["key"]
     ok(mark(client, organizer, ls, key))
 
     ok(client.post(f"{BASE}/pools/{ls}/reopen", headers=organizer))

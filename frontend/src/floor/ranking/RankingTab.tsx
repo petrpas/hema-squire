@@ -3,17 +3,18 @@ import { useTranslation } from "react-i18next";
 import { poolsApi } from "../floorApi";
 import { useAct } from "../pools/draw/useAct";
 import { PoolsFrame } from "../pools/PoolsFrame";
-import { finishedFencers, finishedTeams, incompletePools } from "../pools/progress";
+import { incompletePools } from "../pools/progress";
 import { type PoolsState, usePoolsView } from "../pools/usePoolsView";
 import type { ViewProps } from "../pools/viewProps";
 import { PoolsGate } from "./PoolsGate";
 import { PrintRanking } from "./PrintRanking";
+import { RankingCard } from "./RankingCard";
 import { RankingTable } from "./RankingTable";
 import { TeamTable } from "./TeamTable";
 
 /** Pořadí: the discipline's ranking as it stands, who advances, who does not
  *  continue, and the gate that closes the pools (spec floor-pools, The ranking
- *  has a tab of its own). */
+ *  tab lists who has finished). */
 export default function RankingTab({
   slug,
   discipline,
@@ -32,7 +33,8 @@ export default function RankingTab({
       tab="ranking"
       pools={pools}
       onChanged={onChanged}
-      work={(props) => <RankingView {...props} />}
+      // keyed, so who is still fencing is closed again at the next discipline
+      work={(props) => <RankingView key={props.discipline} {...props} />}
       rail={(props) => (
         <>
           <PoolsGate {...props} />
@@ -49,7 +51,7 @@ function RankingView({ slug, discipline, view, name, onChanged }: ViewProps) {
   const incomplete = incompletePools(view);
   const settled = view.state === "complete" || view.state === "closed";
   const cut = settled ? view.advance : undefined;
-  const fencers = finishedFencers(view);
+  const ranking = view.standings?.ranking ?? [];
   const shared = {
     stopped: view.stopped ?? [],
     name,
@@ -77,27 +79,29 @@ function RankingView({ slug, discipline, view, name, onChanged }: ViewProps) {
         </p>
       )}
       {view.teams !== undefined && (
-        <section className="rail-card">
-          <h2>{t("floor.ranking.teams")}</h2>
-          <TeamTable
-            rows={view.teams}
-            cut={cut}
-            finished={finishedTeams(view, fencers)}
-            {...shared}
-          />
-        </section>
-      )}
-      <section className="rail-card">
-        <h2>{t(view.teams === undefined ? "floor.pools.closedTitle" : "floor.ranking.members")}</h2>
-        <RankingTable
-          rows={view.standings?.ranking ?? []}
-          seeds={seeds}
-          finished={fencers}
-          // in a team discipline the teams advance, not their members
-          cut={view.teams === undefined ? cut : undefined}
+        <RankingCard
+          title={t("floor.ranking.teams")}
+          listed={view.teams.length}
+          waiting={view.waiting?.teams ?? []}
+          table={<TeamTable rows={view.teams} cut={cut} {...shared} />}
           {...shared}
         />
-      </section>
+      )}
+      <RankingCard
+        title={t(view.teams === undefined ? "floor.pools.closedTitle" : "floor.ranking.members")}
+        listed={ranking.length}
+        waiting={view.waiting?.fencers ?? []}
+        table={
+          <RankingTable
+            rows={ranking}
+            seeds={seeds}
+            // in a team discipline the teams advance, not their members
+            cut={view.teams === undefined ? cut : undefined}
+            {...shared}
+          />
+        }
+        {...shared}
+      />
     </>
   );
 }

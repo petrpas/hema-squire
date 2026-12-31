@@ -703,6 +703,9 @@ export interface PoolsView {
   advance?: number;
   /** A team discipline's teams, in the order that seeds the bracket. */
   teams?: RankedTeam[];
+  /** Who the ranking does not list yet, by key: bouts of theirs are waited
+   *  for, or of too many of the team's members. */
+  waiting?: { fencers: string[]; teams: string[] };
 }
 
 export interface ResultIn {

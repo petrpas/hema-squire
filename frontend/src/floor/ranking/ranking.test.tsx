@@ -81,16 +81,32 @@ function order(table = 0): string[] {
     tr.className === "floor-cut" ? "—" : (tr.querySelector("th")?.firstChild?.textContent ?? ""),
   );
 }
+/** What stands opposite each table's heading, as it is seen. */
+const counts = () =>
+  [...(host?.querySelectorAll(".rail-count [aria-hidden]") ?? [])].map((c) => c.textContent);
+/** Who is still fencing under each table: null while closed. */
+const fencing = (table = 0) => {
+  const list = host?.querySelectorAll(".floor-still-fencing")[table]?.querySelector("ul");
+  return list
+    ? [...list.querySelectorAll("li > span")].map((s) => s.firstChild?.textContent)
+    : null;
+};
+const stillFencing = (count: number) => button(t("floor.ranking.stillFencing", { count }));
+/** The first pool is fenced, the second is not. */
+const half = { fencers: ["d", "e", "f"], teams: [] };
+const teamNames = { ...poolsView().names, "team:1": "Vlci", "team:2": "Draci" };
 const panel = () => host?.querySelector("aside")?.textContent;
 
 describe("the ranking", () => {
   it("says it is provisional while results are missing, and names the pools", async () => {
-    await open(poolsView({}, done(10, "abc")));
+    await open(poolsView({ waiting: half }, done(10, "abc")));
 
     expect(host?.textContent).toContain(t("floor.ranking.provisional", { pools: "2" }));
-    expect(order()).toEqual(["Adéla", "Boris", "Cyril", "Dana", "Emil", "Filip"]);
+    expect(order()).toEqual(["Adéla", "Boris", "Cyril"]);
     expect(button(t("floor.pools.close"))).toBeUndefined();
     expect(panel()).toContain(t("floor.ops.idle.running"));
+    // who advances is said of the whole discipline, not of the three listed
+    expect(panel()).toContain(t("floor.pools.advanceCount", { count: 4, total: 6 }));
   });
 
   it("draws the line under the last who advances once complete", async () => {
@@ -126,7 +142,7 @@ describe("the ranking", () => {
       complete({
         teams,
         advance: 1,
-        names: { ...poolsView().names, "team:1": "Vlci", "team:2": "Draci" },
+        names: teamNames,
       }),
       poolsSetup,
       "LT",
@@ -141,40 +157,86 @@ describe("the ranking", () => {
 });
 
 describe("who has finished", () => {
-  const standing = (table: number) =>
-    [
-      ...(host?.querySelectorAll(".floor-ranking")[table]?.querySelectorAll(".floor-finished") ??
-        []),
-    ].map((th) => th.firstChild?.textContent);
+  it("is counted opposite the heading, in words for assistive technology", async () => {
+    await open(poolsView({ waiting: half }, done(10, "abc")));
 
-  it("stands out: fencers with every bout, and teams with enough of them", async () => {
-    // Boris and Cyril still have a bout to fence; the second pool is done
-    const first = [bout(10, "a", "b", won), bout(11, "b", "c"), bout(12, "c", "a", won)];
+    expect(counts()).toEqual(["3/6"]);
+    expect(host?.querySelector(".rail-count .visually-hidden")?.textContent).toBe(
+      t("floor.ranking.listed", { listed: 3, total: 6 }),
+    );
+  });
+
+  it("is counted for teams and for members apart", async () => {
+    const teams = [{ key: "team:1", figure: 1.5, places: [1, 2], members: ["a", "b", "d"] }];
+    const waiting = { fencers: ["d", "e", "f"], teams: ["team:2"] };
+    await open(poolsView({ teams, waiting, advance: 2, names: teamNames }), poolsSetup, "LT");
+
+    expect(counts()).toEqual(["1/2", "3/6"]);
+    expect(order(0)).toEqual(["Vlci"]);
+    expect(panel()).toContain(t("floor.pools.advanceCount", { count: 2, total: 2 }));
+  });
+
+  it("is nobody yet: a sentence stands in place of the table", async () => {
+    await open(poolsView());
+
+    expect(counts()).toEqual(["0/6"]);
+    expect(host?.textContent).toContain(t("floor.ranking.nobody"));
+    expect(host?.querySelector(".floor-ranking")).toBeNull();
+  });
+});
+
+describe("who is still fencing", () => {
+  it("is named by name only once opened", async () => {
+    await open(poolsView({ waiting: { fencers: ["f", "d", "e"], teams: [] } }, done(10, "abc")));
+
+    expect(stillFencing(3)?.getAttribute("aria-expanded")).toBe("false");
+    expect(fencing()).toBeNull();
+    expect(host?.textContent).not.toContain("Dana");
+
+    await click(stillFencing(3));
+    expect(stillFencing(3)?.getAttribute("aria-expanded")).toBe("true");
+    expect(fencing()).toEqual(["Dana", "Emil", "Filip"]);
+  });
+
+  it("is marked there, and moves to the ranking", async () => {
+    const stop = vi.spyOn(poolsApi, "stop").mockResolvedValue(undefined);
+    const read = await open(poolsView({ waiting: half }, done(10, "abc")));
+    const left = { fencers: ["e", "f"], teams: [] };
+    read.mockResolvedValue(poolsView({ waiting: left, stopped: ["d"] }, done(10, "abc")));
+
+    await click(stillFencing(3));
+    await click(host?.querySelector<HTMLElement>(".floor-still-fencing li button"));
+
+    expect(stop).toHaveBeenCalledWith("cup", 2, "d");
+    expect(order()).toEqual(["Adéla", "Boris", "Cyril", "Dana"]);
+    expect(fencing()).toEqual(["Emil", "Filip"]);
+    expect(counts()).toEqual(["4/6"]);
+  });
+
+  it("holds a marked team too few of whose members have finished, to take it back", async () => {
+    const resume = vi.spyOn(poolsApi, "resume").mockResolvedValue(undefined);
+    const waiting = { fencers: [], teams: ["team:1", "team:2"] };
     await open(
-      poolsView(
-        {
-          teams: [
-            { key: "team:1", figure: 1.5, places: [1, 2], members: ["a", "b", "d"] },
-            { key: "team:2", figure: 3.5, places: [3, 4], members: ["c", "e"] },
-          ],
-          names: { ...poolsView().names, "team:1": "Vlci", "team:2": "Draci" },
-        },
-        first,
-        done(20, "def"),
-      ),
+      poolsView({ teams: [], waiting, stopped: ["team:1"], names: teamNames }),
       poolsSetup,
       "LT",
     );
 
-    expect(standing(0)).toEqual(["Vlci"]);
-    expect(standing(1)).toEqual(["Adéla", "Dana", "Emil", "Filip"]);
+    await click(stillFencing(2));
+    expect(fencing()).toEqual(["Draci", "Vlci"]);
+    expect(host?.querySelector(".floor-still-fencing")?.textContent).toContain(
+      t("floor.ranking.stopped"),
+    );
+    await click(button(t("floor.ranking.resume")));
+
+    expect(resume).toHaveBeenCalledWith("cup", 3, "team:1");
   });
 
-  it("is not whoever stopped with bouts missing, though their opponents are", async () => {
-    const first = [bout(10, "a", "b", won), bout(11, "b", "c"), bout(12, "c", "a")];
-    await open(poolsView({ stopped: ["c"] }, first));
+  it("is not offered with nobody waiting", async () => {
+    await open(complete());
 
-    expect(standing(0)).toEqual(["Adéla", "Boris"]);
+    expect(counts()).toEqual(["6/6"]);
+    expect(host?.querySelector(".floor-still-fencing")).toBeNull();
   });
 });
 

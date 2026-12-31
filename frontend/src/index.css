@@ -9313,13 +9313,44 @@ button.floor-item-toggle {
   }
 }
 
-/* a name stands out once its fencer, or enough of its team, has finished */
 .floor-ranking tbody th {
   font-weight: 400;
 }
 
-.floor-ranking tbody th.floor-finished {
-  font-weight: 500;
+/* who the ranking does not list yet, under it, closed until asked for */
+.floor-still-fencing {
+  margin-top: 0.6rem;
+}
+
+.floor-still-fencing > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0;
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.floor-still-fencing ul {
+  margin: 0.3rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.floor-still-fencing li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.2rem 0;
+  border-top: var(--border-w) solid var(--hairline);
+}
+
+@media (max-width: 768px) {
+  .floor-still-fencing > button {
+    min-height: 44px;
+  }
 }
 
 /* under the last who advances: a strong rule, and the count in words */

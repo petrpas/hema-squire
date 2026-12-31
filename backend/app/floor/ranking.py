@@ -1,6 +1,6 @@
 """The ranking after the pools, for the `ranking` tab and for its print (spec
-floor-pools, The ranking has a tab of its own and The ranking prints for the
-wall; design print-pool-ranking D1, D7)."""
+floor-pools, The ranking tab lists who has finished and The ranking prints for
+the wall; designs print-pool-ranking D1, D7 and rank-only-who-has-finished)."""
 
 from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
@@ -17,15 +17,21 @@ from app.floor.roster import FloorDiscipline, Roster
 class Overall:
     """A discipline's own pools as they stand."""
 
-    # the pools' tables, the ranking and the warnings
+    # the pools' tables, the ranking of who has finished, and the warnings
     standings: dict[str, list[dict[str, object]]]
     # who does not continue: persons' keys, and teams'
     gone: set[str]
-    # a team discipline's present teams, and the order that seeds them
+    # a team discipline's present teams, and the order that seeds them: only
+    # teams with enough ranked members
     present: list[people.Entrant]
     teams: list[TeamFigure]
-    # how many of those who continue advance; teams in a team discipline
+    # how many of those who continue advance, ranked yet or not; teams in a
+    # team discipline
     advance: int
+    # who is not ranked yet: a bout of theirs is waited for, or of too many of
+    # the team's members
+    waiting: list[str]
+    waiting_teams: list[str]
 
     @property
     def ranked(self) -> list[str]:
@@ -40,15 +46,32 @@ def _places(ranked: Sequence[str]) -> dict[str, int]:
 def overall(session: Session, tid: int, roster: Roster, discipline: FloorDiscipline) -> Overall:
     standings = poolbouts.standings(session, tid, discipline.id)
     gone = stopped(session, tid, discipline.id)
-    ranked = [str(row["key"]) for row in standings["ranking"]]
+    awaited = poolbouts.awaited(session, tid, discipline.id)
+    everyone = [str(row["key"]) for row in standings["ranking"]]
+    ranked = [key for key in everyone if key not in awaited]
+    standings["ranking"] = [row for row in standings["ranking"] if row["key"] not in awaited]
     present: list[people.Entrant] = []
     teams: list[TeamFigure] = []
+    waiting_teams: list[str] = []
+    entrants = everyone
     if discipline.kind == "team":
         present = people.entrants(session, tid, roster, discipline)
         teams = bracket.team_order(discipline, present, _places(ranked), gone)
-        ranked = [t.key for t in teams]
-    advance = bracket.advance_count(session, discipline, sum(key not in gone for key in ranked))
-    return Overall(standings, gone, present, teams, advance)
+        # the teams there will be once everyone has finished
+        entrants = [t.key for t in bracket.team_order(discipline, present, _places(everyone), gone)]
+        listed = {t.key for t in teams}
+        waiting_teams = sorted(key for key in entrants if key not in listed)
+    return Overall(
+        standings=standings,
+        gone=gone,
+        present=present,
+        teams=teams,
+        advance=bracket.advance_count(
+            session, discipline, sum(key not in gone for key in entrants)
+        ),
+        waiting=sorted(key for key in everyone if key in awaited),
+        waiting_teams=waiting_teams,
+    )
 
 
 # ------------------------------------------------------------ the print

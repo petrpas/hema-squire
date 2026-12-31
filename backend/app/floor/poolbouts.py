@@ -89,6 +89,18 @@ def _waits(bout: FloorBout, gone: set[str]) -> bool:
     return bout.recorded_at is None and bout.a_key not in gone and bout.b_key not in gone
 
 
+def awaited(session: Session, tid: int, discipline: int) -> set[str]:
+    """The fencers some bout is still waited for of. Nobody once the pools are
+    complete (spec floor-pools, The ranking tab lists who has finished)."""
+    gone = stopped(session, tid, discipline)
+    return {
+        key
+        for bout in bouts_of(session, tid, discipline)
+        if _waits(bout, gone)
+        for key in (bout.a_key, bout.b_key)
+    }
+
+
 def state(session: Session, tid: int, discipline: int) -> str:
     """waiting | running | complete | closed (spec floor-pools)."""
     draw = draw_of(session, tid, discipline)
