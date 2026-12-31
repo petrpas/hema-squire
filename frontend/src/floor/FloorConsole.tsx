@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 
 import AccountMenu from "../AccountMenu";
 import { type Account, api, type TournamentDetail } from "../api";
-import Modal from "../Modal";
 import { useAuth } from "../RequireAuth";
 import * as routes from "../routes";
 import BracketTab from "./bracket/BracketTab";
@@ -13,8 +12,9 @@ import DataTab from "./data/DataTab";
 import { FloorLayout } from "./FloorLayout";
 import { FloorRail } from "./FloorRail";
 import type { FloorSummary } from "./floorApi";
+import { LeaveDialog } from "./LeaveDialog";
 import NotYet from "./NotYet";
-import PlanTab from "./plan/PlanTab";
+import PlanTab, { type PlanDraft } from "./plan/PlanTab";
 import PoolResultsTab from "./pool-results/PoolResultsTab";
 import PoolsTab from "./pools/PoolsTab";
 import RankingTab from "./ranking/RankingTab";
@@ -48,12 +48,18 @@ export default function FloorConsole({
   const { onLogout } = useAuth();
   const [account, setAccount] = useState<Account | null>(null);
   const [dirty, setDirty] = useState(false);
-  const [pending, setPending] = useState<FloorTab | null>(null);
-  // the Plan tab's save of its skeleton draft, offered when leaving it
-  const saver = useRef<(() => Promise<boolean>) | null>(null);
-  const setSaver = useCallback((save: (() => Promise<boolean>) | null) => {
-    saver.current = save;
+  // the leaving that waits for the dialog's answer
+  const [pending, setPending] = useState<{ leave: () => void } | null>(null);
+  // the Plan tab's skeleton draft, handed over anew at each of its renders;
+  // the dialog reads it as it acts, so that it corrects what was just refused
+  const held = useRef<PlanDraft | null>(null);
+  const holdDraft = useCallback((draft: PlanDraft | null) => {
+    held.current = draft;
   }, []);
+  const planDraft: PlanDraft = {
+    save: async () => (await held.current?.save()) ?? { kind: "failed" },
+    correct: () => held.current?.correct(),
+  };
   // the discipline last chosen on a step tab, carried to the next step tab
   // opened from the rail, through any detour; for the session only (spec
   // floor-console, Step tabs choose their discipline by tabs, kept across
@@ -79,10 +85,24 @@ export default function FloorConsole({
   // as in the office console (spec floor-setup, Floor Setup saves as office
   // Setup does; spec floor-plan, The skeleton is edited on the Plan tab).
   const guarded = (tab === "setup" || tab === "plan") && dirty;
+  function ask(leave: () => void) {
+    if (guarded) setPending({ leave });
+    else leave();
+  }
   function select(next: FloorTab) {
-    if (next === tab) return;
-    if (guarded) setPending(next);
-    else navigate(pathTo(next));
+    if (next !== tab) ask(() => navigate(pathTo(next)));
+  }
+
+  /** Every link of the top bar, caught where its click arrives, so that one
+   *  added later asks too. A link opened beside the page leaves nothing. */
+  function guardLink(event: MouseEvent) {
+    if (!guarded || event.button !== 0) return;
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest("a") : null;
+    if (link === null || link.target === "_blank") return;
+    event.preventDefault();
+    const to = `${link.pathname}${link.search}${link.hash}`;
+    ask(() => navigate(to));
   }
 
   const planned = summary.plan_schedule !== false;
@@ -90,7 +110,7 @@ export default function FloorConsole({
 
   return (
     <div className="app">
-      <header className="topbar">
+      <header className="topbar" onClickCapture={guardLink}>
         <Link className="logo-button" to={routes.home()} title={t("app.title")}>
           <span className="logo">{t("app.title")}</span>
         </Link>
@@ -107,7 +127,7 @@ export default function FloorConsole({
             {new Date(tournament.date).toLocaleDateString("cs")}
           </div>
         </div>
-        <AccountMenu account={account} onLogout={onLogout} />
+        <AccountMenu account={account} onLogout={onLogout} onLeave={ask} />
       </header>
 
       <div className="floor-body">
@@ -167,7 +187,7 @@ export default function FloorConsole({
               slug={slug}
               onChanged={onChanged}
               onDirtyChange={setDirty}
-              onSaver={setSaver}
+              onDraft={holdDraft}
             />
           ) : tab === "data" ? (
             <DataTab
@@ -187,45 +207,15 @@ export default function FloorConsole({
       </div>
 
       {pending !== null && (
-        <Modal onClose={() => setPending(null)}>
-          <div className="modal">
-            <h2>{t(tab === "plan" ? "floor.leavePlan.title" : "console.leaveSetup.title")}</h2>
-            <p>{t(tab === "plan" ? "floor.leavePlan.body" : "console.leaveSetup.body")}</p>
-            <div className="modal-actions">
-              <button type="button" className="secondary" onClick={() => setPending(null)}>
-                {t("common.cancel")}
-              </button>
-              <button
-                type="button"
-                className={tab === "plan" ? "secondary" : "btn-primary"}
-                onClick={() => {
-                  setDirty(false);
-                  navigate(pathTo(pending));
-                  setPending(null);
-                }}
-              >
-                {t(tab === "plan" ? "floor.leavePlan.confirm" : "console.leaveSetup.confirm")}
-              </button>
-              {tab === "plan" && (
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={async () => {
-                    const next = pending;
-                    setPending(null);
-                    // a refused save stays on Plan, its reasons at the fields
-                    if (saver.current !== null && (await saver.current())) {
-                      setDirty(false);
-                      navigate(pathTo(next));
-                    }
-                  }}
-                >
-                  {t("floor.leavePlan.save")}
-                </button>
-              )}
-            </div>
-          </div>
-        </Modal>
+        <LeaveDialog
+          draft={tab === "plan" ? planDraft : null}
+          onLeave={() => {
+            setPending(null);
+            setDirty(false);
+            pending.leave();
+          }}
+          onStay={() => setPending(null)}
+        />
       )}
     </div>
   );

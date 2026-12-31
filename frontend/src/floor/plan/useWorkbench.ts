@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { ApiError } from "../../api";
 import {
@@ -11,7 +12,12 @@ import {
   type Variants,
 } from "../floorApi";
 import { type FieldErrors, fieldErrors } from "../setup/shared";
+import { refusalTexts, skeletonErrors } from "./refusals";
 import type { VariantsState } from "./VariantsSection";
+
+/** How a save of the skeleton ended (design fix-plan-leave-dialog D2):
+ *  "refused" with each reason as a sentence, "failed" without any. */
+export type SaveOutcome = { kind: "stored" | "failed" } | { kind: "refused"; reasons: string[] };
 
 export interface WorkbenchState extends VariantsState {
   /** the skeleton as stored, or the offered default; null while loading */
@@ -24,9 +30,9 @@ export interface WorkbenchState extends VariantsState {
   k: PinnedK;
   /** pins a discipline's pool count, or leaves it to the planner with null */
   setK: (discipline: number, k: number | null) => void;
-  /** stores the draft without planning; false where the save was refused,
-   *  its reasons then standing at the fields */
-  save: () => Promise<boolean>;
+  /** stores the draft without planning; a refusal's reasons also stand at
+   *  the fields */
+  save: () => Promise<SaveOutcome>;
   /** re-planning from the published version (spec floor-plan, Re-planning
    *  is asked for and never automatic) */
   replan: () => Promise<void>;
@@ -78,6 +84,7 @@ export function useWorkbench({
   /** variants came back: the tab row shows the first */
   onAsked?: () => void;
 }): WorkbenchState {
+  const { t } = useTranslation();
   const [stored, setStored] = useState<Skeleton | null>(null);
   const [draft, setDraft] = useState<SkeletonDay[]>([]);
   const [draftK, setDraftK] = useState<PinnedK>({});
@@ -125,7 +132,7 @@ export function useWorkbench({
       const fields = fieldErrors(error);
       if (fields !== null) {
         // nothing stored, nothing planned; the variants drawn stay
-        setErrors(fields);
+        setErrors(skeletonErrors(fields));
         setRefusal("refused");
       } else if (incomplete(error)) {
         // the skeleton was stored and is incomplete: named beside its rows
@@ -141,25 +148,31 @@ export function useWorkbench({
     }
   }
 
-  async function save(): Promise<boolean> {
+  async function save(): Promise<SaveOutcome> {
     setBusy(true);
     setFailed(false);
     setRefusal(null);
     try {
       await planApi.saveSkeleton(slug, sent(draft, draftK));
       setErrors({});
-      await load();
+      // stored from here on: where reading it back fails, the draft is what
+      // the server holds, new segments only lacking their ids until the next
+      // load
+      await load().catch(() =>
+        setStored((was) => was && { ...was, stored: true, days: draft, k: draftK }),
+      );
       onSaved();
-      return true;
+      return { kind: "stored" };
     } catch (error) {
       const fields = fieldErrors(error);
-      if (fields !== null) {
-        setErrors(fields);
-        setRefusal("refusedSave");
-      } else {
+      if (fields === null) {
         setFailed(true);
+        return { kind: "failed" };
       }
-      return false;
+      const refused = skeletonErrors(fields);
+      setErrors(refused);
+      setRefusal("refusedSave");
+      return { kind: "refused", reasons: refusalTexts(t, refused, draft) };
     } finally {
       setBusy(false);
     }

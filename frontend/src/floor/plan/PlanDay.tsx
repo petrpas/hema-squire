@@ -20,9 +20,16 @@ import { itemHomes, segmentsOf, variantColumns } from "./timeline/variantColumns
 import type { WorkbenchState } from "./useWorkbench";
 import { standingOf } from "./versions";
 
+/** The day and the segment shown, by their place in the order. */
+export interface PlanPlace {
+  day: number;
+  segment: number;
+}
+
 /** The day under the Plan tab's row: its switcher, its timeline, and under
  *  it the selected segment's detail beside the context box (spec floor-plan).
- *  The day and the segment are kept across Kostra and the variants. */
+ *  The day and the segment are the Plan tab's to hold, so that they are kept
+ *  across Kostra and the variants. */
 export function PlanDay({
   slug,
   setup,
@@ -30,6 +37,8 @@ export function PlanDay({
   workbench,
   shown,
   current,
+  place,
+  onPlace,
   onKostra,
   onChanged,
 }: {
@@ -39,19 +48,21 @@ export function PlanDay({
   workbench: WorkbenchState;
   shown: { id: PlanTabId; short: string; variant: Variant }[];
   current: PlanTabId;
+  place: PlanPlace;
+  onPlace: (place: PlanPlace) => void;
   onKostra: () => void;
   onChanged: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const [dayIndex, setDayIndex] = useState(0);
-  const [selected, setSelected] = useState(0);
   const [linked, setLinked] = useState<string | null>(null);
   const errorAt = useErrorText(workbench.errors);
   const { draft } = workbench;
   if (workbench.stored === null) return <p>{t("common.loading")}</p>;
-  const index = Math.min(dayIndex, draft.length - 1);
+  const index = Math.min(place.day, draft.length - 1);
   const day = draft[index];
   if (day === undefined) return null;
+
+  const setSelected = (segment: number) => onPlace({ day: index, segment });
 
   const names = new Map(setup.disciplines.map((d) => [d.id, d.name]));
   const takesFrom = new Map(setup.formats.map((f) => [f.discipline_id, f.takes_pools_from]));
@@ -89,7 +100,7 @@ export function PlanDay({
         pistes: setup.pistes,
         dayLabel: label,
       });
-  const at = Math.min(selected, Math.max(columns.length - 1, 0));
+  const at = Math.min(place.segment, Math.max(columns.length - 1, 0));
   const calls = kostra ? [] : reserveCalls(shownVariant.variant);
   const reserveOf = new Set(
     kostra || shownVariant === undefined
@@ -129,8 +140,7 @@ export function PlanDay({
         days={draft}
         disciplines={setup.disciplines}
         takesFrom={takesFrom}
-        errors={Object.keys(workbench.errors)}
-        errorText={errorAt}
+        errors={workbench.errors}
         missing={missing}
         k={workbench.k}
         counts={plan.pool_counts ?? {}}
@@ -164,8 +174,7 @@ export function PlanDay({
           onEdit={onKostra}
           onGoto={(s) => {
             const d = draft.findIndex((x) => x.date === s.day);
-            if (d >= 0) setDayIndex(d);
-            setSelected(numberOf(s) - 1);
+            onPlace({ day: d >= 0 ? d : index, segment: numberOf(s) - 1 });
           }}
         />
       );
@@ -203,10 +212,7 @@ export function PlanDay({
             days={draft}
             chosen={index}
             flagged={errorDays}
-            onChoose={(d) => {
-              setDayIndex(d);
-              setSelected(0);
-            }}
+            onChoose={(d) => onPlace({ day: d, segment: 0 })}
           />
           <DayLegend order={order} names={names} />
           {kostra && (

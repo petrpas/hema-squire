@@ -2617,7 +2617,10 @@
       "in_use": "A segment uses this piste; remove it from the skeleton first.",
       "finals_reserve": "A finals referee cannot also be a reserve.",
       "needs_officials": "Not without planning the referees.",
-      "finals_main": "A finals referee must be a main referee."
+      "finals_main": "A finals referee must be a main referee.",
+      "too_short": "The name must not be empty.",
+      "too_long": "The text is too long.",
+      "out_of_range": "The value is out of the allowed range."
     },
     "setup": {
       "save": "Save",
@@ -3015,7 +3018,9 @@
         "kLabel": "Number of pools: {{name}}",
         "planner": "planner",
         "where": "Segment {{number}} ({{name}})",
-        "whereDay": "Day {{day}}, segment {{number}} ({{name}})"
+        "whereDay": "Day {{day}}, segment {{number}} ({{name}})",
+        "whereUnnamed": "Segment {{number}}",
+        "whereDayUnnamed": "Day {{day}}, segment {{number}}"
       },
       "across": {
         "title": "{{name}} across variants",
@@ -3353,7 +3358,11 @@
       "title": "unsaved changes to the skeleton",
       "body": "leaving the plan now discards the skeleton's unsaved changes. You can save them before you go.",
       "confirm": "discard and leave",
-      "save": "save and leave"
+      "save": "save and leave",
+      "saving": "saving…",
+      "refused": "the skeleton was not saved. To correct:",
+      "failed": "saving the skeleton failed. Please try again.",
+      "correct": "correct"
     }
   }
 }

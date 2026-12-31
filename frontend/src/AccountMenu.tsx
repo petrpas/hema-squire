@@ -10,9 +10,14 @@ import TournamentCreateDialog, { canCreateTournament } from "./TournamentCreateD
 export default function AccountMenu({
   account,
   onLogout,
+  onLeave = (leave) => leave(),
 }: {
   account: Account | null;
   onLogout: () => void;
+  /** Handed each way out of the page that is not a link, to ask first where
+   *  the page holds unsaved changes (the floor console). Without it the menu
+   *  leaves at once. */
+  onLeave?: (leave: () => void) => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -92,7 +97,7 @@ export default function AccountMenu({
               type="button"
               onClick={() => {
                 close();
-                onLogout();
+                onLeave(onLogout);
               }}
             >
               {t("menu.logout")}
@@ -105,7 +110,7 @@ export default function AccountMenu({
           onClose={() => setCreating(false)}
           onDone={(tournament) => {
             setCreating(false);
-            navigate(routes.consolePath(tournament.slug, "setup"));
+            onLeave(() => navigate(routes.consolePath(tournament.slug, "setup")));
           }}
         />
       )}

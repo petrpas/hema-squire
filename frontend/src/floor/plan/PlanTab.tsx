@@ -6,18 +6,26 @@ import { type FloorSetup, floorApi, type PlanState, planApi, type Variant } from
 import { AssignmentActions, AssignmentSection, useAssignments } from "./AssignmentSection";
 import { VariantContext } from "./context/VariantContext";
 import { InfeasibleText } from "./InfeasibleText";
-import { PlanDay } from "./PlanDay";
+import { PlanDay, type PlanPlace } from "./PlanDay";
 import { type PlanTabId, type PlanTabSpec, PlanTabs } from "./PlanTabs";
 import { PreferencesDialog } from "./PreferencesDialog";
 import { reserveCalls } from "./referees";
+import { firstRefused } from "./refusals";
 import { shortName } from "./timeline/model";
-import { useWorkbench } from "./useWorkbench";
+import { type SaveOutcome, useWorkbench } from "./useWorkbench";
 import { VariantAction } from "./VariantAction";
 import { asVariant, keptVersion, standingOf } from "./versions";
 
 /** Parked: not shown until the process around them is finished (spec
  *  floor-console, Parked features are not shown). Flip to bring one back. */
 const PARKED = { assignment: true, replan: true } as const;
+
+/** What the console's leave dialog does with the skeleton's draft. */
+export interface PlanDraft {
+  save: () => Promise<SaveOutcome>;
+  /** opens Kostra at the first segment the last save refused */
+  correct: () => void;
+}
 
 /** The Plan tab (spec floor-plan, The Plan tab's work is a row of tabs over
  *  one day's timeline): Kostra and the variants as tabs with Plan's actions
@@ -28,19 +36,20 @@ export default function PlanTab({
   slug,
   onChanged,
   onDirtyChange,
-  onSaver,
+  onDraft,
 }: {
   slug: string;
   onChanged: () => void;
   /** the skeleton's draft differs from what is stored: leaving is confirmed */
   onDirtyChange: (dirty: boolean) => void;
-  /** hands the console the skeleton's save, for its leave dialog */
-  onSaver?: (save: (() => Promise<boolean>) | null) => void;
+  /** hands the console the draft, for its leave dialog */
+  onDraft?: (draft: PlanDraft | null) => void;
 }) {
   const { t } = useTranslation();
   const [plan, setPlan] = useState<PlanState | null | "error">(null);
   const [setup, setSetup] = useState<FloorSetup | null>(null);
   const [active, setActive] = useState<PlanTabId>("kostra");
+  const [place, setPlace] = useState<PlanPlace>({ day: 0, segment: 0 });
   const assignments = useAssignments(slug);
 
   const load = useCallback(() => {
@@ -65,11 +74,19 @@ export default function PlanTab({
     onAsked: () => setActive(0),
   });
 
-  const save = workbench.save;
+  const { save, errors } = workbench;
   useEffect(() => {
-    onSaver?.(save);
+    onDraft?.({
+      save,
+      correct: () => {
+        setActive("kostra");
+        // a refusal of a pool count names no segment, and only opens Kostra
+        const first = firstRefused(errors);
+        if (first !== null) setPlace(first);
+      },
+    });
   });
-  useEffect(() => () => onSaver?.(null), [onSaver]);
+  useEffect(() => () => onDraft?.(null), [onDraft]);
 
   if (plan === "error") {
     return (
@@ -249,6 +266,8 @@ export default function PlanTab({
           workbench={workbench}
           shown={shown}
           current={current}
+          place={place}
+          onPlace={setPlace}
           onKostra={() => setActive("kostra")}
           onChanged={changed}
         />

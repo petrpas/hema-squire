@@ -2697,7 +2697,10 @@
       "in_use": "Planš používá některý úsek; nejdřív ji odeber z kostry.",
       "finals_reserve": "Finálový rozhodčí nemůže být zároveň rezerva.",
       "needs_officials": "Bez plánování rozhodčích to nejde.",
-      "finals_main": "Finálový rozhodčí musí být hlavní."
+      "finals_main": "Finálový rozhodčí musí být hlavní.",
+      "too_short": "Název nesmí být prázdný.",
+      "too_long": "Text je příliš dlouhý.",
+      "out_of_range": "Hodnota je mimo povolený rozsah."
     },
     "setup": {
       "save": "Uložit",
@@ -3131,7 +3134,9 @@
         "kLabel": "Počet skupin: {{name}}",
         "planner": "plánovač",
         "where": "Úsek {{number}} ({{name}})",
-        "whereDay": "Den {{day}}, úsek {{number}} ({{name}})"
+        "whereDay": "Den {{day}}, úsek {{number}} ({{name}})",
+        "whereUnnamed": "Úsek {{number}}",
+        "whereDayUnnamed": "Den {{day}}, úsek {{number}}"
       },
       "across": {
         "title": "{{name}} ve variantách",
@@ -3491,7 +3496,11 @@
       "title": "neuložené změny v kostře",
       "body": "opuštěním plánu se neuložené změny kostry zahodí. Můžeš je před odchodem uložit.",
       "confirm": "zahodit a odejít",
-      "save": "uložit a odejít"
+      "save": "uložit a odejít",
+      "saving": "ukládám…",
+      "refused": "kostra se neuložila. Je potřeba opravit:",
+      "failed": "kostru se nepodařilo uložit. Zkus to prosím znovu.",
+      "correct": "opravit"
     }
   }
 }

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type Account, api, type TournamentDetail } from "../api";
+import { type Account, ApiError, api, type TournamentDetail } from "../api";
 import i18n from "../i18n";
+import * as routes from "../routes";
 import FloorRoute from "./FloorRoute";
 import {
   bracketApi,
@@ -83,6 +84,17 @@ function stubViewport(narrow: boolean) {
   }));
 }
 
+const onLogout = vi.fn();
+
+/** Where the router stands, with the query. */
+let place = "";
+
+function Place() {
+  const { pathname, search } = useLocation();
+  place = `${pathname}${search}`;
+  return null;
+}
+
 let host: HTMLElement | null = null;
 let root: Root | null = null;
 
@@ -108,12 +120,14 @@ async function open(
   act(() =>
     root?.render(
       <MemoryRouter initialEntries={[path]}>
+        <Place />
         <Routes>
-          <Route element={<Outlet context={{ onLogout: () => {} }} />}>
+          <Route element={<Outlet context={{ onLogout }} />}>
             <Route path="organizer/:slug/floor" element={<FloorRoute />} />
             <Route path="organizer/:slug/floor/:tab" element={<FloorRoute />} />
             <Route path="organizer/:slug/floor/:tab/:discipline" element={<FloorRoute />} />
           </Route>
+          <Route path="*" element={null} />
         </Routes>
       </MemoryRouter>,
     ),
@@ -154,6 +168,7 @@ function selected(): string | undefined {
 }
 
 beforeEach(() => {
+  onLogout.mockClear();
   void i18n.changeLanguage("cs");
   stubViewport(false);
 });
@@ -349,116 +364,285 @@ describe("the floor console's tabs", () => {
   });
 
   it("asks before leaving Plan with the skeleton's draft unsaved", async () => {
-    await open("/organizer/cup/floor/data");
-    vi.spyOn(planApi, "state").mockResolvedValue({
-      working: null,
-      published: null,
-      history: [],
-      diff: [],
-      pins: [],
-      obstacles: [],
-      sensitivity: null,
-      setup_missing: [],
-    });
-    vi.spyOn(planApi, "skeleton").mockResolvedValue({
-      stored: true,
-      k: {},
-      days: [
-        {
-          date: "2099-12-05",
-          start: "09:00",
-          end: "19:00",
-          stored: true,
-          segments: [
-            {
-              id: 1,
-              name: "Zahájení",
-              fixed: 30,
-              min: null,
-              max: null,
-              window_start: null,
-              window_end: null,
-              lanes: [],
-            },
-          ],
-        },
-      ],
-    });
-    vi.spyOn(officialsApi, "view").mockRejectedValue(new Error("not under test"));
-    click(railTab("plan"));
-    await settle();
-    const name = host?.querySelector<HTMLInputElement>("input.floor-detail-name");
-    act(() => {
-      if (name) {
-        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-        setter?.call(name, "Zahájení turnaje");
-        name.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-    });
+    await openEditedPlan();
 
     click(railTab("data"));
 
-    expect(host?.querySelector("dialog")?.textContent).toContain(t("floor.leavePlan.title"));
+    expect(dialog()?.textContent).toContain(t("floor.leavePlan.title"));
     expect(selected()).toBe("floor-tab-plan");
   });
 
   it("saves the skeleton's draft and leaves, from the leave dialog", async () => {
-    await open("/organizer/cup/floor/data");
-    vi.spyOn(planApi, "state").mockResolvedValue({
-      working: null,
-      published: null,
-      history: [],
-      diff: [],
-      pins: [],
-      obstacles: [],
-      sensitivity: null,
-      setup_missing: [],
-    });
-    vi.spyOn(planApi, "skeleton").mockResolvedValue({
-      stored: true,
-      k: {},
-      days: [
-        {
-          date: "2099-12-05",
-          start: "09:00",
-          end: "19:00",
-          stored: true,
-          segments: [
-            {
-              id: 1,
-              name: "Zahájení",
-              fixed: 30,
-              min: null,
-              max: null,
-              window_start: null,
-              window_end: null,
-              lanes: [],
-            },
-          ],
-        },
-      ],
-    });
-    const save = vi.spyOn(planApi, "saveSkeleton").mockResolvedValue(undefined);
-    vi.spyOn(officialsApi, "view").mockRejectedValue(new Error("not under test"));
-    click(railTab("plan"));
-    await settle();
-    const name = host?.querySelector<HTMLInputElement>("input.floor-detail-name");
-    act(() => {
-      if (name) {
-        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-        setter?.call(name, "Zahájení turnaje");
-        name.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-    });
+    const save = await openEditedPlan();
     click(railTab("data"));
 
-    const leave = [...(host?.querySelectorAll("dialog button") ?? [])].find(
-      (b) => b.textContent === t("floor.leavePlan.save"),
-    );
-    act(() => (leave as HTMLButtonElement | undefined)?.click());
+    click(dialogButton("floor.leavePlan.save"));
     await settle();
 
     expect(save.mock.calls[0]?.[1]?.days[0]?.segments[0]?.name).toBe("Zahájení turnaje");
     expect(selected()).toBe("floor-tab-data");
+  });
+});
+
+/** Two segments, so that the refused one need not be the one shown. */
+const segments = ["Zahájení", "Vyhlášení"].map((name, i) => ({
+  id: i + 1,
+  name,
+  fixed: 30,
+  min: null,
+  max: null,
+  window_start: null,
+  window_end: null,
+  lanes: [],
+}));
+
+/** Opens Plan and renames its first segment, leaving the draft unsaved. */
+async function openEditedPlan() {
+  await open("/organizer/cup/floor/data");
+  vi.spyOn(planApi, "state").mockResolvedValue({
+    working: null,
+    published: null,
+    history: [],
+    diff: [],
+    pins: [],
+    obstacles: [],
+    sensitivity: null,
+    setup_missing: [],
+  });
+  vi.spyOn(planApi, "skeleton").mockResolvedValue({
+    stored: true,
+    k: {},
+    days: [{ date: "2099-12-05", start: "09:00", end: "19:00", stored: true, segments }],
+  });
+  vi.spyOn(officialsApi, "view").mockRejectedValue(new Error("not under test"));
+  const save = vi.spyOn(planApi, "saveSkeleton").mockResolvedValue(undefined);
+  click(railTab("plan"));
+  await settle();
+  const name = nameField();
+  act(() => {
+    if (name) {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(name, "Zahájení turnaje");
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  });
+  return save;
+}
+
+async function openEditedSetup() {
+  await open("/organizer/cup/floor/setup");
+  const named = (text: string) =>
+    [...(host?.querySelectorAll("button") ?? [])].find((b) => b.textContent === text);
+  click(named(t("floor.setup.tabs.pistes")));
+  click(named(t("floor.setup.pistes.add")));
+}
+
+function nameField(): HTMLInputElement | null {
+  return host?.querySelector<HTMLInputElement>("input.floor-detail-name") ?? null;
+}
+
+function dialog(): HTMLDialogElement | null {
+  return host?.querySelector("dialog") ?? null;
+}
+
+function dialogButton(key: string): HTMLButtonElement | undefined {
+  return [...(dialog()?.querySelectorAll("button") ?? [])].find((b) => b.textContent === t(key));
+}
+
+function link(text: string): HTMLAnchorElement | undefined {
+  return [...(host?.querySelectorAll<HTMLAnchorElement>(".topbar a") ?? [])].find(
+    (a) => a.textContent === text,
+  );
+}
+
+/** A click the way a browser sends one: cancelable, which the router and the
+ *  guard both rely on. Answers whether the browser would still follow it. */
+function follow(element: Element | undefined, init: MouseEventInit = {}): boolean {
+  let followed = true;
+  act(() => {
+    followed =
+      element?.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, ...init }),
+      ) ?? false;
+  });
+  return followed;
+}
+
+const refusedName = new ApiError(422, {
+  errors: [{ field: "days.0.segments.1.name", code: "too_short" }],
+});
+
+describe("a save refused or failed on the way out", () => {
+  it("keeps the dialog open with each reason and its segment", async () => {
+    const save = await openEditedPlan();
+    save.mockRejectedValue(refusedName);
+    click(railTab("data"));
+
+    click(dialogButton("floor.leavePlan.save"));
+    await settle();
+
+    expect(selected()).toBe("floor-tab-plan");
+    expect(dialog()?.textContent).toContain(t("floor.leavePlan.refused"));
+    expect(dialog()?.querySelector("li")?.textContent).toBe(
+      `${t("floor.plan.check.where", { number: 2, name: "Vyhlášení" })}: ${t("floor.errors.too_short")}`,
+    );
+  });
+
+  it("goes to the refused segment from a variant", async () => {
+    const save = await openEditedPlan();
+    vi.spyOn(planApi, "variants").mockResolvedValue({
+      variants: [
+        {
+          key: "v",
+          choices: [],
+          metrics: {
+            last_end: {},
+            exclusion_load: 0,
+            collisions: 0,
+            shortage: 0,
+            average_pool: 5,
+            segments: [],
+          },
+          activities: [],
+        },
+      ],
+      infeasible: null,
+      capped: [],
+      empty: [],
+    });
+    const kostra = () => host?.querySelector(".floor-plan-tab-kostra");
+    const askButton = [...(host?.querySelectorAll("button") ?? [])].find(
+      (b) => b.textContent === t("floor.plan.variants.ask"),
+    );
+    // asking reads the skeleton back, so the edit is made again after it
+    click(askButton);
+    await settle();
+    click(kostra());
+    const addSegment = [...(host?.querySelectorAll("button") ?? [])].find(
+      (b) => b.textContent === t("floor.plan.skeleton.add"),
+    );
+    click(addSegment);
+    click(host?.querySelectorAll(".floor-plan-tab")[1]);
+    expect(kostra()?.getAttribute("aria-selected")).toBe("false");
+    save.mockRejectedValue(refusedName);
+    click(railTab("data"));
+    click(dialogButton("floor.leavePlan.save"));
+    await settle();
+
+    click(dialogButton("floor.leavePlan.correct"));
+
+    expect(dialog()).toBeNull();
+    expect(kostra()?.getAttribute("aria-selected")).toBe("true");
+    expect(nameField()?.value).toBe("Vyhlášení");
+    expect(host?.querySelector(".floor-detail .field-error")?.textContent).toBe(
+      t("floor.errors.too_short"),
+    );
+  });
+
+  it("discards and leaves after a refusal", async () => {
+    const save = await openEditedPlan();
+    save.mockRejectedValue(refusedName);
+    click(railTab("data"));
+    click(dialogButton("floor.leavePlan.save"));
+    await settle();
+
+    click(dialogButton("floor.leavePlan.confirm"));
+    await settle();
+
+    expect(selected()).toBe("floor-tab-data");
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a save failed, and leaves once a second one is stored", async () => {
+    const save = await openEditedPlan();
+    save.mockRejectedValueOnce(new Error("offline"));
+    click(railTab("data"));
+    click(dialogButton("floor.leavePlan.save"));
+    await settle();
+    expect(dialog()?.textContent).toContain(t("floor.leavePlan.failed"));
+
+    click(dialogButton("floor.leavePlan.save"));
+    await settle();
+
+    expect(selected()).toBe("floor-tab-data");
+  });
+
+  it("does nothing on Escape while saving", async () => {
+    const save = await openEditedPlan();
+    let store: () => void = () => {};
+    save.mockReturnValue(
+      new Promise<undefined>((resolve) => {
+        store = () => resolve(undefined);
+      }),
+    );
+    click(railTab("data"));
+    click(dialogButton("floor.leavePlan.save"));
+
+    // the key itself is stopped, since the browser closes a dialog on the
+    // second Escape whatever its `cancel` handler says
+    const key = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    act(() => void document.body.dispatchEvent(key));
+    act(() => void dialog()?.dispatchEvent(new Event("cancel", { cancelable: true })));
+    expect(key.defaultPrevented).toBe(true);
+    expect(dialog()).not.toBeNull();
+
+    store();
+    await settle();
+    expect(selected()).toBe("floor-tab-data");
+  });
+});
+
+describe("the top bar with unsaved changes", () => {
+  it.each([
+    { tab: "Plan", edit: openEditedPlan, confirm: "floor.leavePlan.confirm" },
+    { tab: "Setup", edit: openEditedSetup, confirm: "console.leaveSetup.confirm" },
+  ])(
+    "asks at the logo and at a stage link on $tab, and leaves for its address",
+    async ({ edit, confirm }) => {
+      await edit();
+
+      follow(link(t("app.title")));
+      expect(dialog()).not.toBeNull();
+      click(dialogButton("common.cancel"));
+      expect(dialog()).toBeNull();
+      expect(place).toMatch(/^\/organizer\/cup\/floor\//);
+
+      follow(link(t("stage.post")));
+      expect(dialog()).not.toBeNull();
+      click(dialogButton(confirm));
+      await settle();
+      expect(place).toBe(routes.boardPath("cup"));
+    },
+  );
+
+  it("lets a click that opens a new browser tab through", async () => {
+    await openEditedPlan();
+
+    expect(follow(link(t("app.title")), { ctrlKey: true })).toBe(true);
+    expect(dialog()).toBeNull();
+  });
+
+  it("asks nothing without a draft", async () => {
+    await open("/organizer/cup/floor/setup");
+
+    follow(link(t("app.title")));
+    await settle();
+
+    expect(place).toBe(routes.home());
+  });
+
+  it("signs out only once the dialog is answered", async () => {
+    await openEditedPlan();
+    click(host?.querySelector(".account-menu-trigger"));
+    const signOut = [...(host?.querySelectorAll(".account-menu-dropdown button") ?? [])].find(
+      (b) => b.textContent === t("menu.logout"),
+    );
+
+    click(signOut);
+    expect(dialog()?.textContent).toContain(t("floor.leavePlan.title"));
+    expect(onLogout).not.toHaveBeenCalled();
+
+    click(dialogButton("floor.leavePlan.confirm"));
+    expect(onLogout).toHaveBeenCalledTimes(1);
   });
 });

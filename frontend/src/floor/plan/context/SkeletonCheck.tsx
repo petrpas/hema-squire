@@ -1,8 +1,10 @@
 import { useTranslation } from "react-i18next";
 
 import type { FloorDiscipline, PinnedK, SkeletonDay } from "../../floorApi";
+import type { FieldErrors } from "../../setup/shared";
 import { placeMissing } from "../missing";
 import { PoolCountSelect } from "../PoolCountSelect";
+import { refusalTexts, segmentWhere } from "../refusals";
 import { itemsOf } from "../skeleton/skeleton";
 
 /** Kostra's context box (spec floor-plan, Kostra's context box checks the
@@ -15,7 +17,6 @@ export function SkeletonCheck({
   disciplines,
   takesFrom,
   errors,
-  errorText,
   missing,
   k,
   counts,
@@ -24,9 +25,8 @@ export function SkeletonCheck({
   days: SkeletonDay[];
   disciplines: FloorDiscipline[];
   takesFrom: Map<number, number | null>;
-  /** the last refused save's field paths */
-  errors: string[];
-  errorText: (path: string) => string | null;
+  /** the last refused save's field errors */
+  errors: FieldErrors;
   /** what the stored skeleton leaves incomplete */
   missing: string[];
   /** the draft's pinned pool counts */
@@ -37,12 +37,6 @@ export function SkeletonCheck({
 }) {
   const { t } = useTranslation();
   const names = new Map(disciplines.map((d) => [d.id, d.name]));
-  const where = (day: number, segment: number) => {
-    const name = days[day]?.segments[segment]?.name ?? "";
-    return days.length > 1
-      ? t("floor.plan.check.whereDay", { day: day + 1, number: segment + 1, name })
-      : t("floor.plan.check.where", { number: segment + 1, name });
-  };
 
   function listing(discipline: number, item: string): string | null {
     const out: string[] = [];
@@ -64,17 +58,9 @@ export function SkeletonCheck({
     return out.length > 0 ? out.join("; ") : null;
   }
 
-  const refusals = errors.flatMap((path) => {
-    const text = errorText(path);
-    if (text === null) return [];
-    const [day, kind, segment] = path.split(".");
-    if (kind === "segments" && segment !== undefined) {
-      return [`${where(Number(day), Number(segment))}: ${text}`];
-    }
-    return [text];
-  });
+  const refusals = refusalTexts(t, errors, days);
   const incomplete = placeMissing(t, missing, days, names).map((p) =>
-    p.at === null ? p.text : `${where(p.at.day, p.at.segment)}: ${p.text}`,
+    p.at === null ? p.text : `${segmentWhere(t, days, p.at.day, p.at.segment)}: ${p.text}`,
   );
 
   return (

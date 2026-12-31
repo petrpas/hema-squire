@@ -20,7 +20,7 @@ import {
   type Variant,
 } from "../floorApi";
 import { ScheduleGrid } from "../schedule/ScheduleGrid";
-import PlanTab from "./PlanTab";
+import PlanTab, { type PlanDraft } from "./PlanTab";
 
 // The Plan tab (spec floor-plan): choosing a variant, the publish gate's
 // obstacles, and the schedule grid's change marks.
@@ -189,6 +189,13 @@ async function settle() {
   }
 }
 
+/** The draft as the tab hands it to the console's leave dialog. */
+let draft: PlanDraft | null = null;
+
+function holdDraft(next: PlanDraft | null) {
+  draft = next;
+}
+
 async function mount(state: PlanState, answer: FloorSetup = setup) {
   vi.spyOn(planApi, "state").mockResolvedValue(state);
   vi.spyOn(floorApi, "setup").mockResolvedValue(answer);
@@ -196,7 +203,11 @@ async function mount(state: PlanState, answer: FloorSetup = setup) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  act(() => root?.render(<PlanTab slug="cup" onChanged={() => {}} onDirtyChange={() => {}} />));
+  act(() =>
+    root?.render(
+      <PlanTab slug="cup" onChanged={() => {}} onDirtyChange={() => {}} onDraft={holdDraft} />,
+    ),
+  );
   await settle();
 }
 
@@ -341,6 +352,66 @@ describe("the Plan tab", () => {
     select(3);
     expect(detail()?.querySelector(".field-error")).not.toBeNull();
     expect(host?.textContent).toContain(t("floor.plan.tabs.none"));
+  });
+
+  it.each([
+    { by: "saving", field: "days.0.segments.0.name" },
+    { by: "asking", field: "skeleton.days.0.segments.0.name" },
+  ])(
+    "marks a name the request model refuses on $by at its field, segment and day",
+    async ({ by, field }) => {
+      const twoDays: Skeleton = structuredClone(skeleton);
+      const first = twoDays.days[0]!;
+      twoDays.days.push({ ...structuredClone(first), date: "2099-12-06" });
+      await mount(plan());
+      vi.spyOn(planApi, "skeleton").mockResolvedValue(twoDays);
+      act(() => root?.unmount());
+      root = createRoot(host!);
+      act(() => root?.render(<PlanTab slug="cup" onChanged={() => {}} onDirtyChange={() => {}} />));
+      await settle();
+      const refusal = new ApiError(422, { errors: [{ field, code: "too_short" }] });
+      vi.spyOn(planApi, "saveSkeleton").mockRejectedValue(refusal);
+      vi.spyOn(planApi, "variants").mockRejectedValue(refusal);
+
+      type(detail()?.querySelector<HTMLInputElement>("input.floor-detail-name"), "");
+      if (by === "asking") await ask();
+      else {
+        act(() => button(t("floor.plan.tabs.save"))?.click());
+        await settle();
+      }
+
+      expect(detail()?.querySelector(".field-error")?.textContent).toBe(
+        t("floor.errors.too_short"),
+      );
+      const flagged = t("floor.plan.workbench.dayFlagged");
+      const heads = [...(host?.querySelectorAll(".floor-tl-head") ?? [])];
+      expect(heads.map((head) => head.textContent?.includes(flagged))).toEqual([
+        true,
+        false,
+        false,
+      ]);
+      const days = [...(host?.querySelectorAll(".floor-day-switch button") ?? [])];
+      expect(days.map((day) => day.textContent?.includes(flagged))).toEqual([true, false]);
+      // the context box says the same, naming the segment without its empty name
+      expect(host?.querySelector(".floor-check-list")?.textContent).toBe(
+        `${t("floor.plan.check.whereDayUnnamed", { day: 1, number: 1 })}: ${t("floor.errors.too_short")}`,
+      );
+    },
+  );
+
+  it("answers stored for a stored save whose reload fails, and holds no draft", async () => {
+    await mount(plan());
+    vi.spyOn(planApi, "saveSkeleton").mockResolvedValue(undefined);
+    type(detail()?.querySelector<HTMLInputElement>("input.floor-detail-name"), "Nástup");
+    vi.spyOn(planApi, "skeleton").mockRejectedValue(new Error("offline"));
+
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await draft?.save();
+    });
+
+    expect(outcome).toEqual({ kind: "stored" });
+    expect(button(t("floor.plan.tabs.save"))?.disabled).toBe(true);
   });
 
   it("keeps the selected segment across Kostra and a variant, and comes back to edit it", async () => {

@@ -2465,6 +2465,11 @@ tr.row-deleted td.col-actions {
   max-height: 88dvh;
 }
 
+/* a dialog offering three actions, each label on one line beside the others */
+.modal-choice {
+  width: 32rem;
+}
+
 /* On a phone a dialog is not a card resting on a backdrop — it is the screen.
    The offset double frame goes with the inset: an outline drawn 3px outside a
    full-bleed panel is simply cropped by the viewport, leaving a rule down one
@@ -2652,12 +2657,23 @@ tr.row-deleted td.col-actions {
 
 .modal-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 0.6rem;
   margin-top: 0.6rem;
   /* Same caveat as .topbar: inert until viewport-fit=cover. Present so a
      full-bleed dialog's actions clear the home indicator when it is. */
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* The two ways on, together at the right end, the cancel alone at the left. */
+.modal-actions-end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-left: auto;
 }
 
 /* Under a thumb, two buttons side by side on a 360px screen are two small
@@ -2674,8 +2690,14 @@ tr.row-deleted td.col-actions {
   }
 
   .modal-actions > button,
-  .modal-actions > a {
+  .modal-actions > a,
+  .modal-actions-end > button {
     width: 100%;
+  }
+
+  /* its buttons stack with the rest, in the same order */
+  .modal-actions-end {
+    display: contents;
   }
 }
 

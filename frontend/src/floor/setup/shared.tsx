@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -73,17 +74,19 @@ export function useSectionSave(
   return { errors, failed, saving, save };
 }
 
-/** The error a field path carries, or one of its children's, as a sentence. */
+/** The error a field path carries, as a sentence. */
+export function errorSentence(t: TFunction, errors: FieldErrors, path: string): string | null {
+  const found = errors[path];
+  if (found === undefined) return null;
+  const { code, params } = found;
+  // a refusal naming a segment has its own sentence
+  const key = params.segment !== undefined ? `${code}_segment` : code;
+  return t(`floor.errors.${key}`, { ...params, defaultValue: t("floor.errors.invalid") });
+}
+
 export function useErrorText(errors: FieldErrors): (path: string) => string | null {
   const { t } = useTranslation();
-  return (path: string) => {
-    const found = errors[path];
-    if (found === undefined) return null;
-    const { code, params } = found;
-    // a refusal naming a segment has its own sentence
-    const key = params.segment !== undefined ? `${code}_segment` : code;
-    return t(`floor.errors.${key}`, { ...params, defaultValue: t("floor.errors.invalid") });
-  };
+  return (path: string) => errorSentence(t, errors, path);
 }
 
 export function FieldNote({ text }: { text: string | null }) {

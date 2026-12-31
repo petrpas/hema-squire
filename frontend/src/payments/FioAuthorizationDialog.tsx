@@ -47,7 +47,7 @@ export default function FioAuthorizationDialog({
 
   return (
     <Modal onClose={onClose}>
-      <div className="modal">
+      <div className="modal modal-choice">
         <h2>{t("payments.intake.lock.title")}</h2>
         <p className="rail-hint">
           {t("payments.intake.lock.window", {
@@ -67,14 +67,16 @@ export default function FioAuthorizationDialog({
           <button type="button" className="secondary" onClick={onClose}>
             {t("common.cancel")}
           </button>
-          {overlaps && (
-            <button type="button" className="secondary" onClick={onPartial}>
-              {t("payments.intake.lock.partial", { since: day(since) })}
+          <div className="modal-actions-end">
+            {overlaps && (
+              <button type="button" className="secondary" onClick={onPartial}>
+                {t("payments.intake.lock.partial", { since: day(since) })}
+              </button>
+            )}
+            <button type="button" className="btn-primary" onClick={onRetry}>
+              {t("payments.intake.lock.authorized")}
             </button>
-          )}
-          <button type="button" className="btn-primary" onClick={onRetry}>
-            {t("payments.intake.lock.authorized")}
-          </button>
+          </div>
         </div>
       </div>
     </Modal>
