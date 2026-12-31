@@ -493,6 +493,7 @@
     "note": "Poznámka",
     "shared": "Společné položky",
     "problem": "Problém parsování",
+    "unusual": "Neobvyklé skóre",
     "substitutedFor": "místo po {{name}}",
     "substituted": "Náhrada"
   },
@@ -3424,7 +3425,8 @@
         "table": "V tabulce archu je {{a}}:{{b}}.",
         "target": "Skóre je vyšší, než do kolika se zápas šermuje."
       },
-      "recorded": "Zapsáno je {{result}}."
+      "recorded": "Zapsáno je {{result}}.",
+      "unusual": "Zápas se šermuje do {{target}}. Zkontroluj skóre podle papíru."
     },
     "ranking": {
       "provisional": "Pořadí je průběžné. Nedokončené skupiny: {{pools}}.",

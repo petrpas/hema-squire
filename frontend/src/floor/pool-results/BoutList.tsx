@@ -12,6 +12,7 @@ import type { Drafts } from "./useDrafts";
 export function BoutList({
   bouts,
   drafts,
+  target,
   checks,
   name,
   locked,
@@ -21,6 +22,8 @@ export function BoutList({
 }: {
   bouts: PoolBout[];
   drafts: Drafts;
+  /** The point target of a pool bout, where the format states one. */
+  target: number | null;
   /** What to compare with the paper, by bout, where the bouts were read from a
    *  photo. They are then recorded together, by confirming. */
   checks: Map<number, BoutCheck> | null;
@@ -44,6 +47,7 @@ export function BoutList({
             key={bout.id}
             bout={bout}
             draft={drafts.of(bout)}
+            target={target}
             check={checks?.get(bout.id)}
             // a bout read from a photo is not saved on its own
             unsaved={checks === null && drafts.isUnsaved(bout)}
@@ -54,7 +58,7 @@ export function BoutList({
           />
         ))}
       </ol>
-      {!locked && (checks === null ? ready.length > 1 : ready.length > 0) && (
+      {!locked && ready.length > 0 && (
         <button
           type="button"
           className="btn-primary"

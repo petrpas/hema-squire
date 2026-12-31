@@ -255,7 +255,17 @@ color alone.
 - its bouts, in the order and with the sides of the paper sheet, each with both scores, the
   mark for a bout not fenced, and the note;
 - a table of its fencers with the score of each pair and their victories, touches scored,
-  touches received and index, as the paper sheet has it.
+  touches received and index, as the paper sheet has it. A victory's score is set heavier, and
+  a dash fills the cells where a fencer meets themselves.
+
+**Tab order.** The Tab key SHALL go from score to score in the order of the bouts, and from the
+last one to saving what is typed. The mark for a bout not fenced, the note, the mark of an
+unusual score and a bout's own save are not among its stops.
+
+**Unusual scores.** Where the format states a point target, a bout whose typed or recorded score
+is other than the target for the winner and less for the loser SHALL have an exclamation mark
+beside it, which discloses the reason when activated. The mark never keeps a score from being
+saved: time runs out, and a hit can be worth more points.
 
 The table SHALL follow the scores as they are typed, so it can be checked against the paper
 before saving.
@@ -269,6 +279,10 @@ else changed meanwhile is refused, and the present result is shown.
 #### Scenario: The sheet's totals are checked before saving
 - **WHEN** the organizer has typed all fifteen bouts of a pool of six and saved none
 - **THEN** the table states every fencer's victories, touches and index from the typed scores
+
+#### Scenario: A score short of the target
+- **WHEN** a pool bout goes to 5 points and the organizer types 3:2
+- **THEN** the bout is marked as unusual, and can be saved as typed
 
 #### Scenario: Another pool is opened in the middle
 - **WHEN** the organizer has typed four bouts of pool 2 and opens pool 5

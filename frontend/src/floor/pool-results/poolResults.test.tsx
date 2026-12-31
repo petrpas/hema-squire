@@ -85,6 +85,10 @@ function type(element: HTMLInputElement, value: string) {
   });
 }
 
+const rowScores = (n: number) =>
+  host?.querySelectorAll<HTMLInputElement>(`.floor-bout:nth-child(${n}) input[type="number"]`) ??
+  [];
+
 /** The first bout, Adéla against Boris. */
 function typeFirst(a: string, b: string) {
   type(score(1, "a"), a);
@@ -94,6 +98,9 @@ function typeFirst(a: string, b: string) {
 const listed = () => [
   ...(host?.querySelectorAll<HTMLButtonElement>(".floor-entry-list button") ?? []),
 ];
+
+/** Where a fencer's row meets their own column. */
+const SELF = "\u2E3A";
 
 /** A fencer's row of the table: the scores, then V, TS, TR and the index. */
 function row(key: string): string[] {
@@ -167,16 +174,16 @@ describe("typed scores", () => {
 
   it("move the table before anything is saved", async () => {
     await open(poolsView({}, [bout(10, "a", "b"), bout(11, "b", "c", won), bout(12, "c", "a")]));
-    expect(row("b")).toEqual(["", "", "5", "1", "5", "3", "2"]);
+    expect(row("b")).toEqual(["", SELF, "5", "1", "5", "3", "2"]);
 
     typeFirst("4", "1");
     type(score(3, "c"), "2");
     type(score(3, "a"), "2");
 
     // a draw is nobody's victory
-    expect(row("a")).toEqual(["", "4", "2", "1", "6", "3", "3"]);
-    expect(row("b")).toEqual(["1", "", "5", "1", "6", "7", "-1"]);
-    expect(row("c")).toEqual(["2", "3", "", "0", "5", "7", "-2"]);
+    expect(row("a")).toEqual([SELF, "4", "2", "1", "6", "3", "3"]);
+    expect(row("b")).toEqual(["1", SELF, "5", "1", "6", "7", "-1"]);
+    expect(row("c")).toEqual(["2", "3", SELF, "0", "5", "7", "-2"]);
   });
 
   it("are given up when someone recorded the bout meanwhile, and theirs is shown", async () => {
@@ -198,6 +205,57 @@ describe("typed scores", () => {
     // the bout nobody else touched keeps what was typed
     expect(score(2, "c").value).toBe("5");
   });
+});
+
+describe("an unusual score", () => {
+  const mark = () =>
+    host?.querySelector<HTMLButtonElement>(`button[aria-label="${t("marker.unusual")}"]`);
+  const formats = [{ discipline_id: 2, points_pool: 5 }] as FloorSetup["formats"];
+
+  it("is marked unless the winner alone reached the point target", async () => {
+    await open(poolsView(), { ...poolsSetup, formats });
+
+    typeFirst("5", "");
+    expect(mark()).toBeNull();
+    for (const [a, b] of [
+      ["6", "3"],
+      ["2", "3"],
+      ["5", "5"],
+    ] as const) {
+      typeFirst(a, b);
+      expect(mark()).not.toBeNull();
+    }
+    // the reason is told when asked for, and Tab passes the mark by
+    expect(mark()?.tabIndex).toBe(-1);
+    const reason = t("floor.poolResults.unusual", { target: 5 });
+    expect(host?.textContent).not.toContain(reason);
+    await click(mark());
+    expect(host?.textContent).toContain(reason);
+
+    typeFirst("0", "5");
+    expect(mark()).toBeNull();
+  });
+
+  it("is not told where the format states no point target", async () => {
+    await open(poolsView());
+    typeFirst("6", "3");
+    expect(mark()).toBeNull();
+  });
+});
+
+it("lets Tab go from score to score, and then to saving", async () => {
+  await open(poolsView());
+  typeFirst("5", "3");
+
+  const stops = [
+    ...(host?.querySelectorAll<HTMLElement>(
+      ".floor-entry-bouts input, .floor-entry-bouts button",
+    ) ?? []),
+  ].filter((element) => element.tabIndex >= 0);
+  expect(stops).toEqual([
+    ...[1, 2, 3].flatMap((n) => [...rowScores(n)]),
+    button(t("floor.pools.saveSheet", { count: 1 })),
+  ]);
 });
 
 describe("saving", () => {

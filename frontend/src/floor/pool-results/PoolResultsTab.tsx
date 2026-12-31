@@ -96,6 +96,8 @@ export default function PoolResultsTab({
     const pool: DrawPool | undefined = all.find((p) => p.number === chosen) ?? all[0];
     if (pool === undefined) return null;
     const { reading } = pool;
+    const target =
+      pools?.setup.formats.find((f) => f.discipline_id === props.discipline)?.points_pool ?? null;
     const checks = new Map(
       pool.bouts.flatMap((bout) => {
         const found = read.get(bout.id);
@@ -140,6 +142,7 @@ export default function PoolResultsTab({
             <BoutList
               bouts={pool.bouts}
               drafts={drafts}
+              target={target}
               checks={reading?.state === "ready" ? checks : null}
               name={name}
               locked={view.state === "closed"}

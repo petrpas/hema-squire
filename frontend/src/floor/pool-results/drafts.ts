@@ -43,6 +43,15 @@ export function scoresOf(draft: Draft): [number, number] | null {
   return draft.none || a === null || b === null ? null : [a, b];
 }
 
+/** Whether a bout ends otherwise than most do: with the winner on the point
+ *  target and the loser under it. Time running out or a hit for more points
+ *  ends one so as well, so it is only worth a second look. */
+export function isUnusual(draft: Draft, target: number | null): boolean {
+  const scores = scoresOf(draft);
+  if (scores === null || target === null) return false;
+  return Math.max(...scores) !== target || Math.min(...scores) >= target;
+}
+
 function outcomes(a: number, b: number): [Outcome, Outcome] {
   if (a === b) return ["draw", "draw"];
   return a > b ? ["win", "loss"] : ["loss", "win"];

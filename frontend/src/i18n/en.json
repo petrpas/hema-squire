@@ -473,6 +473,7 @@
     "note": "Note",
     "shared": "Shared items",
     "problem": "Parse problem",
+    "unusual": "Unusual score",
     "substitutedFor": "took over from {{name}}",
     "substituted": "Substitution"
   },
@@ -3288,7 +3289,8 @@
         "table": "The sheet’s table says {{a}}:{{b}}.",
         "target": "The score is higher than the bout’s target."
       },
-      "recorded": "Recorded as {{result}}."
+      "recorded": "Recorded as {{result}}.",
+      "unusual": "The bout goes to {{target}}. Check the score against the paper."
     },
     "ranking": {
       "provisional": "The ranking is provisional. Pools not complete: {{pools}}.",

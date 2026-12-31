@@ -7,14 +7,23 @@ import type { Icon } from "@tabler/icons-react";
 export default function RowAction({
   icon: Glyph,
   label,
+  tabIndex,
   onClick,
 }: {
   icon: Icon;
   label: string;
+  /** -1 where Tab passes it by, the action being offered elsewhere as well. */
+  tabIndex?: number;
   onClick: () => void;
 }) {
   return (
-    <button type="button" className="row-action" title={label} onClick={onClick}>
+    <button
+      type="button"
+      className="row-action"
+      title={label}
+      tabIndex={tabIndex}
+      onClick={onClick}
+    >
       <Glyph size={16} stroke={1.5} aria-hidden />
       <span className="visually-hidden">{label}</span>
     </button>

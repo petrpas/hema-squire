@@ -1,18 +1,24 @@
 import { IconDeviceFloppy } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
-
+import NoteMarker from "../../NoteMarker";
 import type { PoolBout } from "../floorApi";
 import RowAction from "../RowAction";
-import { type Draft, resultOf } from "./drafts";
+import { type Draft, isUnusual, resultOf } from "./drafts";
 import type { BoutCheck } from "./reading";
 import type { DraftFields } from "./useDrafts";
 
 /** One bout: both fencers on the sides the paper has them, their scores, the
- *  mark for a bout not fenced and the note. Under them what a photo of the
- *  sheet leaves to compare with the paper. */
+ *  mark for a bout not fenced and the note. An unusual score has a marker
+ *  beside it. Under them what a photo of the sheet leaves to compare with the
+ *  paper.
+ *
+ *  Tab goes from score to score, as the paper is copied; the rest of the row is
+ *  the exception and stays out of its way (spec floor-pools, Results are
+ *  entered one pool at a time). */
 export function BoutRow({
   bout,
   draft,
+  target,
   check,
   unsaved,
   name,
@@ -22,6 +28,8 @@ export function BoutRow({
 }: {
   bout: PoolBout;
   draft: Draft;
+  /** The point target of a pool bout, where the format states one. */
+  target: number | null;
   check: BoutCheck | undefined;
   unsaved: boolean;
   name: (key: string) => string;
@@ -55,10 +63,20 @@ export function BoutRow({
       <span className="floor-bout-a">{name(bout.a)}</span>
       {score("a")}
       {score("b")}
+      <span className="floor-bout-mark">
+        {isUnusual(draft, target) && (
+          <NoteMarker
+            kind="unusual"
+            text={t("floor.poolResults.unusual", { target })}
+            tabIndex={-1}
+          />
+        )}
+      </span>
       <span className="floor-bout-b">{name(bout.b)}</span>
       <label className="floor-bout-none">
         <input
           type="checkbox"
+          tabIndex={-1}
           checked={draft.none}
           disabled={locked}
           onChange={(event) => onEdit({ none: event.target.checked })}
@@ -67,6 +85,7 @@ export function BoutRow({
       </label>
       <input
         type="text"
+        tabIndex={-1}
         className="floor-bout-note"
         maxLength={200}
         aria-label={t("floor.poolResults.noteOf", { n: bout.ordinal })}
@@ -77,7 +96,12 @@ export function BoutRow({
       />
       <span className="floor-bout-save">
         {!locked && unsaved && resultOf(draft) !== null && (
-          <RowAction icon={IconDeviceFloppy} label={t("floor.setup.save")} onClick={onSave} />
+          <RowAction
+            icon={IconDeviceFloppy}
+            label={t("floor.setup.save")}
+            tabIndex={-1}
+            onClick={onSave}
+          />
         )}
       </span>
       {remarks.length > 0 && (

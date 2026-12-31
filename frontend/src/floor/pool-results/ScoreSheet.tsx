@@ -19,10 +19,19 @@ export function ScoreSheet({
   const keys = pool.members.map((member) => member.key);
   const figures = figuresOf(keys, pool.bouts, drafts.of);
 
-  function cell(row: string, column: string): string {
-    if (row === column) return "";
+  function cell(row: string, column: string, first: boolean) {
     const own = figures.get(row)?.against.get(column);
-    return own === null ? "–" : String(own ?? "");
+    const self = row === column;
+    const classes = [
+      first ? "floor-score-part" : "",
+      self ? "floor-score-self" : "",
+      own?.won ? "floor-score-won" : "",
+    ];
+    return (
+      <td key={column} className={classes.filter(Boolean).join(" ") || undefined}>
+        {self ? "\u2E3A" : own === null ? "–" : own?.score}
+      </td>
+    );
   }
 
   return (
@@ -55,17 +64,7 @@ export function ScoreSheet({
             return (
               <tr key={row}>
                 <th scope="row">{name(row)}</th>
-                {keys.map((column, index) => (
-                  <td
-                    key={column}
-                    className={[
-                      index === 0 ? "floor-score-part" : "",
-                      row === column ? "floor-score-self" : "",
-                    ].join(" ")}
-                  >
-                    {cell(row, column)}
-                  </td>
-                ))}
+                {keys.map((column, index) => cell(row, column, index === 0))}
                 <td className="floor-score-part">{own?.v ?? 0}</td>
                 <td>{own?.ts ?? 0}</td>
                 <td>{own?.tr ?? 0}</td>

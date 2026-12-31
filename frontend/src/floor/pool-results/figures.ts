@@ -6,7 +6,7 @@ export interface Figures {
   ts: number;
   tr: number;
   /** This fencer's score against each opponent; null where not fenced. */
-  against: Map<string, number | null>;
+  against: Map<string, { score: number; won: boolean } | null>;
 }
 
 /** Each fencer's figures from the bouts as they stand on the screen, to be
@@ -34,7 +34,7 @@ export function figuresOf(
         if (draft.none) row.against.set(other, null);
         continue;
       }
-      row.against.set(other, own);
+      row.against.set(other, { score: own, won: own > theirs });
       row.ts += own;
       row.tr += theirs;
       if (own > theirs) row.v += 1;

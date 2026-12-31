@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-const GLYPH = { note: "[i]", problem: "[!]", substituted: "[»]", shared: "[i]" } as const;
+const GLYPH = {
+  note: "[i]",
+  problem: "[!]",
+  unusual: "[!]",
+  substituted: "[»]",
+  shared: "[i]",
+} as const;
 
-/** A row's note, its parse problems, or the seat it took over: a marker where there is something to
+/** A row's note, its parse problems, its unusual score, or the seat it took over: a marker where there is something to
  *  read, and nothing at all where there is not (spec `etl-console`, Note and
  *  problem markers).
  *
@@ -12,7 +18,16 @@ const GLYPH = { note: "[i]", problem: "[!]", substituted: "[»]", shared: "[i]" 
  *  organizer's to rewrite. Opening is a click or a keypress, not a hover: this
  *  is content to read, not a hint to glance at, and a marker reachable only by
  *  pointer would put a parse doubt out of reach of the keyboard. */
-export default function NoteMarker({ kind, text }: { kind: keyof typeof GLYPH; text: string }) {
+export default function NoteMarker({
+  kind,
+  text,
+  tabIndex,
+}: {
+  kind: keyof typeof GLYPH;
+  text: string;
+  /** -1 where Tab goes from field to field and passes the marker by. */
+  tabIndex?: number;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLSpanElement>(null);
@@ -39,6 +54,7 @@ export default function NoteMarker({ kind, text }: { kind: keyof typeof GLYPH; t
       <button
         type="button"
         className={`note-marker-button note-marker-${kind}`}
+        tabIndex={tabIndex}
         aria-expanded={open}
         aria-label={label}
         title={label}
