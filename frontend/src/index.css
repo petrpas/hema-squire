@@ -9333,6 +9333,32 @@ button.floor-item-toggle {
   font-weight: 400;
 }
 
+/* whose a team's place is. The box opens upward and leftward: the table
+   scrolls sideways, so one reaching below its last row or past its right edge
+   would be cut off */
+.floor-place {
+  position: relative;
+  display: inline-block;
+}
+
+.floor-place-number {
+  text-decoration: underline dotted var(--ink-faded);
+  text-underline-offset: 3px;
+  cursor: default;
+}
+
+.floor-place .help-hint-box {
+  top: auto;
+  right: 0;
+  bottom: calc(100% + 0.3rem);
+  left: auto;
+}
+
+.floor-place-number:hover + .help-hint-box,
+.floor-place-number:focus + .help-hint-box {
+  display: block;
+}
+
 /* who the ranking does not list yet, under it, closed until asked for */
 .floor-still-fencing {
   margin-top: 0.6rem;

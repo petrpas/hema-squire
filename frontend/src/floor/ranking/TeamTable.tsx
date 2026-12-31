@@ -1,6 +1,8 @@
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { RankedTeam } from "../floorApi";
+import { PlaceName } from "./PlaceName";
 import { type RankedProps, RankedRows } from "./RankedRows";
 
 /** "5.0" and "4.67": a figure always reads as an average. */
@@ -11,7 +13,15 @@ function average(figure: number): string {
 /** A team discipline's teams in the order that seeds the bracket, each with
  *  the places its figure averages (spec floor-bracket, Team disciplines
  *  eliminate teams). */
-export function TeamTable({ rows, ...ranked }: RankedProps & { rows: RankedTeam[] }) {
+export function TeamTable({
+  rows,
+  members,
+  ...ranked
+}: RankedProps & {
+  rows: RankedTeam[];
+  /** The members' keys in the order of their ranking, which the places count. */
+  members: readonly string[];
+}) {
   const { t } = useTranslation();
   return (
     <div className="floor-ranking-scroll">
@@ -33,7 +43,21 @@ export function TeamTable({ rows, ...ranked }: RankedProps & { rows: RankedTeam[
           figures={(row) => (
             <>
               <td>{average(row.figure)}</td>
-              <td>{row.places.join(", ")}</td>
+              <td>
+                {row.places.map((place, index) => {
+                  const member = members[place - 1];
+                  return (
+                    <Fragment key={place}>
+                      {index > 0 && ", "}
+                      {member === undefined ? (
+                        place
+                      ) : (
+                        <PlaceName place={place} name={ranked.name(member)} />
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </td>
             </>
           )}
           {...ranked}

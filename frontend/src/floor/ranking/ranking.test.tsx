@@ -69,6 +69,14 @@ async function open(view: PoolsView, setup: FloorSetup = poolsSetup, discipline 
   return read;
 }
 
+const placed = () => [...(host?.querySelectorAll("[aria-describedby]") ?? [])];
+/** The places a team's figure was computed from, and whom each names. */
+const places = () => placed().map((place) => place.textContent);
+const whose = () =>
+  placed().map(
+    (place) => document.getElementById(place.getAttribute("aria-describedby") ?? "")?.textContent,
+  );
+
 const done = (first: number, keys: string) =>
   [0, 1, 2].map((i) => bout(first + i, keys[i] ?? "", keys[(i + 1) % 3] ?? "", won));
 const complete = (fields: Partial<PoolsView> = {}) =>
@@ -151,8 +159,17 @@ describe("the ranking", () => {
     expect(order(0)).toEqual(["Vlci", "—", "Draci"]);
     expect(order(1)).not.toContain("—");
     const text = host?.querySelector(".floor-ranking")?.textContent;
-    expect(text).toContain("4.673, 5, 6");
-    expect(text).toContain("5.02, 4, 9");
+    expect(text).toContain("4.67");
+    expect(text).toContain("5.0");
+    expect(places()).toEqual(["3", "5", "6", "2", "4"]);
+  });
+
+  it("names whose each place is, as the members' table places them", async () => {
+    const teams = [{ key: "team:1", figure: 3, places: [1, 5], members: ["a", "e"] }];
+    await open(complete({ teams, advance: 1, names: teamNames }), poolsSetup, "LT");
+
+    const members = order(1);
+    expect(whose()).toEqual([members[0], members[4]]);
   });
 });
 

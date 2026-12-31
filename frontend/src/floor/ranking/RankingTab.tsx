@@ -83,7 +83,14 @@ function RankingView({ slug, discipline, view, name, onChanged }: ViewProps) {
           title={t("floor.ranking.teams")}
           listed={view.teams.length}
           waiting={view.waiting?.teams ?? []}
-          table={<TeamTable rows={view.teams} cut={cut} {...shared} />}
+          table={
+            <TeamTable
+              rows={view.teams}
+              members={ranking.map((r) => r.key)}
+              cut={cut}
+              {...shared}
+            />
+          }
           {...shared}
         />
       )}

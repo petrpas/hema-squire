@@ -321,8 +321,9 @@ tab SHALL say so in place of the table.
 
 **A team discipline** SHALL show two tables:
 - first the teams, in the order that seeds the bracket (`floor-bracket`, Team disciplines
-  eliminate teams), each with its figure and the places it was computed from. The line of
-  who advances belongs to this table;
+  eliminate teams), each with its figure and the places it was computed from. Each
+  place discloses the name of the member who holds it, on hover, on focus and on a tap. The
+  line of who advances belongs to this table;
 - below it the members' ranking.
 
 #### Scenario: A provisional ranking
