@@ -2,7 +2,9 @@
 
 ## Purpose
 Define the Bureau 1952 visual design system for Squire UI: a single CSS token source, typography conventions, ledger table behavior, form conventions, button hierarchy, tags/stamps, modal and payment-slip framing, icon usage, an accessibility baseline, a bounded personality "wink budget", a global list of prohibited patterns, and the narrow admission of a live text figure — so all screens read as one coherent, restrained, paper-ledger-inspired system.
+
 ## Requirements
+
 ### Requirement: Single token source
 All color, font, and geometry values used by Squire UI SHALL come from CSS custom properties defined once in `tokens.css`. No component SHALL hardcode a literal hex value or a font-family other than `--font-ui`, `--font-data`, or `--font-doc`.
 
@@ -368,3 +370,24 @@ The pair SHALL be used only as a cover tint and its Setup swatch; tags, faces an
 - **WHEN** the codebase is searched for the red tint's color values
 - **THEN** they appear only in `tokens.css`
 
+### Requirement: The draw's marks
+`tokens.css` SHALL define six muted mark colors for the highlight of the floor's draw
+(`floor-draw`, One category is highlighted at a time). Each SHALL be less saturated than
+`--stamp`. They SHALL NOT count as a second saturated color: `--stamp` remains the only one
+(`Global prohibitions`).
+
+**Where they are worn.** Only as the frame of a tile whose highlighted value is shared, in the
+draw. They are never a text color or a background, and appear on no other screen.
+
+**Telling them apart.** A mark is a color and a line style, solid, dashed or double, so there
+are eighteen. Two marks next to each other in order SHALL differ in both. Each color SHALL reach
+at least 3:1 on `--paper-raised`. The value a mark stands for is always written out, so a mark is
+never the only carrier of a meaning.
+
+#### Scenario: The marks stay in the draw
+- **WHEN** any screen other than the floor's draw is inspected
+- **THEN** none of the mark colors is used on it
+
+#### Scenario: A mark without its color
+- **WHEN** the draw with the club highlighted is seen without color
+- **THEN** each club is still readable on its tile, and the first and the second mark differ in their line style

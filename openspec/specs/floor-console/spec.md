@@ -2,7 +2,9 @@
 
 ## Purpose
 TBD - created by archiving change add-floor-console. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: The tournament day has a console of its own
 A tournament with at least one discipline SHALL have a tournament-day console at
 `/organizer/:slug/floor/:phase`, beside the office console at
@@ -157,7 +159,7 @@ whole, or on the selected discipline, and the parameters of the operation the ta
 |---|---|
 | `data` | adding an entrant, or a team on a team discipline; the selected discipline's ratings refresh with its state line; the line saying the discipline's check-in is closed; the link to the office console's Import phase, where the tournament is kept by the organizer |
 | `checkin` | the selected discipline's counts and its close or reopen gate; under "Všichni", how many fencers have arrived |
-| `pools` | drawing, redrawing and announcing the draw; the call list; closing or reopening the pools; the piste screens' links |
+| `pools` | drawing, redrawing and announcing the draw; its score, what is highlighted in it, turning swaps on and taking them back; the call list; printing the discipline's pool sheets; closing or reopening the pools |
 | `bracket` | confirming the bracket; printing; reopening |
 | `results` | the CSV export; the PDF print |
 
@@ -169,7 +171,7 @@ office's fencer table:
 - correcting a cell of the Data sheet, removing an entrant or undoing the removal, editing a
   team's lineup;
 - ticking a person, withdrawing an entrant or a team;
-- swapping two fencers in a draw;
+- swapping two fencers, or two pools, in a draw;
 - printing one pool's sheet, beside that pool.
 
 Search and the discipline strip stay at the head of the work.
@@ -213,6 +215,14 @@ not shift as states change.
 #### Scenario: A state with nothing to do
 - **WHEN** the organizer opens `pools` at a discipline whose check-in is open
 - **THEN** the operations panel states in one line that nothing can be done until check-in closes
+
+#### Scenario: The draw's switches stand in the panel
+- **WHEN** the organizer opens `pools` at a discipline whose draw is made and not announced
+- **THEN** the panel holds the draw's score, the highlight and "Aktivovat režim výměn", and the swaps themselves are made on the tiles and the pools' heads in the work
+
+#### Scenario: The sheets print from the panel
+- **WHEN** the organizer opens `pools` at a discipline whose draw is announced
+- **THEN** the panel offers "Vytisknout skupiny", and holds no links for the pistes
 
 #### Scenario: The gate stands at its discipline
 - **WHEN** the organizer opens `checkin` at "Všichni" and then at Sabre
