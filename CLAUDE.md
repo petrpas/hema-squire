@@ -66,6 +66,12 @@ Default invocation inside an agent loop:
 
 - Scope to what changed (`tests/test_payment_ledger.py`, `tests/test_registrations.py`,
   `tests/floor`). The full suite belongs to CI and the pre-push hook, not to a per-edit hook.
+- `tests/test_api_contract.py` fuzzes every operation at about two seconds each. In the loop
+  run only the operations the change touches, by a piece of their path:
+  `pytest tests/test_api_contract.py -k "discount-codes"`. The whole file belongs to CI and
+  the pre-push hook.
+- A scope that takes over a minute runs with `-n 4 --dist worksteal`. Not for a file or two:
+  each process imports the app again.
 - Never pass `--cov` during the loop. Coverage reports are for CI.
 - On failure: triage with `--tb=line`, then re-run the single failing test with `--tb=long`.
   Do not dump multiple full tracebacks at once.
@@ -112,9 +118,11 @@ none until `backend/.venv/bin/pre-commit install` and the same with
 own errors rather than handing them to the next gate. Editing a `backend/*.py`
 file reformats it and applies ruff's safe fixes; anything left unfixable comes
 back as a message. Stopping runs basedpyright over the backend and refuses the
-stop while it reports errors. Both are visible and editable through `/hooks`.
-The frontend has no hook of its own: `tsc` would double the wait on every stop,
-and `npm run typecheck` is already a step of finishing frontend work.
+stop while it reports errors; it is skipped when no backend file has changed
+since it last passed (`.claude/hooks/basedpyright-stop.sh`). Both are visible
+and editable through `/hooks`. The frontend has no hook of its own: `tsc` would
+double the wait on every stop, and `npm run typecheck` is already a step of
+finishing frontend work.
 
 Backend work is finished only when both of these pass, from `backend/`:
 

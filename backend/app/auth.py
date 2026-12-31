@@ -49,9 +49,15 @@ from app.models import (
 _bearer = HTTPBearer(auto_error=False)
 
 
+# scrypt's work factor. Not recorded in the stored hash, so changing it locks out
+# every password already set; the test suite lowers it, since it hashes several
+# per test and is not what guards anybody's account (tests/conftest.py)
+SCRYPT_N = 2**14
+
+
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
-    digest = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1)
+    digest = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=SCRYPT_N, r=8, p=1)
     return f"scrypt${salt}${digest.hex()}"
 
 
@@ -60,7 +66,7 @@ def verify_password(password: str, stored: str) -> bool:
         _, salt, digest_hex = stored.split("$")
     except ValueError:
         return False
-    digest = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1)
+    digest = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=SCRYPT_N, r=8, p=1)
     return secrets.compare_digest(digest.hex(), digest_hex)
 
 

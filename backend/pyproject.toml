@@ -68,6 +68,7 @@ dev = [
     "pip-audit>=2.10.1",
     "pre-commit>=4.0",
     "pytest>=9.1.1",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.15.22",
     "schemathesis>=4.26.0",
     "vulture>=2.14",

@@ -16,18 +16,20 @@ os.environ["HEMA_SQUIRE_RATE_LIMIT_ENABLED"] = "false"
 os.environ["HEMA_SQUIRE_FIO_TOKEN_KEY"] = "RcNS2f16NRFQXsKxOLtNxuSXRxd8ZuV95hunoqMOXuQ="
 
 import datetime
+import functools
 import shutil
+import sqlite3
 import zoneinfo
 from pathlib import Path
 
 import hypothesis
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import Engine, create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app import operations, token_activity
+from app import auth, operations, token_activity
 from app.bank import get_fio_client
 from app.config import settings
 from app.constraints import DEFAULT_TIMEZONE
@@ -37,6 +39,10 @@ from app.main import app
 from app.models import Fencer, Role
 from app.privacy import accept_organizer_terms
 from tests.api_token_support import probe  # noqa: F401 -- a fixture, offered to every test
+
+# a password hash is slow on purpose, and a test signs up several people; the
+# cheapest work factor exercises the same code
+auth.SCRYPT_N = 2
 
 # Hypothesis budgets, named as CLAUDE.md's test guidance already refers to them.
 # `dev` is what an edit loop wants: enough inputs to catch a shape error, few
@@ -149,6 +155,25 @@ def migration_db_copy(tmp_path):
     return _copy
 
 
+def _sqlite_connection(engine: Engine) -> sqlite3.Connection:
+    """The one driver connection behind a StaticPool engine."""
+    with engine.connect() as connection:
+        driver = connection.connection.driver_connection
+    if not isinstance(driver, sqlite3.Connection):
+        raise TypeError(f"expected a sqlite3 connection, got {driver!r}")
+    return driver
+
+
+@functools.cache
+def _schema_template() -> Engine:
+    """An empty database holding the schema, built once per test process."""
+    template = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(template)
+    return template
+
+
 @pytest.fixture
 def engine():
     engine = create_engine(
@@ -157,7 +182,9 @@ def engine():
     # the same pragmas production runs on — notably foreign_keys=ON, so an
     # orphan write fails here rather than on the deployment
     apply_sqlite_pragmas(engine)
-    Base.metadata.create_all(engine)
+    # copied rather than created: a full `create_all` per test is time spent on
+    # nothing the test asks about
+    _sqlite_connection(_schema_template()).backup(_sqlite_connection(engine))
     return engine
 
 

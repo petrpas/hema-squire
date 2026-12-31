@@ -56,13 +56,15 @@ repos:
         files: ^frontend/.*\.(ts|tsx|js|jsx|json|jsonc|css)$
         pass_filenames: false
 
-      # On push, not on commit: three minutes is not a per-commit cost, and CI
-      # runs it again anyway. This is the hook CLAUDE.md means when it says the
-      # full suite belongs to CI and the pre-push hook. It runs on the default
-      # Hypothesis profile — `ci` is the fuller budget and belongs to CI.
+      # On push, not on commit: the full suite takes minutes even across four
+      # processes, and CI runs it again anyway. `worksteal` rather than the
+      # default, because the contract fuzzer's tests differ in length tenfold.
+      # This is the hook CLAUDE.md means when it says the full suite belongs to
+      # CI and the pre-push hook. It runs on the default Hypothesis profile —
+      # `ci` is the fuller budget and belongs to CI.
       - id: pytest
         name: pytest (full suite, on push)
-        entry: bash -c 'cd backend && uv run pytest -q'
+        entry: bash -c 'cd backend && uv run pytest -q -n 4 --dist worksteal'
         language: system
         stages: [pre-push]
         files: ^(backend|scripts)/

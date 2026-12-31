@@ -21,7 +21,7 @@
             "type": "command",
             "statusMessage": "basedpyright",
             "timeout": 180,
-            "command": "cd \"${CLAUDE_PROJECT_DIR:-.}/backend\" || exit 0; out=$(env -u VIRTUAL_ENV uv run basedpyright 2>&1) || { printf \"%s\\n\" \"$out\" | tail -30 >&2; exit 2; }"
+            "command": "\"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/basedpyright-stop.sh\""
           }
         ]
       }
