@@ -5,7 +5,7 @@ templates place seeds in: start from [1, 2] and, to double, replace each
 seed s with (s, size + 1 − s). Seeds 1 and 2 meet only in the final.
 """
 
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from dataclasses import dataclass
 
 
@@ -50,7 +50,8 @@ class TeamFigure:
     key: str
     # the average place of the best k members; lower seeds higher
     figure: float
-    best: int
+    # the places it was computed from, the best first
+    places: tuple[int, ...]
 
 
 def team_figure(key: str, places: Sequence[int], k: int) -> TeamFigure | None:
@@ -60,10 +61,11 @@ def team_figure(key: str, places: Sequence[int], k: int) -> TeamFigure | None:
     best = sorted(places)[:k]
     if len(best) < k or k < 1:
         return None
-    return TeamFigure(key=key, figure=sum(best) / k, best=best[0])
+    return TeamFigure(key=key, figure=sum(best) / k, places=tuple(best))
 
 
-def seed_teams(figures: Sequence[TeamFigure]) -> list[str]:
-    """Teams in seed order: the lower figure first, the best single member
-    place breaking a tie, the key keeping it deterministic."""
-    return [f.key for f in sorted(figures, key=lambda f: (f.figure, f.best, f.key))]
+def seed_teams(figures: Sequence[TeamFigure], stopped: Set[str] = frozenset()) -> list[TeamFigure]:
+    """Teams in seed order: those that stopped last, then the lower figure
+    first, the best single member place breaking a tie, the key keeping it
+    deterministic."""
+    return sorted(figures, key=lambda f: (f.key in stopped, f.figure, f.places[0], f.key))

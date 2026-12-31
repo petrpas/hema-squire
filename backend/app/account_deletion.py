@@ -852,6 +852,7 @@ COLUMN_HANDLING: dict[str, tuple[str, str]] = {
     "floor_bouts.outcome_b": ("none", "a bout's outcome"),
     "floor_bouts.note": ("none", "a walkover or a medical, about the bout"),
     "floor_bouts.recorded_by": ("none", "an account id or a piste"),
+    "floor_stopped_entrants.entrant_key": ("none", "a roster key"),
     "floor_pool_rankings.entrant_key": ("none", "a roster key"),
     "floor_pool_rankings.stats": ("none", "bout figures"),
     "floor_bracket_slots.entrant_key": ("none", "a roster key"),

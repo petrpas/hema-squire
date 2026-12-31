@@ -198,13 +198,30 @@ def test_who_advances_is_shown_before_closing(client, auth_headers):
     organizer, ls = drawn(client, auth_headers)
     finish(client, organizer, ls)
 
-    preview = client.get(f"{BASE}/pools/{ls}/close", headers=organizer).json()
+    before = pools_of(client, organizer, ls)
     ok(client.post(f"{BASE}/pools/{ls}/close", headers=organizer))
+    after = pools_of(client, organizer, ls)
 
     # the format advances all
-    assert preview["advance"] == 10
-    assert len(preview["ranking"]) == 10
-    assert pools_of(client, organizer, ls)["state"] == "closed"
+    assert (before["state"], before["advance"]) == ("complete", 10)
+    assert after["state"] == "closed"
+    assert after["standings"]["ranking"] == before["standings"]["ranking"]
+
+
+def test_complete_pools_wait_to_be_closed(client, auth_headers):
+    organizer, ls = drawn(client, auth_headers)
+
+    def waiting() -> tuple[bool, bool]:
+        summary = client.get(f"{BASE}/summary", headers=organizer).json()
+        listed = client.get(f"{BASE}/today", headers=organizer).json()["waiting"]
+        entry = {"tab": "ranking", "discipline": "LS", "code": "pools_open"}
+        return summary["badges"]["ranking"], entry in listed
+
+    assert waiting() == (False, False)
+    finish(client, organizer, ls)
+    assert waiting() == (True, True)
+    ok(client.post(f"{BASE}/pools/{ls}/close", headers=organizer))
+    assert waiting() == (False, False)
 
 
 def test_a_recorded_bout_freezes_its_pool_for_a_replan(client, auth_headers):

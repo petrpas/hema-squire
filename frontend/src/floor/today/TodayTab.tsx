@@ -8,6 +8,14 @@ import { usePolled } from "../usePolled";
 
 const COLUMNS: FloorTab[] = ["checkin", "pools", "bracket", "results"];
 
+/** The Skupiny cell covers three tabs, and leads to the one where its state is
+ *  worked on (spec floor-today, A step's tab opens at a discipline). */
+function tabOf(step: FloorTab, state: string | undefined): FloorTab {
+  if (step !== "pools") return step;
+  if (state === "running") return "pool-results";
+  return state === "complete" || state === "closed" ? "ranking" : "pools";
+}
+
 /** Přehled: discipline × step, each cell a link to its step at its
  *  discipline, and what waits (spec floor-today). Refreshed every fifteen
  *  seconds without a sign of it but the time it last succeeded. */
@@ -42,7 +50,7 @@ export default function TodayTab({ slug }: { slug: string }) {
               <th scope="row">{row.name}</th>
               {COLUMNS.map((step) => (
                 <td key={step}>
-                  <Link to={routes.floorPath(slug, step, row.slug)}>
+                  <Link to={routes.floorPath(slug, tabOf(step, row.steps[step]), row.slug)}>
                     {row.steps[step] === "taken_over"
                       ? t("floor.today.takenOver", {
                           name:

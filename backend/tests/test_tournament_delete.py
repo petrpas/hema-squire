@@ -48,6 +48,7 @@ from app.floor.models import (
     FloorSheetTeam,
     FloorSnapshot,
     FloorSnapshotEntrant,
+    FloorStoppedEntrant,
     FloorWithdrawal,
 )
 from app.main import app
@@ -430,6 +431,11 @@ def populate(session, tournament: Tournament, registration: Registration, actor:
     session.add(
         FloorPoolRanking(
             tournament_id=tid, discipline_id=discipline.id, entrant_key="reg:1", place=1
+        )
+    )
+    session.add(
+        FloorStoppedEntrant(
+            tournament_id=tid, discipline_id=discipline.id, entrant_key="reg:1", marked_at=now
         )
     )
     bracket = FloorBracket(

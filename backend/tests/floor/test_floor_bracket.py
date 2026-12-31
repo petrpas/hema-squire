@@ -183,13 +183,11 @@ def test_a_printed_bracket_shows_results_so_far(client, auth_headers):
     assert response.content.startswith(b"%PDF")
 
 
-def test_a_discipline_that_takes_over_seeds_from_its_source(client, auth_headers):
-    """A second longsword discipline takes over Longsword's pools: the ten
-    placed fencers seed it, and an eleventh who fenced no Longsword pool goes
-    below them, named."""
+def taking_over(client, auth_headers):
+    """A second longsword discipline takes over Longsword's pools, which are
+    announced; an eleventh fencer enters the second one alone."""
     from tests.floor.test_floor_checkin import desk
     from tests.floor.test_floor_plan import choose, publish, ready, variants
-    from tests.floor.test_floor_pools import finish
     from tests.test_entrants import register
 
     organizer, ids = ready(client, auth_headers, both=True)
@@ -220,6 +218,13 @@ def test_a_discipline_that_takes_over_seeds_from_its_source(client, auth_headers
     assert waiting.json()["detail"] == "source_pools_open"
     ok(client.post(f"{BASE}/pools/{ids['LS']}/draw", headers=organizer))
     ok(client.post(f"{BASE}/pools/{ids['LS']}/announce", headers=organizer))
+    return organizer, ids
+
+
+def test_a_discipline_that_takes_over_seeds_from_its_source(client, auth_headers):
+    """The ten placed fencers seed it, and an eleventh who fenced no Longsword
+    pool goes below them, named."""
+    organizer, ids = taking_over(client, auth_headers)
     finish(client, organizer, ids["LS"])
     ok(client.post(f"{BASE}/pools/{ids['LS']}/close", headers=organizer))
 

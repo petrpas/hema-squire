@@ -607,6 +607,8 @@ export interface DrawPool {
   piste_id: number | null;
   planned_start: string | null;
   members: DrawMember[];
+  /** What heads each member's column on the paper sheet, in their order. */
+  initials: string[];
   bouts: PoolBout[];
 }
 
@@ -626,6 +628,16 @@ export interface StatsRow {
   ts: number;
   tr: number;
   ind: number;
+}
+
+/** A team as the bracket would seed it: the average of the places given. */
+export interface RankedTeam {
+  key: string;
+  figure: number;
+  /** The best places, as many as a team has to have members at least. */
+  places: number[];
+  /** Everyone the team fields, by key. */
+  members: string[];
 }
 
 export interface PoolsView {
@@ -655,6 +667,12 @@ export interface PoolsView {
       found: number;
     }[];
   };
+  /** Who is marked "Nepokračuje": persons' keys, and teams'. */
+  stopped?: string[];
+  /** How many advance of those who continue; teams in a team discipline. */
+  advance?: number;
+  /** A team discipline's teams, in the order that seeds the bracket. */
+  teams?: RankedTeam[];
 }
 
 export interface ResultIn {
@@ -700,8 +718,14 @@ export const poolsApi = {
       method: "PUT",
       body: JSON.stringify({ bouts }),
     }),
-  closePreview: (slug: string, discipline: number) =>
-    request<{ ranking: StatsRow[]; advance: number }>(`${pools(slug, discipline)}/close`),
+  stop: (slug: string, discipline: number, key: string) =>
+    request<void>(`${pools(slug, discipline)}/stopped/${encodeURIComponent(key)}`, {
+      method: "PUT",
+    }),
+  resume: (slug: string, discipline: number, key: string) =>
+    request<void>(`${pools(slug, discipline)}/stopped/${encodeURIComponent(key)}`, {
+      method: "DELETE",
+    }),
   close: (slug: string, discipline: number) =>
     request<void>(`${pools(slug, discipline)}/close`, { method: "POST" }),
   reopenPools: (slug: string, discipline: number) =>

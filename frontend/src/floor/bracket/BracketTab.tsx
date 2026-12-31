@@ -125,8 +125,8 @@ export default function BracketTab({
                 {source === selected
                   ? t("floor.bracket.poolsOpen")
                   : t("floor.bracket.sourceOpen", { name: source.name })}{" "}
-                <Link to={routes.floorPath(slug, "pools", source.slug)}>
-                  {t("floor.tabs.pools")}
+                <Link to={routes.floorPath(slug, "ranking", source.slug)}>
+                  {t("floor.tabs.ranking")}
                 </Link>
               </p>
             );

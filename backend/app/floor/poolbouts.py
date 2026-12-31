@@ -8,11 +8,11 @@ from datetime import datetime
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.floor import gates, progress, steps
+from app.floor import gates, people, progress, steps
 from app.floor.engine import pool_stats
-from app.floor.engine.structure import advancing
-from app.floor.models import FloorBout, FloorFormat, FloorPool, FloorPoolRanking
-from app.floor.pools import Refused, bouts_of, draw_of, members_of, pools_of
+from app.floor.models import FloorBout, FloorPool, FloorPoolRanking, FloorStoppedEntrant
+from app.floor.pools import Refused, bouts_of, draw_of, members_of, pools_of, stopped
+from app.floor.roster import FloorDiscipline, Roster
 
 OUTCOMES = ("win", "loss", "draw", "no")
 
@@ -63,6 +63,10 @@ def record(
     return bout
 
 
+def _outcome(stored: str | None) -> pool_stats.Outcome:
+    return stored if stored in ("win", "draw", "no") else "loss"
+
+
 def as_results(bouts: Sequence[FloorBout]) -> list[pool_stats.BoutResult]:
     return [
         pool_stats.BoutResult(
@@ -70,13 +74,19 @@ def as_results(bouts: Sequence[FloorBout]) -> list[pool_stats.BoutResult]:
             b=b.b_key,
             score_a=b.score_a or 0,
             score_b=b.score_b or 0,
-            outcome_a="win" if b.outcome_a == "win" else "loss",
-            outcome_b="win" if b.outcome_b == "win" else "loss",
+            outcome_a=_outcome(b.outcome_a),
+            outcome_b=_outcome(b.outcome_b),
             note=b.note,
         )
         for b in bouts
         if b.recorded_at is not None
     ]
+
+
+def _waits(bout: FloorBout, gone: set[str]) -> bool:
+    """Whether the bout waits for its result: not once one of its fencers is
+    marked as not continuing (spec floor-pools, The pools have four states)."""
+    return bout.recorded_at is None and bout.a_key not in gone and bout.b_key not in gone
 
 
 def state(session: Session, tid: int, discipline: int) -> str:
@@ -87,28 +97,47 @@ def state(session: Session, tid: int, discipline: int) -> str:
     if draw.closed_at is not None:
         return "closed"
     bouts = bouts_of(session, tid, discipline)
-    if bouts and all(b.recorded_at is not None for b in bouts):
+    gone = stopped(session, tid, discipline)
+    if bouts and not any(_waits(b, gone) for b in bouts):
         return "complete"
     return "running"
 
 
-def standings(session: Session, tid: int, discipline: int) -> dict[str, object]:
-    """Each pool's standings and warnings, and the overall ranking."""
+def standings(session: Session, tid: int, discipline: int) -> dict[str, list[dict[str, object]]]:
+    """Each pool's standings and warnings, and the overall ranking: the frozen
+    one once the pools are closed."""
     draw = draw_of(session, tid, discipline)
     if draw is None:
         return {"pools": [], "ranking": [], "warnings": []}
     bouts = bouts_of(session, tid, discipline)
+    gone = stopped(session, tid, discipline)
     pools = pools_of(session, draw)
-    composition = [(p.number, [m.entrant_key for m in members_of(session, p)]) for p in pools]
+    composition = [
+        (
+            p.number,
+            [
+                pool_stats.Ranked(m.entrant_key, m.seed, m.entrant_key in gone)
+                for m in members_of(session, p)
+            ],
+        )
+        for p in pools
+    ]
     out_pools: list[dict[str, object]] = []
-    for pool, (number, keys) in zip(pools, composition, strict=True):
+    for pool, (number, entrants) in zip(pools, composition, strict=True):
         mine = as_results([b for b in bouts if b.pool_id == pool.id])
         out_pools.append(
-            {"number": number, "stats": [_stats_json(s) for s in pool_stats.compute(keys, mine)]}
+            {
+                "number": number,
+                "stats": [_stats_json(s) for s in pool_stats.compute(entrants, mine)],
+            }
         )
-    everyone = [key for _, keys in composition for key in keys]
-    ranking = [_stats_json(s) for s in pool_stats.compute(everyone, as_results(bouts))]
-    warnings = [
+    everyone = [entrant for _, entrants in composition for entrant in entrants]
+    found: list[dict[str, object]] = (
+        [{"key": row.entrant_key, **row.stats} for row in ranking(session, tid, discipline)]
+        if draw.closed_at is not None
+        else [_stats_json(s) for s in pool_stats.compute(everyone, as_results(bouts))]
+    )
+    warnings: list[dict[str, object]] = [
         {
             "pool": w.pool,
             "code": w.code,
@@ -120,7 +149,7 @@ def standings(session: Session, tid: int, discipline: int) -> dict[str, object]:
         # a pool not yet fenced is not inconsistent; it is pending
         if not (w.code == "no_results")
     ]
-    return {"pools": out_pools, "ranking": ranking, "warnings": warnings}
+    return {"pools": out_pools, "ranking": found, "warnings": warnings}
 
 
 def _stats_json(stats: pool_stats.Stats) -> dict[str, object]:
@@ -135,14 +164,68 @@ def _stats_json(stats: pool_stats.Stats) -> dict[str, object]:
     }
 
 
-def close_preview(session: Session, tid: int, discipline: int) -> dict[str, object]:
-    """The ranking, the advancing count and who advances (spec floor-pools,
-    Closing the pools is a gate)."""
-    ranking = standings(session, tid, discipline)["ranking"]
-    fmt = session.scalar(select(FloorFormat).where(FloorFormat.discipline_id == discipline))
-    total = len(ranking) if isinstance(ranking, list) else 0
-    count = advancing(total, fmt.advance if fmt is not None else None)
-    return {"ranking": ranking, "advance": count}
+# ------------------------------------------------------------ "Nepokračuje"
+# (spec floor-pools, An entrant may be marked as not continuing)
+
+
+def _markable(
+    session: Session, tid: int, roster: Roster, discipline: FloorDiscipline, key: str
+) -> None:
+    """Refuse a mark outside running and complete pools, or on somebody who is
+    in neither the discipline's pools nor its teams."""
+    draw = draw_of(session, tid, discipline.id)
+    if draw is None or draw.announced_at is None:
+        raise Refused("draw_not_announced")
+    if draw.closed_at is not None:
+        raise Refused("pools_closed")
+    known = {m.entrant_key for p in pools_of(session, draw) for m in members_of(session, p)}
+    if discipline.kind == "team":
+        known.update(e.key for e in people.entrants(session, tid, roster, discipline))
+    if key not in known:
+        raise Refused("entrant_not_found")
+
+
+def stop(
+    session: Session,
+    tid: int,
+    roster: Roster,
+    discipline: FloorDiscipline,
+    key: str,
+    by: int | None,
+    now: datetime,
+) -> None:
+    """Mark a person or a team as not continuing. Their results stay."""
+    _markable(session, tid, roster, discipline, key)
+    if key in stopped(session, tid, discipline.id):
+        return
+    session.add(
+        FloorStoppedEntrant(
+            tournament_id=tid,
+            discipline_id=discipline.id,
+            entrant_key=key,
+            marked_at=now,
+            marked_by=by,
+        )
+    )
+    session.flush()
+
+
+def resume(
+    session: Session, tid: int, roster: Roster, discipline: FloorDiscipline, key: str
+) -> None:
+    """Take the mark back: the place returns, and the missing bouts wait again."""
+    _markable(session, tid, roster, discipline, key)
+    session.execute(
+        delete(FloorStoppedEntrant).where(
+            FloorStoppedEntrant.tournament_id == tid,
+            FloorStoppedEntrant.discipline_id == discipline.id,
+            FloorStoppedEntrant.entrant_key == key,
+        )
+    )
+    session.flush()
+
+
+# ------------------------------------------------------------ the gate
 
 
 def close(session: Session, tid: int, discipline: int, by: int | None, now: datetime) -> None:
@@ -151,8 +234,7 @@ def close(session: Session, tid: int, discipline: int, by: int | None, now: date
     draw = draw_of(session, tid, discipline)
     if draw is None:
         raise Refused("no_draw")
-    ranking = standings(session, tid, discipline)["ranking"]
-    for place, row in enumerate(ranking if isinstance(ranking, list) else [], start=1):
+    for place, row in enumerate(standings(session, tid, discipline)["ranking"], start=1):
         session.add(
             FloorPoolRanking(
                 tournament_id=tid,

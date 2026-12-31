@@ -8,7 +8,6 @@ import { ApiError } from "../../api";
 import i18n from "../../i18n";
 import { type DrawPool, type FloorSetup, floorApi, type PoolsView, poolsApi } from "../floorApi";
 import * as pdf from "../pdf";
-import { PoolSheet } from "./PoolSheet";
 import PoolsTab from "./PoolsTab";
 
 // The pools and their sheets (specs floor-draw, floor-pools).
@@ -27,6 +26,7 @@ const pool: DrawPool = {
     { key: "b", seed: 3, club: null, nationality: null, team: null },
     { key: "c", seed: 5, club: null, nationality: null, team: null },
   ],
+  initials: ["A", "B", "C"],
   bouts: [
     {
       id: 11,
@@ -88,19 +88,6 @@ function mount(node: React.ReactNode) {
   document.body.append(host);
   root = createRoot(host);
   act(() => root?.render(node));
-}
-
-function input(label: string): HTMLInputElement | null | undefined {
-  return host?.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
-}
-
-function type(element: HTMLInputElement | null | undefined, value: string) {
-  if (!element) return;
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  act(() => {
-    setter?.call(element, value);
-    element.dispatchEvent(new Event("input", { bubbles: true }));
-  });
 }
 
 beforeEach(() => void i18n.changeLanguage("cs"));
@@ -167,7 +154,7 @@ describe("teams spread over the pools", () => {
   it("warns no more once the pools are closed", async () => {
     await open("closed");
 
-    expect(host?.textContent).toContain(t("floor.pools.closedTitle"));
+    expect(host?.querySelector(".floor-draw-pool")).not.toBeNull();
     expect(warning()).toBeUndefined();
   });
 
@@ -217,49 +204,21 @@ describe("printing every pool's sheet", () => {
   });
 });
 
-describe("the sheet", () => {
-  it("saves a whole paper sheet at once", async () => {
-    const transcribe = vi.spyOn(poolsApi, "transcribe").mockResolvedValue(undefined);
-    mount(
-      <PoolSheet
-        slug="cup"
-        discipline={2}
-        pool={pool}
-        name={(k) => view.names[k] ?? k}
-        locked={false}
-        onChanged={() => {}}
-      />,
-    );
+describe("the announced pools", () => {
+  it.each(["running", "complete", "closed"] as const)(
+    "stay readable while %s, with their prints and nothing to swap, enter or close",
+    async (state) => {
+      const opened = vi.spyOn(pdf, "openPdf").mockResolvedValue(undefined);
+      await openTab(state);
 
-    type(input(t("floor.pools.scoreOf", { name: "Adéla" })), "5");
-    type(host?.querySelectorAll<HTMLInputElement>('input[type="number"]')[1], "3");
-    type(host?.querySelectorAll<HTMLInputElement>('input[type="number"]')[2], "2");
-    type(host?.querySelectorAll<HTMLInputElement>('input[type="number"]')[3], "5");
-    const save = [...(host?.querySelectorAll("button") ?? [])].find((b) =>
-      b.textContent?.startsWith(t("floor.pools.saveSheet", { count: 2 }).slice(0, 10)),
-    );
-    act(() => save?.click());
-    await settle();
-
-    expect(transcribe).toHaveBeenCalledWith("cup", 2, [
-      {
-        id: 11,
-        score_a: 5,
-        score_b: 3,
-        outcome_a: "win",
-        outcome_b: "loss",
-        note: null,
-        version: 0,
-      },
-      {
-        id: 12,
-        score_a: 2,
-        score_b: 5,
-        outcome_a: "loss",
-        outcome_b: "win",
-        note: null,
-        version: 0,
-      },
-    ]);
-  });
+      const shown = host?.querySelector(".floor-draw-pool");
+      expect(shown?.textContent).toContain("Adéla");
+      expect(host?.querySelector("input")).toBeNull();
+      const buttons = [...(shown?.querySelectorAll("button") ?? [])];
+      expect(buttons.map((b) => b.textContent)).toEqual([t("floor.pools.print", { number: 1 })]);
+      act(() => buttons[0]?.click());
+      expect(opened).toHaveBeenCalledWith("/api/tournaments/cup/floor/pools/2/sheets/1");
+      expect(host?.textContent).not.toContain(t("floor.pools.close"));
+    },
+  );
 });

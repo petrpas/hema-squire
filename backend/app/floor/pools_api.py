@@ -39,6 +39,7 @@ from app.floor.setup import read_pistes, team_total
 router = APIRouter(prefix="/api/tournaments", tags=["floor"])
 
 Score = Annotated[int, Field(ge=0, le=99)]
+EntrantKey = Annotated[str, StringConstraints(min_length=1, max_length=80)]
 Outcome = Annotated[str, StringConstraints(pattern="^(win|loss|draw|no)$")]
 
 
@@ -142,6 +143,10 @@ def floor_pools(
                 "piste_id": pool.piste_id,
                 "planned_start": pool.planned_start,
                 "members": members[pool.number],
+                # what heads each fencer's column on the paper sheet
+                "initials": sheets.initials(
+                    [names.get(key, key) for key in (str(m["key"]) for m in members[pool.number])]
+                ),
                 "bouts": [
                     {
                         "id": b.id,
@@ -163,7 +168,25 @@ def floor_pools(
             for pool in pools.pools_of(session, draw)
         ],
     }
-    out["standings"] = poolbouts.standings(session, tid, discipline.id)
+    standings = poolbouts.standings(session, tid, discipline.id)
+    gone = pools.stopped(session, tid, discipline.id)
+    ranked = [str(row["key"]) for row in standings["ranking"]]
+    out["standings"] = standings
+    out["stopped"] = sorted(gone)
+    if discipline.kind == "team":
+        present = people.entrants(session, tid, found, discipline)
+        names.update({team.key: team.name for team in present})
+        place = {key: at for at, key in enumerate(ranked, start=1)}
+        teams = bracket.team_order(discipline, present, place, gone)
+        lineups = {team.key: team.members for team in present}
+        out["teams"] = [
+            {"key": t.key, "figure": t.figure, "places": t.places, "members": lineups[t.key]}
+            for t in teams
+        ]
+        ranked = [t.key for t in teams]
+    out["advance"] = bracket.advance_count(
+        session, discipline, sum(key not in gone for key in ranked)
+    )
     return out
 
 
@@ -335,13 +358,49 @@ def floor_transcribe(
     session.commit()
 
 
-@router.get("/{slug}/floor/pools/{discipline_id}/close")
-def floor_pools_close_preview(
-    discipline_id: RowId, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
-) -> dict[str, object]:
+@router.put("/{slug}/floor/pools/{discipline_id}/stopped/{entrant_key}", status_code=204)
+def floor_stop(
+    discipline_id: RowId,
+    entrant_key: EntrantKey,
+    tournament: TournamentDep,
+    session: SessionDep,
+    fencer: FencerDep,
+) -> None:
+    """ "Nepokračuje": a person or a team that has to stop."""
     require_console_access(session, tournament, fencer)
-    discipline = _discipline(tournament, discipline_id)
-    return poolbouts.close_preview(session, tournament.id, discipline.id)
+    discipline = _write(tournament, discipline_id)
+    try:
+        poolbouts.stop(
+            session,
+            tournament.id,
+            roster(session, tournament),
+            discipline,
+            entrant_key,
+            fencer.id,
+            datetime.now(UTC),
+        )
+    except pools.Refused as error:
+        raise _refused(error) from None
+    session.commit()
+
+
+@router.delete("/{slug}/floor/pools/{discipline_id}/stopped/{entrant_key}", status_code=204)
+def floor_resume(
+    discipline_id: RowId,
+    entrant_key: EntrantKey,
+    tournament: TournamentDep,
+    session: SessionDep,
+    fencer: FencerDep,
+) -> None:
+    require_console_access(session, tournament, fencer)
+    discipline = _write(tournament, discipline_id)
+    try:
+        poolbouts.resume(
+            session, tournament.id, roster(session, tournament), discipline, entrant_key
+        )
+    except pools.Refused as error:
+        raise _refused(error) from None
+    session.commit()
 
 
 @router.post("/{slug}/floor/pools/{discipline_id}/close", status_code=204)

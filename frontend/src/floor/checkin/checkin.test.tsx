@@ -396,6 +396,26 @@ describe("the overview", () => {
     expect(waiting?.getAttribute("href")).toBe("/organizer/cup/floor/checkin/LS");
   });
 
+  it.each([
+    ["waiting", "pools"],
+    ["taken_over", "pools"],
+    ["running", "pool-results"],
+    ["complete", "ranking"],
+    ["closed", "ranking"],
+  ])("leads from %s pools to %s", async (state, tab) => {
+    const [row] = today.rows;
+    if (row === undefined) throw new Error("no row");
+    vi.spyOn(checkinApi, "today").mockResolvedValue({
+      ...today,
+      rows: [{ ...row, steps: { ...row.steps, pools: state } }],
+    });
+    await render(<TodayTab slug="cup" />);
+
+    expect(host?.querySelectorAll("tbody a")[1]?.getAttribute("href")).toBe(
+      `/organizer/cup/floor/${tab}/${row.slug}`,
+    );
+  });
+
   it("refreshes every fifteen seconds and says when it last succeeded", async () => {
     vi.useFakeTimers();
     const fetch = vi

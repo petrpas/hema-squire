@@ -1,6 +1,6 @@
 import type { PoolsView } from "../floorApi";
 
-/** What every state of the pools tab is given, its work and its panel alike. */
+/** What the three pools tabs give their work and their panel alike. */
 export interface ViewProps {
   slug: string;
   discipline: number;

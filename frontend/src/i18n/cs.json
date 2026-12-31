@@ -2634,6 +2634,8 @@
       "today": "Přehled",
       "checkin": "Prezence",
       "pools": "Skupiny",
+      "pool-results": "Výsledky skupin",
+      "ranking": "Pořadí",
       "bracket": "Pavouk",
       "results": "Výsledky",
       "schedule": "Rozvrh",
@@ -3187,7 +3189,8 @@
         "checkin_open": "Prezence: {{discipline}} je otevřená a první skupina se blíží",
         "item": "Plán: kostra dne není úplná",
         "order": "Plán: kostra dne není úplná",
-        "pistes": "Plán: kostra dne není úplná"
+        "pistes": "Plán: kostra dne není úplná",
+        "pools_open": "Pořadí: {{discipline}} má skupiny dokončené a čeká na jejich uzavření"
       },
       "steps": {
         "pools": {
@@ -3330,7 +3333,7 @@
         "wave": "Šermíř z jiné souběžné disciplíny nesmí do souběžné vlny.",
         "checkin_open": "Los čeká na uzavřenou prezenci.",
         "plan_not_published": "Los čte skupiny ze zveřejněného plánu; nejdřív plán publikuj.",
-        "stale_version": "Výsledek mezitím někdo změnil; načti ho znovu.",
+        "stale_version": "Výsledek mezitím někdo změnil. Zobrazený je ten současný.",
         "pools_closed": "Skupiny jsou uzavřené.",
         "draw_announced": "Los už je vyhlášený.",
         "too_few": "Na los jsou potřeba aspoň dva šermíři.",
@@ -3341,33 +3344,59 @@
         "pool_not_found": "Skupina v losu není; načti ho znovu.",
         "not_in_draw": "Šermíř v losu není; načti ho znovu.",
         "no_draw": "Los zatím nebyl proveden.",
-        "failed": "Akce se nezdařila."
+        "failed": "Akce se nezdařila.",
+        "draw_not_announced": "Los není vyhlášený.",
+        "pools_incomplete": "Některé zápasy ještě čekají na výsledek.",
+        "results_recorded": "Skupiny nelze znovu otevřít: v pavouku už jsou výsledky.",
+        "entrant_not_found": "V této disciplíně už není; načti pořadí znovu."
       },
-      "scoreOf": "Body: {{name}}",
       "noBout": "nezápaseno",
       "saveSheet_one": "Uložit arch ({{count}} zápas)",
       "saveSheet_few": "Uložit arch ({{count}} zápasy)",
       "saveSheet_many": "Uložit arch ({{count}} zápasu)",
       "saveSheet_other": "Uložit arch ({{count}} zápasů)",
-      "print": "Tisk archu",
+      "print": "Tisk archu skupiny {{number}}",
       "printAll": "Vytisknout skupiny",
       "close": "Uzavřít skupiny",
       "advanceCount": "Postupuje {{count}} z {{total}}.",
       "index": "Index",
-      "advances": "Postup",
-      "yes": "ano",
-      "no": "ne",
       "closedTitle": "Pořadí po skupinách",
       "reopenPools": "Znovu otevřít skupiny",
-      "reopenRefused": "Skupiny nelze znovu otevřít: v pavouku už jsou výsledky.",
       "warnings": {
         "bouts_missing": "Skupina {{pool}}: {{name}} má {{found}} zápasů z {{expected}}.",
         "touches_asymmetric": "Skupina {{pool}}: zásahy nesedí (dané {{expected}}, obdržené {{found}}).",
         "unknown_fencer": "Neznámý šermíř ve výsledcích: {{name}}."
       },
-      "takenOver": "Disciplína nešermuje vlastní skupiny, přebírá výsledky z {{name}}:",
+      "takenOver": "Disciplína nešermuje vlastní skupiny, přebírá výsledky z {{name}}.",
+      "sourceState": "Stav jejích skupin: {{state}}.",
+      "notAnnounced": "Los zatím není vyhlášený.",
       "notDrawn": "Los zatím nebyl proveden.",
       "together": "Členy jednoho týmu nelze držet od sebe. Počet skupin: {{pools}}, členů nejpočetnějšího týmu: {{largest}}, z jednoho týmu v jedné skupině nejvýš: {{most}}."
+    },
+    "poolResults": {
+      "pools": "Skupiny",
+      "progress": "{{done}} z {{total}}",
+      "complete": "hotovo",
+      "unsaved": "neuloženo",
+      "completePools": "Hotové skupiny: {{done}} z {{total}}.",
+      "scoreOf": "Zápas {{n}}, body: {{name}}",
+      "noteOf": "Zápas {{n}}, poznámka",
+      "note": "poznámka"
+    },
+    "ranking": {
+      "provisional": "Pořadí je průběžné. Nedokončené skupiny: {{pools}}.",
+      "teams": "Týmy",
+      "members": "Členové týmů",
+      "team": "Tým",
+      "figure": "Průměr",
+      "places": "Z umístění",
+      "seed": "Nasazení",
+      "advance": "Postup",
+      "stop": "Nepokračuje",
+      "resume": "Vrátit mezi pokračující",
+      "stopped": "nepokračuje",
+      "action": "Akce",
+      "stoppedList": "Nepokračují: {{names}}."
     },
     "piste": "Planš {{name}}",
     "bracket": {
@@ -3454,7 +3483,8 @@
         "takenOver": "Skupiny této disciplíny se nelosují, přebírá je jiná.",
         "poolsOpen": "Pavouk lze potvrdit až po uzavření skupin.",
         "bracketOpen": "Výsledky budou k dispozici po uzavření pavouka.",
-        "running": "Skupiny lze uzavřít, až budou všechny zápasy zapsané."
+        "running": "Skupiny lze uzavřít, až žádný zápas nebude čekat na výsledek.",
+        "notAnnounced": "Nejdřív je potřeba vyhlásit los."
       }
     },
     "leavePlan": {

@@ -13,7 +13,7 @@ from hypothesis import strategies as st
 from app.floor.engine import pool_order
 from app.floor.engine.draw import PoolConfig, PoolFencer, Weights, seed_tier, solve
 from app.floor.engine.hungarian import assign
-from app.floor.engine.pool_stats import BoutResult, check, compute
+from app.floor.engine.pool_stats import BoutResult, Ranked, compute
 
 FIXTURES = json.loads((Path(__file__).parent / "fixtures" / "hema_agent_draws.json").read_text())
 
@@ -63,9 +63,12 @@ def test_the_stats_reproduce_every_recorded_case():
         ]
         got = [
             {"name": s.key, "v": s.v, "m": s.m, "ts": s.ts, "tr": s.tr, "ind": s.ind, "vm": s.vm}
-            for s in compute(case["names"], bouts)
+            for s in compute([Ranked(n, i) for i, n in enumerate(case["names"], 1)], bouts)
         ]
-        assert got == case["result"]
+        # the figures alone: the order is the owner's (test_floor_pool_ranking)
+        assert sorted(got, key=lambda r: r["name"]) == sorted(
+            case["result"], key=lambda r: r["name"]
+        )
 
 
 @given(st.lists(st.lists(st.integers(0, 30), min_size=6, max_size=6), min_size=1, max_size=6))
@@ -125,11 +128,3 @@ def test_nobody_has_two_bouts_running_from_five_fencers_up():
     for size in range(5, 11):
         bouts = pool_order.order(size)
         assert not any(set(a) & set(b) for a, b in itertools.pairwise(bouts)), size
-
-
-def test_the_checks_name_missing_bouts_and_asymmetric_touches():
-    bouts = [BoutResult("a", "b", 5, 3, "win", "loss"), BoutResult("a", "c", 2, 5, "loss", "win")]
-
-    found = check([(1, ["a", "b", "c"])], bouts)
-
-    assert [(w.code, w.subject) for w in found] == [("bouts_missing", "b"), ("bouts_missing", "c")]

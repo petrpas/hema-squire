@@ -619,6 +619,22 @@ class FloorBout(Base):
     version: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class FloorStoppedEntrant(Base):
+    """ "Nepokračuje": a fencer or a team that has to stop. Results stay, they
+    rank last and do not advance (design split-pool-results D4)."""
+
+    __tablename__ = "floor_stopped_entrants"
+    __table_args__ = (UniqueConstraint("discipline_id", "entrant_key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tournament_id: Mapped[int] = mapped_column(ForeignKey("tournaments.id"), index=True)
+    discipline_id: Mapped[int] = mapped_column(ForeignKey("disciplines.id", ondelete="CASCADE"))
+    # a person's or a team's
+    entrant_key: Mapped[str] = mapped_column(String(80))
+    marked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    marked_by: Mapped[int | None] = mapped_column(Integer)
+
+
 class FloorPoolRanking(Base):
     """The overall pool ranking as closing the pools froze it."""
 

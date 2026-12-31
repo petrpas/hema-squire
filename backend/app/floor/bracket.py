@@ -7,6 +7,7 @@ recorded. The bracket closes when its final, and third-place bout, are in.
 """
 
 import hashlib
+from collections.abc import Mapping, Sequence, Set
 from datetime import datetime
 
 from sqlalchemy import delete, select
@@ -23,7 +24,7 @@ from app.floor.models import (
     FloorPlanActivity,
 )
 from app.floor.poolbouts import Result
-from app.floor.pools import Refused, draw_of
+from app.floor.pools import Refused, draw_of, stopped
 from app.floor.roster import FloorDiscipline, Roster
 
 GATE = "bracket"
@@ -75,6 +76,25 @@ def _lot(tid: int, discipline: int, key: str) -> str:
     return hashlib.sha256(f"{tid}:{discipline}:{key}".encode()).hexdigest()
 
 
+def team_order(
+    discipline: FloorDiscipline,
+    teams: Sequence[people.Entrant],
+    place: Mapping[str, int],
+    gone: Set[str],
+) -> list[engine.TeamFigure]:
+    """The teams in the order that seeds them, from their members' places: the
+    frozen ones here, the present ones on `ranking` (design split-pool-results
+    D6). A team with fewer than k placed members has no figure and is left
+    out."""
+    figures = (
+        engine.team_figure(
+            team.key, [place[m] for m in team.members if m in place], discipline.team_min or 1
+        )
+        for team in teams
+    )
+    return engine.seed_teams([f for f in figures if f is not None], gone)
+
+
 def seeded(
     session: Session, tid: int, roster: Roster, discipline: FloorDiscipline
 ) -> tuple[list[str], list[str]]:
@@ -82,7 +102,8 @@ def seeded(
     among them seeded without a place.
 
     Persons are ranked by place, teams by the average place of their best k
-    members. A discipline that takes over reads its source's ranking, and
+    members. Those who stopped are among them, last: the final standing lists
+    them too. A discipline that takes over reads its source's ranking, and
     whoever it does not place goes below every placed entrant (spec
     floor-bracket, A discipline that takes over seeds from its source)."""
     source = source_of(session, discipline.id)
@@ -102,25 +123,31 @@ def seeded(
             ),
         )
         return [e.key for e in placed] + [e.key for e in unplaced], [e.key for e in unplaced]
-    k = discipline.team_min or 1
-    figures: list[engine.TeamFigure] = []
+    gone = stopped(session, tid, source or discipline.id)
+    ordered = [f.key for f in team_order(discipline, found, place, gone)]
     short: list[tuple[float, str, str]] = []
     for team in found:
-        places = [place[m] for m in team.members if m in place]
-        figure = engine.team_figure(team.key, places, k)
-        if figure is not None:
-            figures.append(figure)
-        elif source is not None:
+        if source is not None and team.key not in ordered:
+            places = [place[m] for m in team.members if m in place]
             average = sum(places) / len(places) if places else float("inf")
             short.append((average, _lot(tid, discipline.id, team.key), team.key))
     below = [key for _, _, key in sorted(short)]
-    return engine.seed_teams(figures) + below, below
+    return ordered + below, below
 
 
 def seeded_entrants(
     session: Session, tid: int, roster: Roster, discipline: FloorDiscipline
 ) -> list[str]:
     return seeded(session, tid, roster, discipline)[0]
+
+
+def advance_count(session: Session, discipline: FloorDiscipline, continuing: int) -> int:
+    """How many of those who continue advance: the format's count, or every
+    team."""
+    if discipline.kind == "team":
+        return continuing
+    fmt = session.scalar(select(FloorFormat).where(FloorFormat.discipline_id == discipline.id))
+    return advancing(continuing, fmt.advance if fmt is not None else None)
 
 
 def _shape(
@@ -130,13 +157,11 @@ def _shape(
     draw = draw_of(session, tid, source or discipline.id)
     if draw is None or draw.closed_at is None:
         raise Refused("source_pools_open" if source is not None else "pools_open")
-    keys = seeded_entrants(session, tid, roster, discipline)
+    # who stopped does not advance; for a discipline that takes over, in its source
+    gone = stopped(session, tid, source or discipline.id)
+    keys = [k for k in seeded_entrants(session, tid, roster, discipline) if k not in gone]
     fmt = session.scalar(select(FloorFormat).where(FloorFormat.discipline_id == discipline.id))
-    count = (
-        len(keys)
-        if discipline.kind == "team"
-        else advancing(len(keys), fmt.advance if fmt is not None else None)
-    )
+    count = advance_count(session, discipline, len(keys))
     if count < 2:
         raise Refused("too_few")
     size = 2

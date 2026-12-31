@@ -1,6 +1,8 @@
+import { IconPrinter } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 
 import type { DrawPool } from "../../floorApi";
+import RowAction from "../../RowAction";
 import { FencerTile, type Highlight } from "./FencerTile";
 import type { Picked } from "./useDrawChoices";
 
@@ -15,6 +17,8 @@ export interface PoolContext {
   placed: boolean;
   picked: Picked | null;
   onPick: (picked: Picked) => void;
+  /** Prints one pool's sheet; offered once the draw is announced. */
+  onPrint?: (number: number) => void;
 }
 
 /** One pool of the draw: its number, fencers and bouts, and its fencers in
@@ -32,7 +36,7 @@ export function DrawPoolCard({
   heading?: "h3" | "h4";
 }) {
   const { t } = useTranslation();
-  const { name, highlight, compact, swaps, placed, picked, onPick } = context;
+  const { name, highlight, compact, swaps, placed, picked, onPick, onPrint } = context;
   const label = t("floor.pools.pool", { number: pool.number });
   const chosen = picked?.kind === "pool" && picked.number === pool.number;
   const count = pool.members.length;
@@ -59,6 +63,13 @@ export function DrawPoolCard({
           {t("floor.pools.fencerCount", { count })} ·{" "}
           {t("floor.pools.boutCount", { count: (count * (count - 1)) / 2 })}
         </span>
+        {onPrint && (
+          <RowAction
+            icon={IconPrinter}
+            label={t("floor.pools.print", { number: pool.number })}
+            onClick={() => onPrint(pool.number)}
+          />
+        )}
       </div>
       <ol className="floor-tiles">
         {[...pool.members]

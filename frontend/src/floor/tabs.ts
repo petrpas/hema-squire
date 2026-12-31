@@ -2,9 +2,11 @@ import {
   type Icon,
   IconCalendarCog,
   IconCalendarTime,
+  IconClipboardList,
   IconDatabase,
   IconGridDots,
   IconLayoutDashboard,
+  IconListNumbers,
   IconSettings,
   IconTournament,
   IconTrophy,
@@ -12,7 +14,7 @@ import {
 } from "@tabler/icons-react";
 
 /** The tournament-day console's tabs, in their fixed order (spec
- *  floor-console, Eight tabs in a fixed order). No setting adds, removes or
+ *  floor-console, The tabs stand in a fixed order). No setting adds, removes or
  *  reorders one, with one named exception: "Rozvrh" exists only where a
  *  schedule is planned. What a setting changes otherwise is a tab's content. */
 export const FLOOR_TABS = [
@@ -23,6 +25,8 @@ export const FLOOR_TABS = [
   "today",
   "checkin",
   "pools",
+  "pool-results",
+  "ranking",
   "bracket",
   "results",
 ] as const;
@@ -36,6 +40,8 @@ export const STEP_TABS: ReadonlySet<FloorTab> = new Set([
   "data",
   "checkin",
   "pools",
+  "pool-results",
+  "ranking",
   "bracket",
   "results",
 ]);
@@ -75,6 +81,8 @@ export const TAB_ICONS: Record<FloorTab, Icon> = {
   today: IconLayoutDashboard,
   checkin: IconUserCheck,
   pools: IconGridDots,
+  "pool-results": IconClipboardList,
+  ranking: IconListNumbers,
   bracket: IconTournament,
   results: IconTrophy,
   schedule: IconCalendarTime,

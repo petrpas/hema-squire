@@ -58,7 +58,10 @@ def test_teams_are_seeded_by_their_best_members():
 
     assert draci.figure == 5.0
     assert round(vlci.figure, 2) == 4.67
-    assert seed_teams([draci, vlci]) == ["Vlci", "Draci"]
+    assert [t.key for t in seed_teams([draci, vlci])] == ["Vlci", "Draci"]
+    assert draci.places == (2, 4, 9)
+    # a team that stopped goes last, whatever its figure
+    assert [t.key for t in seed_teams([draci, vlci], {"Vlci"})] == ["Draci", "Vlci"]
 
 
 def test_a_team_short_of_k_placed_members_has_no_figure():

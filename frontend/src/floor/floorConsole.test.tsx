@@ -167,7 +167,7 @@ afterEach(() => {
 });
 
 describe("the floor console's tabs", () => {
-  it("offers eight in their fixed order where no schedule is planned", async () => {
+  it("offers ten in their fixed order where no schedule is planned", async () => {
     await open("/organizer/cup/floor/data", summary({ plan_schedule: false }));
 
     expect(tabs().map((tab) => tab.getAttribute("aria-label"))).toEqual([
@@ -177,6 +177,8 @@ describe("the floor console's tabs", () => {
       t("floor.tabs.today"),
       t("floor.tabs.checkin"),
       t("floor.tabs.pools"),
+      t("floor.tabs.pool-results"),
+      t("floor.tabs.ranking"),
       t("floor.tabs.bracket"),
       t("floor.tabs.results"),
     ]);
@@ -185,7 +187,7 @@ describe("the floor console's tabs", () => {
   it("offers Rozvrh right after Plán where a schedule is planned", async () => {
     await open("/organizer/cup/floor/data", summary({ plan_schedule: true }));
 
-    expect(tabs()).toHaveLength(9);
+    expect(tabs()).toHaveLength(11);
     expect(tabs()[3]?.getAttribute("aria-label")).toBe(t("floor.tabs.schedule"));
   });
 
@@ -230,7 +232,7 @@ describe("the floor console's tabs", () => {
     stubViewport(true);
     await open("/organizer/cup/floor/data", summary({ plan_schedule: true }));
 
-    expect(tabs()).toHaveLength(9);
+    expect(tabs()).toHaveLength(11);
     expect(tabs()[3]?.getAttribute("aria-label")).toBe(t("floor.tabs.schedule"));
   });
 

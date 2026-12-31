@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from app.auth import require_console_access, require_published
 from app.errors import FieldValidationError
-from app.floor import checkin, officiating, people, planning, setup, steps
+from app.floor import checkin, officiating, people, planning, poolbouts, setup, steps
 from app.floor.adapters.office import (
     FencerDep,
     SessionDep,
@@ -58,7 +58,18 @@ from app.floor.schemas import (
 
 router = APIRouter(prefix="/api/tournaments", tags=["floor"])
 
-TABS = ("setup", "data", "plan", "today", "checkin", "pools", "bracket", "results")
+TABS = (
+    "setup",
+    "data",
+    "plan",
+    "today",
+    "checkin",
+    "pools",
+    "pool-results",
+    "ranking",
+    "bracket",
+    "results",
+)
 
 
 def _floor(tournament: TournamentDep) -> None:
@@ -206,6 +217,7 @@ def floor_summary(
         or officiating.unfilled(session, tournament.id) > 0
     )
     badges["checkin"] = bool(checkin.waiting(session, setup_facts(tournament), datetime.now(UTC)))
+    badges["ranking"] = bool(_unclosed(session, tournament))
     return FloorSummaryOut(
         plan_published=published,
         badges=badges,
@@ -609,6 +621,12 @@ def floor_reopen(
     session.commit()
 
 
+def _unclosed(session: SessionDep, tournament: TournamentDep) -> list[FloorDiscipline]:
+    """The disciplines whose pools are complete and not closed."""
+    facts = setup_facts(tournament)
+    return [d for d in facts.disciplines if poolbouts.state(session, facts.id, d.id) == "complete"]
+
+
 def _waiting(session: SessionDep, tournament: TournamentDep) -> list[dict[str, object]]:
     """Everything that waits on the organizer, from every tab's badge
     conditions, each with where it is resolved."""
@@ -632,6 +650,8 @@ def _waiting(session: SessionDep, tournament: TournamentDep) -> list[dict[str, o
         out.append(
             {"tab": "checkin", "discipline": slugs.get(discipline_id), "code": "checkin_open"}
         )
+    for d in _unclosed(session, tournament):
+        out.append({"tab": "ranking", "discipline": d.slug, "code": "pools_open"})
     return out
 
 

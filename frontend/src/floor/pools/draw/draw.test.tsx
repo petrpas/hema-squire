@@ -43,6 +43,7 @@ const pool = (
   piste_id: piste,
   planned_start: piste === null ? null : `2026-12-05T${wave === 1 ? "09" : "11"}:00:00`,
   members,
+  initials: members.map((m) => m.key),
   bouts: [],
 });
 

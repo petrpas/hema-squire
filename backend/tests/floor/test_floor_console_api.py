@@ -59,6 +59,8 @@ def test_the_setup_badge_names_what_waits_until_nothing_does(client, auth_header
         "today": False,
         "checkin": False,
         "pools": False,
+        "pool-results": False,
+        "ranking": False,
         "bracket": False,
         "results": False,
     }

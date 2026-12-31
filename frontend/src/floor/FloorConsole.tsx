@@ -15,7 +15,9 @@ import { FloorRail } from "./FloorRail";
 import type { FloorSummary } from "./floorApi";
 import NotYet from "./NotYet";
 import PlanTab from "./plan/PlanTab";
+import PoolResultsTab from "./pool-results/PoolResultsTab";
 import PoolsTab from "./pools/PoolsTab";
+import RankingTab from "./ranking/RankingTab";
 import ResultsTab from "./results/ResultsTab";
 import ScheduleTab from "./schedule/ScheduleTab";
 import FloorSetupTab from "./setup/FloorSetupTab";
@@ -144,6 +146,20 @@ export default function FloorConsole({
             <BracketTab slug={slug} discipline={discipline} fallback={fallback} />
           ) : tab === "pools" ? (
             <PoolsTab slug={slug} discipline={discipline} fallback={fallback} />
+          ) : tab === "pool-results" ? (
+            <PoolResultsTab
+              slug={slug}
+              discipline={discipline}
+              fallback={fallback}
+              onChanged={onChanged}
+            />
+          ) : tab === "ranking" ? (
+            <RankingTab
+              slug={slug}
+              discipline={discipline}
+              fallback={fallback}
+              onChanged={onChanged}
+            />
           ) : tab === "checkin" ? (
             <CheckinTab slug={slug} discipline={discipline} />
           ) : tab === "plan" ? (

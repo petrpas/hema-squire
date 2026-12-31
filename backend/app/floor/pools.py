@@ -33,6 +33,7 @@ from app.floor.models import (
     FloorPoolMember,
     FloorPoolRanking,
     FloorSettings,
+    FloorStoppedEntrant,
 )
 from app.floor.roster import FloorDiscipline, Roster
 
@@ -86,6 +87,28 @@ def bouts_of(session: Session, tid: int, discipline: int) -> list[FloorBout]:
                 FloorBout.pool_id.is_not(None),
             )
             .order_by(FloorBout.pool_id, FloorBout.ordinal)
+        )
+    )
+
+
+def stopped(session: Session, tid: int, discipline: int) -> set[str]:
+    """The keys marked "Nepokračuje": persons', and in a team discipline
+    teams' too (design split-pool-results D4)."""
+    return set(
+        session.scalars(
+            select(FloorStoppedEntrant.entrant_key).where(
+                FloorStoppedEntrant.tournament_id == tid,
+                FloorStoppedEntrant.discipline_id == discipline,
+            )
+        )
+    )
+
+
+def _forget_stopped(session: Session, tid: int, discipline: int) -> None:
+    session.execute(
+        delete(FloorStoppedEntrant).where(
+            FloorStoppedEntrant.tournament_id == tid,
+            FloorStoppedEntrant.discipline_id == discipline,
         )
     )
 
@@ -621,7 +644,8 @@ def reopen_preview(session: Session, tid: int, discipline: int) -> dict[str, lis
 
 
 def reopen(session: Session, tid: int, discipline: int) -> None:
-    """Unannounce: the bouts and the pin go, the pools stay to adjust."""
+    """Unannounce: the bouts, the marks and the pin go, the pools stay to
+    adjust."""
     draw = draw_of(session, tid, discipline)
     if draw is None or draw.announced_at is None:
         raise Refused("draw_not_announced")
@@ -630,6 +654,7 @@ def reopen(session: Session, tid: int, discipline: int) -> None:
         raise Refused("results_recorded", refusing)
     pool_ids = [p.id for p in pools_of(session, draw)]
     session.execute(delete(FloorBout).where(FloorBout.pool_id.in_(pool_ids)))
+    _forget_stopped(session, tid, discipline)
     session.execute(
         delete(FloorPin).where(
             FloorPin.tournament_id == tid, FloorPin.gate == gate_name(discipline)
@@ -646,6 +671,7 @@ def discard(session: Session, tid: int, discipline: int) -> None:
     if draw is None:
         return
     _delete_pools(session, draw)
+    _forget_stopped(session, tid, discipline)
     session.execute(
         delete(FloorPoolRanking).where(
             FloorPoolRanking.tournament_id == tid, FloorPoolRanking.discipline_id == discipline

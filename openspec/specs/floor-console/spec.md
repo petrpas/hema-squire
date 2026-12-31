@@ -37,8 +37,8 @@ back to the office console, "Po turnaji" SHALL lead to Board (`board-console`), 
 - **WHEN** a signed-in fencer outside the tournament's team opens a floor address
 - **THEN** they are refused as at the office console
 
-### Requirement: Eight tabs in a fixed order
-The floor console SHALL offer eight tabs in the rail, and a ninth, "Rozvrh", where a
+### Requirement: The tabs stand in a fixed order
+The floor console SHALL offer ten tabs in the rail, and an eleventh, "Rozvrh", where a
 schedule is planned. They come in this order:
 
 | Tab | Label |
@@ -50,6 +50,8 @@ schedule is planned. They come in this order:
 | `today` | Přehled |
 | `checkin` | Prezence |
 | `pools` | Skupiny |
+| `pool-results` | Výsledky skupin |
+| `ranking` | Pořadí |
 | `bracket` | Pavouk |
 | `results` | Výsledky |
 
@@ -75,15 +77,19 @@ state that it is not available yet, in one line. It SHALL NOT be hidden.
 
 #### Scenario: Order does not depend on settings
 - **WHEN** a tournament with no team discipline and no schedule planned opens its floor console
-- **THEN** the eight tabs other than "Rozvrh" are offered in the rail in the order above
+- **THEN** the ten tabs other than "Rozvrh" are offered in the rail in the order above
 
 #### Scenario: Rozvrh follows Plán where a schedule is planned
 - **WHEN** "Plánovat rozvrh" is on and the organizer opens the floor console
-- **THEN** the rail offers nine tabs, with "Rozvrh" fourth, right after "Plán"
+- **THEN** the rail offers eleven tabs, with "Rozvrh" fourth, right after "Plán"
 
 #### Scenario: The schedule address without a schedule
 - **WHEN** "Plánovat rozvrh" is off and the organizer opens `/organizer/cup/floor/schedule`
 - **THEN** the console lands on the default tab
+
+#### Scenario: From the draw to the bracket
+- **WHEN** the organizer goes down the rail from "Skupiny"
+- **THEN** "Výsledky skupin", "Pořadí" and "Pavouk" follow in this order
 
 #### Scenario: The default tab follows publication
 - **WHEN** the organizer opens `/organizer/cup/floor` before any plan is published
@@ -146,7 +152,7 @@ wide one. No tab exists only on a narrow screen.
 
 #### Scenario: The rail on a phone
 - **WHEN** the floor console of a tournament with a schedule planned is opened below the canonical breakpoint
-- **THEN** the rail is drawn on the left with the same nine icons as on a wide screen
+- **THEN** the rail is drawn on the left with the same eleven icons as on a wide screen
 
 ### Requirement: A tab's operations stand in a panel on the right
 Beside the work, the floor console SHALL draw an operations panel for the current tab,
@@ -159,7 +165,9 @@ whole, or on the selected discipline, and the parameters of the operation the ta
 |---|---|
 | `data` | adding an entrant, or a team on a team discipline; the selected discipline's ratings refresh with its state line; the line saying the discipline's check-in is closed; the link to the office console's Import phase, where the tournament is kept by the organizer |
 | `checkin` | the selected discipline's counts and its close or reopen gate; under "Všichni", how many fencers have arrived |
-| `pools` | drawing, redrawing and announcing the draw; its score, what is highlighted in it, turning swaps on and taking them back; printing the discipline's pool sheets; closing or reopening the pools |
+| `pools` | drawing, redrawing and announcing the draw; its score, what is highlighted in it, turning swaps on and taking them back; printing the discipline's pool sheets |
+| `pool-results` | how many of the discipline's pools are complete |
+| `ranking` | closing or reopening the pools; the advancing count |
 | `bracket` | confirming the bracket; printing; reopening |
 | `results` | the CSV export; the PDF print |
 
@@ -172,7 +180,9 @@ office's fencer table:
   team's lineup;
 - ticking a person, withdrawing an entrant or a team;
 - swapping two fencers, or two pools, in a draw;
-- printing one pool's sheet, beside that pool.
+- printing one pool's sheet, beside that pool;
+- recording a pool's bouts;
+- marking an entrant as not continuing, or taking the mark back.
 
 Search and the discipline strip stay at the head of the work.
 
@@ -224,6 +234,10 @@ not shift as states change.
 - **WHEN** the organizer opens `pools` at a discipline whose draw is announced
 - **THEN** the panel offers "Vytisknout skupiny", and holds no links for the pistes
 
+#### Scenario: The pools close from Pořadí
+- **WHEN** every bout of Sabre's pools is recorded
+- **THEN** `ranking` at Sabre offers "Uzavřít skupiny" in its panel, and neither `pools` nor `pool-results` offers it
+
 #### Scenario: The gate stands at its discipline
 - **WHEN** the organizer opens `checkin` at "Všichni" and then at Sabre
 - **THEN** the panel states the fencers arrived and offers no gate under "Všichni", and offers Sabre's close gate at Sabre
@@ -261,8 +275,8 @@ control names the panel ("Operace"). A tab with no operations panel has no contr
 - **THEN** the head of the work offers no "Operace" control
 
 ### Requirement: Step tabs choose their discipline by tabs, kept across the console
-On `data`, `checkin`, `pools`, `bracket` and `results`, the discipline SHALL be chosen
-from a strip of discipline tabs at the head of the work. A drop-down SHALL NOT be used.
+On `data`, `checkin`, `pools`, `pool-results`, `ranking`, `bracket` and `results`, the
+discipline SHALL be chosen from a strip of discipline tabs at the head of the work. A drop-down SHALL NOT be used.
 
 **The strip.**
 - **Order and names.** It lists the tournament's disciplines in the order floor Setup
