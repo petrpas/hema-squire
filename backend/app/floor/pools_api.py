@@ -628,6 +628,27 @@ def floor_bracket(
             except pools.Refused:
                 out["proposal"] = None
         return out
+    places = bracket.planned_places(session, row)
+    bouts = []
+    for b in bracket.bouts_of(session, row):
+        place = places.get((b.round or 0, b.position or 0))
+        bouts.append(
+            {
+                "id": b.id,
+                "round": b.round,
+                "position": b.position,
+                "a": b.a_key,
+                "b": b.b_key,
+                "score_a": b.score_a,
+                "score_b": b.score_b,
+                "outcome_a": b.outcome_a,
+                "outcome_b": b.outcome_b,
+                "note": b.note,
+                "piste_id": place.piste_id if place is not None else None,
+                "starts_at": place.starts_at if place is not None else None,
+                "version": b.version,
+            }
+        )
     out["bracket"] = {
         "size": row.size,
         "advancing": row.advancing,
@@ -645,23 +666,7 @@ def floor_bracket(
                 bracket.slots_of(session, row).values(), key=lambda s: (s.round, s.position)
             )
         ],
-        "bouts": [
-            {
-                "id": b.id,
-                "round": b.round,
-                "position": b.position,
-                "a": b.a_key,
-                "b": b.b_key,
-                "score_a": b.score_a,
-                "score_b": b.score_b,
-                "outcome_a": b.outcome_a,
-                "outcome_b": b.outcome_b,
-                "note": b.note,
-                "piste_id": b.piste_id,
-                "version": b.version,
-            }
-            for b in bracket.bouts_of(session, row)
-        ],
+        "bouts": bouts,
     }
     return out
 

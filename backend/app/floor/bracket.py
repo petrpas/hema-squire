@@ -7,6 +7,7 @@ recorded. The bracket closes when its final, and third-place bout, are in.
 """
 
 import hashlib
+from collections import Counter
 from collections.abc import Mapping, Sequence, Set
 from datetime import datetime
 
@@ -203,36 +204,38 @@ def propose(
 # ------------------------------------------------------------ the gate
 
 
-def _planned(session: Session, tid: int, discipline: int) -> dict[str, int]:
-    """The published plan's elimination activities' pistes, by activity id."""
-    current = planning.published(session, tid)
+def planned_places(
+    session: Session, bracket: FloorBracket
+) -> dict[tuple[int, int], FloorPlanActivity]:
+    """The published plan's activity for each place in the bracket, by (round,
+    position); a place the plan holds nothing for is left out. Read, never
+    stored, so the bouts follow whichever plan is published (design
+    fix-bracket-pistes-and-standing D4)."""
+    current = planning.published(session, bracket.tournament_id)
     if current is None:
         return {}
-    return {
-        activity: piste
-        for activity, piste in session.execute(
-            select(FloorPlanActivity.activity_id, FloorPlanActivity.piste_id).where(
+    rows = {
+        (row.round, row.ordinal): row
+        for row in session.scalars(
+            select(FloorPlanActivity).where(
                 FloorPlanActivity.plan_id == current.id,
-                FloorPlanActivity.discipline_id == discipline,
+                FloorPlanActivity.discipline_id == bracket.discipline_id,
                 FloorPlanActivity.kind == "bout",
             )
-        ).tuples()
-        if piste is not None
+        )
     }
-
-
-def activity_id(slug: str, bracket: FloorBracket, bout: FloorBout, session: Session) -> str:
-    """The plan's id for an elimination bout: "SB:r2:1", "SB:third"."""
-    if bout.round == engine.rounds(bracket.size) - 1 and bout.position == THIRD:
-        return f"{slug}:third"
-    same = [
-        b
-        for b in bouts_of(session, bracket)
-        if b.round == bout.round
-        and not (b.round == engine.rounds(bracket.size) - 1 and b.position == THIRD)
-    ]
-    ordinal = 1 + sorted(b.position or 0 for b in same).index(bout.position or 0)
-    return f"{slug}:r{(bout.round or 0) + 1}:{ordinal}"
+    held = Counter(round_ for round_, _ in rows)
+    planned = [held[round_] for round_ in range(1, max(held, default=0) + 1)]
+    last = engine.rounds(bracket.size) - 1
+    places = [(r, p) for r in range(last + 1) for p in range(bracket.size // 2 ** (r + 1))]
+    if bracket.third_place:
+        places.append((last, THIRD))
+    out: dict[tuple[int, int], FloorPlanActivity] = {}
+    for round_, position in places:
+        place = engine.planned_place(bracket.size, bracket.advancing, planned, round_, position)
+        if place is not None and place in rows:
+            out[(round_, position)] = rows[place]
+    return out
 
 
 def confirm(
@@ -308,7 +311,6 @@ def _write_bouts(session: Session, bracket: FloorBracket, discipline: FloorDisci
     an unrecorded bout follows a slot that changed."""
     slots = slots_of(session, bracket)
     existing = {(b.round, b.position): b for b in bouts_of(session, bracket)}
-    planned = _planned(session, bracket.tournament_id, discipline.id)
     last = engine.rounds(bracket.size) - 1
     for round_ in range(last + 1):
         for match in range(bracket.size // 2 ** (round_ + 1)):
@@ -321,7 +323,6 @@ def _write_bouts(session: Session, bracket: FloorBracket, discipline: FloorDisci
                 bracket,
                 discipline,
                 existing,
-                planned,
                 round_,
                 match,
                 a.entrant_key,
@@ -330,9 +331,7 @@ def _write_bouts(session: Session, bracket: FloorBracket, discipline: FloorDisci
     if bracket.third_place and last >= 1:
         losers = [_loser(session, existing.get((last - 1, m))) for m in (0, 1)]
         if losers[0] and losers[1]:
-            _bout(
-                session, bracket, discipline, existing, planned, last, THIRD, losers[0], losers[1]
-            )
+            _bout(session, bracket, discipline, existing, last, THIRD, losers[0], losers[1])
     session.flush()
 
 
@@ -341,7 +340,6 @@ def _bout(
     bracket: FloorBracket,
     discipline: FloorDiscipline,
     existing: dict[tuple[int | None, int | None], FloorBout],
-    planned: dict[str, int],
     round_: int,
     position: int,
     a: str,
@@ -361,8 +359,6 @@ def _bout(
             version=0,
         )
         session.add(bout)
-        session.flush()
-        bout.piste_id = planned.get(activity_id(discipline.slug, bracket, bout, session))
         existing[(round_, position)] = bout
     elif bout.recorded_at is None:
         bout.a_key, bout.b_key = a, b
@@ -519,20 +515,14 @@ def reopen(session: Session, tid: int, discipline: int) -> None:
 
 
 def _started(session: Session, tid: int, now: datetime) -> set[str]:
+    """The published plan's ids of the bouts that have a result."""
     found: set[str] = set()
     for bracket in session.scalars(select(FloorBracket).where(FloorBracket.tournament_id == tid)):
-        # the plan spells activity ids with the discipline's slug
-        some = session.scalar(
-            select(FloorPlanActivity.activity_id).where(
-                FloorPlanActivity.discipline_id == bracket.discipline_id
-            )
-        )
-        if some is None:
-            continue
-        slug = some.split(":")[0]
+        places = planned_places(session, bracket)
         for bout in bouts_of(session, bracket):
-            if bout.recorded_at is not None:
-                found.add(activity_id(slug, bracket, bout, session))
+            place = places.get((bout.round or 0, bout.position or 0))
+            if bout.recorded_at is not None and place is not None:
+                found.add(place.activity_id)
     return found
 
 

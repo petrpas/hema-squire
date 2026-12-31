@@ -183,9 +183,10 @@ def test_a_printed_bracket_shows_results_so_far(client, auth_headers):
     assert response.content.startswith(b"%PDF")
 
 
-def taking_over(client, auth_headers):
+def taking_over(client, auth_headers, *, only_in_source: str | None = None):
     """A second longsword discipline takes over Longsword's pools, which are
-    announced; an eleventh fencer enters the second one alone."""
+    announced; an eleventh fencer enters the second one alone. The fencer named
+    `only_in_source` withdraws from the second one."""
     from tests.floor.test_floor_checkin import desk
     from tests.floor.test_floor_plan import choose, publish, ready, variants
     from tests.test_entrants import register
@@ -210,6 +211,9 @@ def taking_over(client, auth_headers):
                 f"{BASE}/checkin/arrivals", json={"person_key": row["key"]}, headers=organizer
             )
         )
+        if row["name"] == only_in_source:
+            entry = {"entry_key": f"{row['key']}@{ids['SB']}"}
+            ok(client.post(f"{BASE}/checkin/withdrawals", json=entry, headers=organizer))
     for discipline in (ids["LS"], ids["SB"]):
         ok(client.post(f"{BASE}/checkin/{discipline}/close", headers=organizer))
     refused = client.post(f"{BASE}/pools/{ids['SB']}/draw", headers=organizer)

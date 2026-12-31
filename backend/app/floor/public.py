@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from app.floor import people, planning
+from app.floor import bracket, people, planning
 from app.floor.adapters.office import (
     OptionalFencerDep,
     SessionDep,
@@ -25,6 +25,7 @@ from app.floor.adapters.office import (
 from app.floor.datasheet import roster
 from app.floor.models import (
     FloorBout,
+    FloorBracket,
     FloorDraw,
     FloorPlanActivity,
     FloorPlanSegment,
@@ -165,6 +166,7 @@ def floor_public_itinerary(
         if key in t.members
     }
     mine = {key} | teams
+    places: dict[int, dict[tuple[int, int], FloorPlanActivity]] = {}
     for bout in session.scalars(
         select(FloorBout).where(
             FloorBout.tournament_id == tournament.id,
@@ -172,15 +174,23 @@ def floor_public_itinerary(
             FloorBout.recorded_at.is_(None),
         )
     ):
-        if bout.a_key in mine or bout.b_key in mine:
-            out.append(
-                {
-                    "discipline": names.get(bout.discipline_id, ""),
-                    "kind": "bout",
-                    "number": (bout.round or 0) + 1,
-                    "piste": pistes.get(bout.piste_id or 0, ""),
-                    "day": "",
-                    "start": "",
-                }
-            )
+        if bout.a_key not in mine and bout.b_key not in mine:
+            continue
+        row = session.get(FloorBracket, bout.bracket_id)
+        if row is None:
+            continue
+        if row.id not in places:
+            places[row.id] = bracket.planned_places(session, row)
+        place = places[row.id].get((bout.round or 0, bout.position or 0))
+        day, start = _local(place.starts_at, zone) if place and place.starts_at else ("", "")
+        out.append(
+            {
+                "discipline": names.get(bout.discipline_id, ""),
+                "kind": "bout",
+                "number": (bout.round or 0) + 1,
+                "piste": pistes.get(place.piste_id or 0, "") if place else "",
+                "day": day,
+                "start": start,
+            }
+        )
     return out

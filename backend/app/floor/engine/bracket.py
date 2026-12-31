@@ -45,6 +45,35 @@ def feeds(match: int) -> int:
     return match // 2
 
 
+def planned_place(
+    size: int, advancing: int, planned: Sequence[int], round_: int, position: int
+) -> tuple[int, int] | None:
+    """The planned round (1 the first) and number in it of the bout at
+    `round_` (0 the first) and `position`; None where the plan holds none for
+    it, and for a bye. `planned` is the plan's bouts per round, first round
+    first, the third-place bout counted with the final as its number 2.
+
+    The rounds are matched from the final back, so a plan made for another
+    bracket size still gives the quarterfinals the quarterfinals' places
+    (design fix-bracket-pistes-and-standing D1-D3)."""
+    index = len(planned) - (rounds(size) - round_)
+    if index < 0:
+        return None
+    number = position + 1
+    if round_ == 0:
+        slots = first_round(size, advancing)
+        fenced = [
+            slots[2 * m].seed is not None and slots[2 * m + 1].seed is not None
+            for m in range(size // 2)
+        ]
+        if not fenced[position]:
+            return None
+        if planned[index] < len(fenced):
+            # the planned round has byes, and numbers only what is fenced
+            number = sum(fenced[: position + 1])
+    return (index + 1, number) if number <= planned[index] else None
+
+
 @dataclass(frozen=True)
 class TeamFigure:
     key: str

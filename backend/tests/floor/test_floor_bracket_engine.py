@@ -7,7 +7,15 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from app.floor.engine.bracket import first_round, seed_order, seed_teams, team_figure
+from app.floor.engine.bracket import (
+    first_round,
+    planned_place,
+    rounds,
+    seed_order,
+    seed_teams,
+    team_figure,
+)
+from app.floor.engine.structure import bracket
 
 TEMPLATES = Path(__file__).parents[2] / "app" / "floor" / "typst"
 
@@ -66,3 +74,89 @@ def test_teams_are_seeded_by_their_best_members():
 
 def test_a_team_short_of_k_placed_members_has_no_figure():
     assert team_figure("Short", [1, 2], 3) is None
+
+
+def plan_for(advancing: int, third: bool = False) -> list[int]:
+    """The planner's bouts per round, the third-place bout beside the final."""
+    planned = list(bracket(advancing).rounds)
+    if third and len(planned) > 1:
+        planned[-1] += 1
+    return planned
+
+
+def places(advancing: int, planned: list[int], third: bool = False) -> dict:
+    """Every fenced bout of a bracket for `advancing`, by (round, position),
+    with its planned place."""
+    size = bracket(advancing).size
+    byes = {s.position // 2 for s in first_round(size, advancing) if s.seed is None}
+    bouts = [
+        (r, p)
+        for r in range(rounds(size))
+        for p in range(size // 2 ** (r + 1))
+        if r > 0 or p not in byes
+    ]
+    if third and size >= 4:
+        bouts.append((rounds(size) - 1, 1))
+    return {(r, p): planned_place(size, advancing, planned, r, p) for r, p in bouts}
+
+
+@given(
+    expected=st.integers(2, 128),
+    advancing=st.integers(2, 128),
+    planned_third=st.booleans(),
+    third=st.booleans(),
+)
+def test_no_two_bouts_share_a_planned_place(expected, advancing, planned_third, third):
+    planned = plan_for(expected, planned_third)
+    found = [p for p in places(advancing, planned, third).values() if p is not None]
+
+    assert len(found) == len(set(found))
+    assert all(1 <= number <= planned[round_ - 1] for round_, number in found)
+
+
+@given(advancing=st.integers(2, 128), third=st.booleans())
+def test_a_bracket_that_went_to_plan_fills_it(advancing, third):
+    planned = plan_for(advancing, third)
+
+    assert set(places(advancing, planned, third).values()) == {
+        (r, n) for r, count in enumerate(planned, start=1) for n in range(1, count + 1)
+    }
+
+
+def test_the_first_rounds_byes_are_not_numbered():
+    found = places(20, plan_for(20))
+
+    first = [found[key] for key in sorted(found) if key[0] == 0]
+    assert first == [(1, 1), (1, 2), (1, 3), (1, 4)]
+    assert planned_place(32, 20, plan_for(20), 0, 0) is None
+    # every later round holds all its bouts, so its number is the position
+    assert found[(1, 5)] == (2, 6)
+
+
+def test_fewer_byes_than_planned_leave_the_last_bouts_without_a_place():
+    found = places(20, plan_for(18))
+
+    assert [found[key] for key in sorted(found) if key[0] == 0] == [(1, 1), (1, 2), None, None]
+
+
+def test_a_round_fewer_than_planned_matches_from_the_final():
+    # 33 planned: one bout before the round of 32, which is nobody's
+    found = places(32, plan_for(33))
+
+    assert found[(0, 0)] == (2, 1) and found[(0, 15)] == (2, 16)
+    assert found[(4, 0)] == (6, 1)
+    assert (1, 1) not in found.values()
+
+
+def test_a_round_more_than_planned_has_no_place():
+    found = places(20, plan_for(16))
+
+    assert {place for (r, _), place in found.items() if r == 0} == {None}
+    assert found[(1, 0)] == (1, 1) and found[(1, 7)] == (1, 8)
+
+
+def test_the_third_place_stands_beside_the_final():
+    assert places(16, plan_for(16, third=True), third=True)[(3, 1)] == (4, 2)
+    assert places(8, plan_for(16, third=True), third=True)[(2, 1)] == (4, 2)
+    # planned without one
+    assert places(16, plan_for(16), third=True)[(3, 1)] is None

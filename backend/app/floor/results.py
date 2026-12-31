@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.floor import bracket as brackets
-from app.floor import people, poolbouts, steps
+from app.floor import people, steps
 from app.floor.engine import standing as engine
 from app.floor.models import FloorBout, FloorPool
 from app.floor.pools import draw_of
@@ -36,10 +36,9 @@ def placed(
         for s in brackets.slots_of(session, row).values()
         if s.round == 0 and s.entrant_key is not None and s.seed is not None
     }
-    if discipline.kind == "team":
-        ranking = brackets.seeded_entrants(session, tid, roster, discipline)
-    else:
-        ranking = [r.entrant_key for r in poolbouts.ranking(session, tid, discipline.id)]
+    # the order that seeded the bracket, so a discipline that takes over lists
+    # its own entrants by its source's ranking
+    ranking = brackets.seeded_entrants(session, tid, roster, discipline)
     places = engine.standing(
         bouts, row.size.bit_length() - 1, seeds, ranking, third_place=row.third_place
     )

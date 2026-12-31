@@ -602,8 +602,6 @@ class FloorBout(Base):
     # the third-place bout is the last round's position 1
     round: Mapped[int | None] = mapped_column(Integer)
     position: Mapped[int | None] = mapped_column(Integer)
-    # the piste an elimination bout is planned on
-    piste_id: Mapped[int | None] = mapped_column(Integer)
     ordinal: Mapped[int] = mapped_column(Integer)
     a_key: Mapped[str] = mapped_column(String(80))
     b_key: Mapped[str] = mapped_column(String(80))
