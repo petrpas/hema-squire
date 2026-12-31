@@ -2795,6 +2795,7 @@
         "working": "Computing…",
         "number": "Variant {{number}}",
         "default": "default",
+        "unpublishable": "cannot be published",
         "pools_one": "{{count}} pool ({{sizes}})",
         "pools_other": "{{count}} pools ({{sizes}})",
         "ends": "{{day}} ends at {{end}}",

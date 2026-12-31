@@ -133,18 +133,18 @@ def collisions(problem: Problem, activities: Sequence[Activity]) -> tuple[Collis
     return tuple(sorted(out, key=lambda c: (c.a, c.round_a, c.b, c.round_b)))
 
 
-def _shortage(found: Sequence[Exclusion]) -> int:
-    """Per pair, the persons that fit outside neither discipline's parallel
-    waves: the smaller deficit, since either side may take them."""
-    by_pair: dict[tuple[int, int], list[int]] = {}
+def shortages(found: Sequence[Exclusion]) -> tuple[tuple[int, int, int], ...]:
+    """Each short pair of disciplines, lower id first, with the persons who fit
+    outside no parallel wave (spec floor-planner, The plan hands exclusion sets
+    and collision lists to the draw). Where both have a parallel wave either may
+    keep them out, so the smaller deficit counts. Where one has, its pools run
+    beside the other's elimination, which no draw moves, and its own counts."""
+    by_pair: dict[tuple[int, int], int] = {}
     for e in found:
         pair = (min(e.a, e.b), max(e.a, e.b))
-        by_pair.setdefault(pair, []).append(max(e.shared - e.free_places, 0))
-    total = 0
-    for deficits in by_pair.values():
-        # a pair with one side not parallel at all has no deficit
-        total += min(deficits) if len(deficits) == 2 else 0
-    return total
+        deficit = max(e.shared - e.free_places, 0)
+        by_pair[pair] = min(by_pair.get(pair, deficit), deficit)
+    return tuple((a, b, missing) for (a, b), missing in by_pair.items() if missing > 0)
 
 
 def _plan(problem: Problem, choices: Sequence[Choice], outcome: Outcome) -> Plan:
@@ -167,7 +167,7 @@ def _plan(problem: Problem, choices: Sequence[Choice], outcome: Outcome) -> Plan
         last_end=last_end,
         exclusion_load=sum(load_pairs.values()),
         collisions=len(clash),
-        shortage=_shortage(found),
+        shortage=sum(missing for _, _, missing in shortages(found)),
         average_pool=round(sum(pools) / len(pools), 3) if pools else 0.0,
         reserve_used=tuple(sorted({piste for piste, _ in outcome.reserve_used})),
         segments=outcome.segments,
@@ -288,6 +288,9 @@ def _finals_rest(
 
 def _criteria(plan: Plan) -> tuple[int, ...]:
     return (
+        # whether there is a shortage, not its size: publishing refuses either
+        # (design rank-publishable-variants-first D1)
+        int(plan.metrics.shortage > 0),
         *(end for _, end in plan.metrics.last_end),
         plan.metrics.deviation,
         plan.metrics.exclusion_load,
@@ -307,11 +310,13 @@ def pareto(plans: Sequence[Plan]) -> list[Plan]:
 
 
 def _order(plan: Plan, prefer_larger: bool) -> tuple[float, ...]:
-    """Each day's end first, then the slack deviation, then the pool-size
-    preference (spec floor-planner, Variants are the non-dominated plans)."""
+    """What can be published first, then each day's end, the slack deviation
+    and the pool-size preference (spec floor-planner, Variants are the
+    non-dominated plans)."""
     m = plan.metrics
     size = -m.average_pool if prefer_larger else m.average_pool
     return (
+        float(m.shortage > 0),
         *(float(end) for _, end in m.last_end),
         float(m.deviation),
         size,

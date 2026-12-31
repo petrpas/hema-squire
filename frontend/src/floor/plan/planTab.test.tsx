@@ -523,6 +523,53 @@ describe("the Plan tab", () => {
     expect(button(t("floor.plan.working.publish"))?.disabled).toBe(true);
   });
 
+  it("says which variant cannot be published, beside a reserve called", async () => {
+    await mount(plan());
+    const [first, second] = [variant("1:2@0", 2), variant("1:3@0", 3)];
+    const short: Variant = {
+      ...second,
+      metrics: {
+        ...second.metrics,
+        shortage: 24,
+        reserve_calls: [
+          {
+            official_id: 7,
+            name: "Petr Dvořák",
+            discipline_id: 1,
+            day: "2099-12-05",
+            start: "09:30",
+            end: "09:45",
+          },
+        ],
+      },
+    };
+    vi.spyOn(planApi, "variants").mockResolvedValue({ ...two, variants: [first, short] });
+    await ask();
+
+    const note = t("floor.plan.variants.unpublishable");
+    const one = tab(t("floor.plan.variants.number", { number: 1 }))?.textContent;
+    const other = tab(t("floor.plan.variants.number", { number: 2 }))?.textContent;
+    expect(one).toContain(t("floor.plan.variants.default"));
+    expect(one).not.toContain(note);
+    expect(other).toContain(note);
+    expect(other).toContain(t("floor.plan.workbench.referees.reserve"));
+  });
+
+  it("marks no default where no variant can be published", async () => {
+    await mount(plan());
+    const only = variant("1:2@0", 2);
+    vi.spyOn(planApi, "variants").mockResolvedValue({
+      ...two,
+      variants: [{ ...only, metrics: { ...only.metrics, shortage: 1 } }],
+    });
+    await ask();
+
+    const shown = tab(t("floor.plan.variants.number", { number: 1 }));
+    expect(shown?.getAttribute("aria-selected")).toBe("true");
+    expect(shown?.textContent).toContain(t("floor.plan.variants.unpublishable"));
+    expect(shown?.textContent).not.toContain(t("floor.plan.variants.default"));
+  });
+
   it("shows a reserve called without a click, and nothing where none is", async () => {
     await mount(plan(), { ...setup, scope: { ...setup.scope, plan_officials: true } });
     const refereed = (calls: boolean): Variant => ({

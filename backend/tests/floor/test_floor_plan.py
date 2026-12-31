@@ -196,6 +196,44 @@ def test_an_obstacle_blocks_publication(client, auth_headers):
     assert state(client, organizer)["obstacles"] == detail["obstacles"]
 
 
+def test_the_gate_counts_a_shortage_as_the_planner_does(client, auth_headers):
+    # Longsword's pools run beside Sabre's elimination alone: one side only
+    organizer, ids = ready(client, auth_headers, both=True)
+    pistes = piste_ids(client, organizer)
+    ls, sb = ids["LS"], ids["SB"]
+    ok(
+        put_days(
+            client,
+            organizer,
+            [
+                {
+                    "date": "2099-12-05",
+                    "start": "09:00",
+                    "end": "19:00",
+                    "segments": [
+                        segment("Šavle", lane(pistes[:2], [(sb, "pools")])),
+                        segment(
+                            "Souběh",
+                            lane(pistes[:2], [(ls, "pools")], name="A"),
+                            lane(pistes[2:], [(sb, "elim"), (sb, "finals")], name="B"),
+                        ),
+                        segment("Dlouhý meč", lane(pistes[:2], [(ls, "elim"), (ls, "finals")])),
+                    ],
+                }
+            ],
+        )
+    )
+    first = variants(client, organizer)["variants"][0]
+    choose(client, organizer, first["key"])
+
+    refused = publish(client, organizer)
+
+    assert [(e["a"], e["b"]) for e in first["exclusions"]] == [(ls, sb)]
+    assert first["metrics"]["shortage"] == 10
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["obstacles"] == [f"shortage:{min(ls, sb)}:{max(ls, sb)}"]
+
+
 def test_a_moved_pool_is_stated(client, auth_headers):
     organizer, ids = ready(client, auth_headers)
     choose(client, organizer, variants(client, organizer)["variants"][0]["key"])

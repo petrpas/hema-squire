@@ -1,11 +1,16 @@
 """Variants, explanations, the draw handover and sensitivity (spec
 floor-planner). No database."""
 
+import itertools
 from dataclasses import replace
 
-from app.floor.engine.model import KPin, Params
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from app.floor.engine.model import Choice, Exclusion, KPin, Params
 from app.floor.engine.sensitivity import sensitivity
-from app.floor.engine.variants import plan
+from app.floor.engine.structure import offered_counts
+from app.floor.engine.variants import evaluate, plan, shortages
 from tests.floor.engine_fixtures import (
     crew,
     day,
@@ -156,6 +161,114 @@ def test_a_shortage_is_reported():
     variant = plan(prob).variants[0]
 
     assert variant.metrics.shortage == 8
+
+
+def test_a_pair_is_short_where_neither_side_has_room():
+    # 24 shared: 10 places here, 12 there; the side with more room decides
+    found = (
+        Exclusion(a=1, b=2, parallel_waves=(1,), shared=24, free_places=10),
+        Exclusion(a=2, b=1, parallel_waves=(1, 2), shared=24, free_places=12),
+    )
+
+    assert shortages(found) == ((1, 2, 12),)
+
+
+def test_one_discipline_with_room_is_no_shortage():
+    found = (
+        Exclusion(a=1, b=2, parallel_waves=(3,), shared=24, free_places=36),
+        Exclusion(a=2, b=1, parallel_waves=(1,), shared=24, free_places=10),
+    )
+
+    assert shortages(found) == ()
+
+
+def test_pools_beside_an_elimination_alone_are_short():
+    # Sabre's pools are over before Longsword's start; Longsword's run beside
+    # Sabre's elimination, which no draw moves
+    prob = problem(
+        discipline(1, 12, key="LS", format=fmt(6, 6)),
+        discipline(2, 12, key="SB", format=fmt(6, 6)),
+        days=(
+            day(
+                0,
+                "09:00",
+                "19:00",
+                segment(1, lane((1, 2), items(2, only=("pools",)))),
+                segment(
+                    2,
+                    lane((1, 2), items(1, only=("pools",))),
+                    lane((3, 4), items(2, only=("elim", "finals"))),
+                ),
+                segment(3, lane((1, 2), items(1, only=("elim", "finals")))),
+            ),
+        ),
+        piste_count=4,
+        shared=((1, 2, 10),),
+    )
+
+    variant = plan(prob).variants[0]
+
+    (only,) = variant.exclusions
+    assert (only.a, only.b, only.free_places) == (1, 2, 0)
+    assert variant.metrics.shortage == 10
+
+
+def test_an_unpublishable_variant_does_not_remove_a_publishable_one():
+    # Na Duel! 2026: eight Sabre pools end the day first, but the 24 who fence
+    # both fit outside no parallel wave; seven leave them room
+    pistes = (1, 2, 3)
+    prob = problem(
+        discipline(1, 42, key="SB", format=fmt(5, 7)),
+        discipline(2, 28, key="BU", format=fmt(5, 7)),
+        days=(
+            day(
+                0,
+                "09:00",
+                "23:00",
+                segment(1, lane(pistes, items(1, 2, only=("pools",)))),
+                segment(2, lane(pistes, items(1, only=("elim", "finals")))),
+                segment(3, lane(pistes, items(2, only=("elim", "finals")))),
+            ),
+        ),
+        piste_count=3,
+        shared=((1, 2, 24),),
+        params=Params(min_rest=0, slack=0),
+    )
+
+    found = plan(prob).variants
+
+    assert [tuple(c.k for c in v.choices) for v in found] == [(7, 5), (6, 5), (8, 5)]
+    assert [v.metrics.shortage > 0 for v in found] == [False, False, True]
+    ends = [v.metrics.last_end[0][1] for v in found]
+    assert ends[2] < ends[0] < ends[1]
+
+
+@settings(deadline=None)
+@given(
+    first=st.integers(10, 42),
+    second=st.integers(10, 30),
+    share=st.integers(1, 30),
+    piste_count=st.integers(2, 5),
+    larger=st.booleans(),
+)
+def test_what_can_be_published_comes_first(first, second, share, piste_count, larger):
+    entrants = {1: first, 2: second}
+    prob = problem(
+        *(discipline(d, n) for d, n in entrants.items()),
+        days=(day(0, "08:00", "23:59"),),
+        piste_count=piste_count,
+        shared=((1, 2, min(share, first, second)),),
+        params=Params(prefer_larger_pools=larger),
+    )
+
+    short = [v.metrics.shortage > 0 for v in plan(prob).variants]
+
+    assert short == sorted(short)
+    combinations = itertools.product(
+        *([Choice(d, k) for k in offered_counts(n, 5, 7, 0)] for d, n in entrants.items())
+    )
+    every = [v for c in combinations if (v := evaluate(prob, c)) is not None]
+    assert (False in short) == any(v.metrics.shortage == 0 for v in every)
 
 
 def test_the_officials_limit_is_named():

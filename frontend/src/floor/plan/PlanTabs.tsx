@@ -11,12 +11,12 @@ export interface PlanTabSpec {
   label: string;
   /** the line under the label: Kostra's state, a variant's summary */
   sub: string;
-  /** "výchozí" beside the first variant's label */
+  /** "výchozí" beside the first variant's label, where it can be published */
   note?: string;
   /** the working version's stamp */
   stamp?: boolean;
-  /** "chybí rozhodčí" */
-  flag?: string;
+  /** "nejde publikovat", "chybí rozhodčí" */
+  flags?: string[];
 }
 
 /** The Plan tab's row of tabs with its actions at its head (spec floor-plan,
@@ -67,7 +67,11 @@ export function PlanTabs({
               )}
             </span>
             <span className="floor-plan-tab-sub">{tab.sub}</span>
-            {tab.flag && <span className="floor-missing">{tab.flag}</span>}
+            {tab.flags?.map((flag) => (
+              <span key={flag} className="floor-missing">
+                {flag}
+              </span>
+            ))}
           </button>
         ))}
         {empty !== null && <p className="floor-plan-tabs-empty">{empty}</p>}

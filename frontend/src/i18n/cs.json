@@ -2877,6 +2877,7 @@
         "working": "Počítám…",
         "number": "Varianta {{number}}",
         "default": "výchozí",
+        "unpublishable": "nejde publikovat",
         "pools_one": "{{count}} skupina ({{sizes}})",
         "pools_few": "{{count}} skupiny ({{sizes}})",
         "pools_many": "{{count}} skupiny ({{sizes}})",

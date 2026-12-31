@@ -22,6 +22,7 @@ from app.floor.engine.model import (
     Choice,
     Day,
     DisciplineFacts,
+    Exclusion,
     Format,
     KPin,
     Lane,
@@ -40,7 +41,7 @@ from app.floor.engine.model import (
 )
 from app.floor.engine.sensitivity import Sensitivity, sensitivity
 from app.floor.engine.structure import pool_sizes
-from app.floor.engine.variants import evaluate
+from app.floor.engine.variants import evaluate, shortages
 from app.floor.engine.variants import plan as run_planner
 from app.floor.models import (
     FloorAssignment,
@@ -768,6 +769,25 @@ def segment_json(context: Context, s: SegmentPlan) -> dict[str, object]:
     }
 
 
+def _exclusions(plan: FloorPlan) -> list[Exclusion]:
+    """The stored version's exclusion sets, as the engine reads them."""
+    out: list[Exclusion] = []
+    for entry in plan.exclusions:
+        listed = entry["parallel_waves"]
+        out.append(
+            Exclusion(
+                a=int(str(entry["a"])),
+                b=int(str(entry["b"])),
+                parallel_waves=tuple(int(str(w)) for w in listed)
+                if isinstance(listed, list)
+                else (),
+                shared=int(str(entry["shared"])),
+                free_places=int(str(entry["free_places"])),
+            )
+        )
+    return out
+
+
 def obstacles(session: Session, tournament: Tournament, plan: FloorPlan) -> list[str]:
     """What stands in the way of publishing (spec floor-plan, Publishing is a
     gate with its obstacles listed)."""
@@ -785,18 +805,7 @@ def obstacles(session: Session, tournament: Tournament, plan: FloorPlan) -> list
     found += [
         code for code in setup.setup_missing(session, tournament) if setup.is_skeleton_code(code)
     ]
-    for entry in plan.exclusions:
-        if int(str(entry["shared"])) > int(str(entry["free_places"])):
-            # one side short is enough only if the other is short too
-            other = next(
-                (e for e in plan.exclusions if e["a"] == entry["b"] and e["b"] == entry["a"]),
-                None,
-            )
-            if other is None or int(str(other["shared"])) > int(str(other["free_places"])):
-                pair = sorted((int(str(entry["a"])), int(str(entry["b"]))))
-                key = f"shortage:{pair[0]}:{pair[1]}"
-                if key not in found:
-                    found.append(key)
+    found += [f"shortage:{a}:{b}" for a, b, _ in shortages(_exclusions(plan))]
     return found
 
 

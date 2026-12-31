@@ -145,6 +145,7 @@ export default function PlanTab({
       : []),
     ...shown.map(({ id, variant }) => {
       const standing = standingOf(variant, plan);
+      const short = variant.metrics.shortage > 0;
       return {
         id,
         label:
@@ -155,11 +156,13 @@ export default function PlanTab({
                   : "floor.plan.tabs.workingTab",
               )
             : t("floor.plan.variants.number", { number: Number(id) + 1 }),
-        note: id === 0 ? t("floor.plan.variants.default") : undefined,
+        note: id === 0 && !short ? t("floor.plan.variants.default") : undefined,
         stamp: standing === "working",
         sub: summary(variant),
-        flag:
-          reserveCalls(variant).length > 0 ? t("floor.plan.workbench.referees.reserve") : undefined,
+        flags: [
+          ...(short ? [t("floor.plan.variants.unpublishable")] : []),
+          ...(reserveCalls(variant).length > 0 ? [t("floor.plan.workbench.referees.reserve")] : []),
+        ],
       };
     }),
   ];
