@@ -537,7 +537,6 @@ export interface Today {
     slug: string;
     name: string;
     steps: Record<string, string>;
-    slip: number | null;
     /** the discipline whose pools this one takes over */
     takes_pools_from?: number | null;
   }[];
@@ -656,13 +655,6 @@ export interface PoolsView {
       found: number;
     }[];
   };
-  call_list?: {
-    pool: number;
-    wave: number;
-    piste_id: number | null;
-    planned_start: string | null;
-    members: string[];
-  }[];
 }
 
 export interface ResultIn {
@@ -871,7 +863,7 @@ export interface ProgramItem {
  *  and by discipline its pools' and rounds' times (spec floor-public). */
 export interface PublicProgramData {
   segments: { day: string; start: string; name: string }[];
-  disciplines: { discipline: string; slug: string; slip: number | null; items: ProgramItem[] }[];
+  disciplines: { discipline: string; slug: string; items: ProgramItem[] }[];
 }
 
 export const publicFloorApi = {

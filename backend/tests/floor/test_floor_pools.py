@@ -1,18 +1,16 @@
 """The draw, the pools and their sheets (specs floor-draw, floor-pools),
 through the API."""
 
-from datetime import timedelta
-
 import pytest
 from sqlalchemy import select, update
 
 from app.floor import sheets
 from app.floor.engine.pool_order import order
-from app.floor.models import FloorBout, FloorFormat, FloorPool
+from app.floor.models import FloorFormat, FloorPool
 from tests.floor.test_floor_checkin import desk
-from tests.floor.test_floor_plan import choose, publish, ready, variants
+from tests.floor.test_floor_plan import choose, publish, ready, state, variants
 from tests.floor.test_floor_roster import db_session
-from tests.floor.test_floor_setup import BASE, ok, put
+from tests.floor.test_floor_setup import BASE, ok, put, put_skeleton, read_skeleton
 from tests.floor.test_floor_sheets import pdf_pages
 
 
@@ -209,32 +207,27 @@ def test_who_advances_is_shown_before_closing(client, auth_headers):
     assert pools_of(client, organizer, ls)["state"] == "closed"
 
 
-def test_the_next_wave_is_called(client, auth_headers):
+def test_a_recorded_bout_freezes_its_pool_for_a_replan(client, auth_headers):
     organizer, ls = drawn(client, auth_headers)
+    pool = pools_of(client, organizer, ls)["draw"]["pools"][1]
+    ok(record(client, organizer, pool["bouts"][0]))
+    # the pools would now start at eleven, had this one not started
+    (stored,) = read_skeleton(client, organizer)["days"]
+    for segment in stored["segments"]:
+        if segment["name"] == "Skupiny":
+            segment |= {"window_start": "11:00", "window_end": "19:00"}
+    ok(put_skeleton(client, organizer, [{"date": stored["date"], "segments": stored["segments"]}]))
 
-    called = pools_of(client, organizer, ls)["call_list"]
+    response = client.post(f"{BASE}/plan/replan", headers=organizer)
 
-    assert called and all(c["wave"] == called[0]["wave"] for c in called)
-    assert all(len(c["members"]) == 5 for c in called)
-
-
-def test_a_late_pool_is_slip(client, auth_headers):
-    organizer, ls = drawn(client, auth_headers)
-    bout = pools_of(client, organizer, ls)["draw"]["pools"][0]["bouts"][0]
-    ok(record(client, organizer, bout))
-    session = db_session()
-    row = session.get(FloorBout, bout["id"])
-    assert row is not None
-    pool = session.get(FloorPool, row.pool_id)
-    assert pool is not None and pool.planned_start is not None
-    row.recorded_at = pool.planned_start + timedelta(minutes=20)
-    session.commit()
-
-    today = {
-        r["discipline_id"]: r for r in client.get(f"{BASE}/today", headers=organizer).json()["rows"]
-    }
-
-    assert today[ls]["slip"] == 20
+    assert response.status_code == 200, response.text
+    plans = state(client, organizer)
+    before, after = (
+        next(a for a in plans[version]["activities"] if a["id"] == f"LS:pool:{pool['number']}")
+        for version in ("published", "working")
+    )
+    assert before["start"] < "11:00"
+    assert (after["piste_id"], after["start"]) == (before["piste_id"], before["start"])
 
 
 def test_reopening_checkin_discards_the_draw_but_not_over_results(client, auth_headers):

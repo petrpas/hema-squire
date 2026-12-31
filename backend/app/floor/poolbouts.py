@@ -1,9 +1,9 @@
-"""Pool bouts: recording, standings, the close gate, the call list and
-progress (spec floor-pools; design add-floor-pools D3, D6)."""
+"""Pool bouts: recording, standings, the close gate and progress
+(spec floor-pools; design add-floor-pools D3, D6)."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -24,10 +24,6 @@ class Result:
     outcome_a: str
     outcome_b: str
     note: str | None = None
-
-
-def _aware(moment: datetime) -> datetime:
-    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
 
 
 def record(
@@ -202,44 +198,6 @@ def ranking(session: Session, tid: int, discipline: int) -> list[FloorPoolRankin
     )
 
 
-def _started(session: Session, pool: FloorPool) -> bool:
-    return (
-        session.scalar(
-            select(FloorBout.id).where(
-                FloorBout.pool_id == pool.id, FloorBout.recorded_at.is_not(None)
-            )
-        )
-        is not None
-    )
-
-
-def call_list(session: Session, tid: int, discipline: int) -> list[dict[str, object]]:
-    """The next wave's pools that have not started, their fencers by pool,
-    piste and planned start (spec floor-pools, A call list)."""
-    draw = draw_of(session, tid, discipline)
-    if draw is None or draw.announced_at is None:
-        return []
-    waiting = [p for p in pools_of(session, draw) if not _started(session, p)]
-    if not waiting:
-        return []
-    wave = min(p.wave for p in waiting)
-    out: list[dict[str, object]] = []
-    for pool in sorted(
-        (p for p in waiting if p.wave == wave),
-        key=lambda p: (p.planned_start or datetime.max.replace(tzinfo=UTC), p.number),
-    ):
-        out.append(
-            {
-                "pool": pool.number,
-                "wave": pool.wave,
-                "piste_id": pool.piste_id,
-                "planned_start": pool.planned_start,
-                "members": [m.entrant_key for m in members_of(session, pool)],
-            }
-        )
-    return out
-
-
 # ------------------------------------------------------------ registrations
 
 
@@ -257,30 +215,5 @@ def _started_pools(session: Session, tid: int, now: datetime) -> set[str]:
     return found
 
 
-def _slip(session: Session, tid: int, discipline: int) -> int | None:
-    """The latest started pool's first recorded bout against its planned
-    start, in minutes."""
-    draw = draw_of(session, tid, discipline)
-    if draw is None:
-        return None
-    latest: tuple[datetime, int] | None = None
-    for pool in pools_of(session, draw):
-        if pool.planned_start is None:
-            continue
-        first = session.scalar(
-            select(FloorBout.recorded_at)
-            .where(FloorBout.pool_id == pool.id, FloorBout.recorded_at.is_not(None))
-            .order_by(FloorBout.recorded_at)
-        )
-        if first is None:
-            continue
-        planned = _aware(pool.planned_start)
-        minutes = int((_aware(first) - planned).total_seconds() // 60)
-        if latest is None or planned > latest[0]:
-            latest = (planned, minutes)
-    return latest[1] if latest is not None else None
-
-
 progress.register(_started_pools)
-progress.register_slip(_slip)
 steps.register("pools", state)

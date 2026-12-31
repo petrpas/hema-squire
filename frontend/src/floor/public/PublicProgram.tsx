@@ -13,8 +13,8 @@ function itemLabel(item: ProgramItem): [string, Record<string, number>] {
 const NOTHING: PublicProgramData = { segments: [], disciplines: [] };
 
 /** Program: the published plan, first each day's segments with their
- *  planned starts, then by discipline its times in the tournament's zone and
- *  its slip once the day runs (spec floor-public). */
+ *  planned starts, then by discipline its times in the tournament's zone
+ *  (spec floor-public). */
 export function PublicProgram({ slug }: { slug: string }) {
   const { t } = useTranslation();
   const [data, setData] = useState<PublicProgramData | null>(null);
@@ -43,12 +43,7 @@ export function PublicProgram({ slug }: { slug: string }) {
       )}
       {data.disciplines.map((discipline) => (
         <section key={discipline.slug}>
-          <h2>
-            {discipline.discipline}
-            {discipline.slip !== null && discipline.slip > 0 && (
-              <span className="muted"> {t("floor.public.slip", { count: discipline.slip })}</span>
-            )}
-          </h2>
+          <h2>{discipline.discipline}</h2>
           <table className="sheet-table">
             <tbody>
               {discipline.items.map((item) => (

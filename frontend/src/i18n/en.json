@@ -3048,16 +3048,11 @@
     },
     "today": {
       "discipline": "Discipline",
-      "slip": "Slip",
       "waiting": "What waits",
       "nothing": "Nothing waits.",
       "failed": "The overview could not be loaded.",
       "fresh": "updated at {{time}}",
       "stale": "The refresh failed; updated at {{time}}",
-      "behind_one": "{{count}} minute behind",
-      "behind_other": "{{count}} minutes behind",
-      "ahead_one": "{{count}} minute ahead",
-      "ahead_other": "{{count}} minutes ahead",
       "state": {
         "open": "open",
         "closed": "closed",
@@ -3119,7 +3114,6 @@
         "snapshot": "the frozen list of entrants",
         "draw": "the pools' draw",
         "sheets": "printed sheets",
-        "call_list": "the call list",
         "pools_pin": "the planner's pools pin"
       },
       "reopenRefused": "Cannot reopen: bouts are already recorded ({{items}}).",
@@ -3219,7 +3213,6 @@
       "noBout": "not fenced",
       "saveSheet_one": "Save the sheet ({{count}} bout)",
       "saveSheet_other": "Save the sheet ({{count}} bouts)",
-      "callList": "Call list",
       "print": "Print the sheet",
       "printAll": "Print the pools",
       "close": "Close the pools",
@@ -3310,8 +3303,6 @@
       "pool": "pool {{number}}",
       "final": "final",
       "round": "round {{round}}",
-      "slip_one": "{{count}} minute behind",
-      "slip_other": "{{count}} minutes behind",
       "itinerary": "Your day",
       "day": "The day’s programme"
     },

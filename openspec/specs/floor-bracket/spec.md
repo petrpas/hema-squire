@@ -89,8 +89,8 @@ recorded so far.
   the format states one.
 - **A team discipline's sheet** states the points per bout and the match total.
 
-**Progress.** Bout start and end moments SHALL be reported to the planner and to
-`today`, as the pools report theirs.
+**Progress.** Bout start and end moments SHALL be reported to the planner, as the pools
+report theirs.
 
 #### Scenario: A printed bracket shows results so far
 - **WHEN** the organizer prints Sabre's bracket after the quarterfinals

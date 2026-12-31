@@ -109,8 +109,8 @@ def _result(data: ResultIn) -> poolbouts.Result:
 def floor_pools(
     discipline_id: RowId, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
 ) -> dict[str, object]:
-    """The discipline's draw or pools in their state, with standings, warnings
-    and the call list."""
+    """The discipline's draw or pools in their state, with standings and
+    warnings."""
     require_console_access(session, tournament, fencer)
     discipline = _discipline(tournament, discipline_id)
     tid = tournament.id
@@ -164,7 +164,6 @@ def floor_pools(
         ],
     }
     out["standings"] = poolbouts.standings(session, tid, discipline.id)
-    out["call_list"] = poolbouts.call_list(session, tid, discipline.id)
     return out
 
 

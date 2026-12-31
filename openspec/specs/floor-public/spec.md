@@ -12,13 +12,13 @@ a program:
 - **per discipline:**
   - the days it is held on;
   - the planned times of its pools and elimination rounds, in the tournament's
-    timezone;
-  - once the day runs, the slip `today` states.
+    timezone.
 
 **What it never shows:**
 - the working plan;
 - officials;
 - check-in state;
+- how far the day runs behind or ahead of the plan;
 - anything about payments.
 
 #### Scenario: The working plan stays private

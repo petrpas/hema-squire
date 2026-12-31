@@ -45,17 +45,21 @@ address without a discipline: the discipline last chosen, or the strip's first.
 - **WHEN** the organizer follows the Skupiny cell of Sabre and then follows the rail to `results`
 - **THEN** `results` opens at Sabre
 
-### Requirement: Slip and what is waiting
-For each discipline with a published plan, the matrix SHALL state the slip: how many
-minutes its current step runs behind or ahead of the published plan. It is computed from
-the progress later capabilities record. Until they exist it reads nothing.
+### Requirement: What is waiting
+Below the matrix, the `today` tab SHALL list everything that waits on the organizer, from
+every tab's badge conditions. Each item links to where it is resolved.
 
-**The waiting list.** Below the matrix, the tab SHALL list everything that waits on the
-organizer, from every tab's badge conditions. Each item links to where it is resolved.
+**No slip.** The matrix SHALL NOT state how far a discipline runs behind or ahead of the
+published plan. The plan serves planning and stays as published while the day runs (owner,
+2026-12-31).
 
 #### Scenario: Waiting items link to their tab
 - **WHEN** Rapier's check-in is open 20 minutes before its first pool
 - **THEN** the waiting list names it and links to `checkin` at Rapier
+
+#### Scenario: The matrix holds steps alone
+- **WHEN** the organizer opens `today` with a published plan and pools running
+- **THEN** each discipline's row holds its steps' states and no number of minutes
 
 ### Requirement: Přehled refreshes quietly
 While open, the `today` and `checkin` tabs SHALL refresh their data every 15 seconds.
@@ -70,4 +74,3 @@ A failed refresh SHALL state, as text, when the data was last refreshed.
 #### Scenario: A second desk's tick appears
 - **WHEN** a second desk ticks a fencer
 - **THEN** the first desk's list shows the tick within 15 seconds, without any animation
-

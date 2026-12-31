@@ -10,7 +10,7 @@ import type { ViewProps } from "./viewProps";
 
 /** The pools while they run and once complete: each pool's sheet and
  *  standings, its print beside it, and the warnings (spec floor-pools). The
- *  call list and the close gate are the tab's operations (RunningActions). */
+ *  close gate is the tab's operation (RunningActions). */
 export function RunningView({ slug, discipline, view, name, pistes, onChanged }: ViewProps) {
   const { t } = useTranslation();
   const draw = view.draw;
@@ -69,31 +69,14 @@ export function RunningView({ slug, discipline, view, name, pistes, onChanged }:
   );
 }
 
-/** The running pools' operations, in the panel: the call list, and the
- *  close gate once every bout is recorded. */
-export function RunningActions({ slug, discipline, view, name, pistes, onChanged }: ViewProps) {
+/** The running pools' operation, in the panel: the close gate, once every
+ *  bout is recorded. */
+export function RunningActions({ slug, discipline, view, name, onChanged }: ViewProps) {
   const { t } = useTranslation();
   const [closing, setClosing] = useState<{ ranking: StatsRow[]; advance: number } | null>(null);
 
   return (
     <>
-      {view.call_list && view.call_list.length > 0 && (
-        <section className="rail-card">
-          <h2>{t("floor.pools.callList")}</h2>
-          <ul>
-            {view.call_list.map((call) => (
-              <li key={call.pool}>
-                {t("floor.pools.pool", { number: call.pool })}
-                {call.piste_id !== null && `, ${pistes.get(call.piste_id) ?? call.piste_id}`}
-                {call.planned_start !== null &&
-                  `, ${new Date(call.planned_start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`}
-                : {call.members.map(name).join(", ")}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       {view.state === "complete" ? (
         <section className="rail-card">
           <h2>{t("floor.pools.close")}</h2>

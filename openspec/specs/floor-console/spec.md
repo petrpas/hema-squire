@@ -159,7 +159,7 @@ whole, or on the selected discipline, and the parameters of the operation the ta
 |---|---|
 | `data` | adding an entrant, or a team on a team discipline; the selected discipline's ratings refresh with its state line; the line saying the discipline's check-in is closed; the link to the office console's Import phase, where the tournament is kept by the organizer |
 | `checkin` | the selected discipline's counts and its close or reopen gate; under "Všichni", how many fencers have arrived |
-| `pools` | drawing, redrawing and announcing the draw; its score, what is highlighted in it, turning swaps on and taking them back; the call list; printing the discipline's pool sheets; closing or reopening the pools |
+| `pools` | drawing, redrawing and announcing the draw; its score, what is highlighted in it, turning swaps on and taking them back; printing the discipline's pool sheets; closing or reopening the pools |
 | `bracket` | confirming the bracket; printing; reopening |
 | `results` | the CSV export; the PDF print |
 

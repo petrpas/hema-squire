@@ -9,8 +9,8 @@ import { usePolled } from "../usePolled";
 const COLUMNS: FloorTab[] = ["checkin", "pools", "bracket", "results"];
 
 /** Přehled: discipline × step, each cell a link to its step at its
- *  discipline, the slip, and what waits (spec floor-today). Refreshed every
- *  fifteen seconds without a sign of it but the time it last succeeded. */
+ *  discipline, and what waits (spec floor-today). Refreshed every fifteen
+ *  seconds without a sign of it but the time it last succeeded. */
 export default function TodayTab({ slug }: { slug: string }) {
   const { t, i18n } = useTranslation();
   const { data, failed, freshAt } = usePolled(() => checkinApi.today(slug));
@@ -34,7 +34,6 @@ export default function TodayTab({ slug }: { slug: string }) {
                 {t(`floor.tabs.${step}`)}
               </th>
             ))}
-            <th scope="col">{t("floor.today.slip")}</th>
           </tr>
         </thead>
         <tbody>
@@ -56,13 +55,6 @@ export default function TodayTab({ slug }: { slug: string }) {
                   </Link>
                 </td>
               ))}
-              <td>
-                {row.slip === null
-                  ? ""
-                  : t(row.slip > 0 ? "floor.today.behind" : "floor.today.ahead", {
-                      count: Math.abs(row.slip),
-                    })}
-              </td>
             </tr>
           ))}
         </tbody>

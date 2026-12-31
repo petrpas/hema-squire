@@ -159,20 +159,13 @@ These rules are not restated here. They are the adopted solution's (owner decisi
 - **WHEN** the format advances 16 of 29 fencers
 - **THEN** the confirmation lists the 16 by their pool ranking, and the 13 who do not advance
 
-### Requirement: A call list names who is wanted next
-The `pools` tab SHALL offer a call list. It names the fencers of the next wave's pools
-that have not started, with their pool, piste and planned start, and orders them by
-planned start.
-
-#### Scenario: The next wave is called
-- **WHEN** wave 1 of Longsword is running
-- **THEN** the call list names wave 2's fencers by pool, piste and planned time
-
-### Requirement: Pools report progress
+### Requirement: Pools report progress to the planner alone
 A pool starts when its first bout is recorded and ends when its last bout is recorded.
-These moments SHALL be reported to the planner, as frozen activities for re-planning,
-and to `today`, as slip.
+These moments SHALL be reported to the planner, as frozen activities for re-planning.
 
-#### Scenario: A late pool is slip
-- **WHEN** Sabre pool 2 was planned to start at 10:00 and its first bout is recorded at 10:20
-- **THEN** `today` states Sabre 20 minutes behind
+**No slip.** They are when results were entered, not when the pool was fenced. The floor SHALL
+NOT compare them with the planned times, for the organizer or for the public.
+
+#### Scenario: A sheet entered after the pool
+- **WHEN** Sabre pool 2 was planned to start at 10:00 and its whole sheet is entered at 10:50
+- **THEN** no screen states Sabre as late, and a re-plan keeps pool 2 on its piste at 10:00

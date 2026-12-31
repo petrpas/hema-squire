@@ -724,8 +724,6 @@ class TodayRowOut(BaseModel):
     slug: str
     name: str
     steps: dict[str, str]
-    # minutes behind (positive) or ahead of the published plan; None until progress exists
-    slip: int | None
     # the discipline whose pools this one takes over; its Skupiny cell names it
     takes_pools_from: int | None = None
 

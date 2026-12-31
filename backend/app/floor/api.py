@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from app.auth import require_console_access, require_published
 from app.errors import FieldValidationError
-from app.floor import checkin, officiating, people, planning, progress, setup, steps
+from app.floor import checkin, officiating, people, planning, setup, steps
 from app.floor.adapters.office import (
     FencerDep,
     SessionDep,
@@ -639,7 +639,7 @@ def _waiting(session: SessionDep, tournament: TournamentDep) -> list[dict[str, o
 def floor_today(
     request: Request, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
 ) -> Response:
-    """Discipline × step, the slip, and what waits (spec floor-today)."""
+    """Discipline × step, and what waits (spec floor-today)."""
     require_console_access(session, tournament, fencer)
     _floor(tournament)
     facts = setup_facts(tournament)
@@ -657,7 +657,6 @@ def floor_today(
                 "slug": d.slug,
                 "name": d.name,
                 "steps": states,
-                "slip": progress.slip(session, facts.id, d.id),
                 "takes_pools_from": source,
             }
         )

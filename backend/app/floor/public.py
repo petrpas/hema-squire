@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from app.floor import people, planning, progress
+from app.floor import people, planning
 from app.floor.adapters.office import (
     OptionalFencerDep,
     SessionDep,
@@ -57,8 +57,9 @@ def floor_public_summary(tournament: TournamentDep, session: SessionDep) -> dict
 def floor_public_program(tournament: TournamentDep, session: SessionDep) -> dict[str, object]:
     """The published plan: each day's segments with their planned starts,
     and by discipline its pools' and rounds' planned times in the
-    tournament's zone, and the slip. Never the working plan, officials,
-    check-in or payments; never a segment's lanes, slack or bounds."""
+    tournament's zone. Never the working plan, officials, check-in or
+    payments; never how far the day runs behind; never a segment's lanes,
+    slack or bounds."""
     require_public(tournament)
     empty: dict[str, object] = {"segments": [], "disciplines": []}
     if not has_floor(tournament):
@@ -112,7 +113,6 @@ def floor_public_program(tournament: TournamentDep, session: SessionDep) -> dict
             {
                 "discipline": discipline.name,
                 "slug": discipline.slug,
-                "slip": progress.slip(session, tournament.id, discipline.id),
                 "items": items,
             }
         )

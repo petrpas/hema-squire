@@ -615,7 +615,7 @@ def recorded(session: Session, tid: int, discipline: int) -> list[str]:
 
 def reopen_preview(session: Session, tid: int, discipline: int) -> dict[str, list[str]]:
     return {
-        "invalidated": ["sheets", "call_list", "pools_pin"],
+        "invalidated": ["sheets", "pools_pin"],
         "refusals": recorded(session, tid, discipline),
     }
 

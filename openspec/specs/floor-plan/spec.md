@@ -203,10 +203,6 @@ segment in Setup and re-plans.
 **Showing it.** The new version is shown on Rozvrh with its difference against the
 published version. It reaches the floor only when published.
 
-**Slip.** Slip between the published plan and the activities' actual progress SHALL be
-shown on the `schedule` tab once activities report progress (`floor-pools`,
-`floor-bracket`).
-
 #### Scenario: Re-planning freezes the past
 - **WHEN** the organizer re-plans at 11:00
 - **THEN** every activity that started before 11:00 keeps its piste and start in the new working version, and so does the start of its segment
