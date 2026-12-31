@@ -33,6 +33,22 @@ def test_the_first_wave_holds_the_first_pools():
     assert all(a.id == f"D1:pool:{a.ordinal}" for a in pools_of(outcome))
 
 
+def test_a_piste_that_joins_later_holds_the_wave_that_runs_then():
+    # piste 1 held another discipline during the first wave
+    def pool(number: int, piste: int, start: int, end: int) -> Activity:
+        return Activity(f"D1:pool:{number}", 1, "pool", number, 0, piste, 0, start, end)
+
+    placed = [
+        pool(1, 2, 610, 670),
+        pool(2, 3, 610, 670),
+        pool(3, 1, 675, 735),
+        pool(4, 3, 675, 715),
+        pool(5, 2, 715, 755),
+    ]
+
+    assert list(waves(placed, 1).values()) == [1, 1, 2, 2, 3]
+
+
 @settings(max_examples=25, deadline=None)
 @given(
     sizes=st.lists(st.integers(10, 60), min_size=1, max_size=2),
@@ -59,6 +75,10 @@ def test_numbers_follow_the_waves_and_the_seats_their_pools(sizes, pistes, refer
         assert [a.ordinal for a in found] == list(range(1, len(found) + 1))
         order = [(wave_of[a.id], a.start) for a in found]
         assert order == sorted(order)
+        # the waves follow the clock, and no piste holds two pools of one
+        starts = [a.start for a in found]
+        assert starts == sorted(starts)
+        assert len({(wave_of[a.id], a.piste) for a in found}) == len(found)
     # every seat still names a pool that is there, and nobody sits twice at once
     by_id = {a.id: a for a in outcome.activities}
     held: dict[int, list[Activity]] = {}

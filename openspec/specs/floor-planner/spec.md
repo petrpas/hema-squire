@@ -669,6 +669,11 @@ the pause between their last seat before it and its start.
 - **THEN** they are two blocks, and the final's referees are chosen for the final
 
 ### Requirement: Pools are numbered by wave
+A discipline's pool waves SHALL follow the planned times, not the pistes. A wave is the pools
+that start before any pool of that wave has ended; the first pool to start after that opens the
+next wave. Pools that start together are therefore in one wave, whether or not their pistes held
+a pool of the discipline before.
+
 The planner SHALL number a discipline's pools once they are placed: by wave, then by planned
 start, then by the pistes' order in Setup. The first wave's k pools are therefore pools 1 to k,
 and the draw heads them with seeds 1 to k in that order (`floor-draw`).
@@ -682,6 +687,10 @@ Without a schedule there are no waves, and pools are numbered by size, the large
 #### Scenario: Thirteen pools on five pistes
 - **WHEN** a discipline of thirteen pools is planned on five pistes
 - **THEN** pools 1 to 5 run in the first wave on pistes 1 to 5, pools 6 to 10 in the second, and pools 11 to 13 in the third
+
+#### Scenario: A piste joins later
+- **WHEN** Sword & Buckler's pools 1 and 2 run from 10:10 to 11:10 on pistes 2 and 3, and pools 3 and 4 start at 11:15 on pistes 1 and 3, piste 1 having held Sabre until then
+- **THEN** pools 3 and 4 are both in the second wave
 
 #### Scenario: A started day is re-planned
 - **WHEN** pools 1 to 5 have started and the day is re-planned with nothing else changed

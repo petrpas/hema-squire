@@ -847,17 +847,27 @@ class _Floor:
 
 
 def waves(activities: Sequence[Activity], discipline: int) -> dict[str, int]:
-    """Each pool's wave: how many pools of its discipline ran on its piste
-    before it, from 1. Derived from placement, not from the clock alone."""
-    counted: dict[int, int] = {}
+    """Each pool's wave, from 1, by the clock: a wave is the pools that start
+    before any pool of it has ended, and the first to start after that opens
+    the next. Pools that start together therefore share a wave wherever they
+    stand, and no piste holds two of one wave (spec floor-planner, Pools are
+    numbered by wave)."""
     out: dict[str, int] = {}
+    wave = 0
+    # the day and minute the wave's first pool ends
+    ends: tuple[int, int] | None = None
     pools = sorted(
         (a for a in activities if a.discipline == discipline and a.kind == "pool"),
         key=lambda a: (a.day, a.start, a.piste),
     )
     for pool in pools:
-        counted[pool.piste] = counted.get(pool.piste, 0) + 1
-        out[pool.id] = counted[pool.piste]
+        end = (pool.day, pool.end)
+        if ends is None or (pool.day, pool.start) >= ends:
+            wave += 1
+            ends = end
+        else:
+            ends = min(ends, end)
+        out[pool.id] = wave
     return out
 
 
