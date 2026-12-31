@@ -5,15 +5,22 @@ import { Link } from "react-router-dom";
 import * as routes from "../../routes";
 import { DisciplineStrip } from "../DisciplineStrip";
 import { FloorLayout } from "../FloorLayout";
-import { type BracketView, bracketApi, type FloorSetup, floorApi } from "../floorApi";
-import { openPdf } from "../pdf";
+import {
+  type BracketMatch,
+  type BracketView,
+  bracketApi,
+  type FloorSetup,
+  floorApi,
+} from "../floorApi";
 import { usePolled } from "../usePolled";
-import { BracketBoutRow } from "./BracketBoutRow";
+import { BracketGate } from "./BracketGate";
+import { BracketTree } from "./BracketTree";
+import { targetOf } from "./target";
+import { useEntry } from "./useEntry";
 
-/** Pavouk: the proposed bracket, then its rounds with every bout recorded
- *  and corrected and the third place, in the work; "Potvrdit postup",
- *  printing and reopening in the operations panel (spec floor-bracket, spec
- *  floor-console). */
+/** Pavouk: the whole bracket as a tree, proposed and then recorded in its
+ *  place; its confirmation, progress and printing in the operations panel (spec
+ *  floor-bracket, spec floor-console). */
 export default function BracketTab({
   slug,
   discipline,
@@ -24,7 +31,7 @@ export default function BracketTab({
   /** The discipline kept across the console, for an address naming none. */
   fallback?: string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [setup, setSetup] = useState<FloorSetup | null>(null);
 
   useEffect(() => {
@@ -41,7 +48,9 @@ export default function BracketTab({
       selected === null ? Promise.resolve(null) : bracketApi.view(slug, selected.id),
     [slug, selected],
   );
-  const { data, failed, reload } = usePolled(fetchView, selected?.id);
+  const { data, failed, reload, replace } = usePolled(fetchView, selected?.id);
+  const shape = data?.bracket ?? data?.proposal ?? null;
+  const entry = useEntry({ slug, discipline: selected?.id ?? 0, shape, replace });
 
   if (setup === null || selected === null) {
     return (
@@ -51,53 +60,61 @@ export default function BracketTab({
     );
   }
   const name = (key: string) => data?.names[key] ?? key;
+  const pistes = new Map(setup.pistes.map((p) => [p.id, p.name]));
+  const format = setup.formats.find((f) => f.discipline_id === selected.id);
 
-  function roundLabel(round: number, position: number, rounds: number): string {
-    if (round === rounds - 1)
-      return position === 1 ? t("floor.bracket.third") : t("floor.bracket.final");
-    if (round === rounds - 2) return t("floor.bracket.semifinal", { n: position + 1 });
-    return t("floor.bracket.round", { size: 2 ** (rounds - round), n: position + 1 });
+  /** "planš A · 14:20", where a schedule is planned. */
+  function placeOf({ piste_id, starts_at }: BracketMatch): string | null {
+    if (!setup?.scope.plan_schedule) return null;
+    const start =
+      starts_at === null
+        ? null
+        : new Date(starts_at).toLocaleTimeString(i18n.language, {
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+    const piste =
+      piste_id === null
+        ? null
+        : t("floor.pools.piste", { name: pistes.get(piste_id) ?? String(piste_id) });
+    return [piste, start].filter((part) => part !== null).join(" · ") || null;
   }
 
-  const rail =
-    data === null ? null : data.bracket === null ? (
-      data.pools_closed && data.proposal !== null ? (
-        <section className="rail-card">
-          <h2>{t("floor.bracket.confirm")}</h2>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => void bracketApi.confirm(slug, selected.id).then(reload)}
-          >
-            {t("floor.bracket.confirm")}
-          </button>
-        </section>
-      ) : (
-        <p className="rail-hint">{t("floor.ops.idle.poolsOpen")}</p>
-      )
-    ) : (
-      <section className="rail-card">
-        <h2>{t(`floor.bracket.state.${data.state}`)}</h2>
-        <div className="floor-row-actions">
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => void openPdf(bracketApi.sheetUrl(slug, selected.id))}
-          >
-            {t("floor.bracket.print")}
-          </button>
-          {data.state === "seeded" && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => void bracketApi.reopen(slug, selected.id).then(reload)}
-            >
-              {t("floor.bracket.reopen")}
-            </button>
-          )}
-        </div>
-      </section>
+  function work() {
+    if (data === null || selected === null) {
+      return <p className="muted">{failed ? t("floor.bracket.failed") : t("common.loading")}</p>;
+    }
+    if (shape !== null) {
+      return (
+        <>
+          <h2>
+            {data.bracket === null
+              ? t("floor.bracket.proposal")
+              : t(`floor.bracket.state.${data.state}`)}
+          </h2>
+          <BracketTree
+            key={selected.id}
+            shape={shape}
+            name={name}
+            placeOf={placeOf}
+            targetOf={(match) => targetOf(shape, match, format, selected)}
+            entry={data.bracket === null ? null : entry}
+          />
+        </>
+      );
+    }
+    if (data.pools_closed) return <p className="muted">{t("floor.bracket.none")}</p>;
+    // a discipline that takes over waits on its source's pools
+    const source = setup?.disciplines.find((d) => d.id === data.source) ?? selected;
+    return (
+      <p>
+        {source === selected
+          ? t("floor.bracket.poolsOpen")
+          : t("floor.bracket.sourceOpen", { name: source.name })}{" "}
+        <Link to={routes.floorPath(slug, "ranking", source.slug)}>{t("floor.tabs.ranking")}</Link>
+      </p>
     );
+  }
 
   return (
     <FloorLayout
@@ -111,88 +128,26 @@ export default function BracketTab({
           current={selected.slug}
         />
       }
-      rail={rail}
+      rail={
+        data === null
+          ? null
+          : (close) => (
+              <BracketGate
+                key={selected.id}
+                slug={slug}
+                discipline={selected}
+                view={data}
+                name={name}
+                onOpen={({ round, position, bout }) => {
+                  close();
+                  entry.goTo({ round, position, part: bout === null ? "card" : "a" });
+                }}
+                onChanged={reload}
+              />
+            )
+      }
     >
-      {data === null ? (
-        <p className="muted">{failed ? t("floor.pools.failed") : t("common.loading")}</p>
-      ) : data.bracket === null ? (
-        !data.pools_closed ? (
-          (() => {
-            // a discipline that takes over waits on its source's pools
-            const source = setup.disciplines.find((d) => d.id === data.source) ?? selected;
-            return (
-              <p>
-                {source === selected
-                  ? t("floor.bracket.poolsOpen")
-                  : t("floor.bracket.sourceOpen", { name: source.name })}{" "}
-                <Link to={routes.floorPath(slug, "ranking", source.slug)}>
-                  {t("floor.tabs.ranking")}
-                </Link>
-              </p>
-            );
-          })()
-        ) : data.proposal === null ? (
-          <p className="muted">{t("floor.bracket.none")}</p>
-        ) : (
-          <section className="rail-card">
-            <h2>
-              {t("floor.bracket.proposal", {
-                size: data.proposal.size,
-                advancing: data.proposal.advancing,
-              })}
-            </h2>
-            <ol className="floor-proposal">
-              {data.proposal.slots.map((slot) => (
-                <li key={slot.position}>
-                  {slot.seed === null ? (
-                    <span className="muted">{t("floor.bracket.bye")}</span>
-                  ) : (
-                    `${slot.seed}. ${slot.key ? name(slot.key) : ""}`
-                  )}
-                </li>
-              ))}
-            </ol>
-            {(data.proposal.unplaced ?? []).length > 0 && (
-              <p className="floor-missing">
-                {t("floor.bracket.unplaced", {
-                  names: (data.proposal.unplaced ?? []).map(name).join(", "),
-                })}
-              </p>
-            )}
-          </section>
-        )
-      ) : (
-        (() => {
-          const bracket = data.bracket;
-          const rounds = Math.log2(bracket.size);
-          const byRound = new Map<number, typeof bracket.bouts>();
-          for (const bout of bracket.bouts) {
-            byRound.set(bout.round, [...(byRound.get(bout.round) ?? []), bout]);
-          }
-          return (
-            <section className="rail-card">
-              <h2>{t(`floor.bracket.state.${data.state}`)}</h2>
-              {[...byRound.entries()]
-                .sort(([x], [y]) => x - y)
-                .map(([round, bouts]) => (
-                  <ul key={round} className="floor-bracket-round">
-                    {bouts.map((bout) => (
-                      <BracketBoutRow
-                        key={`${bout.id}-${bout.version}`}
-                        slug={slug}
-                        discipline={selected.id}
-                        bout={bout}
-                        name={name}
-                        label={roundLabel(bout.round, bout.position, rounds)}
-                        onChanged={reload}
-                      />
-                    ))}
-                  </ul>
-                ))}
-            </section>
-          );
-        })()
-      )}
+      {work()}
     </FloorLayout>
   );
 }

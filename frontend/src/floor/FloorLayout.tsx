@@ -21,13 +21,17 @@ export function FloorLayout({
   tab: FloorTab;
   /** What stands at the head of the work: the discipline strip, a search. */
   head?: ReactNode;
-  rail?: ReactNode;
+  /** As a function where something in it leads back to the work: it is given
+   *  what closes the drawer, which does nothing beside the work. */
+  rail?: ReactNode | ((close: () => void) => ReactNode);
   className?: string;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   const narrow = useNarrow();
   const [drawer, setDrawer] = useState(false);
+  const close = () => setDrawer(false);
+  const operations = typeof rail === "function" ? rail(close) : rail;
   const hasRail = rail !== undefined && rail !== null && rail !== false;
 
   // widening the window puts the panel back beside the work
@@ -57,11 +61,11 @@ export function FloorLayout({
         )}
         {children}
       </div>
-      {hasRail && !narrow && <OperationsRail tab={tab}>{rail}</OperationsRail>}
+      {hasRail && !narrow && <OperationsRail tab={tab}>{operations}</OperationsRail>}
       {hasRail && narrow && drawer && (
-        <Modal placement="drawer" onClose={() => setDrawer(false)}>
-          <OperationsRail tab={tab} onClose={() => setDrawer(false)}>
-            {rail}
+        <Modal placement="drawer" onClose={close}>
+          <OperationsRail tab={tab} onClose={close}>
+            {operations}
           </OperationsRail>
         </Modal>
       )}

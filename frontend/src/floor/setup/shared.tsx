@@ -14,7 +14,8 @@ export interface FieldError {
 }
 
 /** Field path → its refusal, as the server's envelope states them
- *  (`{"detail": {"errors": [{field, code, ...}]}}`). Paths are relative to
+ *  (`{"detail": {"errors": [{field, code, ...}]}}`). What a refusal names
+ *  stands beside the code, and a bound within `params`. Paths are relative to
  *  the section's body: `0.breaks.1`, `2.name`. */
 export type FieldErrors = Record<string, FieldError>;
 
@@ -29,8 +30,10 @@ export function fieldErrors(error: unknown): FieldErrors | null {
   for (const entry of errors) {
     if (typeof entry === "object" && entry !== null && "field" in entry && "code" in entry) {
       const params: Record<string, string> = {};
-      for (const [key, value] of Object.entries(entry)) {
-        if (key !== "field" && key !== "code" && typeof value === "string") params[key] = value;
+      const bounds = "params" in entry ? entry.params : null;
+      for (const [key, value] of Object.entries({ ...entry, ...(bounds ?? {}) })) {
+        if (key === "field" || key === "code") continue;
+        if (typeof value === "string" || typeof value === "number") params[key] = String(value);
       }
       out[String(entry.field)] = { code: String(entry.code), params };
     }
@@ -79,8 +82,11 @@ export function errorSentence(t: TFunction, errors: FieldErrors, path: string): 
   const found = errors[path];
   if (found === undefined) return null;
   const { code, params } = found;
-  // a refusal naming a segment has its own sentence
-  const key = params.segment !== undefined ? `${code}_segment` : code;
+  // a refusal naming a segment has its own sentence, and so has one past a
+  // bound
+  const bound = params.max !== undefined ? "_max" : params.min !== undefined ? "_min" : "";
+  const suffix = params.segment !== undefined ? "_segment" : code === "out_of_range" ? bound : "";
+  const key = `${code}${suffix}`;
   return t(`floor.errors.${key}`, { ...params, defaultValue: t("floor.errors.invalid") });
 }
 

@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
 
 import type { PoolBout } from "../floorApi";
+import type { Drafts } from "../useDrafts";
 import { BoutRow } from "./BoutRow";
-import { resultOf } from "./drafts";
+import { type Draft, resultOf } from "./drafts";
 import type { BoutCheck } from "./reading";
-import type { Drafts } from "./useDrafts";
 
 /** One pool's bouts in the paper sheet's order: each saved on its own, or all
  *  that is typed at once (spec floor-pools, Bouts are recorded by the adopted
@@ -21,7 +21,7 @@ export function BoutList({
   onSave,
 }: {
   bouts: PoolBout[];
-  drafts: Drafts;
+  drafts: Drafts<PoolBout, Draft>;
   /** The point target of a pool bout, where the format states one. */
   target: number | null;
   /** What to compare with the paper, by bout, where the bouts were read from a

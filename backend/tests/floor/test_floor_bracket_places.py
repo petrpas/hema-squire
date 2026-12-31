@@ -10,7 +10,8 @@ from sqlalchemy import select
 
 from app.floor import progress
 from app.floor.models import FloorFormat, FloorPlan, FloorPlanActivity, FloorPoolRanking
-from tests.floor.test_floor_bracket import confirmed, open_bouts, record, taking_over, view
+from tests.floor import test_floor_bracket
+from tests.floor.test_floor_bracket import confirmed, open_bouts, record, stored, taking_over, view
 from tests.floor.test_floor_pools import finish
 from tests.floor.test_floor_roster import db_session, tournament
 from tests.floor.test_floor_setup import BASE, ok, piste_ids
@@ -32,7 +33,7 @@ def planned(ls: int) -> dict[str, FloorPlanActivity]:
 
 
 def bouts(client, headers, ls: int) -> dict[tuple[int, int], dict]:
-    return {(b["round"], b["position"]): b for b in view(client, headers, ls)["bracket"]["bouts"]}
+    return test_floor_bracket.bouts(view(client, headers, ls))
 
 
 def started() -> set[str]:
@@ -56,11 +57,11 @@ def test_the_last_quarterfinal_has_its_own_piste_when_it_is_first(client, auth_h
     first = bouts(client, organizer, ls)
     assert sorted(p for r, p in first if r == QUARTERFINALS) == [1, 3]
 
-    ok(record(client, organizer, ls, first[(QUARTERFINALS, 3)]))
+    stored(record(client, organizer, ls, first[(QUARTERFINALS, 3)]))
     assert_quarterfinals_stand_in_their_places(bouts(client, organizer, ls), plan)
 
     for bout in (first[key] for key in first if key[0] == 0):
-        ok(record(client, organizer, ls, bout))
+        stored(record(client, organizer, ls, bout))
     after = bouts(client, organizer, ls)
     assert sorted(p for r, p in after if r == QUARTERFINALS) == [0, 1, 2, 3]
     assert_quarterfinals_stand_in_their_places(after, plan)
@@ -69,11 +70,11 @@ def test_the_last_quarterfinal_has_its_own_piste_when_it_is_first(client, auth_h
 def test_a_started_bout_keeps_its_id_as_its_round_fills(client, auth_headers):
     organizer, ls = confirmed(client, auth_headers)
     first = bouts(client, organizer, ls)
-    ok(record(client, organizer, ls, first[(QUARTERFINALS, 3)]))
+    stored(record(client, organizer, ls, first[(QUARTERFINALS, 3)]))
 
     before = started()
     for bout in (first[key] for key in first if key[0] == 0):
-        ok(record(client, organizer, ls, bout))
+        stored(record(client, organizer, ls, bout))
 
     assert before == {"LS:r2:4"}
     assert started() == {"LS:r2:4", "LS:r1:1", "LS:r1:2"}
@@ -148,7 +149,7 @@ def test_a_discipline_that_takes_over_lists_all_its_own_entrants(client, auth_he
     session.commit()
     ok(client.post(f"{BASE}/bracket/{ids['SB']}/confirm", headers=organizer))
     while pending := open_bouts(view(client, organizer, ids["SB"])):
-        ok(record(client, organizer, ids["SB"], pending[0]))
+        stored(record(client, organizer, ids["SB"], pending[0]))
 
     listed = client.get(f"{BASE}/results", headers=organizer).json()
 

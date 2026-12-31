@@ -47,8 +47,37 @@ def record(client, headers, ls: int, bout: dict, a: int = 15, b: int = 9, **extr
     return client.put(f"{BASE}/bracket/{ls}/bouts/{bout['id']}", json=body, headers=headers)
 
 
+def stored(response) -> dict:
+    """The bracket as it stands once the result is saved."""
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def bouts(body: dict) -> dict[tuple[int, int], dict]:
+    """The bouts whose two sides are known, by round and position: the match,
+    its result, and its sides' keys."""
+    return {
+        (m["round"], m["position"]): m | m["bout"] | {"a": m["a"]["key"], "b": m["b"]["key"]}
+        for m in body["bracket"]["matches"]
+        if m["bout"] is not None
+    }
+
+
+def match(body: dict, round_: int, position: int) -> dict:
+    (found,) = [
+        m for m in body["bracket"]["matches"] if (m["round"], m["position"]) == (round_, position)
+    ]
+    return found
+
+
+def side_fed_by(body: dict, bout: dict) -> dict:
+    """Where the bout's winner stands in the next round."""
+    fed = match(body, bout["round"] + 1, bout["position"] // 2)
+    return fed["ab"[bout["position"] % 2]]
+
+
 def open_bouts(body: dict) -> list[dict]:
-    return [b for b in body["bracket"]["bouts"] if b["score_a"] is None]
+    return [b for b in bouts(body).values() if b["outcome_a"] is None]
 
 
 def test_the_bracket_waits_for_the_pools(client, auth_headers):
@@ -68,8 +97,28 @@ def test_the_proposal_seeds_the_ranking_with_byes_to_the_top(client, auth_header
     proposal = view(client, organizer, ls)["proposal"]
 
     assert (proposal["size"], proposal["advancing"]) == (16, 10)
-    byes = [s for s in proposal["slots"] if s["seed"] is None]
-    assert len(byes) == 6
+    first = [m for m in proposal["matches"] if m["round"] == 0]
+    assert [(m["a"]["seed"], m["b"]["seed"]) for m in first] == [(8, 9), (7, 10)]
+    assert [m["number"] for m in first] == [1, 2]
+    # the six with a bye stand in the second round from the start
+    second = [m[side]["seed"] for m in proposal["matches"] if m["round"] == 1 for side in "ab"]
+    assert sorted(seed for seed in second if seed is not None) == [1, 2, 3, 4, 5, 6]
+
+
+def test_confirming_moves_nobody(client, auth_headers):
+    organizer, ls = closed_pools(client, auth_headers, third=True)
+    proposal = view(client, organizer, ls)["proposal"]
+
+    ok(client.post(f"{BASE}/bracket/{ls}/confirm", headers=organizer))
+
+    confirmed = view(client, organizer, ls)["bracket"]
+    assert [m | {"bout": None} for m in confirmed["matches"]] == proposal["matches"]
+    assert len(proposal["matches"]) == 10 and proposal["matches"][-1]["third"]
+    # the third-place bout was asked for after the plan was made
+    assert all(m["piste_id"] and m["starts_at"] for m in proposal["matches"][:-1])
+    # a bout can be recorded once both its fencers are known
+    known = [m["a"]["key"] and m["b"]["key"] for m in confirmed["matches"]]
+    assert [m["bout"] is not None for m in confirmed["matches"]] == [bool(k) for k in known]
 
 
 def test_a_winner_advances(client, auth_headers):
@@ -77,27 +126,23 @@ def test_a_winner_advances(client, auth_headers):
     body = view(client, organizer, ls)
     first = open_bouts(body)[0]
 
-    ok(record(client, organizer, ls, first))
+    stored(record(client, organizer, ls, first))
 
-    slots = {
-        (s["round"], s["position"]): s for s in view(client, organizer, ls)["bracket"]["slots"]
-    }
-    assert slots[(1, first["position"])]["key"] == first["a"]
+    side = side_fed_by(view(client, organizer, ls), first)
+    assert (side["key"], side["waits"]) == (first["a"], None)
 
 
 def test_a_correction_that_would_orphan_a_later_result_is_refused(client, auth_headers):
     organizer, ls = confirmed(client, auth_headers)
     first = open_bouts(view(client, organizer, ls))[0]
-    ok(record(client, organizer, ls, first))
+    stored(record(client, organizer, ls, first))
     later = next(
         b
         for b in open_bouts(view(client, organizer, ls))
         if b["round"] == 1 and b["position"] == first["position"] // 2
     )
-    ok(record(client, organizer, ls, later))
-    first_now = next(
-        b for b in view(client, organizer, ls)["bracket"]["bouts"] if b["id"] == first["id"]
-    )
+    stored(record(client, organizer, ls, later))
+    first_now = bouts(view(client, organizer, ls))[(0, first["position"])]
 
     refused = record(client, organizer, ls, first_now, 3, 15)
 
@@ -135,11 +180,11 @@ def test_a_draw_is_refused_and_a_walkover_needs_its_note(client, auth_headers):
 
     assert drawn_bout.json()["detail"] == "draw_refused"
     assert bare.json()["detail"] == "walkover_note"
-    assert walkover.status_code == 204, walkover.text
-    slots = {
-        (s["round"], s["position"]): s for s in view(client, organizer, ls)["bracket"]["slots"]
-    }
-    assert slots[(1, bout["position"])]["key"] == bout["b"]
+    assert walkover.status_code == 200, walkover.text
+    body = view(client, organizer, ls)
+    assert side_fed_by(body, bout)["key"] == bout["b"]
+    # not fenced, so it has no score
+    assert match(body, 0, bout["position"])["bout"]["score_a"] is None
 
 
 def test_the_bracket_closes_after_the_final_and_the_third_place(client, auth_headers):
@@ -150,10 +195,10 @@ def test_the_bracket_closes_after_the_final_and_the_third_place(client, auth_hea
         pending = open_bouts(body)
         if not pending:
             break
-        ok(record(client, organizer, ls, pending[0], 45, 38))
+        stored(record(client, organizer, ls, pending[0], 45, 38))
 
     body = view(client, organizer, ls)
-    third = [b for b in body["bracket"]["bouts"] if b["round"] == 3 and b["position"] == 1]
+    third = [m["bout"] for m in body["bracket"]["matches"] if m["third"]]
     today = {
         r["discipline_id"]: r for r in client.get(f"{BASE}/today", headers=organizer).json()["rows"]
     }
@@ -164,7 +209,7 @@ def test_the_bracket_closes_after_the_final_and_the_third_place(client, auth_hea
 
 def test_reopening_the_pools_is_refused_once_the_bracket_has_a_result(client, auth_headers):
     organizer, ls = confirmed(client, auth_headers)
-    ok(record(client, organizer, ls, open_bouts(view(client, organizer, ls))[0]))
+    stored(record(client, organizer, ls, open_bouts(view(client, organizer, ls))[0]))
 
     refused = client.post(f"{BASE}/pools/{ls}/reopen-pools", headers=organizer)
 
@@ -175,7 +220,7 @@ def test_reopening_the_pools_is_refused_once_the_bracket_has_a_result(client, au
 
 def test_a_printed_bracket_shows_results_so_far(client, auth_headers):
     organizer, ls = confirmed(client, auth_headers)
-    ok(record(client, organizer, ls, open_bouts(view(client, organizer, ls))[0]))
+    stored(record(client, organizer, ls, open_bouts(view(client, organizer, ls))[0]))
 
     response = client.get(f"{BASE}/bracket/{ls}/sheet", headers=organizer)
 
@@ -236,10 +281,10 @@ def test_a_discipline_that_takes_over_seeds_from_its_source(client, auth_headers
     today = client.get(f"{BASE}/today", headers=organizer).json()
 
     proposal = body["proposal"]
-    assert (proposal["advancing"], proposal["source"]) == (11, ids["LS"])
+    assert (proposal["advancing"], body["source"]) == (11, ids["LS"])
     (late,) = proposal["unplaced"]
     assert body["names"][late] == "Late Comer"
-    seeds = {s["key"]: s["seed"] for s in proposal["slots"] if s["key"] is not None}
+    seeds = {m[side]["key"]: m[side]["seed"] for m in proposal["matches"] for side in "ab"}
     assert seeds[late] == 11
     (row,) = [r for r in today["rows"] if r["discipline_id"] == ids["SB"]]
     assert (row["steps"]["pools"], row["takes_pools_from"]) == ("taken_over", ids["LS"])

@@ -168,7 +168,7 @@ whole, or on the selected discipline, and the parameters of the operation the ta
 | `pools` | drawing, redrawing, announcing and reopening the draw; its score, what is highlighted in it, turning swaps on and taking them back; printing the discipline's pool sheets |
 | `pool-results` | how many of the discipline's pools are complete |
 | `ranking` | closing or reopening the pools; the advancing count; printing the ranking |
-| `bracket` | confirming the bracket; printing; reopening |
+| `bracket` | confirming the bracket; how many bouts are recorded, and what is missing; printing; reopening |
 | `results` | the CSV export; the PDF print |
 
 **What stays in the work.** An action on one row SHALL stay in that row, as in the
@@ -182,6 +182,7 @@ office's fencer table:
 - swapping two fencers, or two pools, in a draw;
 - printing one pool's sheet, beside that pool;
 - recording a pool's bouts;
+- recording a bout of the bracket, correcting it or deleting its result;
 - marking an entrant as not continuing, or taking the mark back.
 
 Search and the discipline strip stay at the head of the work.

@@ -1,10 +1,10 @@
 """Results and the public floor (specs floor-results, floor-public), through
 the API."""
 
-from tests.floor.test_floor_bracket import confirmed, open_bouts, record, view
+from tests.floor.test_floor_bracket import confirmed, open_bouts, record, stored, view
 from tests.floor.test_floor_plan import choose, variants
 from tests.floor.test_floor_pools import drawn, pools_of
-from tests.floor.test_floor_setup import BASE, ok
+from tests.floor.test_floor_setup import BASE
 
 PUBLIC = "/api/tournaments/cup/floor/public"
 
@@ -15,7 +15,7 @@ def finished(client, auth_headers):
         pending = open_bouts(view(client, organizer, ls))
         if not pending:
             break
-        ok(record(client, organizer, ls, pending[0]))
+        stored(record(client, organizer, ls, pending[0]))
     return organizer, ls
 
 

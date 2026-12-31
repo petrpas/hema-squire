@@ -5,14 +5,15 @@ draft.
 """
 
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Self
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from fastapi import APIRouter, HTTPException, Query, Response
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import select
 
 from app.auth import require_console_access, require_published
+from app.errors import FieldValueError
 from app.floor import (
     bracket,
     officiating,
@@ -37,16 +38,21 @@ from app.floor.adapters.office import (
 )
 from app.floor.datasheet import roster
 from app.floor.models import FloorDraw, FloorFormat
-from app.floor.roster import FloorDiscipline
+from app.floor.roster import FloorDiscipline, Roster
 from app.floor.schemas import RowId
 from app.floor.setup import read_pistes, team_total
 
 router = APIRouter(prefix="/api/tournaments", tags=["floor"])
 
 Score = Annotated[int, Field(ge=0, le=99)]
+# a team match of five on five at 5 points a bout goes to 125
+EliminationScore = Annotated[int, Field(ge=0, le=999)]
 EntrantKey = Annotated[str, StringConstraints(min_length=1, max_length=80)]
 ReadingToken = Annotated[str, StringConstraints(min_length=1, max_length=32)]
 Outcome = Annotated[str, StringConstraints(pattern="^(win|loss|draw|no)$")]
+Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+# the version read; a stale one is refused
+Version = Annotated[int, Field(ge=0, le=1_000_000)]
 
 
 class ResultIn(BaseModel):
@@ -56,9 +62,29 @@ class ResultIn(BaseModel):
     score_b: Score
     outcome_a: Outcome
     outcome_b: Outcome
-    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
-    # the version read; a stale one is refused
-    version: Annotated[int, Field(ge=0, le=1_000_000)]
+    note: Note | None = None
+    version: Version
+
+
+class EliminationResultIn(BaseModel):
+    """An elimination bout's result: the outcomes say who won, the score is
+    optional (spec floor-bracket, Elimination bouts advance their winner)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # both, or neither
+    score_a: EliminationScore | None = None
+    score_b: EliminationScore | None = None
+    outcome_a: Outcome
+    outcome_b: Outcome
+    note: Note | None = None
+    version: Version
+
+    @model_validator(mode="after")
+    def _both_scores_or_none(self) -> Self:
+        if (self.score_a is None) != (self.score_b is None):
+            raise FieldValueError("score_a" if self.score_a is None else "score_b", "required")
+        return self
 
 
 class SheetBoutIn(ResultIn):
@@ -602,12 +628,17 @@ def floor_pools_ranking(
 def floor_bracket(
     discipline_id: RowId, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
 ) -> dict[str, object]:
-    """The bracket in its state: the proposal before confirming, then its
-    slots and bouts."""
+    """The bracket in its state: the proposal before confirming, then the
+    confirmed one, each with all its bouts."""
     require_console_access(session, tournament, fencer)
-    discipline = _discipline(tournament, discipline_id)
-    tid = tournament.id
     found = roster(session, tournament)
+    return _bracket_view(session, tournament, found, _discipline(tournament, discipline_id))
+
+
+def _bracket_view(
+    session: SessionDep, tournament: TournamentDep, found: Roster, discipline: FloorDiscipline
+) -> dict[str, object]:
+    tid = tournament.id
     names = {k: p.name for k, p in people.persons(session, tid, found).items()}
     names.update({t.key: t.name for t in found.teams})
     # a discipline that takes over waits on its source's pools
@@ -628,45 +659,12 @@ def floor_bracket(
             except pools.Refused:
                 out["proposal"] = None
         return out
-    places = bracket.planned_places(session, row)
-    bouts = []
-    for b in bracket.bouts_of(session, row):
-        place = places.get((b.round or 0, b.position or 0))
-        bouts.append(
-            {
-                "id": b.id,
-                "round": b.round,
-                "position": b.position,
-                "a": b.a_key,
-                "b": b.b_key,
-                "score_a": b.score_a,
-                "score_b": b.score_b,
-                "outcome_a": b.outcome_a,
-                "outcome_b": b.outcome_b,
-                "note": b.note,
-                "piste_id": place.piste_id if place is not None else None,
-                "starts_at": place.starts_at if place is not None else None,
-                "version": b.version,
-            }
-        )
     out["bracket"] = {
         "size": row.size,
         "advancing": row.advancing,
         "third_place": row.third_place,
         "closed_at": row.closed_at,
-        "slots": [
-            {
-                "round": s.round,
-                "position": s.position,
-                "key": s.entrant_key,
-                "seed": s.seed,
-                "bye": s.bye,
-            }
-            for s in sorted(
-                bracket.slots_of(session, row).values(), key=lambda s: (s.round, s.position)
-            )
-        ],
-        "bouts": bouts,
+        "matches": bracket.confirmed_matches(session, row),
     }
     return out
 
@@ -705,36 +703,77 @@ def floor_bracket_reopen(
     session.commit()
 
 
-@router.put("/{slug}/floor/bracket/{discipline_id}/bouts/{bout_id}", status_code=204)
+@router.put("/{slug}/floor/bracket/{discipline_id}/bouts/{bout_id}")
 def floor_bracket_record(
     discipline_id: RowId,
     bout_id: RowId,
-    data: ResultIn,
+    data: EliminationResultIn,
     tournament: TournamentDep,
     session: SessionDep,
     fencer: FencerDep,
-) -> None:
-    """Record or correct an elimination bout; its winner advances."""
+) -> dict[str, object]:
+    """Record or correct an elimination bout; its winner advances. Answers the
+    bracket as it now stands."""
     require_console_access(session, tournament, fencer)
     discipline = _write(tournament, discipline_id)
+    now = datetime.now(UTC)
+    result = bracket.Result(
+        score_a=data.score_a,
+        score_b=data.score_b,
+        outcome_a=data.outcome_a,
+        outcome_b=data.outcome_b,
+        note=data.note,
+    )
     try:
-        recorded = bracket.record(
+        moved = bracket.record(
             session,
             tournament.id,
             bout_id,
-            _result(data),
+            result,
             data.version,
             f"user:{fencer.id}",
-            datetime.now(UTC),
+            now,
             discipline,
         )
     except pools.Refused as error:
         raise _refused(error) from None
-    # an official beaten here is free for the rest of the elimination
-    officiating.after_bout(
-        session, setup_facts(tournament), roster(session, tournament), recorded, datetime.now(UTC)
-    )
+    return _after_result(session, tournament, discipline, moved, now)
+
+
+@router.delete("/{slug}/floor/bracket/{discipline_id}/bouts/{bout_id}/result")
+def floor_bracket_delete_result(
+    discipline_id: RowId,
+    bout_id: RowId,
+    version: Annotated[Version, Query()],
+    tournament: TournamentDep,
+    session: SessionDep,
+    fencer: FencerDep,
+) -> dict[str, object]:
+    """Take an elimination bout's result back; its winner leaves the next
+    round. Answers the bracket as it now stands."""
+    require_console_access(session, tournament, fencer)
+    discipline = _write(tournament, discipline_id)
+    now = datetime.now(UTC)
+    try:
+        moved = bracket.delete_result(session, tournament.id, bout_id, version, now, discipline)
+    except pools.Refused as error:
+        raise _refused(error) from None
+    return _after_result(session, tournament, discipline, moved, now)
+
+
+def _after_result(
+    session: SessionDep,
+    tournament: TournamentDep,
+    discipline: FloorDiscipline,
+    moved: set[str],
+    now: datetime,
+) -> dict[str, object]:
+    # an official beaten here is free for the rest of the elimination, and one
+    # let back in is not
+    found = roster(session, tournament)
+    officiating.after_bout(session, setup_facts(tournament), found, discipline, moved, now)
     session.commit()
+    return _bracket_view(session, tournament, found, discipline)
 
 
 @router.get("/{slug}/floor/bracket/{discipline_id}/sheet")

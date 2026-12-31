@@ -8,13 +8,13 @@ import { progressOf } from "../pools/progress";
 import { refusalText } from "../pools/refusal";
 import { usePoolsView } from "../pools/usePoolsView";
 import type { ViewProps } from "../pools/viewProps";
+import { useDrafts } from "../useDrafts";
 import { BoutList } from "./BoutList";
 import { type Draft, resultOf } from "./drafts";
 import { PoolList } from "./PoolList";
 import { ReadingNote } from "./ReadingNote";
 import { checkOf, readBouts, readDraft } from "./reading";
 import { ScoreSheet } from "./ScoreSheet";
-import { useDrafts } from "./useDrafts";
 
 /** Výsledky skupin: the discipline's pools, one of them open to enter, check
  *  and correct its bouts beside a table to compare with the paper (spec
@@ -33,7 +33,7 @@ export default function PoolResultsTab({
   const { t } = useTranslation();
   const pools = usePoolsView(slug, discipline, fallback);
   const read = readBouts(pools?.view?.draw?.pools ?? []);
-  const drafts = useDrafts((bout) => readDraft(bout, read.get(bout.id)));
+  const drafts = useDrafts((bout: PoolBout) => readDraft(bout, read.get(bout.id)));
   const [open, setOpen] = useState<{ discipline: number; number: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);

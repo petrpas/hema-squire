@@ -175,7 +175,7 @@ side in one row. On a narrow screen they stack.
 
 **What is refused.** The following SHALL be refused:
 - a minimum pool size above the maximum;
-- an advancing count below 2;
+- an advancing count below 2 or above 128;
 - a length that is not a positive whole number of minutes;
 - a referee count below 1;
 - a point target that is not a positive whole number.
@@ -216,6 +216,10 @@ offers no other choice.
 #### Scenario: A team discipline's format names both stages
 - **WHEN** the organizer opens the format of a team discipline that takes over nothing
 - **THEN** it states individual pools of the members followed by a team elimination, and asks for the team match length
+
+#### Scenario: A bracket too large
+- **WHEN** the organizer states that the first 150 advance
+- **THEN** the format is refused, stating that at most 128 can
 
 ### Requirement: Officials and their availability
 With "Plánovat rozhodčí" on, floor Setup's `officials` tab SHALL hold the tournament's

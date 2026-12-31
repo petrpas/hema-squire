@@ -3,6 +3,9 @@ format and the hard rule; design add-floor-planner D2)."""
 
 from dataclasses import dataclass
 
+# the largest bracket (spec floor-bracket, At most 128)
+MAX_ADVANCING = 128
+
 
 def pool_counts(n: int, lo: int, hi: int) -> tuple[int, ...]:
     """Every k whose pools, sized ⌊n/k⌋ and ⌈n/k⌉, all lie within lo..hi,
@@ -77,5 +80,7 @@ def bracket(advancing: int) -> Bracket:
 
 
 def advancing(n_bracket: int, advance: int | None) -> int:
-    """A: the format's number, capped at who there is, or everyone."""
-    return n_bracket if advance is None else min(advance, n_bracket)
+    """A: the format's number, capped at who there is, or everyone; never more
+    than the largest bracket holds."""
+    wanted = n_bracket if advance is None else min(advance, n_bracket)
+    return min(wanted, MAX_ADVANCING)

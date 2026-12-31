@@ -119,7 +119,7 @@ export function FormatFields({
             inputMode="numeric"
             aria-label={t("floor.setup.formats.advance")}
             min={2}
-            max={999}
+            max={128}
             disabled={format.advance === null}
             value={format.advance ?? ""}
             onChange={(event) => patch({ advance: wholeNumber(event.target.value) ?? 0 })}

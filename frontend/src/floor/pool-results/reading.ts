@@ -1,7 +1,8 @@
 import type { TFunction } from "i18next";
 
 import type { DrawPool, PoolBout, ReadBout } from "../floorApi";
-import { type Draft, draftOf, sameDraft } from "./drafts";
+import { sameDraft } from "../useDrafts";
+import { type Draft, draftOf } from "./drafts";
 
 /** The bouts of the pools whose photo waits for its check, by the bout's id. */
 export function readBouts(pools: readonly DrawPool[]): Map<number, ReadBout> {

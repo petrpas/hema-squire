@@ -5,8 +5,9 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from app.floor.engine import structure
+from app.floor.engine.schedule import templates
 from app.floor.engine.variants import plan
-from tests.floor.engine_fixtures import discipline, fmt, problem
+from tests.floor.engine_fixtures import discipline, fmt, problem, team_discipline
 
 
 def test_feasible_pool_counts():
@@ -58,3 +59,11 @@ def test_the_bracket_is_the_least_power_of_two_holding_a(a):
     assert shape.size & (shape.size - 1) == 0
     # every seed but the winner loses exactly one bout
     assert sum(shape.rounds) == a - 1
+
+
+def test_all_of_a_large_discipline_is_planned_as_a_bracket_of_128():
+    for facts in (discipline(1, 140), team_discipline(2, 140, 3)):
+        bouts = [t for t in templates(facts, 20) if t.kind == "bout"]
+        assert len(bouts) == 127
+    assert structure.advancing(140, 130) == 128
+    assert structure.advancing(100, None) == 100

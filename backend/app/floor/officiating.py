@@ -9,6 +9,7 @@ starting assignment (spec floor-officials, The assignment starts from the
 plan; design add-referee-planning D3, D6).
 """
 
+from collections.abc import Set
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -21,7 +22,6 @@ from app.floor.engine.model import Activity, Stage
 from app.floor.engine.schedule import waves
 from app.floor.models import (
     FloorAssignment,
-    FloorBout,
     FloorOfficial,
     FloorPlan,
     FloorPool,
@@ -29,7 +29,7 @@ from app.floor.models import (
     FloorSettings,
 )
 from app.floor.pools import draw_of
-from app.floor.roster import Roster
+from app.floor.roster import FloorDiscipline, Roster
 from app.floor.setup import Tournament
 
 
@@ -230,15 +230,19 @@ def run(session: Session, tournament: Tournament, roster: Roster, now: datetime)
 
 
 def after_bout(
-    session: Session, tournament: Tournament, roster: Roster, bout: FloorBout, now: datetime
+    session: Session,
+    tournament: Tournament,
+    roster: Roster,
+    discipline: FloorDiscipline,
+    moved: Set[str],
+    now: datetime,
 ) -> None:
     """An official beaten in their discipline's elimination is free for the
-    rest of it: the assignment is run again (spec floor-officials, The
-    assignment follows the plan)."""
-    if bout.bracket_id is None or not planned(session, tournament.id):
-        return
-    beaten = fencing.loser(bout)
-    if beaten is None:
+    rest of it, and one whose defeat is corrected or deleted is kept off it
+    again: the assignment is run again (spec floor-officials, The assignment
+    follows the plan). `moved` are the entrants an elimination result put out
+    or let back in."""
+    if not moved or not planned(session, tournament.id):
         return
     keys = {
         key
@@ -247,14 +251,15 @@ def after_bout(
         )
         if key
     }
-    discipline = next((d for d in tournament.disciplines if d.id == bout.discipline_id), None)
-    if not keys or discipline is None:
+    if not keys:
         return
-    team = next(
-        (e for e in people.entrants(session, tournament.id, roster, discipline) if e.key == beaten),
-        None,
-    )
-    if ({beaten} | set(team.members if team else ())) & keys:
+    members = {
+        member
+        for entrant in people.entrants(session, tournament.id, roster, discipline)
+        if entrant.key in moved
+        for member in entrant.members
+    }
+    if (moved | members) & keys:
         run(session, tournament, roster, now)
 
 

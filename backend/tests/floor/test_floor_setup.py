@@ -635,6 +635,11 @@ def test_a_format_is_refused_field_by_field(client, auth_headers):
         "0.advance",
         "0.referees_pool",
     }
+    many = put(client, organizer, "formats", [fmt(ids["LS"], advance=129)])
+    (error,) = many.json()["detail"]["errors"]
+    assert (error["field"], error["code"]) == ("0.advance", "out_of_range")
+    assert error["params"]["max"] == 128
+    ok(put(client, organizer, "formats", [fmt(ids["LS"], advance=128)]))
 
 
 def test_a_team_disciplines_format_names_both_stages(client, auth_headers):

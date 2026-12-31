@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import NoteMarker from "../../NoteMarker";
 import type { PoolBout } from "../floorApi";
 import RowAction from "../RowAction";
+import type { DraftFields } from "../useDrafts";
 import { type Draft, isUnusual, resultOf } from "./drafts";
 import type { BoutCheck } from "./reading";
-import type { DraftFields } from "./useDrafts";
 
 /** One bout: both fencers on the sides the paper has them, their scores, the
  *  mark for a bout not fenced and the note. An unusual score has a marker
@@ -34,7 +34,7 @@ export function BoutRow({
   unsaved: boolean;
   name: (key: string) => string;
   locked: boolean;
-  onEdit: (fields: DraftFields) => void;
+  onEdit: (fields: DraftFields<Draft>) => void;
   onSave: () => void;
 }) {
   const { t } = useTranslation();

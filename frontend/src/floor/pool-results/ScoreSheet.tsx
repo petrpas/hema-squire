@@ -1,8 +1,9 @@
 import { useTranslation } from "react-i18next";
 
-import type { DrawPool } from "../floorApi";
+import type { DrawPool, PoolBout } from "../floorApi";
+import type { Drafts } from "../useDrafts";
+import type { Draft } from "./drafts";
 import { figuresOf } from "./figures";
-import type { Drafts } from "./useDrafts";
 
 /** The pool's table as the paper sheet has it, following the scores as they
  *  are typed (spec floor-pools, Results are entered one pool at a time). */
@@ -12,7 +13,7 @@ export function ScoreSheet({
   name,
 }: {
   pool: DrawPool;
-  drafts: Drafts;
+  drafts: Drafts<PoolBout, Draft>;
   name: (key: string) => string;
 }) {
   const { t } = useTranslation();

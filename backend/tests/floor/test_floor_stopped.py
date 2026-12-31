@@ -26,8 +26,9 @@ def ranked(client, headers, discipline: int) -> list[str]:
 
 def seeds(client, headers, discipline: int) -> list[str]:
     """Who the proposed bracket holds, by seed."""
-    slots = view(client, headers, discipline)["proposal"]["slots"]
-    return [s["key"] for s in sorted(slots, key=lambda s: s["seed"] or 0) if s["key"]]
+    matches = view(client, headers, discipline)["proposal"]["matches"]
+    sides = [match[side] for match in matches for side in "ab" if match[side]["key"]]
+    return [side["key"] for side in sorted(sides, key=lambda side: side["seed"])]
 
 
 def close(client, headers, discipline: int):

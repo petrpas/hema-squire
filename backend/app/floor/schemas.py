@@ -5,6 +5,8 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
+from app.floor.engine.structure import MAX_ADVANCING
+
 
 class FloorDisciplineOut(BaseModel):
     id: int
@@ -236,7 +238,7 @@ class FormatIn(BaseModel):
     pool_min: Annotated[int, Field(ge=3, le=10)]
     pool_max: Annotated[int, Field(ge=3, le=10)]
     # None is "all"
-    advance: Annotated[int, Field(ge=2)] | None
+    advance: Annotated[int, Field(ge=2, le=MAX_ADVANCING)] | None
     third_place: bool = True
     referees_pool: Referees = 1
     referees_elim: Referees = 1

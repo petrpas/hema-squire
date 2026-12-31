@@ -45,6 +45,67 @@ def feeds(match: int) -> int:
     return match // 2
 
 
+@dataclass(frozen=True)
+class Feed:
+    """A side that waits for another bout: for its winner, or its loser."""
+
+    round: int
+    position: int
+    loser: bool = False
+
+
+# a seed that stands there from the start, or the bout it waits for
+Side = int | Feed
+
+
+@dataclass(frozen=True)
+class Match:
+    # 0 the first round
+    round: int
+    # among the round's places, those with a bye counted too
+    position: int
+    # among the bouts fenced in the round, as the plan and the paper count
+    number: int
+    third: bool
+    a: Side
+    b: Side
+
+
+def has_third(advancing: int) -> bool:
+    """Whether there can be a third-place bout: three who advance have one
+    semifinal, and its loser is third."""
+    return advancing >= 4
+
+
+def matches(size: int, advancing: int, *, third_place: bool) -> list[Match]:
+    """Every bout of the bracket, by round and then by number, the third-place
+    bout last. A first-round pair with a bye is no bout: its seed is a side of
+    the second round (design rework-floor-bracket-screen D1)."""
+    seeds = [slot.seed for slot in first_round(size, advancing)]
+    last = rounds(size) - 1
+    out: list[Match] = []
+    # who comes out of each place of the round before
+    coming: list[Side] = []
+    for position in range(size // 2):
+        a, b = seeds[2 * position], seeds[2 * position + 1]
+        if a is not None and b is not None:
+            out.append(Match(0, position, len(out) + 1, False, a, b))
+            coming.append(Feed(0, position))
+            continue
+        through = a if a is not None else b
+        if through is None:
+            raise ValueError("more than half of the places are byes")
+        coming.append(through)
+    for round_ in range(1, last + 1):
+        held = range(size // 2 ** (round_ + 1))
+        out += [Match(round_, p, p + 1, False, coming[2 * p], coming[2 * p + 1]) for p in held]
+        coming = [Feed(round_, p) for p in held]
+    if third_place and has_third(advancing):
+        a, b = Feed(last - 1, 0, loser=True), Feed(last - 1, 1, loser=True)
+        out.append(Match(last, 1, 2, True, a, b))
+    return out
+
+
 def planned_place(
     size: int, advancing: int, planned: Sequence[int], round_: int, position: int
 ) -> tuple[int, int] | None:

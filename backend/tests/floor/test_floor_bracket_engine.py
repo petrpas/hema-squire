@@ -8,7 +8,10 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from app.floor.engine.bracket import (
+    Feed,
+    Match,
     first_round,
+    matches,
     planned_place,
     rounds,
     seed_order,
@@ -57,6 +60,39 @@ def test_seeds_one_and_two_split_and_the_byes_go_to_the_top(power, data):
     assert (order.index(1) < size // 2) != (order.index(2) < size // 2)
     byes = sorted(order[s.position ^ 1] for s in slots if s.seed is None)
     assert byes == list(range(1, size - advancing + 1))
+
+
+def sides(found: list[Match]) -> list[int | Feed]:
+    return [side for match in found for side in (match.a, match.b)]
+
+
+@given(advancing=st.integers(2, 128), third=st.booleans())
+def test_the_matches_are_every_bout_there_is(advancing, third):
+    size = bracket(advancing).size
+    found = matches(size, advancing, third_place=third)
+    played = [m for m in found if not m.third]
+
+    # everybody but the winner loses once
+    assert len(played) == advancing - 1
+    assert len(found) - len(played) == (1 if third and advancing >= 4 else 0)
+    # nobody meets a bye: every seed stands on one side from the start
+    seeds = [side for side in sides(played) if not isinstance(side, Feed)]
+    assert sorted(seeds) == list(range(1, advancing + 1))
+    # every bout but the final sends its winner to exactly one side
+    fed = [(s.round, s.position) for s in sides(played) if isinstance(s, Feed)]
+    assert sorted(fed) == sorted((m.round, m.position) for m in played)[:-1]
+    # numbered as the bouts fenced in the round
+    for round_ in range(rounds(size)):
+        numbers = [m.number for m in played if m.round == round_]
+        assert numbers == list(range(1, len(numbers) + 1))
+
+
+def test_the_third_place_waits_for_the_semifinals_losers():
+    third = matches(16, 16, third_place=True)[-1]
+
+    assert third == Match(3, 1, 2, True, Feed(2, 0, loser=True), Feed(2, 1, loser=True))
+    # three who advance fence one semifinal, so its loser is third
+    assert not any(m.third for m in matches(4, 3, third_place=True))
 
 
 def test_teams_are_seeded_by_their_best_members():

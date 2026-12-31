@@ -1,16 +1,10 @@
 import type { Outcome, PoolBout, ResultIn } from "../floorApi";
+import { type DraftBase, isOffTarget, scoreOf } from "../useDrafts";
 
-/** A bout as it is being typed. */
-export interface Draft {
-  a: string;
-  b: string;
+/** A pool bout as it is being typed. */
+export interface Draft extends DraftBase {
   /** Not fenced: it is saved without scores and counts for nobody. */
   none: boolean;
-  note: string;
-  /** The version the typing started from; a stale one is refused. */
-  version: number;
-  /** Saved, and shown until the stored bout is read again. */
-  saved: boolean;
 }
 
 export function draftOf(bout: PoolBout): Draft {
@@ -25,31 +19,17 @@ export function draftOf(bout: PoolBout): Draft {
   };
 }
 
-export function sameDraft(x: Draft, y: Draft): boolean {
-  return (
-    x.a === y.a && x.b === y.b && x.none === y.none && x.note === y.note && x.version === y.version
-  );
-}
-
-/** A typed score, or null where it is missing or not one. */
-function score(text: string): number | null {
-  return /^\d{1,2}$/.test(text.trim()) ? Number(text) : null;
-}
-
 /** Both scores of a bout that was fenced, once both are typed. */
 export function scoresOf(draft: Draft): [number, number] | null {
-  const a = score(draft.a);
-  const b = score(draft.b);
+  const a = scoreOf(draft.a, 2);
+  const b = scoreOf(draft.b, 2);
   return draft.none || a === null || b === null ? null : [a, b];
 }
 
-/** Whether a bout ends otherwise than most do: with the winner on the point
- *  target and the loser under it. Time running out or a hit for more points
- *  ends one so as well, so it is only worth a second look. */
+/** Whether the scores are worth a second look against the paper. */
 export function isUnusual(draft: Draft, target: number | null): boolean {
   const scores = scoresOf(draft);
-  if (scores === null || target === null) return false;
-  return Math.max(...scores) !== target || Math.min(...scores) >= target;
+  return scores !== null && isOffTarget(scores, target);
 }
 
 function outcomes(a: number, b: number): [Outcome, Outcome] {

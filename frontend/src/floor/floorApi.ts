@@ -120,6 +120,8 @@ export interface FloorFormat {
   slot_team_match: number | null;
   points_pool: number | null;
   points_elim: number | null;
+  /** the final's own, where it differs */
+  points_final?: number | null;
   points_team_bout: number | null;
   /** the discipline whose pool results this one takes over */
   takes_pools_from: number | null;
@@ -781,19 +783,46 @@ export const poolsApi = {
 
 // ------------------------------------------------------------ the bracket
 
+/** An elimination bout once both its fencers are known. */
 export interface BracketBout {
   id: number;
-  round: number;
-  position: number;
-  a: string;
-  b: string;
+  version: number;
   score_a: number | null;
   score_b: number | null;
+  /** null until the bout is recorded; the score is optional */
   outcome_a: Outcome | null;
   outcome_b: Outcome | null;
   note: string | null;
+}
+
+/** Who stands on a side, or the bout whose winner or loser it waits for. */
+export interface BracketSide {
+  key: string | null;
+  seed: number | null;
+  waits: { round: number; number: number; loser: boolean } | null;
+}
+
+export interface BracketMatch {
+  /** 0 is the first round */
+  round: number;
+  /** the place in the round, those with a bye counted too */
+  position: number;
+  /** the number among the bouts fenced in the round */
+  number: number;
+  third: boolean;
+  a: BracketSide;
+  b: BracketSide;
   piste_id: number | null;
-  version: number;
+  starts_at: string | null;
+  bout: BracketBout | null;
+}
+
+export interface BracketShape {
+  size: number;
+  advancing: number;
+  third_place: boolean;
+  /** every bout of the bracket, whatever its state */
+  matches: BracketMatch[];
 }
 
 export interface BracketView {
@@ -802,27 +831,20 @@ export interface BracketView {
   /** the discipline whose pools this one takes over: it waits on them */
   source?: number | null;
   names: Record<string, string>;
-  proposal: {
-    size: number;
-    advancing: number;
-    /** entrants the source's ranking does not place, seeded below the rest */
-    unplaced?: string[];
-    slots: { position: number; seed: number | null; key: string | null }[];
-  } | null;
-  bracket: {
-    size: number;
-    advancing: number;
-    third_place: boolean;
-    closed_at: string | null;
-    slots: {
-      round: number;
-      position: number;
-      key: string | null;
-      seed: number | null;
-      bye: boolean;
-    }[];
-    bouts: BracketBout[];
-  } | null;
+  /** `unplaced`: whom the source's ranking does not place, seeded below the
+   *  rest */
+  proposal: (BracketShape & { unplaced?: string[] }) | null;
+  bracket: (BracketShape & { closed_at: string | null }) | null;
+}
+
+/** The outcomes say who won. The scores are both given or neither. */
+export interface EliminationResult {
+  score_a: number | null;
+  score_b: number | null;
+  outcome_a: Outcome;
+  outcome_b: Outcome;
+  note: string | null;
+  version: number;
 }
 
 const brackets = (slug: string, discipline: number) => `${base(slug)}/bracket/${discipline}`;
@@ -833,12 +855,16 @@ export const bracketApi = {
     request<void>(`${brackets(slug, discipline)}/confirm`, { method: "POST" }),
   reopen: (slug: string, discipline: number) =>
     request<void>(`${brackets(slug, discipline)}/reopen`, { method: "POST" }),
-  record: (slug: string, discipline: number, bout: number, result: ResultIn) =>
-    request<void>(`${brackets(slug, discipline)}/bouts/${bout}`, {
+  /** Both answer the bracket as it then stands. */
+  record: (slug: string, discipline: number, bout: number, result: EliminationResult) =>
+    request<BracketView>(`${brackets(slug, discipline)}/bouts/${bout}`, {
       method: "PUT",
       body: JSON.stringify(result),
     }),
-  sheetsUrl: (slug: string, discipline: number) => `${pools(slug, discipline)}/sheets`,
+  deleteResult: (slug: string, discipline: number, bout: number, version: number) =>
+    request<BracketView>(`${brackets(slug, discipline)}/bouts/${bout}/result?version=${version}`, {
+      method: "DELETE",
+    }),
   sheetUrl: (slug: string, discipline: number) => `${brackets(slug, discipline)}/sheet`,
 };
 

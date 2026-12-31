@@ -188,6 +188,14 @@ PATH_PARAMS = {
 }
 
 
+# Query parameters a route requires, for the same reason as BODIES.
+QUERIES = {
+    ("DELETE", "/api/tournaments/{slug}/floor/bracket/{discipline_id}/bouts/{bout_id}/result"): {
+        "version": 0
+    },
+}
+
+
 def _walk(router, prefix=""):
     for route in getattr(router, "routes", []):
         included = getattr(route, "original_router", None)
@@ -237,7 +245,7 @@ def _request(client, method, path, headers):
     url = path.replace("{slug}", "tournament-a")
     for name, value in PATH_PARAMS.items():
         url = url.replace("{" + name + "}", value)
-    kwargs: dict = {"headers": headers}
+    kwargs: dict = {"headers": headers, "params": QUERIES.get((method, path))}
     if (method, path) in FILES:
         kwargs["files"] = FILES[(method, path)]
     elif method in ("POST", "PATCH", "PUT"):

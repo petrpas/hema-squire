@@ -8,13 +8,14 @@ recorded. The bracket closes when its final, and third-place bout, are in.
 
 import hashlib
 from collections import Counter
-from collections.abc import Mapping, Sequence, Set
+from collections.abc import Iterable, Mapping, Sequence, Set
+from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.floor import gates, people, planning, poolbouts, progress, steps
+from app.floor import fencing, gates, people, planning, poolbouts, progress, steps
 from app.floor.engine import bracket as engine
 from app.floor.engine.structure import advancing
 from app.floor.models import (
@@ -24,12 +25,23 @@ from app.floor.models import (
     FloorFormat,
     FloorPlanActivity,
 )
-from app.floor.poolbouts import Result
 from app.floor.pools import Refused, draw_of, stopped
 from app.floor.roster import FloorDiscipline, Roster
 
 GATE = "bracket"
 THIRD = 1
+
+
+@dataclass(frozen=True)
+class Result:
+    """An elimination bout's result: the outcomes say who won, and the scores
+    are stated for both sides or for neither."""
+
+    score_a: int | None
+    score_b: int | None
+    outcome_a: str
+    outcome_b: str
+    note: str | None = None
 
 
 def bracket_of(session: Session, tid: int, discipline: int) -> FloorBracket | None:
@@ -150,16 +162,18 @@ def seeded_entrants(
 
 def advance_count(session: Session, discipline: FloorDiscipline, continuing: int) -> int:
     """How many of those who continue advance: the format's count, or every
-    team."""
+    team; never more than the largest bracket holds."""
     if discipline.kind == "team":
-        return continuing
+        return advancing(continuing, None)
     fmt = session.scalar(select(FloorFormat).where(FloorFormat.discipline_id == discipline.id))
     return advancing(continuing, fmt.advance if fmt is not None else None)
 
 
-def _shape(
+def _seeded_bracket(
     session: Session, tid: int, roster: Roster, discipline: FloorDiscipline
-) -> tuple[list[str], int, int, bool]:
+) -> tuple[list[str], FloorBracket]:
+    """Who advances, in seed order, and their bracket, not stored: what the
+    proposal shows and the confirmation freezes."""
     source = source_of(session, discipline.id)
     draw = draw_of(session, tid, source or discipline.id)
     if draw is None or draw.closed_at is None:
@@ -174,31 +188,101 @@ def _shape(
     size = 2
     while size < count:
         size *= 2
-    return keys[:count], size, count, bool(fmt.third_place) if fmt is not None else False
+    return keys[:count], FloorBracket(
+        tournament_id=tid,
+        discipline_id=discipline.id,
+        size=size,
+        advancing=count,
+        third_place=fmt is not None and fmt.third_place and engine.has_third(count),
+    )
 
 
 def propose(
     session: Session, tid: int, roster: Roster, discipline: FloorDiscipline
 ) -> dict[str, object]:
     """The seeded bracket before it is confirmed: its size, who advances and
-    their first-round slots."""
-    keys, size, count, _ = _shape(session, tid, roster, discipline)
+    its bouts."""
+    keys, bracket = _seeded_bracket(session, tid, roster, discipline)
     _, unplaced = seeded(session, tid, roster, discipline)
     return {
-        "size": size,
-        "advancing": count,
-        "source": source_of(session, discipline.id),
+        "size": bracket.size,
+        "advancing": bracket.advancing,
+        "third_place": bracket.third_place,
         # seeded without a place in the source's ranking, named before confirming
-        "unplaced": unplaced,
-        "slots": [
-            {
-                "position": slot.position,
-                "seed": slot.seed,
-                "key": keys[slot.seed - 1] if slot.seed is not None else None,
-            }
-            for slot in engine.first_round(size, count)
-        ],
+        "unplaced": [key for key in unplaced if key in keys],
+        "matches": _matches(session, bracket, dict(enumerate(keys, start=1)), []),
     }
+
+
+def confirmed_matches(session: Session, bracket: FloorBracket) -> list[dict[str, object]]:
+    """The confirmed bracket's bouts, with the results so far."""
+    seeds = {
+        slot.seed: slot.entrant_key
+        for (round_, _), slot in slots_of(session, bracket).items()
+        if round_ == 0 and slot.seed is not None and slot.entrant_key is not None
+    }
+    return _matches(session, bracket, seeds, bouts_of(session, bracket))
+
+
+def _matches(
+    session: Session,
+    bracket: FloorBracket,
+    seeds: Mapping[int, str],
+    bouts: Sequence[FloorBout],
+) -> list[dict[str, object]]:
+    """Every bout of the bracket, its two sides, its planned place and its
+    result; the same for a proposal and for the bracket confirmed from it
+    (design rework-floor-bracket-screen D1)."""
+    shape = engine.matches(bracket.size, bracket.advancing, third_place=bracket.third_place)
+    numbers = {(m.round, m.position): m.number for m in shape}
+    held = {(b.round, b.position): b for b in bouts}
+    seed_of = {key: seed for seed, key in seeds.items()}
+    places = planned_places(session, bracket)
+
+    def side(of: engine.Side) -> dict[str, object]:
+        if not isinstance(of, engine.Feed):
+            return {"key": seeds.get(of), "seed": of, "waits": None}
+        bout = held.get((of.round, of.position))
+        key = _loser(bout) if of.loser else _winner(bout)
+        if key is not None:
+            return {"key": key, "seed": seed_of.get(key), "waits": None}
+        waits = {
+            "round": of.round,
+            "number": numbers[(of.round, of.position)],
+            "loser": of.loser,
+        }
+        return {"key": None, "seed": None, "waits": waits}
+
+    out: list[dict[str, object]] = []
+    for match in shape:
+        bout = held.get((match.round, match.position))
+        place = places.get((match.round, match.position))
+        out.append(
+            {
+                "round": match.round,
+                "position": match.position,
+                "number": match.number,
+                "third": match.third,
+                "a": side(match.a),
+                "b": side(match.b),
+                "piste_id": place.piste_id if place is not None else None,
+                "starts_at": place.starts_at if place is not None else None,
+                # there is one once both sides are known
+                "bout": None
+                if bout is None
+                else {
+                    "id": bout.id,
+                    "version": bout.version,
+                    "score_a": bout.score_a,
+                    "score_b": bout.score_b,
+                    # null until the bout is recorded
+                    "outcome_a": bout.outcome_a,
+                    "outcome_b": bout.outcome_b,
+                    "note": bout.note,
+                },
+            }
+        )
+    return out
 
 
 # ------------------------------------------------------------ the gate
@@ -250,19 +334,12 @@ def confirm(
     and write the first bouts."""
     if bracket_of(session, tid, discipline.id) is not None:
         raise Refused("bracket_confirmed")
-    keys, size, count, third = _shape(session, tid, roster, discipline)
-    row = FloorBracket(
-        tournament_id=tid,
-        discipline_id=discipline.id,
-        size=size,
-        advancing=count,
-        third_place=third and size >= 4,
-        confirmed_at=now,
-        confirmed_by=by,
-    )
+    keys, row = _seeded_bracket(session, tid, roster, discipline)
+    row.confirmed_at = now
+    row.confirmed_by = by
     session.add(row)
     session.flush()
-    for slot in engine.first_round(size, count):
+    for slot in engine.first_round(row.size, row.advancing):
         session.add(
             FloorBracketSlot(
                 bracket_id=row.id,
@@ -276,7 +353,7 @@ def confirm(
     session.flush()
     slots = slots_of(session, row)
     # a bye's opponent goes straight through
-    for match in range(size // 2):
+    for match in range(row.size // 2):
         a, b = slots[(0, 2 * match)], slots[(0, 2 * match + 1)]
         if a.bye or b.bye:
             through = b if a.bye else a
@@ -311,6 +388,7 @@ def _write_bouts(session: Session, bracket: FloorBracket, discipline: FloorDisci
     an unrecorded bout follows a slot that changed."""
     slots = slots_of(session, bracket)
     existing = {(b.round, b.position): b for b in bouts_of(session, bracket)}
+    version = _next_version(existing.values())
     last = engine.rounds(bracket.size) - 1
     for round_ in range(last + 1):
         for match in range(bracket.size // 2 ** (round_ + 1)):
@@ -323,15 +401,16 @@ def _write_bouts(session: Session, bracket: FloorBracket, discipline: FloorDisci
                 bracket,
                 discipline,
                 existing,
+                version,
                 round_,
                 match,
                 a.entrant_key,
                 b.entrant_key,
             )
     if bracket.third_place and last >= 1:
-        losers = [_loser(session, existing.get((last - 1, m))) for m in (0, 1)]
-        if losers[0] and losers[1]:
-            _bout(session, bracket, discipline, existing, last, THIRD, losers[0], losers[1])
+        first, second = (_loser(existing.get((last - 1, m))) for m in (0, 1))
+        if first and second:
+            _bout(session, bracket, discipline, existing, version, last, THIRD, first, second)
     session.flush()
 
 
@@ -340,6 +419,7 @@ def _bout(
     bracket: FloorBracket,
     discipline: FloorDiscipline,
     existing: dict[tuple[int | None, int | None], FloorBout],
+    version: int,
     round_: int,
     position: int,
     a: str,
@@ -356,12 +436,22 @@ def _bout(
             ordinal=position + 1,
             a_key=a,
             b_key=b,
-            version=0,
+            version=version,
         )
         session.add(bout)
         existing[(round_, position)] = bout
-    elif bout.recorded_at is None:
+    elif bout.recorded_at is None and (bout.a_key, bout.b_key) != (a, b):
+        # what was typed for the fencer who is replaced is refused (design
+        # rework-floor-bracket-screen D9)
         bout.a_key, bout.b_key = a, b
+        bout.version = version
+
+
+def _next_version(bouts: Iterable[FloorBout]) -> int:
+    """Above every version the bracket has had. A bout deleted with the result
+    that fed it may come back under the same id with other fencers, and what
+    was typed for the former ones must not fit it."""
+    return max((b.version for b in bouts), default=-1) + 1
 
 
 def _winner(bout: FloorBout | None) -> str | None:
@@ -371,14 +461,26 @@ def _winner(bout: FloorBout | None) -> str | None:
     return bout.a_key if a_wins else bout.b_key
 
 
-def _loser(session: Session, bout: FloorBout | None) -> str | None:
-    winner = _winner(bout)
-    if bout is None or winner is None:
-        return None
-    return bout.b_key if winner == bout.a_key else bout.a_key
+def _loser(bout: FloorBout | None) -> str | None:
+    return fencing.loser(bout) if bout is not None else None
 
 
 # ------------------------------------------------------------ recording
+
+
+def _bout_of(
+    session: Session, tid: int, discipline: FloorDiscipline, bout_id: int, version: int
+) -> tuple[FloorBracket, FloorBout]:
+    """The discipline's elimination bout, as the writer read it."""
+    bout = session.get(FloorBout, bout_id)
+    if bout is None or bout.tournament_id != tid or bout.discipline_id != discipline.id:
+        raise Refused("bout_not_found")
+    bracket = session.get(FloorBracket, bout.bracket_id) if bout.bracket_id is not None else None
+    if bracket is None:
+        raise Refused("bout_not_found")
+    if bout.version != version:
+        raise Refused("stale_version")
+    return bracket, bout
 
 
 def record(
@@ -390,15 +492,10 @@ def record(
     by: str,
     now: datetime,
     discipline: FloorDiscipline,
-) -> FloorBout:
-    bout = session.get(FloorBout, bout_id)
-    if bout is None or bout.tournament_id != tid or bout.bracket_id is None:
-        raise Refused("bout_not_found")
-    bracket = session.get(FloorBracket, bout.bracket_id)
-    if bracket is None:
-        raise Refused("bout_not_found")
-    if bout.version != version:
-        raise Refused("stale_version")
+) -> set[str]:
+    """Record or correct a bout, its winner advancing. Answers whom it put out
+    of the elimination or let back into it."""
+    bracket, bout = _bout_of(session, tid, discipline, bout_id, version)
     if "draw" in (result.outcome_a, result.outcome_b):
         raise Refused("draw_refused")
     no_a, no_b = result.outcome_a == "no", result.outcome_b == "no"
@@ -411,12 +508,14 @@ def record(
     if wins_a == wins_b:
         raise Refused("winner_required")
     new_winner = bout.a_key if wins_a else bout.b_key
-    old_winner = _winner(bout)
+    old_winner, old_loser = _winner(bout), _loser(bout)
     if old_winner is not None and old_winner != new_winner:
         fed = _fed(session, bracket, bout)
         if fed:
             raise Refused("next_recorded", fed)
-    bout.score_a, bout.score_b = result.score_a, result.score_b
+    fenced = not (no_a or no_b)
+    bout.score_a = result.score_a if fenced else None
+    bout.score_b = result.score_b if fenced else None
     bout.outcome_a, bout.outcome_b = result.outcome_a, result.outcome_b
     bout.note = result.note or None
     bout.recorded_at, bout.recorded_by = now, by
@@ -437,24 +536,65 @@ def record(
         )
     _write_bouts(session, bracket, discipline)
     _close_if_done(session, bracket, now)
-    return bout
+    return {key for key in (old_loser, _loser(bout)) if key is not None}
 
 
-def _fed(session: Session, bracket: FloorBracket, bout: FloorBout) -> list[str]:
-    """Recorded bouts that this bout's result fed: the next round's, and the
-    third place where a semifinal is corrected."""
+def delete_result(
+    session: Session,
+    tid: int,
+    bout_id: int,
+    version: int,
+    now: datetime,
+    discipline: FloorDiscipline,
+) -> set[str]:
+    """Take a bout's result back: its winner leaves the next round, and the
+    unrecorded bouts it fed wait for it again (design
+    rework-floor-bracket-screen D8). Answers whom it let back in."""
+    bracket, bout = _bout_of(session, tid, discipline, bout_id, version)
+    loser = _loser(bout)
+    if loser is None:
+        raise Refused("not_recorded")
+    fed = _fed(session, bracket, bout)
+    if fed:
+        raise Refused("next_recorded", fed)
+    bout.score_a = bout.score_b = None
+    bout.outcome_a = bout.outcome_b = None
+    bout.note = None
+    bout.recorded_at = bout.recorded_by = None
+    # above the bouts deleted below, whose versions the next ones must pass
+    bout.version = _next_version(bouts_of(session, bracket))
+    last = engine.rounds(bracket.size) - 1
+    if bout.round is not None and bout.position is not None and bout.round < last:
+        _put(session, bracket, bout.round + 1, bout.position, None, None)
+        for other in _fed_bouts(session, bracket, bout):
+            session.delete(other)
+    session.flush()
+    _close_if_done(session, bracket, now)
+    return {loser}
+
+
+def _fed_bouts(session: Session, bracket: FloorBracket, bout: FloorBout) -> list[FloorBout]:
+    """The bouts this one's result feeds, recorded or not: the next round's,
+    and the third place for a semifinal."""
     if bout.round is None or bout.position is None:
         return []
     last = engine.rounds(bracket.size) - 1
-    found: list[str] = []
-    for other in bouts_of(session, bracket):
-        if other.recorded_at is None:
-            continue
-        if other.round == bout.round + 1 and other.position == engine.feeds(bout.position):
-            found.append(f"r{(other.round or 0) + 1}:{(other.position or 0) + 1}")
-        if bout.round == last - 1 and other.round == last and other.position == THIRD:
-            found.append("third")
-    return found
+    into = {(bout.round + 1, engine.feeds(bout.position))}
+    if bout.round == last - 1:
+        into.add((last, THIRD))
+    return [b for b in bouts_of(session, bracket) if (b.round, b.position) in into]
+
+
+def _fed(session: Session, bracket: FloorBracket, bout: FloorBout) -> list[str]:
+    """Those among them with a result, by the codes the refusal names."""
+    last = engine.rounds(bracket.size) - 1
+    return [
+        "third"
+        if (other.round, other.position) == (last, THIRD)
+        else f"r{(other.round or 0) + 1}:{(other.position or 0) + 1}"
+        for other in _fed_bouts(session, bracket, bout)
+        if other.recorded_at is not None
+    ]
 
 
 def _close_if_done(session: Session, bracket: FloorBracket, now: datetime) -> None:

@@ -82,7 +82,7 @@ lineup. A pinned k that the format's range allows is kept whatever the lineups a
 
 **The bracket.** The bracket SHALL hold the advancing count A. A is the format's number,
 or every one of the discipline's own entrants where the format says "all". For a team
-discipline, A is the number of teams. The bracket size is the smallest power of two
+discipline, A is the number of teams. A is never more than 128 (`floor-bracket`). The bracket size is the smallest power of two
 that is at least A. Top seeds receive byes to fill it.
 
 **When no k fits.** A discipline for which no k fits SHALL be reported as infeasible,
@@ -108,6 +108,10 @@ pools.
 #### Scenario: Byes fill the bracket
 - **WHEN** 20 advance
 - **THEN** the bracket has 32 places and 12 byes go to the top 12 seeds
+
+#### Scenario: Everyone of a large discipline
+- **WHEN** 140 fencers are in a discipline whose format says "all"
+- **THEN** its elimination is planned for 128
 
 #### Scenario: A taken-over discipline plans no pools
 - **WHEN** Longsword Teams takes over the pool results of Longsword Open
