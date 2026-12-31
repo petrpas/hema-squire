@@ -14,6 +14,9 @@ from tests.floor.test_floor_roster import db_session
 from tests.floor.test_floor_setup import BASE, ok, put, scope
 
 CLUBS = ("Duelanti", "Digladior", "Rohlenka")
+# over ten fencers three are German, whom no draw spreads evenly over two pools:
+# the nationality score is above zero whatever the seed
+NATIONALITIES = ("CZ", "DE", "PL", "CZ")
 
 
 def published(session) -> FloorPlan:
@@ -43,7 +46,7 @@ def drawn(client, auth_headers, *, waves: int = 2, parallel: tuple[int, ...] = (
     for n in range(10):
         key = keys[f"Fencer {n}"]
         ok(cell(client, organizer, key, "club", CLUBS[n % 3]))
-        ok(cell(client, organizer, key, "nationality", ("CZ", "CZ", "PL", "DE")[n % 4]))
+        ok(cell(client, organizer, key, "nationality", NATIONALITIES[n % 4]))
     session = db_session()
     first, second = planned_rows(session, ls)
     if waves == 2:
