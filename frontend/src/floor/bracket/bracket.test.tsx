@@ -74,7 +74,7 @@ async function settle() {
 
 function save() {
   const button = [...(host?.querySelectorAll("button") ?? [])].find(
-    (b) => b.textContent === t("floor.ring.record"),
+    (b) => b.textContent === t("floor.bracket.record"),
   );
   act(() => button?.click());
 }

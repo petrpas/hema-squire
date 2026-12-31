@@ -8709,7 +8709,7 @@ button.floor-item-toggle {
   color: var(--ink);
 }
 
-/* ----- floor pools and the piste screen (add-floor-pools) ----- */
+/* ----- floor pools (add-floor-pools) ----- */
 
 .floor-pool {
   flex: 1 1 16rem;
@@ -8992,61 +8992,6 @@ button.floor-item-toggle {
 .floor-recorded th,
 .floor-recorded td {
   color: var(--ink-soft);
-}
-
-.floor-ring-issued {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem;
-  margin: 0.4rem 0;
-}
-
-.floor-ring {
-  min-height: 100dvh;
-  padding: 1rem 16px;
-  background: var(--paper);
-  color: var(--ink);
-}
-
-.floor-ring-bouts {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-}
-
-.floor-ring-bouts > li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.8rem 1.4rem;
-  padding: 0.8rem;
-  border: var(--border-w) solid var(--hairline);
-  border-radius: var(--radius-card);
-}
-
-.floor-ring-side {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  min-width: 9rem;
-}
-
-.floor-ring-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  font-size: var(--title-size);
-}
-
-/* a touch target: at least 44px either way */
-.floor-ring-controls button,
-.floor-ring-bouts .btn-primary {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
 }
 
 /* ----- floor bracket (add-floor-bracket) ----- */

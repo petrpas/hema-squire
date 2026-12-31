@@ -1,25 +1,17 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../../api";
 import i18n from "../../i18n";
-import {
-  type DrawPool,
-  type FloorSetup,
-  floorApi,
-  type PoolsView,
-  poolsApi,
-  ringApi,
-} from "../floorApi";
-import RingScreen from "../ring/RingScreen";
+import { type DrawPool, type FloorSetup, floorApi, type PoolsView, poolsApi } from "../floorApi";
+import * as pdf from "../pdf";
 import { PoolSheet } from "./PoolSheet";
 import PoolsTab from "./PoolsTab";
 
-// The pools, the sheet and the piste screen (specs floor-draw, floor-pools,
-// floor-ring).
+// The pools and their sheets (specs floor-draw, floor-pools).
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -120,38 +112,42 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const setup: FloorSetup = {
+  disciplines: [{ id: 2, slug: "TM", name: "Longsword Teams", kind: "team" }],
+  persons: [],
+  scope: {
+    plan_schedule: true,
+    multi_day: false,
+    plan_officials: false,
+    fencing_referees: false,
+  },
+  days: { stored: true, days: [] },
+  pistes: [],
+  formats: [],
+  officials: [],
+  params: { slack_percent: 10, min_rest_minutes: 10, rotate_referees: false },
+  preferences: { pool_size: "larger", club_weight: 10, nationality_weight: 3 },
+};
+
+type Spread = NonNullable<PoolsView["draw"]>["spread"];
+
+/** The tab at the one discipline, its pools in `state`. */
+async function openTab(state: PoolsView["state"], spread: Spread = null) {
+  const draw = view.draw;
+  if (draw === null) throw new Error("no draw");
+  vi.spyOn(floorApi, "setup").mockResolvedValue(setup);
+  vi.spyOn(poolsApi, "view").mockResolvedValue({ ...view, state, draw: { ...draw, spread } });
+  mount(
+    <MemoryRouter>
+      <PoolsTab slug="cup" />
+    </MemoryRouter>,
+  );
+  await settle();
+}
+
 describe("teams spread over the pools", () => {
   const spread = { pools: 2, largest: 3, most: 2 };
-  const setup: FloorSetup = {
-    disciplines: [{ id: 2, slug: "TM", name: "Longsword Teams", kind: "team" }],
-    persons: [],
-    scope: {
-      plan_schedule: true,
-      multi_day: false,
-      plan_officials: false,
-      fencing_referees: false,
-    },
-    days: { stored: true, days: [] },
-    pistes: [],
-    formats: [],
-    officials: [],
-    params: { slack_percent: 10, min_rest_minutes: 10, rotate_referees: false },
-    preferences: { pool_size: "larger", club_weight: 10, nationality_weight: 3 },
-  };
-
-  async function open(state: PoolsView["state"]) {
-    const draw = view.draw;
-    if (draw === null) throw new Error("no draw");
-    vi.spyOn(floorApi, "setup").mockResolvedValue(setup);
-    vi.spyOn(poolsApi, "ringKeys").mockResolvedValue([]);
-    vi.spyOn(poolsApi, "view").mockResolvedValue({ ...view, state, draw: { ...draw, spread } });
-    mount(
-      <MemoryRouter>
-        <PoolsTab slug="cup" />
-      </MemoryRouter>,
-    );
-    await settle();
-  }
+  const open = (state: PoolsView["state"]) => openTab(state, spread);
 
   const warning = () =>
     [...(host?.querySelectorAll("p") ?? [])].find(
@@ -192,6 +188,32 @@ describe("teams spread over the pools", () => {
     expect(host?.querySelector('[role="alert"]')?.textContent).toBe(
       t("floor.pools.refusals.teams_not_spread", { teams: "Draci, Vlci", waves: "1, 3" }),
     );
+  });
+});
+
+describe("printing every pool's sheet", () => {
+  const button = () =>
+    [...(host?.querySelectorAll("button") ?? [])].find(
+      (b) => b.textContent === t("floor.pools.printAll"),
+    );
+
+  it.each(["running", "complete", "closed"] as const)(
+    "opens the discipline's PDF from the panel of %s pools",
+    async (state) => {
+      const opened = vi.spyOn(pdf, "openPdf").mockResolvedValue(undefined);
+      await openTab(state);
+
+      act(() => button()?.click());
+
+      expect(opened).toHaveBeenCalledWith("/api/tournaments/cup/floor/pools/2/sheets");
+    },
+  );
+
+  it("is not offered before the announcement", async () => {
+    await openTab("waiting");
+
+    expect(host?.textContent).toContain(t("floor.pools.announce"));
+    expect(button()).toBeUndefined();
   });
 });
 
@@ -239,70 +261,5 @@ describe("the sheet", () => {
         version: 0,
       },
     ]);
-  });
-});
-
-describe("the piste screen", () => {
-  function open(hash: string) {
-    mount(
-      <MemoryRouter initialEntries={[`/floor/ring/3${hash}`]}>
-        <Routes>
-          <Route path="floor/ring/:piste" element={<RingScreen />} />
-        </Routes>
-      </MemoryRouter>,
-    );
-  }
-
-  it("states that a revoked link is no longer valid", async () => {
-    vi.spyOn(ringApi, "current").mockRejectedValue(new ApiError(404, "ring_key_invalid"));
-    open("#old-key-0001");
-    await settle();
-
-    expect(host?.textContent).toContain(t("floor.ring.invalid"));
-  });
-
-  it("records the current bout with the key from the fragment", async () => {
-    vi.spyOn(ringApi, "current").mockResolvedValue({
-      piste: "3",
-      pool: {
-        discipline_id: 2,
-        number: 1,
-        members: [],
-        bouts: [
-          {
-            id: 11,
-            ordinal: 1,
-            a: "Adéla",
-            b: "Boris",
-            score_a: null,
-            score_b: null,
-            outcome_a: null,
-            outcome_b: null,
-            version: 0,
-          },
-        ],
-      },
-    });
-    const record = vi.spyOn(ringApi, "record").mockResolvedValue(undefined);
-    open("#key-0123456789");
-    await settle();
-
-    const plus = host?.querySelector<HTMLButtonElement>(
-      `button[aria-label="${t("floor.ring.plus", { name: "Adéla" })}"]`,
-    );
-    for (let i = 0; i < 5; i++) act(() => plus?.click());
-    const recordButton = [...(host?.querySelectorAll("button") ?? [])].find(
-      (b) => b.textContent === t("floor.ring.record"),
-    );
-    act(() => recordButton?.click());
-    await settle();
-
-    expect(record).toHaveBeenCalledWith("key-0123456789", 11, {
-      score_a: 5,
-      score_b: 0,
-      outcome_a: "win",
-      outcome_b: "loss",
-      version: 0,
-    });
   });
 });

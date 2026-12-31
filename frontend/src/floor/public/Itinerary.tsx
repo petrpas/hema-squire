@@ -22,7 +22,7 @@ export function Itinerary({ slug }: { slug: string }) {
             {item.kind === "pool"
               ? t("floor.public.pool", { number: item.number })
               : t("floor.public.round", { round: item.number })}
-            {item.piste && `, ${t("floor.ring.piste", { name: item.piste })}`}
+            {item.piste && `, ${t("floor.piste", { name: item.piste })}`}
             {item.start && `, ${item.start}`}
           </li>
         ))}

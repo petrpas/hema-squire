@@ -38,12 +38,9 @@ def record(
     version: int,
     by: str,
     now: datetime,
-    *,
-    piste: int | None = None,
 ) -> FloorBout:
     """Record or correct a bout. `version` is the one the writer read; a stale
-    one is refused, and the writer reads again. A piste screen records only
-    its own piste's bouts."""
+    one is refused, and the writer reads again."""
     bout = session.get(FloorBout, bout_id)
     if bout is None or bout.tournament_id != tid or bout.pool_id is None:
         raise Refused("bout_not_found")
@@ -52,10 +49,6 @@ def record(
         raise Refused("draw_not_announced")
     if draw.closed_at is not None:
         raise Refused("pools_closed")
-    if piste is not None:
-        pool = session.get(FloorPool, bout.pool_id)
-        if pool is None or pool.piste_id != piste:
-            raise Refused("not_this_piste")
     if bout.version != version:
         raise Refused("stale_version")
     if result.outcome_a not in OUTCOMES or result.outcome_b not in OUTCOMES:

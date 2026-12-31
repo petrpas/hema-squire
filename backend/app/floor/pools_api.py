@@ -1,15 +1,14 @@
-"""The pools' HTTP surface (specs floor-draw, floor-pools, floor-ring).
+"""The pools' HTTP surface (specs floor-draw, floor-pools).
 
-Console endpoints stand behind the console gate, writes refused on a draft;
-the piste screen's two endpoints stand behind its key alone, rate-limited.
+Every endpoint stands behind the console gate, and writes are refused on a
+draft.
 """
 
-import base64
 from datetime import UTC, datetime
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Header, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 
@@ -22,7 +21,6 @@ from app.floor import (
     poolbouts,
     pools,
     results,
-    ring,
     sheets,
 )
 from app.floor.adapters.office import (
@@ -30,18 +28,15 @@ from app.floor.adapters.office import (
     SessionDep,
     TournamentDep,
     has_floor,
-    limiter,
     setup_facts,
-    setup_facts_of,
 )
-from app.floor.datasheet import roster, roster_of
-from app.floor.models import FloorBout, FloorFormat, FloorPiste, FloorPool, FloorRingKey
+from app.floor.datasheet import roster
+from app.floor.models import FloorFormat
 from app.floor.roster import FloorDiscipline
 from app.floor.schemas import RowId
 from app.floor.setup import read_pistes, team_total
 
 router = APIRouter(prefix="/api/tournaments", tags=["floor"])
-ring_router = APIRouter(prefix="/api/floor/ring", tags=["floor"])
 
 Score = Annotated[int, Field(ge=0, le=99)]
 Outcome = Annotated[str, StringConstraints(pattern="^(win|loss|draw|no)$")]
@@ -82,19 +77,6 @@ class SwapPoolsIn(BaseModel):
     # the two pools' numbers
     a: RowId
     b: RowId
-
-
-class KeyIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    # the console's own origin, which the link and its QR code are built on
-    origin: Annotated[str, StringConstraints(pattern=r"^https?://[^/#?\s]{1,200}$")]
-
-
-class KeyOut(BaseModel):
-    key: str
-    # the piste screen's address, the key in its fragment, as a PNG QR code
-    qr_png_base64: str
 
 
 def _discipline(tournament: TournamentDep, discipline_id: int) -> FloorDiscipline:
@@ -394,25 +376,47 @@ def _format_of(session: SessionDep, discipline: FloorDiscipline) -> FloorFormat 
     return session.scalar(select(FloorFormat).where(FloorFormat.discipline_id == discipline.id))
 
 
-def _pool_heading(
-    session: SessionDep, tournament: TournamentDep, discipline: FloorDiscipline, pool: FloorPool
-) -> str:
-    """The discipline line of a pool sheet: with its piste and planned start
-    where a schedule is planned, and the point target where stated (spec
-    floor-pools, Pool sheets list the bouts in order)."""
-    parts = [discipline.name]
-    if pool.piste_id is not None:
-        names = {p.id: p.name for p in read_pistes(session, tournament.id)}
-        parts.append(f"planš {names.get(pool.piste_id, '')}".strip())
-    if pool.planned_start is not None:
-        moment = pool.planned_start
-        aware = moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
-        zone = ZoneInfo(setup_facts(tournament).timezone)
-        parts.append(aware.astimezone(zone).strftime("%H:%M"))
+def _pool_sheets(
+    session: SessionDep, tournament: TournamentDep, discipline: FloorDiscipline
+) -> list[sheets.PoolSheet]:
+    """Each announced pool's sheet, by the pools' numbers; none before the
+    announcement. The bouts are the pool's stored ones, so the paper and the
+    console agree (spec floor-pools, Pool sheets list the bouts in order)."""
+    tid = tournament.id
+    draw = pools.draw_of(session, tid, discipline.id)
+    if draw is None or draw.announced_at is None:
+        return []
+    known = people.persons(session, tid, roster(session, tournament))
+
+    def name(key: str) -> str:
+        return known[key].name if key in known else key
+
+    pistes = {p.id: p.name for p in read_pistes(session, tid)}
+    zone = ZoneInfo(setup_facts(tournament).timezone)
     fmt = _format_of(session, discipline)
-    if fmt is not None and fmt.points_pool is not None:
-        parts.append(f"do {fmt.points_pool} bodů")
-    return " · ".join(parts)
+    bouts = pools.bouts_of(session, tid, discipline.id)
+    found: list[sheets.PoolSheet] = []
+    for pool in pools.pools_of(session, draw):
+        start = pool.planned_start
+        if start is not None and start.tzinfo is None:
+            start = start.replace(tzinfo=UTC)
+        found.append(
+            sheets.PoolSheet(
+                tournament=tournament.display_name,
+                discipline=discipline.name,
+                number=pool.number,
+                piste=pistes.get(pool.piste_id) if pool.piste_id is not None else None,
+                start=start.astimezone(zone).strftime("%H:%M") if start is not None else None,
+                points=fmt.points_pool if fmt is not None else None,
+                fencers=[name(m.entrant_key) for m in pools.members_of(session, pool)],
+                bouts=[
+                    sheets.SheetBout(b.ordinal, name(b.a_key), name(b.b_key))
+                    for b in bouts
+                    if b.pool_id == pool.id
+                ],
+            )
+        )
+    return found
 
 
 def _bracket_heading(session: SessionDep, discipline: FloorDiscipline) -> str:
@@ -437,6 +441,20 @@ def _bracket_heading(session: SessionDep, discipline: FloorDiscipline) -> str:
     return " · ".join(parts)
 
 
+@router.get("/{slug}/floor/pools/{discipline_id}/sheets")
+def floor_pool_sheets(
+    discipline_id: RowId, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
+) -> Response:
+    """ "Vytisknout skupiny": one PDF of the pools' lists for the
+    wall and every pool's sheet, by number."""
+    require_console_access(session, tournament, fencer)
+    discipline = _discipline(tournament, discipline_id)
+    found = _pool_sheets(session, tournament, discipline)
+    if not found:
+        raise HTTPException(status_code=409, detail="draw_not_announced")
+    return Response(content=sheets.pool_sheets(found, roster=True), media_type="application/pdf")
+
+
 @router.get("/{slug}/floor/pools/{discipline_id}/sheets/{number}")
 def floor_pool_sheet(
     discipline_id: RowId,
@@ -445,174 +463,13 @@ def floor_pool_sheet(
     session: SessionDep,
     fencer: FencerDep,
 ) -> Response:
-    """One pool's sheet as PDF, from the adopted template."""
+    """One pool's sheet again, for one that was lost."""
     require_console_access(session, tournament, fencer)
     discipline = _discipline(tournament, discipline_id)
-    draw = pools.draw_of(session, tournament.id, discipline.id)
-    pool = (
-        next((p for p in pools.pools_of(session, draw) if p.number == number), None)
-        if draw
-        else None
-    )
-    if draw is None or draw.announced_at is None or pool is None:
+    found = [s for s in _pool_sheets(session, tournament, discipline) if s.number == number]
+    if not found:
         raise HTTPException(status_code=404, detail="pool_not_found")
-    known = people.persons(session, tournament.id, roster(session, tournament))
-    names = [
-        known[m.entrant_key].name if m.entrant_key in known else m.entrant_key
-        for m in pools.members_of(session, pool)
-    ]
-    try:
-        pdf = sheets.pool_sheet(
-            tournament.display_name,
-            _pool_heading(session, tournament, discipline, pool),
-            number,
-            names,
-        )
-    except sheets.NoTemplate:
-        raise HTTPException(status_code=409, detail="no_template") from None
-    return Response(content=pdf, media_type="application/pdf")
-
-
-# ------------------------------------------------------------ piste keys
-
-
-@router.get("/{slug}/floor/ring")
-def floor_ring_keys(
-    tournament: TournamentDep, session: SessionDep, fencer: FencerDep
-) -> list[dict[str, object]]:
-    """Each piste and whether a live key is out for it; never the key."""
-    require_console_access(session, tournament, fencer)
-    if not has_floor(tournament):
-        raise HTTPException(status_code=404, detail="floor_not_found")
-    out: list[dict[str, object]] = []
-    for piste in read_pistes(session, tournament.id):
-        if piste.id is None:
-            continue
-        key = ring.live_key(session, tournament.id, piste.id)
-        out.append(
-            {"piste_id": piste.id, "name": piste.name, "issued_at": key.issued_at if key else None}
-        )
-    return out
-
-
-def _piste(session: SessionDep, tournament: TournamentDep, piste_id: int) -> None:
-    piste = session.get(FloorPiste, piste_id)
-    if piste is None or piste.tournament_id != tournament.id:
-        raise HTTPException(status_code=404, detail="piste_not_found")
-
-
-@router.post("/{slug}/floor/ring/{piste_id}", response_model=KeyOut, status_code=201)
-def floor_ring_issue(
-    piste_id: RowId,
-    data: KeyIn,
-    tournament: TournamentDep,
-    session: SessionDep,
-    fencer: FencerDep,
-) -> KeyOut:
-    """A fresh key for the piste's screen; the previous one stops working.
-    The key is shown once, here."""
-    require_console_access(session, tournament, fencer)
-    if not has_floor(tournament):
-        raise HTTPException(status_code=404, detail="floor_not_found")
-    require_published(tournament)
-    _piste(session, tournament, piste_id)
-    key = ring.issue(session, tournament.id, piste_id, datetime.now(UTC))
-    session.commit()
-    link = f"{data.origin}/floor/ring/{piste_id}#{key}"
-    return KeyOut(key=key, qr_png_base64=base64.b64encode(ring.qr_png(link)).decode("ascii"))
-
-
-@router.delete("/{slug}/floor/ring/{piste_id}", status_code=204)
-def floor_ring_revoke(
-    piste_id: RowId, tournament: TournamentDep, session: SessionDep, fencer: FencerDep
-) -> None:
-    require_console_access(session, tournament, fencer)
-    if not has_floor(tournament):
-        raise HTTPException(status_code=404, detail="floor_not_found")
-    _piste(session, tournament, piste_id)
-    ring.revoke(session, tournament.id, piste_id, datetime.now(UTC))
-    session.commit()
-
-
-# ------------------------------------------------------------ the piste screen
-
-
-RingKey = Annotated[str, Header(alias="X-Floor-Ring-Key", min_length=8, max_length=128)]
-
-
-def _resolve(session: SessionDep, key: str) -> FloorRingKey:
-    found = ring.resolve(session, key)
-    if found is None:
-        raise HTTPException(status_code=404, detail="ring_key_invalid")
-    return found
-
-
-@ring_router.get("/current")
-@limiter.limit("120/minute")
-def ring_current(
-    request: Request, session: SessionDep, x_floor_ring_key: RingKey
-) -> dict[str, object]:
-    """The piste's current pool, by the key in the header alone."""
-    key = _resolve(session, x_floor_ring_key)
-    found = roster_of(session, key.tournament_id)
-    names = (
-        {k: p.name for k, p in people.persons(session, key.tournament_id, found).items()}
-        if found is not None
-        else {}
-    )
-    return ring.work(session, key, names)
-
-
-@ring_router.put("/bouts/{bout_id}", status_code=204)
-@limiter.limit("60/minute")
-def ring_record(
-    request: Request,
-    bout_id: RowId,
-    data: ResultIn,
-    session: SessionDep,
-    x_floor_ring_key: RingKey,
-) -> None:
-    """Record a bout of the piste's own pool; attributed to `ring:<piste>`."""
-    key = _resolve(session, x_floor_ring_key)
-    bout = session.get(FloorBout, bout_id)
-    try:
-        if bout is not None and bout.bracket_id is not None:
-            found = roster_of(session, key.tournament_id)
-            discipline = (
-                next((d for d in found.disciplines if d.id == bout.discipline_id), None)
-                if found is not None
-                else None
-            )
-            if discipline is None:
-                raise pools.Refused("bout_not_found")
-            recorded = bracket.record(
-                session,
-                key.tournament_id,
-                bout_id,
-                _result(data),
-                data.version,
-                f"ring:{key.piste_id}",
-                datetime.now(UTC),
-                discipline,
-                piste=key.piste_id,
-            )
-            facts = setup_facts_of(session, key.tournament_id)
-            if facts is not None and found is not None:
-                officiating.after_bout(session, facts, found, recorded, datetime.now(UTC))
-        else:
-            poolbouts.record(
-                session,
-                key.tournament_id,
-                bout_id,
-                _result(data),
-                data.version,
-                f"ring:{key.piste_id}",
-                datetime.now(UTC),
-                piste=key.piste_id,
-            )
-    except pools.Refused as error:
-        raise _refused(error) from None
-    session.commit()
+    return Response(content=sheets.pool_sheets(found, roster=False), media_type="application/pdf")
 
 
 # ------------------------------------------------------------ the bracket

@@ -1,22 +1,24 @@
-"""The bout order of a pool sheet (design add-floor-pools D4).
+"""The bout order of a pool, by its size.
 
-Sizes 4–8 are the orders the adopted `hema-agent` templates print
-(`app/typst/templates/pool_table_<n>.typ`), as (left, right) positions from 1.
-The templates have no sheet for 3, 9 or 10, which a format's range still
-allows; those are a round-robin by the circle method, deterministic, each
-pair once (my decision, recorded in the design for the owner's review).
+Sizes 4–8 are the orders of the owner's sheet templates, as (left, right)
+positions from 1. A format's range also allows 3, 9 and 10, which the
+templates do not cover; those are a round-robin by the circle method,
+deterministic, each pair once. From 5 fencers up nobody has two bouts running.
+
+The announcement writes the bouts in this order, and the printed sheet lists
+the bouts so written (design print-pool-sheets D2).
 """
 
 TEMPLATES: dict[int, tuple[tuple[int, int], ...]] = {
     4: ((4, 1), (3, 2), (4, 2), (1, 3), (3, 4), (2, 1)),
-    5: ((1, 4), (5, 2), (3, 4), (5, 1), (2, 3), (4, 5), (3, 1), (4, 2), (3, 5), (1, 2)),
+    5: ((4, 2), (3, 5), (4, 1), (2, 5), (1, 3), (5, 4), (2, 3), (5, 1), (3, 4), (1, 2)),
     6: (
-        (1, 4), (2, 5), (6, 3), (5, 1), (6, 4), (2, 3), (5, 6), (3, 1),
-        (4, 2), (3, 5), (6, 1), (4, 5), (2, 6), (3, 4), (1, 2),
+        (6, 1), (5, 2), (4, 3), (6, 2), (1, 3), (5, 4), (6, 3), (2, 4),
+        (1, 5), (4, 6), (3, 5), (2, 1), (5, 6), (4, 1), (3, 2),
     ),
     7: (
-        (1, 4), (2, 5), (3, 6), (7, 1), (5, 4), (2, 3), (6, 7), (1, 5), (4, 3), (2, 6), (7, 3),
-        (4, 2), (5, 6), (1, 3), (4, 7), (3, 5), (2, 7), (6, 1), (7, 5), (6, 4), (1, 2),
+        (7, 2), (6, 3), (5, 4), (1, 3), (7, 4), (6, 5), (2, 4), (1, 5), (7, 6), (3, 5), (2, 6),
+        (1, 7), (4, 6), (3, 7), (2, 1), (5, 7), (4, 1), (3, 2), (6, 1), (5, 2), (4, 3),
     ),
     8: (
         (8, 1), (7, 2), (6, 3), (5, 4), (8, 2), (1, 3), (7, 4), (6, 5), (8, 3), (2, 4),

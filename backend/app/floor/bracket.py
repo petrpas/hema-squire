@@ -363,8 +363,6 @@ def record(
     by: str,
     now: datetime,
     discipline: FloorDiscipline,
-    *,
-    piste: int | None = None,
 ) -> FloorBout:
     bout = session.get(FloorBout, bout_id)
     if bout is None or bout.tournament_id != tid or bout.bracket_id is None:
@@ -372,8 +370,6 @@ def record(
     bracket = session.get(FloorBracket, bout.bracket_id)
     if bracket is None:
         raise Refused("bout_not_found")
-    if piste is not None and bout.piste_id != piste:
-        raise Refused("not_this_piste")
     if bout.version != version:
         raise Refused("stale_version")
     if "draw" in (result.outcome_a, result.outcome_b):

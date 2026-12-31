@@ -514,7 +514,7 @@ class FloorSnapshotEntrant(Base):
 
 
 # ------------------------------------------------------------ pools
-# (specs floor-draw, floor-pools, floor-ring; design add-floor-pools D3)
+# (specs floor-draw, floor-pools; design add-floor-pools D3)
 
 
 class DrawnMember(TypedDict):
@@ -614,7 +614,7 @@ class FloorBout(Base):
     outcome_b: Mapped[str | None] = mapped_column(String(8))
     note: Mapped[str | None] = mapped_column(String(200))
     recorded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # "user:<id>" or "ring:<piste id>"
+    # "user:<id>"; "ring:<piste id>" on results from the retired piste screen
     recorded_by: Mapped[str | None] = mapped_column(String(40))
     version: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -631,19 +631,6 @@ class FloorPoolRanking(Base):
     entrant_key: Mapped[str] = mapped_column(String(80))
     place: Mapped[int] = mapped_column(Integer)
     stats: Mapped[dict[str, float]] = mapped_column(JSON, default=dict)
-
-
-class FloorRingKey(Base):
-    """A piste screen's key, stored as its SHA-256 hash."""
-
-    __tablename__ = "floor_ring_keys"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    tournament_id: Mapped[int] = mapped_column(ForeignKey("tournaments.id"), index=True)
-    piste_id: Mapped[int] = mapped_column(ForeignKey("floor_pistes.id"), index=True)
-    key_hash: Mapped[str] = mapped_column(String(64), unique=True)
-    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 # ------------------------------------------------------------ the bracket

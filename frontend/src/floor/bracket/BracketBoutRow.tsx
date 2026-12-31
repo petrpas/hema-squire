@@ -115,7 +115,7 @@ export function BracketBoutRow({
         />
       )}
       <button type="button" className="secondary" onClick={() => void save()}>
-        {bout.score_a === null ? t("floor.ring.record") : t("floor.ring.correct")}
+        {bout.score_a === null ? t("floor.bracket.record") : t("floor.bracket.correct")}
       </button>
       {refusal !== null && (
         <span className="floor-missing" role="alert">

@@ -117,7 +117,6 @@ async function open(
   { schedule = true, kind = "individual" as "individual" | "team" } = {},
 ) {
   vi.spyOn(floorApi, "setup").mockResolvedValue(setup(schedule, kind));
-  vi.spyOn(poolsApi, "ringKeys").mockResolvedValue([]);
   vi.spyOn(poolsApi, "view").mockResolvedValue(view);
   host = document.createElement("div");
   document.body.append(host);

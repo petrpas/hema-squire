@@ -11,15 +11,14 @@ import { ClosedActions, ClosedView } from "./ClosedView";
 import { DrawPanel } from "./draw/DrawPanel";
 import { DrawView } from "./draw/DrawView";
 import { useDrawChoices } from "./draw/useDrawChoices";
-import { RingKeys } from "./RingKeys";
+import { PrintSheets } from "./PrintSheets";
 import { RunningActions, RunningView } from "./RunningView";
 import { SpreadWarning } from "./SpreadWarning";
 
 /** Skupiny: the selected discipline in its state — the draw, the pools
  *  running or complete, or closed — in the work, and the state's operations
- *  with the piste screens' links in the panel (spec floor-pools, spec
- *  floor-console). Refreshed every fifteen seconds, as results come in from
- *  the pistes. */
+ *  in the panel (spec floor-pools, spec floor-console). Refreshed every
+ *  fifteen seconds, as results come in from the pistes. */
 export default function PoolsTab({
   slug,
   discipline,
@@ -91,24 +90,19 @@ export default function PoolsTab({
       <p className="rail-hint">{t("floor.ops.idle.checkinOpen")}</p>
     ) : data.state === "waiting" ? (
       <DrawPanel {...common} view={data} choices={choices} teams={selected.kind === "team"} />
-    ) : data.state === "closed" ? (
-      <ClosedActions {...common} view={data} />
     ) : (
-      <RunningActions {...common} view={data} />
+      <>
+        {data.state === "closed" ? (
+          <ClosedActions {...common} view={data} />
+        ) : (
+          <RunningActions {...common} view={data} />
+        )}
+        <PrintSheets slug={slug} discipline={selected.id} />
+      </>
     );
 
   return (
-    <FloorLayout
-      tab="pools"
-      className="floor-data floor-pools"
-      head={head}
-      rail={
-        <>
-          {actions}
-          <RingKeys slug={slug} />
-        </>
-      }
-    >
+    <FloorLayout tab="pools" className="floor-data floor-pools" head={head} rail={actions}>
       {source === undefined && spread !== null && <SpreadWarning spread={spread} />}
       {source !== undefined ? (
         <p>

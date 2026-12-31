@@ -186,7 +186,7 @@ export function AssignmentActions({
               className="secondary"
               onClick={() => void openPdf(officialsApi.printUrl(slug, "piste", p.id ?? 0))}
             >
-              {t("floor.ring.piste", { name: p.name })}
+              {t("floor.piste", { name: p.name })}
             </button>
           ),
         )}

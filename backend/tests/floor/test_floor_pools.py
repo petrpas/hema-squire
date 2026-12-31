@@ -1,23 +1,27 @@
-"""The draw, the pools and the piste screen (specs floor-draw, floor-pools,
-floor-ring), through the API."""
+"""The draw, the pools and their sheets (specs floor-draw, floor-pools),
+through the API."""
 
 from datetime import timedelta
 
-from sqlalchemy import select
+import pytest
+from sqlalchemy import select, update
 
+from app.floor import sheets
 from app.floor.engine.pool_order import order
-from app.floor.models import FloorBout, FloorPool
-from app.ratelimit import limiter
+from app.floor.models import FloorBout, FloorFormat, FloorPool
 from tests.floor.test_floor_checkin import desk
 from tests.floor.test_floor_plan import choose, publish, ready, variants
 from tests.floor.test_floor_roster import db_session
-from tests.floor.test_floor_setup import BASE, ok
+from tests.floor.test_floor_setup import BASE, ok, put
+from tests.floor.test_floor_sheets import pdf_pages
 
 
-def planned(client, auth_headers, *, close_checkin: bool = True):
+def planned(client, auth_headers, *, close_checkin: bool = True, schedule: bool = True):
     """Ten Longsword fencers in two pools of five on a published plan, all
     arrived; check-in closed where asked."""
     organizer, ids = ready(client, auth_headers)
+    if not schedule:
+        ok(put(client, organizer, "scope", {"plan_schedule": False}))
     choose(client, organizer, variants(client, organizer)["variants"][0]["key"])
     ok(publish(client, organizer))
     for row in desk(client, organizer)["persons"]:
@@ -37,8 +41,8 @@ def pools_of(client, headers, discipline: int) -> dict:
     return response.json()
 
 
-def drawn(client, auth_headers, *, announce: bool = True):
-    organizer, ls = planned(client, auth_headers)
+def drawn(client, auth_headers, *, announce: bool = True, schedule: bool = True):
+    organizer, ls = planned(client, auth_headers, schedule=schedule)
     ok(client.post(f"{BASE}/pools/{ls}/draw", headers=organizer))
     if announce:
         ok(client.post(f"{BASE}/pools/{ls}/announce", headers=organizer))
@@ -246,121 +250,109 @@ def test_reopening_checkin_discards_the_draw_but_not_over_results(client, auth_h
     assert refused.json()["detail"]["reason"] == "results_recorded"
 
 
-# ------------------------------------------------------------ the piste screen
-
-
-def piste_key(client, organizer, piste_id: int) -> str:
-    issued = client.post(
-        f"{BASE}/ring/{piste_id}", json={"origin": "https://squire.example"}, headers=organizer
-    )
-    assert issued.status_code == 201, issued.text
-    assert issued.json()["qr_png_base64"]
-    return issued.json()["key"]
-
-
-def ring_record(client, key: str, bout: dict, version: int | None = None):
-    return client.put(
-        f"/api/floor/ring/bouts/{bout['id']}",
-        json={
-            "score_a": 5,
-            "score_b": 1,
-            "outcome_a": "win",
-            "outcome_b": "loss",
-            "version": bout["version"] if version is None else version,
-        },
-        headers={"X-Floor-Ring-Key": key},
-    )
-
-
-def test_a_piste_screen_records_its_own_pool_only(client, auth_headers):
+def test_closed_pools_take_no_result(client, auth_headers):
     organizer, ls = drawn(client, auth_headers)
-    pools = pools_of(client, organizer, ls)["draw"]["pools"]
-    key = piste_key(client, organizer, pools[0]["piste_id"])
-
-    current = client.get("/api/floor/ring/current", headers={"X-Floor-Ring-Key": key})
-    assert current.status_code == 200, current.text
-    own = next(p for p in pools if p["number"] == current.json()["pool"]["number"])
-    others = [p for p in pools if p["piste_id"] != own["piste_id"]]
-
-    assert ring_record(client, key, own["bouts"][0]).status_code == 204
-    row = db_session().get(FloorBout, own["bouts"][0]["id"])
-    assert row is not None and row.recorded_by == f"ring:{own['piste_id']}"
-    if others:
-        elsewhere = ring_record(client, key, others[0]["bouts"][0])
-        assert elsewhere.status_code == 409
-        assert elsewhere.json()["detail"] == "not_this_piste"
-
-
-def test_a_revoked_key_stops_working(client, auth_headers):
-    organizer, ls = drawn(client, auth_headers)
-    piste = pools_of(client, organizer, ls)["draw"]["pools"][0]["piste_id"]
-    old = piste_key(client, organizer, piste)
-    new = piste_key(client, organizer, piste)
-
-    assert (
-        client.get("/api/floor/ring/current", headers={"X-Floor-Ring-Key": old}).status_code == 404
-    )
-    assert (
-        client.get("/api/floor/ring/current", headers={"X-Floor-Ring-Key": new}).status_code == 200
-    )
-    ok(client.delete(f"{BASE}/ring/{piste}", headers=organizer))
-    assert (
-        client.get("/api/floor/ring/current", headers={"X-Floor-Ring-Key": new}).status_code == 404
-    )
-
-
-def test_a_closed_pool_refuses_the_piste(client, auth_headers):
-    organizer, ls = drawn(client, auth_headers)
-    pool = pools_of(client, organizer, ls)["draw"]["pools"][0]
-    key = piste_key(client, organizer, pool["piste_id"])
     finish(client, organizer, ls)
     ok(client.post(f"{BASE}/pools/{ls}/close", headers=organizer))
-    bout = next(
-        b
-        for p in pools_of(client, organizer, ls)["draw"]["pools"]
-        if p["piste_id"] == pool["piste_id"]
-        for b in p["bouts"]
-    )
+    bout = pools_of(client, organizer, ls)["draw"]["pools"][0]["bouts"][0]
 
-    refused = client.put(
-        f"/api/floor/ring/bouts/{bout['id']}",
-        json={
-            "score_a": 5,
-            "score_b": 4,
-            "outcome_a": "win",
-            "outcome_b": "loss",
-            "version": bout["version"],
-        },
-        headers={"X-Floor-Ring-Key": key},
-    )
+    refused = record(client, organizer, bout, 5, 4)
 
     assert refused.status_code == 409
     assert refused.json()["detail"] == "pools_closed"
 
 
-def test_the_piste_screen_is_rate_limited(client, auth_headers):
-    limiter.reset()
-    limiter.enabled = True
-    try:
-        statuses = [
-            client.get(
-                "/api/floor/ring/current", headers={"X-Floor-Ring-Key": "nobody-at-all"}
-            ).status_code
-            for _ in range(125)
+# ------------------------------------------------------------ the sheets
+
+
+@pytest.fixture
+def printed(monkeypatch) -> list[sheets.PoolSheet]:
+    """What the endpoint hands the template, without typesetting it."""
+    seen: list[sheets.PoolSheet] = []
+
+    def fake(found, *, roster):
+        seen.extend(found)
+        return b"%PDF"
+
+    monkeypatch.setattr(sheets, "pool_sheets", fake)
+    return seen
+
+
+def test_the_pool_sheets_print_as_one_pdf(client, auth_headers):
+    organizer, ls = drawn(client, auth_headers)
+
+    response = client.get(f"{BASE}/pools/{ls}/sheets", headers=organizer)
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/pdf"
+    # the pools for the wall, then two pools of five, a page each
+    assert pdf_pages(response.content) == 3
+
+
+def test_the_sheets_state_the_consoles_bouts_by_pool_number(client, auth_headers, printed):
+    organizer, ls = drawn(client, auth_headers)
+    body = pools_of(client, organizer, ls)
+    names = body["names"]
+
+    ok_pdf = client.get(f"{BASE}/pools/{ls}/sheets", headers=organizer)
+
+    assert ok_pdf.status_code == 200, ok_pdf.text
+    assert [s.number for s in printed] == [1, 2]
+    for sheet, pool in zip(printed, body["draw"]["pools"], strict=True):
+        assert sheet.number == pool["number"]
+        assert sheet.fencers == [names[m["key"]] for m in pool["members"]]
+        assert [(b.number, b.left, b.right) for b in sheet.bouts] == [
+            (b["ordinal"], names[b["a"]], names[b["b"]]) for b in pool["bouts"]
         ]
-    finally:
-        limiter.enabled = False
-        limiter.reset()
-
-    assert statuses[0] == 404
-    assert 429 in statuses
+        assert sheet.piste is not None and sheet.start is not None
 
 
-def test_a_pool_sheet_prints(client, auth_headers):
+def test_a_single_sheet_is_the_same_one(client, auth_headers, printed):
+    organizer, ls = drawn(client, auth_headers)
+
+    client.get(f"{BASE}/pools/{ls}/sheets", headers=organizer)
+    client.get(f"{BASE}/pools/{ls}/sheets/2", headers=organizer)
+    missing = client.get(f"{BASE}/pools/{ls}/sheets/3", headers=organizer)
+
+    assert printed[2:] == [printed[1]]
+    assert missing.status_code == 404
+
+
+def test_the_sheets_are_refused_before_the_announcement(client, auth_headers):
+    organizer, ls = drawn(client, auth_headers, announce=False)
+
+    refused = client.get(f"{BASE}/pools/{ls}/sheets", headers=organizer)
+
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == "draw_not_announced"
+
+
+def test_without_a_schedule_no_piste_or_start_is_stated(client, auth_headers, printed):
+    organizer, ls = drawn(client, auth_headers, schedule=False)
+
+    response = client.get(f"{BASE}/pools/{ls}/sheets", headers=organizer)
+
+    assert response.status_code == 200, response.text
+    assert printed and all(s.piste is None and s.start is None for s in printed)
+
+
+def test_the_point_target_is_on_every_sheet(client, auth_headers, printed):
+    organizer, ls = drawn(client, auth_headers)
+    session = db_session()
+    session.execute(
+        update(FloorFormat).where(FloorFormat.discipline_id == ls).values(points_pool=7)
+    )
+    session.commit()
+
+    client.get(f"{BASE}/pools/{ls}/sheets", headers=organizer)
+
+    assert [s.points for s in printed] == [7, 7]
+
+
+def test_a_lost_sheet_prints_without_the_pools_for_the_wall(client, auth_headers):
     organizer, ls = drawn(client, auth_headers)
 
     response = client.get(f"{BASE}/pools/{ls}/sheets/1", headers=organizer)
 
     assert response.status_code == 200, response.text
-    assert response.headers["content-type"] == "application/pdf"
-    assert response.content.startswith(b"%PDF")
+    assert pdf_pages(response.content) == 1

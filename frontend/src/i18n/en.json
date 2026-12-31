@@ -3220,6 +3220,7 @@
       "saveSheet_other": "Save the sheet ({{count}} bouts)",
       "callList": "Call list",
       "print": "Print the sheet",
+      "printAll": "Print the pools",
       "close": "Close the pools",
       "advanceCount": "{{count}} of {{total}} advance.",
       "index": "Index",
@@ -3238,24 +3239,10 @@
       "notDrawn": "Not drawn yet.",
       "together": "Teammates cannot be kept apart: there are {{pools}} pools, the largest team has {{largest}} members, and at most {{most}} of one team share a pool."
     },
-    "ring": {
-      "title": "Piste links",
-      "none": "no link",
-      "live": "link valid",
-      "issue": "Issue a link",
-      "reissue": "Issue a new one (the old stops working)",
-      "revoke": "Revoke the link",
-      "qr": "QR code of the link for piste {{name}}",
-      "invalid": "This link is no longer valid. Ask the organizer for a new one.",
-      "piste": "Piste {{name}}",
-      "nothing": "Nothing runs on this piste now.",
-      "minus": "Take a point: {{name}}",
-      "plus": "Add a point: {{name}}",
+    "piste": "Piste {{name}}",
+    "bracket": {
       "record": "Record",
       "correct": "Correct",
-      "elimination": "Elimination"
-    },
-    "bracket": {
       "poolsOpen": "The bracket waits for the pools to close.",
       "none": "Nobody advances into a bracket.",
       "proposal": "Proposed bracket: {{advancing}} advance, {{size}} places",
@@ -3283,7 +3270,6 @@
         "walkover_note": "A walkover needs its note.",
         "next_recorded": "The bout this one fed is already recorded; correct that one first.",
         "stale_version": "Someone changed this result meanwhile; read it again.",
-        "not_this_piste": "This bout is not on this piste.",
         "failed": "That did not work."
       },
       "sourceOpen": "This discipline takes over the pools of {{name}}; the bracket waits for them to close.",

@@ -101,7 +101,6 @@ async function open(
   vi.spyOn(planApi, "state").mockRejectedValue(new Error("not under test"));
   vi.spyOn(checkinApi, "today").mockRejectedValue(new Error("not under test"));
   vi.spyOn(poolsApi, "view").mockRejectedValue(new Error("not under test"));
-  vi.spyOn(poolsApi, "ringKeys").mockResolvedValue([]);
   vi.spyOn(bracketApi, "view").mockRejectedValue(new Error("not under test"));
   host = document.createElement("div");
   document.body.append(host);

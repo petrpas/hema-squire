@@ -120,6 +120,13 @@ def test_every_size_has_a_full_bout_order():
         }
 
 
+def test_nobody_has_two_bouts_running_from_five_fencers_up():
+    # with 3 or 4 fencers it cannot be avoided
+    for size in range(5, 11):
+        bouts = pool_order.order(size)
+        assert not any(set(a) & set(b) for a, b in itertools.pairwise(bouts)), size
+
+
 def test_the_checks_name_missing_bouts_and_asymmetric_touches():
     bouts = [BoutResult("a", "b", 5, 3, "win", "loss"), BoutResult("a", "c", 2, 5, "loss", "win")]
 

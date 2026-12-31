@@ -70,7 +70,6 @@ BODIES: dict[tuple[str, str], object] = {
         "outcome_b": "loss",
         "version": 0,
     },
-    ("POST", "/api/tournaments/{slug}/floor/ring/{piste_id}"): {"origin": "https://example.com"},
     ("POST", "/api/tournaments/{slug}/floor/plan/pins"): {
         "kind": "k",
         "target": "1",
@@ -180,7 +179,6 @@ PATH_PARAMS = {
     "team_key": "team:1",
     "person_key": "reg:1",
     "entry_key": "reg:1@1",
-    "piste_id": "1",
     "number": "1",
     "bout_id": "1",
     "seat_id": "1",

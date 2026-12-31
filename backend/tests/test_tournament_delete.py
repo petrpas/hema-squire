@@ -38,7 +38,6 @@ from app.floor.models import (
     FloorPool,
     FloorPoolMember,
     FloorPoolRanking,
-    FloorRingKey,
     FloorSegment,
     FloorSegmentLane,
     FloorSettings,
@@ -414,7 +413,7 @@ def populate(session, tournament: Tournament, registration: Registration, actor:
     drawn = FloorDraw(tournament_id=tid, discipline_id=discipline.id, seed=1)
     session.add(drawn)
     session.flush()
-    pool = FloorPool(draw_id=drawn.id, number=1, wave=1)
+    pool = FloorPool(draw_id=drawn.id, number=1, wave=1, snake=0)
     session.add(pool)
     session.flush()
     session.add(FloorPoolMember(pool_id=pool.id, entrant_key="reg:1", ordinal=1, seed=1))
@@ -433,7 +432,6 @@ def populate(session, tournament: Tournament, registration: Registration, actor:
             tournament_id=tid, discipline_id=discipline.id, entrant_key="reg:1", place=1
         )
     )
-    session.add(FloorRingKey(tournament_id=tid, piste_id=piste.id, key_hash="h", issued_at=now))
     bracket = FloorBracket(
         tournament_id=tid, discipline_id=discipline.id, size=2, advancing=2, confirmed_at=now
     )

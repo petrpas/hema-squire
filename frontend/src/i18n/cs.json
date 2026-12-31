@@ -3360,6 +3360,7 @@
       "saveSheet_other": "Uložit arch ({{count}} zápasů)",
       "callList": "Svolávání",
       "print": "Tisk archu",
+      "printAll": "Vytisknout skupiny",
       "close": "Uzavřít skupiny",
       "advanceCount": "Postupuje {{count}} z {{total}}.",
       "index": "Index",
@@ -3378,24 +3379,10 @@
       "notDrawn": "Los zatím nebyl proveden.",
       "together": "Členy jednoho týmu nelze držet od sebe. Počet skupin: {{pools}}, členů nejpočetnějšího týmu: {{largest}}, z jednoho týmu v jedné skupině nejvýš: {{most}}."
     },
-    "ring": {
-      "title": "Odkazy pro planše",
-      "none": "bez odkazu",
-      "live": "odkaz platí",
-      "issue": "Vydat odkaz",
-      "reissue": "Vydat nový (starý přestane platit)",
-      "revoke": "Zrušit odkaz",
-      "qr": "QR kód odkazu pro planš {{name}}",
-      "invalid": "Tento odkaz už neplatí. Požádej organizátora o nový.",
-      "piste": "Planš {{name}}",
-      "nothing": "Na této planši teď nic neprobíhá.",
-      "minus": "Ubrat bod: {{name}}",
-      "plus": "Přidat bod: {{name}}",
+    "piste": "Planš {{name}}",
+    "bracket": {
       "record": "Zapsat",
       "correct": "Opravit",
-      "elimination": "Eliminace"
-    },
-    "bracket": {
       "poolsOpen": "Pavouk čeká na uzavřené skupiny.",
       "none": "Do pavouka nikdo nepostupuje.",
       "proposal": "Návrh pavouka: {{advancing}} postupujících, {{size}} míst",
@@ -3423,7 +3410,6 @@
         "walkover_note": "Ke kontumaci patří poznámka.",
         "next_recorded": "Výsledek už navazujícího zápasu je zapsaný; nejdřív oprav ten.",
         "stale_version": "Výsledek mezitím někdo změnil; načti ho znovu.",
-        "not_this_piste": "Tento zápas neprobíhá na této planši.",
         "failed": "Akce se nezdařila."
       },
       "sourceOpen": "Disciplína přebírá skupiny z {{name}}; pavouk čeká, až se uzavřou.",

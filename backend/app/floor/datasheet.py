@@ -2,9 +2,9 @@
 (spec floor-data; design floor-data-sheet D1–D4).
 
 `apply` is pure: the office's roster and the floor's stored edits in, a
-`Roster` of the same shape out. `roster` and `roster_of` are what every floor
-reader calls, so a correction made on Data is what the desk, the snapshot,
-the draw and the public pages read. Nothing here writes to the office.
+`Roster` of the same shape out. `roster` is what every floor reader calls, so
+a correction made on Data is what the desk, the snapshot, the draw and the
+public pages read. Nothing here writes to the office.
 """
 
 from collections.abc import Mapping
@@ -270,11 +270,6 @@ def roster(session: Session, tournament: Tournament) -> Roster:
     """The tournament's entrants as the Data sheet states them: what every
     floor reader reads."""
     return apply(office.roster(session, tournament), load(session, tournament.id))
-
-
-def roster_of(session: Session, tournament_id: int) -> Roster | None:
-    base = office.roster_of(session, tournament_id)
-    return apply(base, load(session, tournament_id)) if base is not None else None
 
 
 # ------------------------------------------------------------ writing

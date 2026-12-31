@@ -714,58 +714,9 @@ export const poolsApi = {
     request<void>(`${pools(slug, discipline)}/close`, { method: "POST" }),
   reopenPools: (slug: string, discipline: number) =>
     request<void>(`${pools(slug, discipline)}/reopen-pools`, { method: "POST" }),
+  sheetsUrl: (slug: string, discipline: number) => `${pools(slug, discipline)}/sheets`,
   sheetUrl: (slug: string, discipline: number, number: number) =>
     `${pools(slug, discipline)}/sheets/${number}`,
-  ringKeys: (slug: string) =>
-    request<{ piste_id: number; name: string; issued_at: string | null }[]>(`${base(slug)}/ring`),
-  issue: (slug: string, piste: number) =>
-    request<{ key: string; qr_png_base64: string }>(`${base(slug)}/ring/${piste}`, {
-      method: "POST",
-      body: JSON.stringify({ origin: window.location.origin }),
-    }),
-  revoke: (slug: string, piste: number) =>
-    request<void>(`${base(slug)}/ring/${piste}`, { method: "DELETE" }),
-};
-
-export interface RingWork {
-  piste: string;
-  /** where no pool runs: the piste's next elimination bout */
-  bout?: {
-    id: number;
-    round: number;
-    a: string;
-    b: string;
-    score_a: number | null;
-    score_b: number | null;
-    version: number;
-  } | null;
-  pool: {
-    discipline_id: number | null;
-    number: number;
-    members: { key: string; name: string }[];
-    bouts: {
-      id: number;
-      ordinal: number;
-      a: string;
-      b: string;
-      score_a: number | null;
-      score_b: number | null;
-      outcome_a: Outcome | null;
-      outcome_b: Outcome | null;
-      version: number;
-    }[];
-  } | null;
-}
-
-export const ringApi = {
-  current: (key: string) =>
-    request<RingWork>("/api/floor/ring/current", { headers: { "X-Floor-Ring-Key": key } }),
-  record: (key: string, bout: number, result: ResultIn) =>
-    request<void>(`/api/floor/ring/bouts/${bout}`, {
-      method: "PUT",
-      body: JSON.stringify(result),
-      headers: { "X-Floor-Ring-Key": key },
-    }),
 };
 
 // ------------------------------------------------------------ the bracket
@@ -827,6 +778,7 @@ export const bracketApi = {
       method: "PUT",
       body: JSON.stringify(result),
     }),
+  sheetsUrl: (slug: string, discipline: number) => `${pools(slug, discipline)}/sheets`,
   sheetUrl: (slug: string, discipline: number) => `${brackets(slug, discipline)}/sheet`,
 };
 

@@ -173,8 +173,8 @@ DATASHEET = ("app", "floor", "datasheet.py")
 
 def roster_bypasses(paths: Iterable[Path], root: Path) -> list[str]:
     """Each floor file other than `datasheet.py` that reaches the office's raw
-    roster: importing `roster`/`roster_of` from the adapter, or the adapter
-    module itself (design floor-data-sheet D1). A reader that did would skip
+    roster: importing `roster` from the adapter, or the adapter module itself
+    (design floor-data-sheet D1). A reader that did would skip
     the floor's own corrections."""
     found: list[str] = []
     for path in paths:
@@ -186,7 +186,7 @@ def roster_bypasses(paths: Iterable[Path], root: Path) -> list[str]:
             if not isinstance(node, ast.ImportFrom):
                 continue
             names = {alias.name for alias in node.names}
-            if (node.module == "app.floor.adapters.office" and names & {"roster", "roster_of"}) or (
+            if (node.module == "app.floor.adapters.office" and "roster" in names) or (
                 node.module == "app.floor.adapters" and "office" in names
             ):
                 found.append(f"{'/'.join(parts)}:{node.lineno}")

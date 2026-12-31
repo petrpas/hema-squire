@@ -247,7 +247,6 @@ def create_app() -> FastAPI:
     app.include_router(link_preview.router)
     app.include_router(floor_api.router)
     app.include_router(floor_pools_api.router)
-    app.include_router(floor_pools_api.ring_router)
     app.include_router(floor_public.router)
     app.include_router(floor_sheet_api.router)
     _describe_real_validation_errors(app)

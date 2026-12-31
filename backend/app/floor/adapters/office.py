@@ -21,7 +21,6 @@ from app.floor.setup import Tournament as SetupTournament
 from app.hr_index import country_code
 from app.list_counts import same_person
 from app.models import DisciplineKind, Fencer, Registration, Tournament
-from app.ratelimit import limiter
 from app.routers.tournaments import (
     FencerDep,
     OptionalFencerDep,
@@ -46,11 +45,9 @@ __all__ = [
     "has_floor",
     "nationality_code",
     "OptionalFencerDep",
-    "limiter",
     "person_key_for",
     "require_public",
     "roster",
-    "roster_of",
     "setup_facts",
 ]
 
@@ -139,12 +136,6 @@ def setup_facts(tournament: Tournament) -> SetupTournament:
     )
 
 
-def setup_facts_of(session: Session, tournament_id: int) -> SetupTournament | None:
-    """Setup's facts of a tournament known only by id, as a piste screen knows it."""
-    tournament = session.get(Tournament, tournament_id)
-    return setup_facts(tournament) if tournament is not None else None
-
-
 def person_key_for(session: Session, tournament: Tournament, fencer: Fencer) -> str | None:
     """The floor person a signed-in fencer is: their live registration's
     replay row id, which the roster issues as the person's key (design
@@ -190,12 +181,6 @@ def fetch_discipline_ratings(
     if outcome.rejected is not None:
         return None
     return {r.hr_id: (r.rating, r.rank) for r in outcome.ratings if r.discipline_code == code}
-
-
-def roster_of(session: Session, tournament_id: int) -> Roster | None:
-    """The roster of a tournament known only by id, as a piste screen knows it."""
-    tournament = session.get(Tournament, tournament_id)
-    return roster(session, tournament) if tournament is not None else None
 
 
 def roster(session: Session, tournament: Tournament) -> Roster:

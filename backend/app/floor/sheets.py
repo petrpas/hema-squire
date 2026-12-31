@@ -1,13 +1,16 @@
-"""Pool sheets as PDF, from the templates adopted from `hema-agent` (spec
-floor-pools, Pool sheets list the bouts in order).
+"""The floor's prints as PDF: pool sheets (spec floor-pools, Pool sheets list
+the bouts in order), the bracket, and the officials' tables.
 
-The templates carry `{{placeholder}}` fields, as `hema-agent` filled them;
-they are filled here and compiled from source. The fonts are the office's
-bundled ones, read by path.
+The pool sheets and the tables take their data as JSON through `sys.inputs`,
+so a name is never Typst source. The bracket's templates, adopted from
+`hema-agent`, still carry `{{placeholder}}` fields filled here. The fonts are
+the office's bundled ones, read by path.
 """
 
 import json
 import tempfile
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import typst
@@ -17,7 +20,30 @@ _FONTS = Path(__file__).parent.parent / "typst" / "fonts"
 
 
 class NoTemplate(Exception):
-    """The adopted templates print pools of 4 to 8 only."""
+    """No adopted template prints a bracket of this size."""
+
+
+@dataclass(frozen=True)
+class SheetBout:
+    number: int
+    left: str
+    right: str
+
+
+@dataclass(frozen=True)
+class PoolSheet:
+    """What one pool's sheet states; None for what is not planned or stated."""
+
+    tournament: str
+    discipline: str
+    number: int
+    piste: str | None
+    # the planned start on the tournament's clock, "HH:MM"
+    start: str | None
+    # the pool bout point target
+    points: int | None
+    fencers: list[str]
+    bouts: list[SheetBout]
 
 
 def _escape(text: str) -> str:
@@ -27,36 +53,48 @@ def _escape(text: str) -> str:
     return text
 
 
-def pool_sheet(tournament: str, discipline: str, number: int, names: list[str]) -> bytes:
-    """One pool's sheet: its fencers in sheet order and its bouts in the
-    template's order."""
-    template = _TEMPLATES / f"pool_table_{len(names)}.typ"
-    if not template.exists():
-        raise NoTemplate(len(names))
-    source = template.read_text(encoding="utf-8")
-    fields = {
-        "tournament": tournament,
-        "discipline": discipline,
-        "pool_no": str(number),
-    }
-    for index, name in enumerate(names, start=1):
-        fields[f"fencer_{index}"] = name
-        fields[f"f{index}"] = str(index)
-    for field, value in fields.items():
-        source = source.replace("{{" + field + "}}", _escape(value))
-    # compiled from a file, as the office's prints are: the binding's paths
-    # and its stub agree on that form
-    with tempfile.TemporaryDirectory() as directory:
-        filled = Path(directory) / "sheet.typ"
-        filled.write_text(source, encoding="utf-8")
-        result = typst.compile(
-            str(filled), format="pdf", font_paths=[str(_FONTS)], ignore_system_fonts=True
-        )
-    return _first_page(result)
+def initials(names: Sequence[str]) -> list[str]:
+    """Each fencer's initials, which head their column in the score table:
+    "JN". A fencer who shares them in the pool gets more of the surname's
+    letters, "JNov" beside "JNe", and one whom four do not tell apart a
+    number, in the pool's order (design print-pool-sheets D9)."""
+    lengths = [[_initials(name, letters) for name in names] for letters in (1, 2, 3, 4)]
+    numbered: dict[str, int] = {}
+    found: list[str] = []
+    for i in range(len(names)):
+        label = next((of[i] for of in lengths if of.count(of[i]) == 1), None)
+        if label is None:
+            shared = lengths[0][i]
+            numbered[shared] = numbered.get(shared, 0) + 1
+            label = f"{shared}{numbered[shared]}"
+        found.append(label)
+    return found
 
 
-def _first_page(result: bytes | list[bytes]) -> bytes:
-    # the binding's stub promises `bytes`, but several pages come back as a list
+def _initials(name: str, letters: int) -> str:
+    words = name.split()
+    if not words:
+        return "?"
+    first = words[0][0].upper() if len(words) > 1 else ""
+    return first + words[-1][0].upper() + words[-1][1:letters]
+
+
+def pool_sheets(pools: Sequence[PoolSheet], *, roster: bool) -> bytes:
+    """The pools' sheets in one PDF, in the order given; with `roster`, the
+    pools and their fencers for the wall come first."""
+    sheets = [{**asdict(pool), "initials": initials(pool.fencers)} for pool in pools]
+    result = typst.compile(
+        str(_TEMPLATES / "pool_sheet.typ"),
+        format="pdf",
+        font_paths=[str(_FONTS)],
+        ignore_system_fonts=True,
+        sys_inputs={"sheets": json.dumps(sheets), "roster": "yes" if roster else "no"},
+    )
+    return _document(result)
+
+
+def _document(result: bytes | list[bytes]) -> bytes:
+    # a PDF is one document whatever its pages; only a PNG comes back as a list
     return result[0] if isinstance(result, list) else result
 
 
@@ -99,7 +137,7 @@ def bracket_sheet(
         result = typst.compile(
             str(filled), format="pdf", font_paths=[str(_FONTS)], ignore_system_fonts=True
         )
-    return _first_page(result)
+    return _document(result)
 
 
 def table_pdf(title: str, subtitle: str, headers: list[str], rows: list[list[str]]) -> bytes:
@@ -112,4 +150,4 @@ def table_pdf(title: str, subtitle: str, headers: list[str], rows: list[list[str
         ignore_system_fonts=True,
         sys_inputs={"table": payload},
     )
-    return _first_page(result)
+    return _document(result)
