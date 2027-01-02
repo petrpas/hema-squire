@@ -493,6 +493,53 @@ def test_immediate_mode_settles_without_demoting_anyone(client, auth_headers):
     assert response.json()["seating_settled_at"] is not None
 
 
+def test_immediate_mode_settlement_leaves_an_open_window_alone(client, auth_headers, mailbox):
+    """A registration made within a payment window of the deadline is still
+    unpaid when seating settles. It keeps its seat, its debt and the due date
+    its confirmation stated; only the window's own end takes the seat."""
+    organizer = auth_headers()
+    make_tournament(client, organizer, mode="immediate")
+    client.post(
+        "/api/tournaments/cup/disciplines",
+        json={
+            "slug": "Team-LS",
+            "weapon": "LS",
+            "kind": "team",
+            "capacity": 4,
+            "fee": 2000,
+            "team_min": 2,
+            "team_max": 3,
+        },
+        headers=organizer,
+    )
+    _, registration = enroll(client, auth_headers, teams=[{"slug": "Team-LS", "name": "Alpha"}])
+    before = registration_by_vs(registration["vs"])
+    due, total = before.expires_at, before.total_amount
+    assert due is not None
+
+    summary = client.get("/api/tournaments/cup/queue", headers=organizer).json()
+    assert (summary["pending_demotions"], summary["pending_team_waitlistings"]) == (0, 0)
+
+    set_seating_deadline(days_ago=1)
+    assert process(client, organizer)["seating_demoted"] == 0
+
+    kept = registration_by_vs(registration["vs"])
+    assert [e.is_substitute for e in kept.entries] == [False]
+    assert [team.waitlisted for team in kept.teams] == [False]
+    assert (kept.expires_at, kept.total_amount) == (due, total)
+    assert client.get("/api/tournaments/cup", headers=organizer).json()["seating_settled_at"]
+
+    session = db_session()
+    row = session.scalar(select(Registration).where(Registration.vs == registration["vs"]))
+    row.expires_at = datetime.datetime.now(UTC) - timedelta(hours=1)
+    session.commit()
+    process(client, organizer)
+
+    lapsed = registration_by_vs(registration["vs"])
+    assert [e.is_substitute for e in lapsed.entries] == [True]
+    assert [team.waitlisted for team in lapsed.teams] == [True]
+
+
 def test_manual_settlement_stamps_and_the_later_deadline_does_nothing(client, auth_headers):
     organizer = auth_headers()
     make_tournament(client, organizer, mode="reservation")

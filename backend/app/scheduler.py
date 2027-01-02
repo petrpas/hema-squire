@@ -467,7 +467,15 @@ def _demotable(session: Session, tournament: Tournament) -> list[Registration]:
 
     Holding something above the line is part of the selection rather than a
     test `settle_seating` makes afterwards: a registration already wholly in the
-    queue is neither counted nor audited, because there is nothing to move."""
+    queue is neither counted nor audited, because there is nothing to move.
+
+    In `immediate` mode nobody is selected (spec registration, Seating
+    settlement at the deadline). What is owed there is due by its own payment
+    window, never by the seating deadline, and one registered shortly before
+    the deadline is still inside the window its confirmation stated. The window
+    lapsing is what takes the seat, in `process_expiries`."""
+    if tournament.payment_mode is PaymentMode.IMMEDIATE:
+        return []
     reserved = session.scalars(
         select(Registration)
         .where(

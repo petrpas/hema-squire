@@ -414,6 +414,8 @@ def test_manual_settlement_demotes_nobody(client, auth_headers, mailbox):
         organizer,
         bank_account=IBAN,
         external_registration_url="https://elsewhere.example/e",
+        # immediate mode would demote nobody whoever kept the registrations
+        payment_mode="reservation",
     )
     enable_payments(client, organizer, "cup")
     set_kept_by(client, organizer, "organizer")

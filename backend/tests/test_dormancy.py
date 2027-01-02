@@ -185,7 +185,7 @@ def test_a_draft_is_dormant_whatever_else_holds(payments, kept_by, issued):
 
 def test_payments_off_seating_deadline_demotes_nobody(client, auth_headers, mailbox):
     organizer = auth_headers()
-    setup_tournament(client, organizer)
+    setup_tournament(client, organizer, payment_mode="reservation")
     publish(client, organizer, "cup")
     _, one = enroll(client, auth_headers, "a@example.com")
     _, two = enroll(client, auth_headers, "b@example.com")
@@ -246,7 +246,12 @@ def test_dormant_by_origin_is_not_demoted_either(client, auth_headers, mailbox):
     """The other cause reaches settlement the same way, on a tournament that
     does collect — the case `issue-imported-registrations` built the mark for."""
     organizer = auth_headers()
-    setup_tournament(client, organizer, bank_account="CZ6508000000192000145399")
+    setup_tournament(
+        client,
+        organizer,
+        bank_account="CZ6508000000192000145399",
+        payment_mode="reservation",
+    )
     enable_payments(client, organizer, "cup")
     publish(client, organizer, "cup")
     _, one = enroll(client, auth_headers, "a@example.com")
@@ -270,7 +275,12 @@ def test_pending_demotions_and_settlement_agree(client, auth_headers, mailbox):
     """The console states a number before the organizer confirms something
     irreversible. It has to be the number that then happens (design D5)."""
     organizer = auth_headers()
-    setup_tournament(client, organizer, bank_account="CZ6508000000192000145399")
+    setup_tournament(
+        client,
+        organizer,
+        bank_account="CZ6508000000192000145399",
+        payment_mode="reservation",
+    )
     enable_payments(client, organizer, "cup")
     publish(client, organizer, "cup")
 
@@ -296,7 +306,7 @@ def test_pending_demotions_and_settlement_agree(client, auth_headers, mailbox):
 
 def test_pending_demotions_is_zero_where_nothing_is_owed(client, auth_headers, mailbox):
     organizer = auth_headers()
-    setup_tournament(client, organizer)
+    setup_tournament(client, organizer, payment_mode="reservation")
     publish(client, organizer, "cup")
     enroll(client, auth_headers, "a@example.com")
 
